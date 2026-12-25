@@ -10,7 +10,7 @@ categories = ["command-line-utilities", "interpreters"]
 
 [dependencies]
 roxmltree = "0.21"
-rusqlite = { version = "0.43", features = ["bundled", "functions", "collation", "window", "vtab"] }
+rusqlite = { version = "0.44", features = ["bundled", "functions", "collation", "window", "vtab"] }
 rust_decimal = { version = "1.43", features = ["maths"] }
 # passwords of the users of a base
 sha2 = "0.11"
