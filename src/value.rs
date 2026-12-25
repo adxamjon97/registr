@@ -185,7 +185,7 @@ pub fn date_text(t: i64, f: &str) -> String {
         let mut n = 1;
         while i + n < c.len() && c[i + n] == c[i] { n += 1; }
         // a text in quotes goes as it is
-        if c[i] == '\'' { if let Some(e) = c[i + 1..].iter().position(|x| *x == '\'') { o.extend(&c[i + 1..i + 1 + e]); i += e + 2; continue; } }
+        if matches!(c[i], '\'' | '"') { if let Some(e) = c[i + 1..].iter().position(|x| *x == c[i]) { o.extend(&c[i + 1..i + 1 + e]); i += e + 2; continue; } }
         if n >= 3 && matches!(c[i], 'M' | 'М' | 'd' | 'д') {
             const MONTHS: [&str; 12] = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
             const DAYS: [(&str, &str); 7] = [("Пн", "понедельник"), ("Вт", "вторник"), ("Ср", "среда"), ("Чт", "четверг"), ("Пт", "пятница"), ("Сб", "суббота"), ("Вс", "воскресенье")];
@@ -203,9 +203,10 @@ pub fn date_text(t: i64, f: &str) -> String {
             i += n;
             continue;
         }
+        if n == 2 && matches!(c[i], 't' | 'в') { o.push_str(if h < 12 { "AM" } else { "PM" }); i += n; continue }
         let v = match c[i] {
             'd' | 'д' => Some(d), 'M' | 'М' => Some(m), 'H' | 'Ч' => Some(h), 'h' | 'ч' => Some((h + 11) % 12 + 1),
-            'm' | 'м' => Some(mi), 's' | 'с' => Some(s), 'y' | 'г' => Some(if n <= 2 { y % 100 } else { y }), _ => None,
+            'q' | 'к' => Some((m + 2) / 3), 'm' | 'м' => Some(mi), 's' | 'с' => Some(s), 'y' | 'г' => Some(if n <= 2 { y % 100 } else { y }), _ => None,
         };
         match v {
             Some(v) => o.push_str(&format!("{v:0n$}")),
@@ -215,10 +216,5 @@ pub fn date_text(t: i64, f: &str) -> String {
     }
     o
 }
-/// By the clock of this computer: the time zone is asked once, SQLite knows it on every system.
-pub fn now() -> i64 { zone() + std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) + days(1970, 1, 1) * DAY }
-/// Seconds between the time here and the universal one, as it is now.
-pub fn zone() -> i64 {
-    static ZONE: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
-    *ZONE.get_or_init(|| rusqlite::Connection::open_in_memory().and_then(|c| c.query_row("SELECT strftime('%s', 'now', 'localtime') - strftime('%s', 'now')", [], |r| r.get(0))).unwrap_or(0))
-}
+/// By the clock of this computer.
+pub fn now() -> i64 { let u = crate::zones::now_universal(); u + crate::zones::named("").and_then(|z| crate::zones::offset(&z, u)).unwrap_or(0) }

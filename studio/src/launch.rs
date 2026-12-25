@@ -356,7 +356,7 @@ mod tests {
         assert!(matches!(&w.screen, Screen::Edit(e) if e.error.contains("/нет/такой")));
         for p in ["../tests/cfg", "../tests/kinds"] { w.take(Path::new(p)); key(&mut w, &ctx, Modifiers::NONE, Key::Enter) }
         assert_eq!(w.bases.list.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["kinds", "cfg"]);
-        assert!(w.bases.list[1].data.ends_with("tests/cfg.db"));
+        assert!(Path::new(&w.bases.list[1].data).ends_with("tests/cfg.db"));
         // the search leaves one, Ctrl+Enter opens the studio
         frame(&mut w, &ctx, vec![In::Text("cf".into())]);
         key(&mut w, &ctx, Modifiers::COMMAND, Key::Enter);

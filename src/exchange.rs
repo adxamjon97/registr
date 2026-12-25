@@ -174,7 +174,7 @@ impl Interp {
         }
     }
     /// Metadata objects of an argument: one, an array or a collection.
-    fn meta_arg(&self, v: &Value) -> Res<Vec<usize>> {
+    pub(crate) fn meta_arg(&self, v: &Value) -> Res<Vec<usize>> {
         match v {
             Value::Sys(k, path) if &**k == crate::metadata::META => Ok(vec![self.meta_by_path(path).ok_or_else(|| format!("Объект метаданных «{path}» не найден"))?]),
             Value::Obj(o) => match &**o {

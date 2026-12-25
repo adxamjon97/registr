@@ -526,6 +526,8 @@ fn pg_type(ty: &Ty) -> &'static str {
     // "C": the same order of text as in SQLite, whatever the locale of the server
     if ty.num.is_some() { "numeric" } else if ty.str.is_some() { "text COLLATE \"C\"" } else if ty.date { "bigint" } else if ty.boolean { "boolean" } else { "bytea" }
 }
+/// A column of every table of objects; no field of a configuration can have such a name.
+pub(crate) const VERSION: &str = "#Версия";
 /// Makes the tables as the configuration has them. Data of what it has no more stay where they are.
 pub fn migrate(c: &Db, cfg: &Config) -> R<()> {
     let plan = crate::shape::plan(c, cfg)?;
@@ -536,6 +538,7 @@ pub fn migrate(c: &Db, cfg: &Config) -> R<()> {
         let t = m.table();
         let pk = if m.kind.stored() { "Ссылка" } else { "" };
         table(c, &mut sql, &t, &m.fields, pk, cfg)?;
+        if m.kind.stored() && !columns(c, &t)?.iter().any(|x| x == VERSION) { sql += &format!("ALTER TABLE \"{t}\" ADD COLUMN \"{VERSION}\" BIGINT NOT NULL DEFAULT 0;") }
         for s in &m.tabs {
             let mut f = vec![Field { title: String::new(), name: "Ссылка".into(), low: "ссылка".into(), ty: Ty::refs(vec![cfg.by_uuid[&m.uuid]]), role: crate::meta::Role::Std, required: false, side: "", flag: String::new(), index: false }];
             f.extend(s.fields.iter().cloned());

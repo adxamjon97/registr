@@ -66,6 +66,8 @@ pub struct Interp {
     /// The user and his rights.
     pub(crate) access: crate::rights::Access,
     /// How others see this session.
+    /// `УстановитьЧасовойПоясСеанса`; empty: the zone of this computer.
+    pub(crate) zone: RefCell<String>,
     pub(crate) seat: RefCell<Option<crate::sessions::Seat>>,
 }
 const EVENTS_DEPTH: u32 = 400;
@@ -100,7 +102,7 @@ impl Interp {
     /// A session of a base that has its tables.
     pub(crate) fn around(cfg: std::sync::Arc<Config>, db: Db, jobs: crate::jobs::Here, debug: Option<crate::debug::Runtime>) -> Interp {
         let module_index = cfg.modules.iter().enumerate().map(|(i, m)| (m.0.to_lowercase().into(), i)).collect();
-        Interp { cfg, db, jobs, debug, temps: Default::default(), drafts: Default::default(), extra: Default::default(), access: Default::default(), seat: Default::default(), forms: Default::default(), opened: Default::default(), asks: Default::default(), sheets: Default::default(), session: Default::default(), session_module: Default::default(), modules: Default::default(), objects: Default::default(), managers: Default::default(), module_index, messages: Default::default(), marks: Default::default(), trans: Cell::new((0, false)), depth: Cell::new(0) }
+        Interp { cfg, db, jobs, debug, temps: Default::default(), drafts: Default::default(), extra: Default::default(), access: Default::default(), zone: Default::default(), seat: Default::default(), forms: Default::default(), opened: Default::default(), asks: Default::default(), sheets: Default::default(), session: Default::default(), session_module: Default::default(), modules: Default::default(), objects: Default::default(), managers: Default::default(), module_index, messages: Default::default(), marks: Default::default(), trans: Cell::new((0, false)), depth: Cell::new(0) }
     }
     /// Twenty seconds, as in 1C; other programs may be busy with the tables longer only while a base opens.
     pub(crate) fn patience(&self) -> R<()> {
@@ -504,10 +506,17 @@ impl Interp {
         if tab.is_none() { if let Some(i) = m.field("активность") { v[i] = Value::Bool(true); } for (v, _) in v.iter_mut().zip(f).filter(|x| x.1.role == Role::Sub) { *v = Value::Null } }
         Record { meta, tab, fields: RefCell::new(v) }
     }
+    /// Which state a row is in: another number after every change.
+    pub(crate) fn version(&self, meta: usize, id: &[u8; 16]) -> Res<Option<i64>> {
+        let r = self.db.rows(&format!("SELECT \"{}\" FROM \"{}\" WHERE \"Ссылка\" = ?1", db::VERSION, self.meta(meta).table()), &[Sql::Blob(db::ref_blob(&self.cfg, meta, id))])?;
+        Ok(r.first().map(|r| if let Sql::Int(v) = r[0] { v } else { 0 }))
+    }
     pub(crate) fn new_data(&self, meta: usize, id: Option<[u8; 16]>) -> Res<Rc<Obj>> {
         let m = self.meta(meta);
         let tabs: Vec<Rc<Obj>> = (0..m.tabs.len()).map(|t| self.new_set(meta, Some(t))).collect();
         if matches!(m.kind, Kind::Report | Kind::Processor) { self.need("use", meta)?; }
+        // first of all: what changes while the rest is read is noticed when it is written
+        let version = match &id { Some(i) if m.kind.stored() => self.version(meta, i)?.map(|v| [v, v]), _ => None };
         let fields = match &id { Some(i) => self.fetch(meta, i, &m.fields)?.ok_or("Объект не найден")?, None if m.kind == Kind::Constant => vec![if self.can("read", meta) { self.constant_seen(meta)? } else { db::default(&m.fields[0].ty) }], None => m.fields.iter().map(|f| db::default(&f.ty)).collect() };
         if let Some(i) = &id {
             for (t, s) in m.tabs.iter().zip(&tabs) {
@@ -517,7 +526,7 @@ impl Interp {
                 }
             }
         }
-        Ok(Rc::new(Obj::Data(Data { meta, is_new: Cell::new(id.is_none()), id: Cell::new(id.unwrap_or([0; 16])), fields: RefCell::new(fields), tabs, sets: Default::default(), extra: Rc::new(Obj::Struct(Default::default())), exchange: exchange(), vars: Default::default() })))
+        Ok(Rc::new(Obj::Data(Data { version: Cell::new(version), meta, is_new: Cell::new(id.is_none()), id: Cell::new(id.unwrap_or([0; 16])), fields: RefCell::new(fields), tabs, sets: Default::default(), extra: Rc::new(Obj::Struct(Default::default())), exchange: exchange(), vars: Default::default() })))
     }
     pub(crate) fn record_set(&self, d: &Data, reg: usize) -> Rc<Obj> {
         if let Some(s) = d.sets.borrow().iter().find(|s| matches!(&***s, Obj::RecordSet(r) if r.meta == reg)) { return s.clone(); }
@@ -613,6 +622,7 @@ impl Interp {
         };
         if let Some(v) = self.prop(o, low)? { return Ok(v); }
         match &**o {
+            Obj::Data(d) if matches!(low, "версияданных" | "dataversion") && self.meta(d.meta).kind.stored() => Ok(Value::str(&d.version.get().map_or(String::new(), |v| format!("{:016x}", v[0])))),
             Obj::Struct(s) => { let s = s.borrow(); key_at(&s, low).map(|i| s[i].value.clone()).ok_or_else(miss) },
             Obj::KeyValue(k, v) => match low { "ключ" | "key" => Ok(k.clone()), "значение" | "value" => Ok(v.clone()), _ => Err(miss()) },
             Obj::Items(f) => self.items_get(f, low).ok_or_else(miss),
@@ -660,6 +670,7 @@ impl Interp {
             Obj::Columns(t) => { let c = t.cols.borrow(); c.iter().find(|c| *c.low == *low).map(|c| Value::obj(Obj::Column(c.name.to_string()))).ok_or_else(miss) }
             Obj::Job(t) => self.job_get(t, low)?.ok_or_else(miss),
             Obj::File(p) => self.file_get(p, low).ok_or_else(miss),
+            Obj::Match(f) => crate::regex::get(f, low).ok_or_else(miss),
             Obj::Error { text, place } => match low { "описание" | "description" => Ok(Value::str(text)), "имямодуля" => Ok(Value::str(place)), "причина" => Ok(Value::Undefined), _ => Err(miss()) },
             Obj::Deletion(_) | Obj::Recipients(..) | Obj::MsgWriter(_) | Obj::MsgReader(_) | Obj::XmlReader(_) => self.exchange_get(o, low)?.ok_or_else(miss),
             _ => Err(miss()),
@@ -792,6 +803,7 @@ match o {
             (Obj::Drawing(s, k), low) => return self.drawing_call(s, *k, low, a)?.ok_or_else(miss),
             (Obj::Picture(p), low) => return self.picture_call(p, low, a)?.ok_or_else(miss),
             (Obj::Store(b), "получить" | "get") => self.store_value(b)?,
+            (Obj::Match(f), low) => return crate::regex::groups(f, low).ok_or_else(miss),
             (Obj::File(p), low) => return self.file_call(p, low, a)?.ok_or_else(miss),
             (Obj::TextIn(r), low) => return self.reader_call(r, low, a)?.ok_or_else(miss),
             (Obj::Port(p), low) => return self.port_call(p, low, a)?.ok_or_else(miss),

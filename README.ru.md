@@ -55,8 +55,8 @@ registr forms examples/savdo shop.db       # открыть каждую фор�
 registr-studio --enterprise examples/savdo shop.db      # работа в окне
 ```
 
-Подходит своя XML-выгрузка или проект EDT. Файл `.cf` читается через `1C_Studio_cli` из
-[onec-studio](https://github.com/adxamjon97/onec-studio/releases): переименуйте её в `edtconv` и положите рядом с программой.
+Подходит своя XML-выгрузка или проект EDT. Файл `.cf` читается программой командной строки
+из [1Studio](https://github.com/adxamjon97/1studio/releases): переименуйте её в `edtconv` и положите рядом с `registr`.
 
 ## Участие
 

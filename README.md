@@ -62,8 +62,8 @@ registr forms examples/savdo shop.db       # open every form, show errors
 registr-studio --enterprise examples/savdo shop.db      # work in the window
 ```
 
-Your own configuration can be an XML dump or an EDT project. A `.cf` file is read too, with `1C_Studio_cli` from
-[onec-studio](https://github.com/adxamjon97/onec-studio/releases) renamed to `edtconv` next to the program.
+Your own configuration can be an XML dump or an EDT project. A `.cf` file is read too, with the command
+line program of [1Studio](https://github.com/adxamjon97/1studio/releases), renamed to `edtconv` and put next to `registr`.
 
 ## Documentation
 

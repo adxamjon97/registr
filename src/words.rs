@@ -1,6 +1,9 @@
 //! Numbers in words, names of periods, and the rarer functions of the language on texts, numbers and dates.
 use crate::interp::{num, secs, Exc, Interp, Res};
+use crate::objects::Obj;
 use crate::value::{self, split_date, Value};
+use crate::zones;
+use std::cell::RefCell;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 use rust_decimal::Decimal;
 
@@ -109,6 +112,7 @@ fn find(t: &str, what: &str, back: bool, start: Option<i64>, time: i64) -> Resul
 }
 
 impl Interp {
+    pub(crate) fn session_zone(&self) -> Res<jiff::tz::TimeZone> { Ok(zones::named(&self.zone.borrow())?) }
     /// `None`: there is no such function here.
     pub(crate) fn word_call(&self, low: &str, a: &[Value]) -> Option<Res> {
         let arg = |i: usize| a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted"));
@@ -117,6 +121,8 @@ impl Interp {
         let or = |i: usize, d: &str| arg(i).map_or(Ok(d.to_string()), |v| self.text(v));
         let d = |i: usize| match need(i)? { Value::Date(d) => Ok(*d), _ => Err(Exc::from("Неверный тип параметра: нужна дата")) };
         let int = |i: usize, z: i64| arg(i).map_or(Ok(z), secs);
+        let zone = |i: usize| -> Res<jiff::tz::TimeZone> { match arg(i) { None | Some(Value::Undefined) => self.session_zone(), Some(v) => Ok(zones::named(&self.text(v)?)?) } };
+        let moment = |i: usize| if arg(i).is_some() { d(i) } else { Ok(zones::now_universal()) };
         // there is no exact answer to these: as many digits as a computer number holds
         let real = |f: &dyn Fn(f64) -> f64| -> Res { Decimal::from_f64(f(num(need(0)?)?.to_f64().unwrap_or(f64::NAN))).map(|d| Value::Num(d.normalize())).ok_or_else(|| "Функция не определена для этого числа".into()) };
         Some((|| Ok(match low {
@@ -146,6 +152,19 @@ impl Interp {
             "началоминуты" | "begofminute" => Value::Date(d(0)?.div_euclid(60) * 60),
             "конецминуты" | "endofminute" => Value::Date(d(0)?.div_euclid(60) * 60 + 59),
             "конецчаса" | "endofhour" => Value::Date(d(0)?.div_euclid(3600) * 3600 + 3599),
+            // without a name of a zone: the one of the session
+            "часовойпояс" | "timezone" => Value::str(&zones::here()),
+            "часовойпояссеанса" | "sessiontimezone" => { let z = self.zone.borrow().clone(); Value::str(&if z.is_empty() { zones::here() } else { z }) }
+            "установитьчасовойпояссеанса" | "setsessiontimezone" => { let z = or(0, "")?; zones::named(&z)?; *self.zone.borrow_mut() = z; Value::Undefined }
+            // nobody has set it for the base: the zone of the computer goes on
+            "получитьчасовойпоясинформационнойбазы" | "getinfobasetimezone" => Value::Undefined,
+            "текущаядатасеанса" | "currentsessiondate" => Value::Date(zones::local(&self.session_zone()?, zones::now_universal())?),
+            "универсальноевремя" | "touniversaltime" | "universaltime" => Value::Date(zones::universal(&zone(1)?, d(0)?)?),
+            "местноевремя" | "tolocaltime" | "localtime" => Value::Date(zones::local(&zone(1)?, d(0)?)?),
+            "смещениестандартноговремени" | "standardtimeoffset" => Value::int(zones::parts(&zone(0)?, moment(1)?)?.0),
+            "смещениелетнеговремени" | "daylighttimeoffset" => Value::int(zones::parts(&zone(0)?, moment(1)?)?.1),
+            "получитьдопустимыечасовыепояса" | "getavailabletimezones" => Value::obj(Obj::Array(RefCell::new(zones::names().iter().map(|n| Value::str(n)).collect()))),
+            "представлениечасовогопояса" | "timezonepresentation" => Value::str(&zones::title(&s(0)?)?),
             "найтинедопустимыесимволыxml" | "finddisallowedxmlcharacters" => Value::int(s(0)?.chars().position(|c| !matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..)).map_or(0, |i| i as i64 + 1)),
             _ => return Err("\0".into()),
         }))()).filter(|r: &Res| !matches!(r, Err(x) if x.text == "\0"))

@@ -18,6 +18,8 @@ hmac = "0.13"
 
 # off by default: SQLite alone keeps the program small
 postgres = { version = "0.19.15", optional = true }
+fancy-regex = "0.22"
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 
 # ports of devices: speed and waiting; Windows needs no library for it
 [target.'cfg(unix)'.dependencies]

@@ -318,7 +318,7 @@ impl Interp {
                     }).collect::<Res<Vec<_>>>()?;
                     Ok(Value::obj(Obj::Array(RefCell::new(rows))))
                 })(),
-                "текущаядата" | "currentdate" | "текущаядатасеанса" | "currentsessiondate" => Ok(Value::Date(value::now())),
+                "текущаядата" | "currentdate" => Ok(Value::Date(value::now())),
                 "год" | "year" => part(|x| x.0), "месяц" | "month" => part(|x| x.1), "день" | "day" => part(|x| x.2),
                 "час" | "hour" => part(|x| x.3), "минута" | "minute" => part(|x| x.4), "секунда" | "second" => part(|x| x.5),
                 "деньнедели" | "weekday" => d(0).map(|t| Value::int(t.div_euclid(86400).rem_euclid(7) + 1)),
@@ -342,7 +342,7 @@ impl Interp {
                 })(),
                 "текущийязык" | "currentlanguage" => (|| { let s = RefCell::new(vec![]); for n in ["Имя", "Name", "КодЯзыка", "LanguageCode"] { struct_put(&s, n, Value::str(&self.cfg.lang))?; } Ok(Value::obj(Obj::Struct(s))) })(),
                 "текущийкодлокализации" | "currentlocalecode" => Ok(Value::str(&self.cfg.lang)),
-                "текущаяуниверсальнаядата" | "currentuniversaldate" => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| Value::Date(value::days(1970, 1, 1) * 86400 + d.as_secs() as i64)).map_err(|x| x.to_string().into()),
+                "текущаяуниверсальнаядата" | "currentuniversaldate" => Ok(Value::Date(crate::zones::now_universal())),
                 "транзакцияактивна" | "transactionactive" => Ok(Value::Bool(self.trans.get().0 > 0)),
                 "получитьфункциональнуюопцию" | "getfunctionaloption" => (|| {
                     let n = s(0)?;
@@ -354,16 +354,18 @@ impl Interp {
                 })(),
                 "заполнитьзначениясвойств" | "fillpropertyvalues" => (|| { self.fill(&need(0)?, &need(1)?, arg(2).map(|v| self.text(v)).transpose()?, arg(3).map(|v| self.text(v)).transpose()?)?; Ok(Value::Undefined) })(),
                 "подробноепредставлениеошибки" | "краткоепредставлениеошибки" => need(0).map(|v| match &v { Value::Obj(o) => match &**o { Obj::Error { text, place } => Value::str(&if low.starts_with("подробное") { format!("{{{place}}}: {text}") } else { text.clone() }), _ => Value::Undefined }, _ => Value::Undefined }),
-                _ => return self.word_call(low, a).or_else(|| self.storage_call(low, a)),
+                _ => return self.word_call(low, a).or_else(|| self.regex_call(low, a)).or_else(|| self.uses_call(low, a)).or_else(|| self.storage_call(low, a)),
             })
         })();
         r
     }
     pub(crate) fn format(&self, v: &Value, f: &str) -> Res {
-        let opts: Vec<(String, String)> = f.split(';').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.trim().to_lowercase(), { let v = v.trim(); ['\'', '"'].iter().find_map(|q| v.strip_prefix(*q)?.strip_suffix(*q)).unwrap_or(v).to_string() })).collect();
+        // a sign in quotes does not end a part
+        let mut quote = None;
+        let parts = f.split(|c: char| match quote { None if matches!(c, '\'' | '"') => { quote = Some(c); false } None => c == ';', Some(q) => { if q == c { quote = None } false } });
+        // a key nobody knows changes nothing, as on the platform
+        let opts: Vec<(String, String)> = parts.filter_map(|p| p.split_once('=')).map(|(k, v)| (k.trim().to_lowercase(), { let v = v.trim(); ['\'', '"'].iter().find_map(|q| v.strip_prefix(*q)?.strip_suffix(*q).filter(|v| !v.contains(*q))).unwrap_or(v).to_string() })).collect();
         let o = |k: &[&str]| opts.iter().find(|x| k.contains(&x.0.as_str())).map(|x| x.1.as_str());
-        const KNOWN: [&str; 24] = ["чс", "ns", "чц", "nd", "чо", "nn", "чдц", "nfd", "чн", "nz", "чг", "ng", "чрд", "nds", "чрг", "ngs", "дф", "df", "бл", "bf", "би", "bt", "длф", "dlf"];
-        if let Some(x) = opts.iter().find(|x| !KNOWN.contains(&x.0.as_str()) && x.0 != "л" && x.0 != "l") { return Err(format!("Формат: параметр «{}» пока не поддерживается", x.0).into()); }
         Ok(Value::str(&match v {
             Value::Num(n) => {
                 // thousands or millions instead of units; a minus the other way
@@ -371,14 +373,34 @@ impl Interp {
                 if n.is_zero() { match o(&["чн", "nz"]) { None => return Ok(Value::str("")), Some("") => {} , Some(z) => return Ok(Value::str(z)) } }
                 let group = if o(&["чг", "ng"]) == Some("0") || o(&["чг", "ng"]) == Some("") { "" } else { o(&["чрг", "ngs"]).unwrap_or("\u{a0}") };
                 let digits = o(&["чдц", "nfd"]).and_then(|x| x.parse().ok());
-                let show = |n: rust_decimal::Decimal| value::num_text(n, digits, group, o(&["чрд", "nds"]).unwrap_or(","));
-                match o(&["чо", "nn"]) {
+                let point = o(&["чрд", "nds"]).unwrap_or(",");
+                // `ЧВН`: zeros in front up to the whole length
+                let zeros = o(&["чвн", "nlz"]).and(o(&["чц", "nd"])).and_then(|x| x.parse::<usize>().ok()).map_or(0, |x| x.min(38).saturating_sub(digits.unwrap_or(0) as usize));
+                let show = |n: rust_decimal::Decimal| {
+                    if zeros == 0 { return value::num_text(n, digits, group, point) }
+                    let t = value::num_text(n.abs(), digits, "", "\0");
+                    let (whole, part) = t.split_once('\0').map_or((&t[..], String::new()), |(w, p)| (w, format!("{point}{p}")));
+                    let whole = format!("{whole:0>zeros$}");
+                    let mut t = String::from(if n.is_sign_negative() && !n.is_zero() { "-" } else { "" });
+                    for (k, c) in whole.chars().enumerate() { if k > 0 && (whole.len() - k) % 3 == 0 { t.push_str(group) } t.push(c) }
+                    t + &part
+                };
+                let t = match o(&["чо", "nn"]) {
                     Some(k) if n.is_sign_negative() => { let t = show(-*n); match k { "0" => format!("({t})"), "2" => format!("- {t}"), "3" => format!("{t}-"), "4" => format!("{t} -"), _ => format!("-{t}") } }
                     _ => match o(&["чц", "nd"]).and_then(|x| x.parse::<u32>().ok()).filter(|x| *x > 0 && *x < 28) {
                         // too long for so many digits: nines, as the platform shows it
-                        Some(c) if n.abs() >= rust_decimal::Decimal::from(10u128.pow(c - digits.unwrap_or(0).min(c))) => { let d = digits.unwrap_or(0); let t = "9".repeat(c as usize); let k = (c - d.min(c)) as usize; if d == 0 { t } else { format!("{}{}{}", &t[..k], o(&["чрд", "nds"]).unwrap_or(","), &t[k..]) } }
+                        Some(c) if n.abs() >= rust_decimal::Decimal::from(10u128.pow(c - digits.unwrap_or(0).min(c))) => { let d = digits.unwrap_or(0); let t = "9".repeat(c as usize); let k = (c - d.min(c)) as usize; if d == 0 { t } else { format!("{}{}{}", &t[..k], point, &t[k..]) } }
                         _ => show(*n),
                     },
+                };
+                // `ЧФ`: the place of the number in a text
+                match o(&["чф", "nf"]) {
+                    None => t,
+                    Some(f) => {
+                        let (mut out, mut quote) = (String::new(), None);
+                        for c in f.chars() { match quote { None if matches!(c, '\'' | '"') => quote = Some(c), None if matches!(c, 'Ч' | 'N') => out.push_str(&t), Some(q) if q == c => quote = None, _ => out.push(c) } }
+                        out
+                    }
                 }
             }
             Value::Date(0) => String::new(),

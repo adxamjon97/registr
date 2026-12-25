@@ -21,6 +21,8 @@ pub struct RecordSet {
 }
 /// An object being edited: a catalog item, a document, a task, a constant, a report.
 pub struct Data {
+    /// `version`: which state of the row this object was read from, and the one before the transaction that is open: it comes back when that is rolled back. `None`: not read from the base.
+    pub version: Cell<Option<[i64; 2]>>,
     pub meta: usize, pub id: Cell<[u8; 16]>, pub is_new: Cell<bool>, pub fields: RefCell<Vec<Value>>,
     pub tabs: Vec<Rc<Obj>>, pub sets: RefCell<Vec<Rc<Obj>>>, pub extra: Rc<Obj>, pub exchange: Rc<Obj>, pub vars: RefCell<HashMap<Rc<str>, Value>>,
 }
@@ -162,6 +164,8 @@ pub enum Obj {
     Column(String),
     Random(Cell<u64>),
     Error { text: String, place: String },
+    /// `РезультатПоискаПоРегулярномуВыражению`
+    Match(crate::regex::Found),
     /// Background and scheduled jobs.
     Job(crate::jobs::Thing),
     /// `ПользователиИнформационнойБазы`, one of them and his `Роли`.
@@ -194,7 +198,7 @@ impl Obj {
             Obj::Deletion(_) => "УдалениеОбъекта", Obj::Recipients(..) => "ПолучателиОбменаДанными", Obj::Changes { .. } => "ВыборкаИзменений",
             Obj::XmlWriter(_) => "ЗаписьXML", Obj::XmlReader(_) => "ЧтениеXML", Obj::MsgWriter(_) => "ЗаписьСообщенияОбмена", Obj::MsgReader(_) => "ЧтениеСообщенияОбмена",
             Obj::Column(_) => "Колонка", Obj::Tree(_) => "ДеревоЗначений", Obj::TreeColumns(_) => "КоллекцияКолонокДереваЗначений", Obj::Branch(_) => "КоллекцияСтрокДереваЗначений", Obj::Leaf(_) => "СтрокаДереваЗначений",
-            Obj::Locks(_) => "БлокировкаДанных", Obj::Lock(_) => "ЭлементБлокировкиДанных", Obj::Range(..) => "Диапазон", Obj::Table(_) => "ТаблицаЗначений", Obj::Types(_) => "ОписаниеТипов", Obj::NumQual(_) => "КвалификаторыЧисла", Obj::StrQual(_) => "КвалификаторыСтроки", Obj::Columns(_) => "КоллекцияКолонокТаблицыЗначений", Obj::Row(..) => "СтрокаТаблицыЗначений", Obj::Random(_) => "ГенераторСлучайныхЧисел", Obj::Error { .. } => "ИнформацияОбОшибке",
+            Obj::Locks(_) => "БлокировкаДанных", Obj::Lock(_) => "ЭлементБлокировкиДанных", Obj::Range(..) => "Диапазон", Obj::Table(_) => "ТаблицаЗначений", Obj::Types(_) => "ОписаниеТипов", Obj::NumQual(_) => "КвалификаторыЧисла", Obj::StrQual(_) => "КвалификаторыСтроки", Obj::Columns(_) => "КоллекцияКолонокТаблицыЗначений", Obj::Row(..) => "СтрокаТаблицыЗначений", Obj::Random(_) => "ГенераторСлучайныхЧисел", Obj::Error { .. } => "ИнформацияОбОшибке", Obj::Match(_) => "РезультатПоискаПоРегулярномуВыражению",
         }
     }
 }

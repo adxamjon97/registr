@@ -2,6 +2,11 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## Unreleased
+
+- Regular expressions and time zones in the language.
+- Objects keep a version: a change made by somebody else in the meantime is not overwritten. References are found before objects are deleted.
+
 ## 0.1.0
 
 First public version, a prototype.

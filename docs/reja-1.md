@@ -42,10 +42,10 @@ Konfigurator, EDT, administrator ishi, integratsiya, mobil va o'rnatish ikkinchi
 | T2. Перейти, ДобавитьОбработчик | Bor | yo'q: o'qiladi, bajarilsa xato, parser.rs:392 va :399 | 1C'niki yetarli | 2 | S |
 | T3. Асинх va Ждать | Mijozda fon chaqiruvi, 8.5 da Обещание kengaymoqda | qisman: ketma-ket bajariladi, parser.rs:234 va :456 | Avval natijasi to'g'ri ketma-ket ish, keyin faqat haqiqiy kutish joylari (oyna, fayl, tarmoq) fonda | 2 | L |
 | T4. Interpretator tezligi | Baytkod [?] | qisman: daraxt bo'ylab yuradi, interp.rs:247 | O'zgaruvchi nomini oldindan raqamga almashtirish (slot), metod manzilini keshlash, keyin registrli baytkod. Avval o'lchash uchun namuna: sikl, satr yig'ish, ТаблицаЗначений | 2 | L |
-| T5. Satr funksiyalari | СтрНайти yo'nalish bilan, СтрЧислоВхождений, СтрЧислоСтрок, СтрПолучитьСтроку, СтрСравнить, ТРег, СтрНайтиПоРегулярномуВыражению | qisman: asosiylari bor, qolgani yo'q, builtins.rs:221 | Regex uchun chiziqli vaqtli kutubxona (`regex`): yomon ifoda dasturni qotirmaydi | 1 | S |
+| T5. Satr funksiyalari | СтрНайти yo'nalish bilan, СтрЧислоВхождений, СтрЧислоСтрок, СтрПолучитьСтроку, СтрСравнить, ТРег, СтрНайтиПоРегулярномуВыражению | **bor** (`src/regex.rs`, `src/words.rs`) | Regex uchun chiziqli vaqtli kutubxona (`regex`): yomon ifoda dasturni qotirmaydi | 1 | S |
 | T6. Matematika (Log, Exp, Pow, Sqrt, Sin...) | Global funksiya | yo'q: faqat СКД ifodasida, dcs_run.rs:1031 | O'sha funksiyalarni tilga ham ochish | 1 | S |
-| T7. Sana funksiyalari (ДеньГода, НеделяГода, НачалоМинуты, КонецЧаса, vaqt zonalari) | Bor | qisman: asosiylari bor, builtins.rs | Zonalar uchun tizim bazasi (tzdata) | 1 | S |
-| T8. Формат to'liq (ЧФ, ЧС va boshqalar) | Bor, ЧФ 8.3.11 dan | qisman: ko'p kalit bor, builtins.rs:300; ЧФ va ЧС yo'q | Format satrini bir marta ajratib keshlash | 1 | S |
+| T7. Sana funksiyalari (ДеньГода, НеделяГода, НачалоМинуты, КонецЧаса, vaqt zonalari) | Bor | **bor** (`src/zones.rs`) | Zonalar uchun tizim bazasi (tzdata) | 1 | S |
+| T8. Формат to'liq (ЧФ, ЧС va boshqalar) | Bor, ЧФ 8.3.11 dan | **bor**, ЧС va ЧФ ham | Format satrini bir marta ajratib keshlash | 1 | S |
 | T9. ЧислоПрописью, ПредставлениеПериода | Ko'p tilda | yo'q | O'zbek va rus tili qoidasi jadval ko'rinishida, til qo'shish oson | 1 | S |
 | T10. СклоненияСтроки, СтрокаСЧислом | 8.3.10 va 8.3.13 dan | yo'q | СтрокаСЧислом uchun CLDR qoidasi, sklonenie keyin | 3 | M |
 | T11. Doimiy kolleksiyalar (ФиксированныйМассив, Структура, Соответствие) | Serverda kesh va parametr uchun | yo'q | Oddiy kolleksiyaga "muzlagan" belgisi, nusxasiz (Rc) | 1 | S |
@@ -61,7 +61,7 @@ Konfigurator, EDT, administrator ishi, integratsiya, mobil va o'rnatish ikkinchi
 | T21. ЗначениеВСтрокуВнутр, XMLСтрока, XMLЗначение, КодироватьСтроку | Bor | yo'q | XMLСтрока uchun bitta qiymat yozuvchisi, T18 bilan umumiy | 2 | S |
 | T22. НСтр va foydalanuvchi tili | Til foydalanuvchidan olinadi [?] | qisman: til berilmasa konfiguratsiyaniki, form.rs:1271 | Joriy tilni sessiyadan olish, tarjima yo'q bo'lsa asosiy til | 1 | S |
 | T23. ИнформацияОбОшибке to'liq (Причина, ОтчетОбОшибке) | Sabab zanjiri bor | qisman: Причина doim bo'sh, interp.rs:601 | Zanjirni saqlash, qator va chaqiruvlar ro'yxati bilan | 1 | S |
-| T24. НайтиПоСсылкам, УдалитьОбъекты | Bor | yo'q | Z6 dagi havola indeksi | 1 | M |
+| T24. НайтиПоСсылкам, УдалитьОбъекты | Bor | **bor** (`src/uses.rs`), oynasi yo'q | Z6 dagi havola indeksi | 1 | M |
 | T25. Sessiya va dastur (ПараметрЗапуска, СистемнаяИнформация, ЗавершитьРаботуСистемы, МонопольныйРежим) | Bor | yo'q | 1C'niki yetarli | 2 | S |
 | T26. Xavfsiz rejim | Tashqi kod cheklanadi | yo'q | Boshidan "ruxsat ro'yxati" bilan: fayl, tarmoq, dastur ochish alohida ruxsat | 2 | M |
 | T27. ЗаписьЖурналаРегистрации | Bor | yo'q: faqat daraja nomlari, builtins.rs:22 | Bitta jadval va kunlik bo'lim, qidiruv indeks bilan. Ko'rish oynasi 2-qismda | 2 | M |
@@ -74,7 +74,7 @@ Konfigurator, EDT, administrator ishi, integratsiya, mobil va o'rnatish ikkinchi
 |---|---|---|---|---|---|
 | S1. Asosiy til (birlashma, ichki so'rov, paket, ИТОГИ, ПЕРИОДАМИ) | Bor | bor: query.rs:48 | 1C'niki yetarli | 1 | S |
 | S2. Virtual jadvallar | Qoldiq, aylanma, kesim, hisob registrlari | bor: query.rs:717, :729, :892, :975 | 1C'niki yetarli, oylik jami allaqachon bor | 1 | S |
-| S3. `(А, Б) В (ВЫБРАТЬ...)` | Bir necha maydon bilan | qisman: query.rs:1424 | EXISTS ga aylantirish, bazaning o'zi tezlashtiradi | 1 | S |
+| S3. `(А, Б) В (ВЫБРАТЬ...)` | Bir necha maydon bilan | **bor** | EXISTS ga aylantirish, bazaning o'zi tezlashtiradi | 1 | S |
 | S4. ГРУППИРУЮЩИМ НАБОРАМ | 8.3.16 dan | yo'q | PostgreSQL'da o'zi bor; SQLite'da UNION ALL | 2 | M |
 | S5. Vaqtinchalik jadvalga qo'shish, unikal indeks | 8.3.25 dan | yo'q: ИНДЕКСИРОВАТЬ bor, query.rs | Indeksni birlashma maydoniga qarab o'zimiz qo'yish, yozuvchi unutsa ham tez | 2 | S |
 | S6. Yetishmagan funksiyalar (ЦЕЛ, СОКРЛ, СОКРП, trigonometriya, УНИКАЛЬНЫЙИДЕНТИФИКАТОР, РАЗМЕРХРАНИМЫХДАННЫХ) | Bor | yo'q: xato beradi, query.rs:1540 | 1C'niki yetarli | 2 | S |
@@ -97,7 +97,7 @@ Konfigurator, EDT, administrator ishi, integratsiya, mobil va o'rnatish ikkinchi
 | R7. Boshqariladigan blokirovka | Qiymat va oraliq bo'yicha | qisman: butun registr yopiladi, locks.rs:123, :152 | O'lchov qiymati xeshini tartiblab olish (advisory lock): har xil tovar bir-birini kutmaydi, bir registr ichida o'zaro qotish bo'lmaydi | 1 | M |
 | R8. SQLite'da yozish | Fayl bazada jadval blokirovkasi | bor: bitta yozuvchi, db.rs:132 | WAL bor (db.rs:342), o'qish kutmaydi. Ko'p odam uchun PostgreSQL | 2 | S |
 | R9. Kutish tugadi xatosi | Kim ushlab turgani jurnalda | qisman: 20 soniya kutadi, interp.rs:82 | Xatoda "Sardor, Buyurtma 125 ni o'tkazmoqda" deb aytish | 2 | S |
-| R10. Registr menejeri metodlari (Остатки(), Обороты(), Выбрать()) | Bor | qisman: kesim bor, write.rs:169, qolgani yo'q | Hammasi ichki so'rovga aylanadi, alohida yo'l yozilmaydi | 1 | S |
+| R10. Registr menejeri metodlari (Остатки(), Обороты(), Выбрать()) | Bor | **bor** (`src/write.rs`) | Hammasi ichki so'rovga aylanadi, alohida yo'l yozilmaydi | 1 | S |
 | R11. Ma'lumotlar registrini birlashtirib yozish | 8.3.25 va 8.3.26 dan | yo'q | Bazaning UPSERT amali | 2 | S |
 | R12. Hisob registri | Subkonto, valyuta, korrespondensiya | qisman: yozish bor, write.rs:842; tanlangan subkonto va ДвиженияССубконто tartibi cheklangan, query.rs:999 | 1C'niki yetarli | 2 | M |
 | R13. Hisoblash registri | Siqib chiqarish, baza, qayta hisob | qisman: calc.rs:54, :204; ФактическийПериодДействия xossasi va Выбрать yo'q | 1C'niki yetarli | 2 | M |
@@ -109,11 +109,11 @@ Konfigurator, EDT, administrator ishi, integratsiya, mobil va o'rnatish ikkinchi
 | Imkoniyat | 1C'da qanday | Bizda (bor/qisman/yo'q, fayl) | Yaxshiroq yechim | Muhimligi (1-3) | Hajmi (S/M/L) |
 |---|---|---|---|---|---|
 | Z1. Yozish hodisalari va obunalar | ПередЗаписью, ПриЗаписи va hokazo | bor: write.rs:346, :391; menejer hodisalariga obuna yo'q | 1C'niki yetarli | 1 | S |
-| Z2. Ikki kishi bitta obyektni ochsa | Birinchisi ushlaydi, ikkinchisi xato oladi | yo'q: Заблокировать hech narsa qilmaydi, write.rs:262; oxirgi yozgan jim yutadi | Obyektda versiya raqami, yozishda taqqoslash. Mos kelmasa ikki o'zgarish yonma-yon: "Narx: sizda 120, bazada 125". Uzoq blokirovka kerak emas [maket] | 1 | M |
+| Z2. Ikki kishi bitta obyektni ochsa | Birinchisi ushlaydi, ikkinchisi xato oladi | **qisman**: versiya va xato bor; ikki o'zgarishni yonma-yon ko'rsatish yo'q | Obyektda versiya raqami, yozishda taqqoslash. Mos kelmasa ikki o'zgarish yonma-yon: "Narx: sizda 120, bazada 125". Uzoq blokirovka kerak emas [maket] | 1 | M |
 | Z3. Raqam va kod berish | Prefiks, davr, umumiy numerator | bor: write.rs:495 | 1C'niki yetarli | 1 | S |
 | Z4. To'ldirishni tekshirish | ПроверитьЗаполнение | bor: write.rs:317 | 1C'niki yetarli | 1 | S |
-| Z5. O'chirishda havola nazorati | O'chirishdan oldin havola qidiriladi | yo'q: bevosita o'chiradi, write.rs:475 | Z6 indeksidan tekshirish, o'sha tranzaksiya ichida | 1 | M |
-| Z6. "Qayerda ishlatilgan" | Hamma jadval bo'ylab qidiruv, katta bazada uzoq [?] | yo'q | Havola ustunlariga oddiy indeks (jadvalga yozish biroz sekinlashadi, o'lchanadi) yoki faqat kerakli turlarga (kim, kimga) jadvali. Avval oddiy indeks | 1 | M |
+| Z5. O'chirishda havola nazorati | O'chirishdan oldin havola qidiriladi | **qisman**: `УдалитьОбъекты` tekshiradi, oynasi yo'q | Z6 indeksidan tekshirish, o'sha tranzaksiya ichida | 1 | M |
+| Z6. "Qayerda ishlatilgan" | Hamma jadval bo'ylab qidiruv, katta bazada uzoq [?] | **qisman**: `НайтиПоСсылкам`, indekssiz | Havola ustunlariga oddiy indeks (jadvalga yozish biroz sekinlashadi, o'lchanadi) yoki faqat kerakli turlarga (kim, kimga) jadvali. Avval oddiy indeks | 1 | M |
 | Z7. Belgilanganlarni o'chirish oynasi | Ro'yxat, sabab, birga o'chirish | yo'q | Har biri yonida darhol "3 hujjatda ishlatilgan", bog'liqlar guruhi bilan bitta tugma [maket] | 2 | M |
 | Z8. Ma'lumotlar tarixi (versiyalar) | Alohida yoqiladi, versiyalar solishtiriladi, qaytariladi, 8.3.11 dan | yo'q | Bitta faqat qo'shiladigan jadval, faqat o'zgargan maydonlar, yozish tranzaksiyasida: 1C'dagi kabi keyin qayta ishlash shart emas. Formada "kim, qachon, nima" [maket] | 2 | M |
 | Z9. Guruhiy o'zgartirish | Alohida ishlov (БСП) | yo'q | Ro'yxatda bir necha qator tanlab shu yerda o'zgartirish, yozishdan oldin farqi va bekor qilish (Z8 orqali) [maket] | 2 | M |
@@ -262,8 +262,8 @@ Har bosqich oldingisiga tayanadi. Qavsda jadvaldagi raqam, "keyin:" esa nima tug
 - [ ] ЧислоПрописью, ПредставлениеПериода (T9)
 - [ ] НСтр joriy til bilan (T22)
 - [ ] МенеджерВременныхТаблиц (T14)
-- [ ] `(А, Б) В (...)` (S3)
-- [ ] Registr menejeri metodlari (R10)
+- [x] `(А, Б) В (...)` (S3)
+- [x] Registr menejeri metodlari (R10)
 - [ ] ХранилищеЗначения (T12)
 - [ ] Fayl, matn, XML, JSON (T16, T18)
 

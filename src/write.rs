@@ -147,11 +147,9 @@ impl Interp {
             "получить" | "get" if k == Kind::Constant => self.constant_seen(i)?,
             "установить" | "set" if k == Kind::Constant => { let d = self.new_data(i, None)?; self.set(&Value::Obj(d.clone()), "значение", need(a, 0)?.clone())?; self.write_data(&d, None, None)?; Value::Undefined }
             "создатьменеджерзначения" | "createvaluemanager" if k == Kind::Constant => Value::Obj(self.new_data(i, None)?),
-            "выбрать" | "select" if k.stored() => {
+            "выбрать" | "select" if k.stored() || matches!(k, Kind::Accum | Kind::Info) => {
                 let (tail, p) = self.selection(m, a)?;
-                let rows = self.look(&tail, &m.fields, &p)?;
-                let list = (0..rows.len()).collect();
-                Value::obj(Obj::Selection { rows: Rc::new(Rows { cols: m.fields.iter().map(|f| (f.name.clone(), f.ty.clone())).collect(), rows, ..Default::default() }), list, at: Cell::new(0) })
+                self.picked(m, &tail, &p)?
             }
             "найтипокоду" | "findbycode" | "найтипономеру" | "findbynumber" | "найтипонаименованию" | "findbydescription" | "найтипореквизиту" | "findbyattribute" if k.stored() => {
                 let (f, v) = match low { "найтипокоду" | "findbycode" => ("код".into(), need(a, 0)?), "найтипономеру" | "findbynumber" => ("номер".into(), need(a, 0)?), "найтипореквизиту" | "findbyattribute" => (self.text(need(a, 0)?)?.to_lowercase(), need(a, 1)?), _ => ("наименование".into(), need(a, 0)?) };
@@ -175,6 +173,34 @@ impl Interp {
                 let r = self.query(&format!("ВЫБРАТЬ * ИЗ РегистрСведений.{}.{}({}, {})", m.name, if last { "СрезПоследних" } else { "СрезПервых" }, if given(a, 0).is_some() { "&НаДату" } else { "" }, if cond.is_empty() { "ИСТИНА".into() } else { cond.join(" И ") }), &p)?.pop().unwrap_or_default();
                 if one { self.resources(m, r) } else { table_of(r) }
             }
+            "выбратьпорегистратору" | "selectbyrecorder" if matches!(k, Kind::Accum | Kind::Info) && m.field("регистратор").is_some() => {
+                let f = &m.fields[m.field("регистратор").expect("looked at")];
+                let p = [db::store(&self.cfg, &f.ty, &db::fit(&f.ty, need(a, 0)?))?];
+                self.picked(m, &format!("\"{}\" WHERE \"{}\" = ?1 ORDER BY \"НомерСтроки\"", m.table(), f.name), &p)?
+            }
+            // a table with the names of the dimensions and of the resources themselves
+            "остатки" | "balance" | "обороты" | "turnovers" if k == Kind::Accum => {
+                let balance = matches!(low, "остатки" | "balance");
+                if balance && !m.balance { return Err(format!("Регистр «{}» хранит только обороты", m.name).into()) }
+                let dates = if balance { 1 } else { 2 };
+                let (cond, p) = self.by_filter(m, given(a, dates).filter(|v| !matches!(v, Value::Undefined)))?;
+                let Obj::Struct(s) = &*p else { unreachable!("a structure of parameters") };
+                let mut args = vec![];
+                for n in 0..dates { args.push(match given(a, n).filter(|v| !matches!(v, Value::Undefined)) { Some(d) => { crate::interp::struct_put(s, &format!("Дата{n}"), d.clone())?; format!("&Дата{n}") } None => String::new() }) }
+                if !balance { args.push(String::new()) }
+                args.push(cond.join(" И "));
+                let names = |at: usize, role: Role| -> Res<Vec<String>> {
+                    let all = || m.fields.iter().filter(|f| f.role == role);
+                    let t = given(a, at).map_or(Ok(String::new()), |v| if matches!(v, Value::Undefined) { Ok(String::new()) } else { self.text(v) })?;
+                    if t.trim().is_empty() { return Ok(all().map(|f| f.name.to_string()).collect()) }
+                    t.split(',').map(|n| all().find(|f| f.name.to_lowercase() == n.trim().to_lowercase()).map(|f| f.name.to_string()).ok_or_else(|| Exc::from(format!("Регистр «{}»: нет поля «{}»", m.name, n.trim())))).collect()
+                };
+                let (dims, sums) = (names(dates + 1, Role::Dim)?, names(dates + 2, Role::Res)?);
+                let end = if balance { "Остаток" } else { "Оборот" };
+                let fields = dims.iter().map(|d| format!("Т.{d} КАК {d}")).chain(sums.iter().map(|r| format!("СУММА(Т.{r}{end}) КАК {r}"))).collect::<Vec<_>>().join(", ");
+                let by = if dims.is_empty() { String::new() } else { format!(" СГРУППИРОВАТЬ ПО {}", dims.iter().map(|d| format!("Т.{d}")).collect::<Vec<_>>().join(", ")) };
+                table_of(self.query(&format!("ВЫБРАТЬ {fields} ИЗ РегистрНакопления.{}.{}({}) КАК Т{by}", m.name, if balance { "Остатки" } else { "Обороты" }, args.join(", ")), &p)?.pop().unwrap_or_default())
+            }
             "получитьбазу" | "getbase" if k == Kind::Calc => self.base_of(m, need(a, 0)?, &a[1..])?,
             "получитьданныеграфика" | "getscheduledata" if k == Kind::Calc => self.schedule_of(m, need(a, 0)?, need(a, 1)?)?,
             "пересчитатьитоги" | "recalctotals" if crate::totals::has(m) => { self.need("totalscontrol", i)?; self.atomic(|| { self.db.lock(&m.table())?; Ok(db::totals(&self.db, m, true)?) })?; Value::Undefined }
@@ -188,15 +214,21 @@ impl Interp {
             _ => return Ok(None),
         }))
     }
+    fn picked(&self, m: &MetaObj, tail: &str, p: &[Sql]) -> Res {
+        let rows = self.look(tail, &m.fields, p)?;
+        let list = (0..rows.len()).collect();
+        Ok(Value::obj(Obj::Selection { rows: Rc::new(Rows { cols: m.fields.iter().map(|f| (f.name.clone(), f.ty.clone())).collect(), rows, ..Default::default() }), list, at: Cell::new(0) }))
+    }
     /// What `Выбрать` of a manager takes: `([Родитель], [Владелец])` or `([ДатаНачала], [ДатаОкончания])`, then `([Отбор], [Порядок])`.
     fn selection(&self, m: &MetaObj, a: &[Value]) -> Res<(String, Vec<Sql>)> {
         let some = |n: usize| given(a, n).filter(|v| !matches!(v, Value::Undefined));
         let (mut w, mut p) = (vec!["1=1".to_string()], vec![]);
         let mut add = |k: usize, op: &str, v: &Value| -> Res<()> { let f = &m.fields[k]; p.push(db::store(&self.cfg, &f.ty, &db::fit(&f.ty, v))?); w.push(format!("\"{}\" {op} ?{}", f.name, p.len())); Ok(()) };
-        let dated = matches!(m.kind, Kind::Document | Kind::Process | Kind::Task);
+        let register = m.kind.register();
+        let dated = matches!(m.kind, Kind::Document | Kind::Process | Kind::Task) || register && m.field("период").is_some();
         let first = if dated {
             for (n, op) in [(0, ">="), (1, "<=")] {
-                match (some(n), m.field("дата")) { (None, _) => {} (Some(d @ Value::Date(_)), Some(k)) => add(k, op, d)?, _ => return Err("Границы выборки должны быть датами".into()) }
+                match (some(n), m.field(if register { "период" } else { "дата" })) { (None, _) => {} (Some(d @ Value::Date(_)), Some(k)) => add(k, op, d)?, _ => return Err("Границы выборки должны быть датами".into()) }
             }
             2
         } else {
@@ -213,7 +245,11 @@ impl Interp {
             let Obj::Struct(s) = &**o else { return Err("Отбор должен быть структурой".into()) };
             for n in s.borrow().iter() { add(crate::meta::place(&m.fields, &n.low).ok_or_else(|| Exc::from(format!("Поле отбора «{}» не обнаружено", n.name)))?, "=", &n.value)?; }
         }
-        let mut order = format!("\"{}\"", if matches!(m.kind, Kind::Document | Kind::Process) { "Дата" } else if m.kind == Kind::Accounts { "Порядок" } else { "Наименование" });
+        let mut order = if register {
+            // without a period: by the dimensions
+            let v: Vec<String> = m.fields.iter().filter(|f| f.role == Role::Dim || matches!(&*f.name, "Период")).map(|f| format!("\"{}\"", f.name)).collect();
+            if v.is_empty() { "1".into() } else { v.join(", ") }
+        } else { format!("\"{}\"", if matches!(m.kind, Kind::Document | Kind::Process) { "Дата" } else if m.kind == Kind::Accounts { "Порядок" } else { "Наименование" }) };
         if let Some(v) = some(first + 1) {
             let t = self.text(v)?;
             let mut x = t.split_whitespace();
@@ -267,6 +303,7 @@ impl Interp {
                 if d.is_new.get() { return Err("Объект ещё не записан".into()); }
                 let Obj::Data(n) = &*self.new_data(d.meta, Some(d.id.get()))? else { return Ok(None) };
                 *d.fields.borrow_mut() = n.fields.borrow().clone();
+                d.version.set(n.version.get());
                 for (x, y) in d.tabs.iter().zip(&n.tabs) { if let (Obj::RecordSet(x), Obj::RecordSet(y)) = (&**x, &**y) { *x.rows.borrow_mut() = y.rows.borrow().clone(); } }
                 Value::Undefined
             }
@@ -366,11 +403,13 @@ impl Interp {
         let Obj::Data(d) = &**o else { return Ok(()) };
         let (was_new, id) = (d.is_new.get(), d.id.get());
         let old = d.fields.borrow().clone();
+        let version = d.version.get();
         let r = self.atomic(|| if self.meta(d.meta).kind == Kind::Constant { self.write_constant(o, d) } else { self.write_steps(o, d, mode, post) });
         if r.is_err() {
             // the object in memory is as before, too
             d.is_new.set(was_new);
             if was_new { d.id.set(id); }
+            d.version.set(version);
             *d.fields.borrow_mut() = old;
         }
         d.sets.borrow_mut().clear();
@@ -421,6 +460,7 @@ impl Interp {
         let right = if !self.limited() || d.is_new.get() || self.read(d.meta, &d.id.get())?.is_none() { "insert" } else { self.check_rows("update", d.meta, "\"Ссылка\" = ?1", &blob)?; "update" };
         self.need(right, d.meta)?;
         if doc && what != "Запись" { self.need(if what == "Проведение" { "posting" } else { "undoposting" }, d.meta)?; }
+        self.turn(d, m, &blob[0])?;
         self.insert(&m.table(), Some("Ссылка"), &m.fields, &d.fields.borrow(), None)?;
         for (t, s) in m.tabs.iter().zip(&d.tabs) {
             let Obj::RecordSet(s) = &**s else { continue };
@@ -433,6 +473,7 @@ impl Interp {
             }
         }
         self.check_rows(right, d.meta, "\"Ссылка\" = ?1", &blob)?;
+        if d.is_new.get() { d.version.set(self.version(d.meta, &d.id.get())?.map(|v| [v, v])) }
         d.is_new.set(false);
         self.auto_register(d.meta, &[vec![me.clone()]], &d.exchange)?;
         let mut a = vec![Value::Bool(false)];
@@ -441,6 +482,25 @@ impl Interp {
         if !doc || what == "Запись" { return Ok(()); }
         let on = what == "Проведение";
         self.freely_if(self.object_flag(m, if on { "PostInPrivilegedMode" } else { "UnpostInPrivilegedMode" }), || self.post_steps(o, d, m, &blob, on, post))
+    }
+    /// The row gets another version, if it is still the one this object was read from.
+    fn turn(&self, d: &Data, m: &MetaObj, id: &Sql) -> Res<()> {
+        if d.is_new.get() { return Ok(()) }
+        let mut b = [0; 8];
+        db::random(&mut b).map_err(|x| x.to_string())?;
+        let new = i64::from_le_bytes(b) | 1;
+        let c = db::VERSION;
+        let Some(old) = d.version.get() else {
+            // it came from another base: whatever is here gives way to it, and those who have read that will know
+            self.db.run(&format!("UPDATE \"{}\" SET \"{c}\" = ?1 WHERE \"Ссылка\" = ?2", m.table()), &[Sql::Int(new), id.clone()])?;
+            d.version.set(Some([new, new]));
+            return Ok(())
+        };
+        let n = self.db.run(&format!("UPDATE \"{}\" SET \"{c}\" = ?1 WHERE \"Ссылка\" = ?2 AND \"{c}\" IN (?3, ?4)", m.table()), &[Sql::Int(new), id.clone(), Sql::Int(old[0]), Sql::Int(old[1])])?;
+        if n == 0 { return Err(format!("{}: объект изменён или удалён после того, как его открыли. Откройте его заново и повторите изменения", show(m)).into()) }
+        // while a transaction of the module is open, the state before it may come back
+        d.version.set(Some([new, if self.trans.get().0 > 0 { old[1] } else { new }]));
+        Ok(())
     }
     fn post_steps(&self, o: &Rc<Obj>, d: &Data, m: &MetaObj, blob: &[Sql], on: bool, post: Value) -> Res<()> {
         // posting always starts without the old records of the document
@@ -487,6 +547,7 @@ impl Interp {
             self.check_rows("delete", d.meta, "\"Ссылка\" = ?1", &me)?;
             self.freely_if(self.object_flag(m, "UnpostInPrivilegedMode"), || self.drop_records(m, &me))?;
             self.sequences(d, m, false)?;
+            self.turn(d, m, &me[0])?;
             for t in &m.tabs { self.db.run(&format!("DELETE FROM \"{}_{}\" WHERE \"Ссылка\" = ?1", m.table(), t.name), &me)?; }
             self.db.run(&format!("DELETE FROM \"{}\" WHERE \"Ссылка\" = ?1", m.table()), &me)?;
             // the other side gets `УдалениеОбъекта`

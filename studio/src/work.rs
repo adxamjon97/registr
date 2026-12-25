@@ -847,6 +847,8 @@ mod tests {
         assert!(!w.out && w.leave.is_some());
         w.left(Leave::Out);
         assert!(w.out && !w.quit);
+        // Windows does not delete a base that is open
+        drop(w);
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]

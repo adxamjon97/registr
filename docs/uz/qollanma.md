@@ -50,6 +50,7 @@ kompyuter yoki ishonchli ichki tarmoq uchun. Testlarni PostgreSQL'da yurgizish (
 | `src/jobs.rs` | ФоновыеЗадания va ВременноеХранилище: har vazifa o'z oqimida, o'z seansi va ulanishi bilan; qiymatlar nusxa bo'lib o'tadi |
 | `src/schedule.rs` | РегламентныеЗадания, jadval (`ТребуетсяВыполнение`) va rejalashtiruvchi |
 | `src/users.rs`, `src/rights.rs`, `src/access.rs` | foydalanuvchilar va kirish; rollar, huquqlar, cheklov shablonlari; so'rovlarga qator cheklovini qo'yish |
+| `src/regex.rs`, `src/zones.rs`, `src/uses.rs` | Regulyar ifodalar, vaqt zonalari, havolalarni topish va o'chirish nazorati |
 | `src/sessions.rs` | Bazada hozir kim ishlayotgani, seansni tugatish, oxirgi kirish vaqti |
 | `src/login.rs` | Kirish oynasining holati: ism, parol, tanlash uchun ismlar, xato matni. Interfeys kutubxonasiga bog'liq emas, hamma oyna shuni chizadi |
 | `src/calc.rs` | hisob registrining перерасчёты, bazasi va grafigi |
@@ -213,6 +214,16 @@ ishlaydi. Foydalanuvchili bazada rejalashtiruvchi va `РегламентныеЗ
 
 Hali yo'q: formadan tashqaridagi `ПодключитьОбработчикОжидания`, `Новый СообщениеПользователю`, fon vazifasida to'xtash nuqtalari.
 Taxminlar: yo'q adresdan `Неопределено` qaytadi; `ДетальныеРасписанияДня` bo'lsa faqat ularning vaqti olinadi; bugun o'tkazib yuborilgan vazifa kechroq ishlaydi.
+
+## Satr, vaqt va ma'lumot himoyasi
+
+Regulyar ifodalar (`src/regex.rs`): `СтрНайтиПоРегулярномуВыражению`, `СтрНайтиВсеПоРегулярномуВыражению`, `СтрЗаменитьПоРегулярномуВыражению`, `СтрПодобнаПоРегулярномуВыражению`. Taxminlar: `ПолучитьГруппы()` butun topilmani qo'shmaydi, `СтрПодобна…` satrning bir qismi mos kelsa ham `Истина` qaytaradi (butun satr uchun `^…$`).
+Vaqt zonalari (`src/zones.rs`): `УниверсальноеВремя`, `МестноеВремя`, `СмещениеСтандартногоВремени`, `ЧасовойПоясСеанса` va boshqalar; nom `Asia/Tashkent` yoki `GMT+5`. Linux va macOS'da tizim bazasi, Windows'da dastur ichidagisi ishlatiladi.
+`Формат`: `ЧФ` (son matn ichida: `ЧФ=Ч%`), `ЧВН` (oldidagi nollar), chorak va `tt`. Notanish kalit natijani o'zgartirmaydi.
+
+Har bir obyekt jadvalida qator versiyasi bor (`ВерсияДанных`). Obyekt ochilgandan keyin uni boshqa odam o'zgartirsa yoki o'chirsa, eskisi yozilmaydi va xato chiqadi; `Прочитать()` dan keyin yozsa bo'ladi. `Заблокировать()` hali hech narsa qilmaydi.
+Havolalar (`src/uses.rs`): `НайтиПоСсылкам`, `НайтиПомеченныеНаУдаление`, `УдалитьОбъекты`. Oxirgisi boshqa joyda ishlatilayotgan obyektni o'chirmaydi va joylarini jadvalga yozadi. `Объект.Удалить()` tekshirmasdan o'chiradi, 1C'dagi kabi. Mustaqil registr yozuvi uchun `Данные` ustunida o'lchovlar strukturasi turadi. Qidiruv hozircha indekssiz, katta bazada sekin bo'lishi mumkin.
+Registr menejeri: `Остатки`, `Обороты`, `Выбрать`, `ВыбратьПоРегистратору`; natija ustunlari o'lchov va resurs nomi bilan chiqadi (1C bilan solishtirilmagan).
 
 ## Foydalanuvchilar va huquqlar
 
