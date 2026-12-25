@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<InformationRegister uuid="dbc8151c-0e04-5759-9182-bedf143e0ca3">
+<Properties><Name>Настройки</Name><InformationRegisterPeriodicity>Nonperiodical</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode></Properties>
+<ChildObjects>
+<Dimension uuid="812365aa-812b-5cb9-a64b-f127cf19f3bd"><Properties><Name>Клиент</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Dimension>
+<Dimension uuid="f84f7baa-ec8a-5567-87e9-87aaba22b372"><Properties><Name>Ключ</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>20</v8:Length></v8:StringQualifiers></Type></Properties></Dimension>
+<Resource uuid="a7971958-61d4-5175-abbd-406fd56ccdf8"><Properties><Name>Значение</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>20</v8:Length></v8:StringQualifiers><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers><v8:Type>xs:boolean</v8:Type><v8:Type>xs:dateTime</v8:Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Resource>
+</ChildObjects>
+</InformationRegister>
+</MetaDataObject>

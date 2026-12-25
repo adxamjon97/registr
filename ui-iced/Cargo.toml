@@ -1,0 +1,17 @@
+[package]
+name = "registr-iced"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Trial window of Registr on iced: lists and forms made from metadata"
+
+[workspace]
+
+[dependencies]
+registr = { path = ".." }
+# drawn by the CPU: no video card is needed and memory stays low
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "x11", "wayland", "thread-pool"] }
+
+[profile.release]
+strip = true
+lto = "thin"

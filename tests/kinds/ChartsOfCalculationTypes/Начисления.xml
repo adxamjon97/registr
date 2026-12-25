@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<ChartOfCalculationTypes uuid="868cb356-ffdf-563e-b022-da09e37e6635">
+<Properties><Name>Начисления</Name><CodeLength>5</CodeLength><CodeType>String</CodeType><DescriptionLength>40</DescriptionLength><DependenceOnCalculationTypes>OnActionPeriod</DependenceOnCalculationTypes><BaseCalculationTypes><xr:Item xsi:type="xr:MDObjectRef">ChartOfCalculationTypes.Начисления</xr:Item></BaseCalculationTypes><ActionPeriodUse>true</ActionPeriodUse></Properties>
+</ChartOfCalculationTypes>
+</MetaDataObject>

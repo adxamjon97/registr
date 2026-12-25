@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<CalculationRegister uuid="c689e874-c534-5978-9841-99e590ba8609">
+<Properties><Name>Удержания</Name><Periodicity>Month</Periodicity><ActionPeriod>false</ActionPeriod><BasePeriod>true</BasePeriod><ChartOfCalculationTypes>ChartOfCalculationTypes.Удержания</ChartOfCalculationTypes></Properties>
+<ChildObjects>
+<Resource uuid="d5d385b9-33cb-552c-8e46-62de1bbff714"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Resource>
+<Dimension uuid="ac100b49-e4bc-5955-9a4a-8992ed7f42d7"><Properties><Name>Сотрудник</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Dimension>
+<Recalculation>ПоНачислениям</Recalculation>
+</ChildObjects>
+</CalculationRegister>
+</MetaDataObject>

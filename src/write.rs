@@ -1,0 +1,941 @@
+//! Managers and stored objects: reading, writing, posting, register records, constants, session parameters.
+use crate::db::{self, e, Sql};
+use crate::interp::{truth, Exc, Interp, Res};
+use crate::meta::{Kind, MetaObj, Role, Ty};
+use crate::objects::*;
+use crate::value::{self, Value};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+
+fn given(a: &[Value], i: usize) -> Option<&Value> { a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")) }
+fn need(a: &[Value], i: usize) -> Res<&Value> { given(a, i).ok_or_else(|| "Недостаточно фактических параметров".into()) }
+fn show(m: &MetaObj) -> &str { if m.synonym.is_empty() { &m.name } else { &m.synonym } }
+fn refused(m: &MetaObj, a: &[Value], i: usize, act: &str) -> Res<()> { if matches!(a.get(i), Some(Value::Bool(true))) { Err(format!("Не удалось {act}: «{}»", show(m)).into()) } else { Ok(()) } }
+
+impl Interp {
+    /// What must be in a base from the start: a row for each constant, predefined items, this node of exchange plans.
+    pub(crate) fn first_rows(&self) -> Res<()> {
+        for (i, m) in self.cfg.objects.iter().enumerate() {
+            let table = m.table();
+            match m.kind {
+                Kind::Constant => {
+                    if !self.db.rows(&format!("SELECT 1 FROM \"{table}\" LIMIT 1"), &[])?.is_empty() { continue; }
+                    self.db.lock(&table)?;
+                    if self.db.rows(&format!("SELECT 1 FROM \"{table}\" LIMIT 1"), &[])?.is_empty() { self.insert(&table, None, &m.fields, &[db::default(&m.fields[0].ty)], None)? }
+                }
+                Kind::Catalog | Kind::Chart | Kind::Accounts | Kind::CalcTypes if !m.values.is_empty() => {
+                    let known = |s: &Interp| -> Res<Vec<String>> { Ok(s.db.rows(&format!("SELECT \"ИмяПредопределенныхДанных\" FROM \"{table}\" WHERE \"ИмяПредопределенныхДанных\" <> ''"), &[])?.into_iter().filter_map(|r| if let Some(Sql::Text(t)) = r.into_iter().next() { Some(t) } else { None }).collect()) };
+                    if known(self)?.len() >= m.values.len() { continue; }
+                    self.db.lock(&table)?;
+                    let known = known(self)?;
+                    for (v, p) in m.values.iter().zip(&m.predefined).filter(|(v, _)| !known.contains(&v.0)) {
+                        let mut f: Vec<Value> = m.fields.iter().map(|f| db::default(&f.ty)).collect();
+                        let mut put = |n: &str, v: Value| if let Some(k) = m.field(n) { f[k] = db::fit(&m.fields[k].ty, &v) };
+                        put("ссылка", Value::Ref(i, v.2));
+                        put("код", Value::str(&p.code));
+                        put("наименование", Value::str(&p.title));
+                        put("этогруппа", Value::Bool(p.folder));
+                        put("имяпредопределенныхданных", Value::str(&v.0));
+                        if let Some(x) = p.parent { put("родитель", Value::Ref(i, m.values[x].2)) }
+                        if let Some(t) = &p.ty { put("типзначения", Value::obj(Obj::Types(t.clone()))) }
+                        if let Some(c) = &p.calc { put("периоддействиябазовый", Value::Bool(c.0)) }
+                        if let Some(a) = &p.account { put("вид", Value::int(a.kind)); put("забалансовый", Value::Bool(a.off)); put("порядок", Value::str(if a.order.is_empty() { &p.code } else { &a.order })); for x in &a.flags { put(x, Value::Bool(true)) } }
+                        self.insert(&table, None, &m.fields, &f, None)?;
+                        if let Some((_, lists)) = &p.calc {
+                            for (t, list) in m.tabs.iter().zip(lists) {
+                                for (n, x) in list.iter().enumerate() {
+                                    let r = x.split_once('.').and_then(|(c, x)| { let c = self.cfg.find(Kind::CalcTypes, c)?; Some(Value::Ref(c, self.meta(c).values.iter().find(|v| v.0.to_lowercase() == x)?.2)) }).ok_or_else(|| format!("Вид расчёта «{}»: не найден «{x}»", v.0))?;
+                                    self.insert(&format!("{table}_{}", t.name), None, &t.fields, &[Value::int(n as i64 + 1), r, Value::Bool(true)], Some(&Value::Ref(i, v.2)))?;
+                                }
+                            }
+                        }
+                        let (Some(a), Some(t), Some(c)) = (&p.account, m.tabs.first(), m.chart) else { continue };
+                        for (n, (kind, turns, flags)) in a.subs.iter().enumerate() {
+                            let id = self.meta(c).values.iter().find(|x| x.0.to_lowercase() == *kind).ok_or_else(|| format!("Счёт «{}»: нет вида субконто «{kind}»", v.0))?.2;
+                            let row: Vec<Value> = t.fields.iter().map(|f| match f.low.as_str() { "номерстроки" => Value::int(n as i64 + 1), "видсубконто" => Value::Ref(c, id), "предопределенное" => Value::Bool(true), "толькообороты" => Value::Bool(*turns), x => Value::Bool(flags.iter().any(|f| f == x)) }).collect();
+                            self.insert(&format!("{table}_{}", t.name), None, &t.fields, &row, Some(&Value::Ref(i, v.2)))?;
+                        }
+                    }
+                }
+                Kind::Exchange => if self.this_node(i)?.is_none() {
+                    self.db.lock(&table)?;
+                    if self.this_node(i)?.is_some() { continue; }
+                    let f: Vec<Value> = m.fields.iter().map(|f| match f.low.as_str() { "ссылка" => Value::Ref(i, db::new_ref()), "этотузел" => Value::Bool(true), _ => db::default(&f.ty) }).collect();
+                    self.insert(&table, None, &m.fields, &f, None)?;
+                },
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+    pub(crate) fn this_node(&self, i: usize) -> Res<Option<Value>> { let m = self.meta(i); Ok(self.select(&format!("\"{}\" WHERE \"ЭтотУзел\" = TRUE", m.table()), &m.fields[..1], &[])?.pop().map(|mut r| r.remove(0))) }
+    pub(crate) fn constant(&self, i: usize) -> Res { let m = self.meta(i); Ok(self.select(&format!("\"{}\"", m.table()), &m.fields, &[])?.pop().map_or_else(|| db::default(&m.fields[0].ty), |mut r| r.remove(0))) }
+
+    /// The same with the rights of the user.
+    pub(crate) fn constant_seen(&self, i: usize) -> Res { let m = self.meta(i); Ok(self.look(&format!("\"{}\"", m.table()), &m.fields, &[])?.pop().map_or_else(|| db::default(&m.fields[0].ty), |mut r| r.remove(0))) }
+    /// For a form of constants: one that the user may not read looks empty, both when it is shown and when it is compared with what was entered.
+    pub(crate) fn constant_shown(&self, i: usize) -> Res { if self.can("read", i) { self.constant(i) } else { Ok(db::default(&self.meta(i).fields[0].ty)) } }
+    /// The value of a functional option; one that is not read in the privileged mode needs the right to its constant.
+    pub(crate) fn option(&self, low: &str, constant: usize) -> Res {
+        if !self.limited() || crate::metadata::names(&self.cfg.root.join("FunctionalOptions")).into_iter().find(|n| n.to_lowercase() == low).is_some_and(|n| self.flag("FunctionalOptions", &n, "PrivilegedGetMode")) { self.constant(constant) } else { self.constant_seen(constant) }
+    }
+
+    // ---- session parameters
+    pub(crate) fn session_right(&self, low: &str, right: &str) -> Res<()> { if matches!(*self.grant_named(right, &format!("sessionparameter.{low}")), crate::rights::Grant::No) { Err(format!("{} Параметр сеанса «{low}»", crate::rights::DENIED).into()) } else { Ok(()) } }
+    fn session_param(&self, low: &str) -> Res<&(String, String, Ty)> { self.cfg.session.iter().find(|p| p.1 == low).ok_or_else(|| "Параметр сеанса не обнаружен".into()) }
+    pub(crate) fn session_get(&self, low: &str) -> Res {
+        let p = self.session_param(low)?;
+        if !self.session.borrow().contains_key(low) { self.set_session(&p.0)?; }
+        self.session.borrow().get(low).cloned().ok_or_else(|| format!("Значение параметра сеанса «{}» не установлено", p.0).into())
+    }
+    pub(crate) fn session_set(&self, low: &str, v: Value) -> Res<()> {
+        let v = db::fit(&self.session_param(low)?.2, &v);
+        self.session.borrow_mut().insert(low.into(), v);
+        Ok(())
+    }
+
+    // ---- managers
+    /// A method every manager of this kind has. None: it may be in the module of the manager.
+    pub(crate) fn manager(&self, i: usize, low: &str, a: &[Value]) -> Res<Option<Value>> {
+        let m = self.meta(i);
+        let k = m.kind;
+        let new = || -> Res<Rc<Obj>> { let d = self.new_data(i, None)?; self.event(&d, i, "обработказаполнения", &mut vec![Value::Undefined, Value::Undefined, Value::Bool(true)])?; Ok(d) };
+        if k == Kind::Exchange { if let Some(v) = self.exchange_call(Some(i), low, a)? { return Ok(Some(v)); } }
+        Ok(Some(match low {
+            "создатьэлемент" | "createitem" if matches!(k, Kind::Catalog | Kind::Chart) => Value::Obj(new()?),
+            "создатьгруппу" | "createfolder" if matches!(k, Kind::Catalog | Kind::Chart) => { let d = Value::Obj(self.new_data(i, None)?); self.set(&d, "этогруппа", Value::Bool(true))?; d }
+            "создатьсчет" | "createaccount" if k == Kind::Accounts => Value::Obj(new()?),
+            "получитьграницу" | "getbound" if k == Kind::Sequence => {
+                let (w, p) = self.of_dims(m, given(a, 0))?;
+                let r = self.look(&format!("\"{}_Границы\" WHERE {w} ORDER BY \"Период\", \"Регистратор\" LIMIT 1", m.table()), &m.fields[..2], &p)?.pop();
+                match r.as_deref() { Some([Value::Date(d), r]) => Value::obj(Obj::Moment(*d, r.clone())), _ => Value::obj(Obj::Moment(0, Value::Undefined)) }
+            }
+            "установитьграницу" | "setbound" if k == Kind::Sequence => {
+                let at = moment(need(a, 0)?)?;
+                self.need("update", i)?;
+                let (w, p) = self.of_dims(m, given(a, 1))?;
+                self.atomic(|| {
+                    for d in self.sequence_dims(m, &w, &p)? { self.set_bound(m, &d, Some(&at))?; }
+                    Ok(())
+                })?;
+                Value::Undefined
+            }
+            "проверить" | "check" if k == Kind::Sequence => { self.need("read", i)?; Value::Bool(self.stale(m, given(a, 0), given(a, 1))?.is_empty()) }
+            "восстановить" | "restore" if k == Kind::Sequence => {
+                self.need("update", i)?;
+                for r in self.stale(m, given(a, 0), given(a, 1))? {
+                    let Value::Ref(k, id) = &r[1] else { continue };
+                    let o = self.new_data(*k, Some(*id))?;
+                    self.atomic(|| { self.write_data(&o, Some(Value::Sys("РежимЗаписиДокумента".into(), "Проведение".into())), None)?; self.set_bound(m, &r[2..], Some(&r[..2])) })?;
+                }
+                Value::Undefined
+            }
+            "создатьвидрасчета" | "createcalculationtype" if k == Kind::CalcTypes => Value::Obj(new()?),
+            "создатьдокумент" | "createdocument" if k == Kind::Document => Value::Obj(new()?),
+            "создатьузел" | "createnode" if k == Kind::Exchange => Value::Obj(new()?),
+            "создатьбизнеспроцесс" | "createbusinessprocess" if k == Kind::Process => Value::Obj(new()?),
+            "создатьзадачу" | "createtask" if k == Kind::Task => Value::Obj(new()?),
+            "создать" | "create" if matches!(k, Kind::Report | Kind::Processor) => Value::Obj(self.new_data(i, None)?),
+            "этотузел" | "thisnode" if k == Kind::Exchange => self.this_node(i)?.unwrap_or(Value::Undefined),
+            "пустаяссылка" | "emptyref" if k.has_ref() => Value::Ref(i, [0; 16]),
+            "получитьссылку" | "getref" if k.stored() => Value::Ref(i, match given(a, 0) {
+                None => db::new_ref(),
+                Some(Value::Sys(t, x)) if &**t == "УникальныйИдентификатор" => crate::meta::uuid(x).ok_or("Нужен УникальныйИдентификатор")?,
+                _ => return Err("Нужен УникальныйИдентификатор".into()),
+            }),
+            "получить" | "get" if k == Kind::Constant => self.constant_seen(i)?,
+            "установить" | "set" if k == Kind::Constant => { let d = self.new_data(i, None)?; self.set(&Value::Obj(d.clone()), "значение", need(a, 0)?.clone())?; self.write_data(&d, None, None)?; Value::Undefined }
+            "создатьменеджерзначения" | "createvaluemanager" if k == Kind::Constant => Value::Obj(self.new_data(i, None)?),
+            "выбрать" | "select" if k.stored() => {
+                let (tail, p) = self.selection(m, a)?;
+                let rows = self.look(&tail, &m.fields, &p)?;
+                let list = (0..rows.len()).collect();
+                Value::obj(Obj::Selection { rows: Rc::new(Rows { cols: m.fields.iter().map(|f| (f.name.clone(), f.ty.clone())).collect(), rows, ..Default::default() }), list, at: Cell::new(0) })
+            }
+            "найтипокоду" | "findbycode" | "найтипономеру" | "findbynumber" | "найтипонаименованию" | "findbydescription" | "найтипореквизиту" | "findbyattribute" if k.stored() => {
+                let (f, v) = match low { "найтипокоду" | "findbycode" => ("код".into(), need(a, 0)?), "найтипономеру" | "findbynumber" => ("номер".into(), need(a, 0)?), "найтипореквизиту" | "findbyattribute" => (self.text(need(a, 0)?)?.to_lowercase(), need(a, 1)?), _ => ("наименование".into(), need(a, 0)?) };
+                let f = &m.fields[m.field(&f).ok_or("Поле не обнаружено")?];
+                let mut p = vec![db::store(&self.cfg, &f.ty, &db::fit(&f.ty, v))?];
+                let mut w = format!("\"{}\" = ?1", f.name);
+                // numbers repeat in every period: the date says which one
+                if let ("найтипономеру" | "findbynumber", Some(Value::Date(d)), Some(_)) = (low, given(a, 1), value::trunc(0, m.number_period)) {
+                    p.extend([Sql::Int(value::trunc(*d, m.number_period).unwrap_or(0)), Sql::Int(value::next_period(*d, m.number_period).unwrap_or(i64::MAX))]);
+                    w += " AND \"Дата\" >= ?2 AND \"Дата\" < ?3";
+                }
+                self.look(&format!("\"{}\" WHERE {w} LIMIT 1", m.table()), &m.fields[..1], &p)?.into_iter().next().map_or(Value::Ref(i, [0; 16]), |mut r| r.remove(0))
+            }
+            "создатьменеджерзаписи" | "createrecordmanager" if k == Kind::Info && !m.subordinate => Value::obj(Obj::RecordManager(self.new_record(i, None))),
+            "создатьнаборзаписей" | "createrecordset" if k.register() => Value::Obj(self.new_set(i, None)),
+            "срезпоследних" | "slicelast" | "срезпервых" | "slicefirst" | "получитьпоследнее" | "getlast" | "получитьпервое" | "getfirst" if m.periodic => {
+                let last = matches!(low, "срезпоследних" | "slicelast" | "получитьпоследнее" | "getlast");
+                let one = matches!(low, "получитьпоследнее" | "getlast" | "получитьпервое" | "getfirst");
+                let (cond, p) = self.by_filter(m, given(a, 1))?;
+                if let (Some(d), Obj::Struct(s)) = (given(a, 0), &*p) { crate::interp::struct_put(s, "НаДату", d.clone())?; }
+                let r = self.query(&format!("ВЫБРАТЬ * ИЗ РегистрСведений.{}.{}({}, {})", m.name, if last { "СрезПоследних" } else { "СрезПервых" }, if given(a, 0).is_some() { "&НаДату" } else { "" }, if cond.is_empty() { "ИСТИНА".into() } else { cond.join(" И ") }), &p)?.pop().unwrap_or_default();
+                if one { self.resources(m, r) } else { table_of(r) }
+            }
+            "получитьбазу" | "getbase" if k == Kind::Calc => self.base_of(m, need(a, 0)?, &a[1..])?,
+            "получитьданныеграфика" | "getscheduledata" if k == Kind::Calc => self.schedule_of(m, need(a, 0)?, need(a, 1)?)?,
+            "пересчитатьитоги" | "recalctotals" if crate::totals::has(m) => { self.need("totalscontrol", i)?; self.atomic(|| { self.db.lock(&m.table())?; Ok(db::totals(&self.db, m, true)?) })?; Value::Undefined }
+            "получить" | "get" if k == Kind::Info => {
+                let (at, filter) = if m.periodic { (given(a, 0), given(a, 1)) } else { (None, given(a, 0)) };
+                let (mut cond, p) = self.by_filter(m, filter)?;
+                if let (Some(d), Obj::Struct(s)) = (at, &*p) { cond.push("Р.Период = &НаДату".into()); crate::interp::struct_put(s, "НаДату", d.clone())?; }
+                let r = self.query(&format!("ВЫБРАТЬ * ИЗ РегистрСведений.{} КАК Р{}", m.name, if cond.is_empty() { String::new() } else { format!(" ГДЕ {}", cond.join(" И ")) }), &p)?.pop().unwrap_or_default();
+                self.resources(m, r)
+            }
+            _ => return Ok(None),
+        }))
+    }
+    /// What `Выбрать` of a manager takes: `([Родитель], [Владелец])` or `([ДатаНачала], [ДатаОкончания])`, then `([Отбор], [Порядок])`.
+    fn selection(&self, m: &MetaObj, a: &[Value]) -> Res<(String, Vec<Sql>)> {
+        let some = |n: usize| given(a, n).filter(|v| !matches!(v, Value::Undefined));
+        let (mut w, mut p) = (vec!["1=1".to_string()], vec![]);
+        let mut add = |k: usize, op: &str, v: &Value| -> Res<()> { let f = &m.fields[k]; p.push(db::store(&self.cfg, &f.ty, &db::fit(&f.ty, v))?); w.push(format!("\"{}\" {op} ?{}", f.name, p.len())); Ok(()) };
+        let dated = matches!(m.kind, Kind::Document | Kind::Process | Kind::Task);
+        let first = if dated {
+            for (n, op) in [(0, ">="), (1, "<=")] {
+                match (some(n), m.field("дата")) { (None, _) => {} (Some(d @ Value::Date(_)), Some(k)) => add(k, op, d)?, _ => return Err("Границы выборки должны быть датами".into()) }
+            }
+            2
+        } else {
+            let names: &[&str] = match m.kind { Kind::Catalog => &["родитель", "владелец"], Kind::Chart | Kind::Accounts => &["родитель"], _ => &[] };
+            for (n, name) in names.iter().enumerate() {
+                let Some(v) = some(n) else { continue };
+                let k = m.field(name).ok_or_else(|| Exc::from(format!("«{}»: нет поля «{}»", m.name, if n == 0 { "Родитель" } else { "Владелец" })))?;
+                match v { Value::Ref(r, _) if m.fields[k].ty.refs.contains(r) => add(k, "=", v)?, _ => return Err(format!("«{}»: неверный тип значения «{}»", m.name, m.fields[k].name).into()) }
+            }
+            names.len()
+        };
+        if let Some(v) = some(first) {
+            let Value::Obj(o) = v else { return Err("Отбор должен быть структурой".into()) };
+            let Obj::Struct(s) = &**o else { return Err("Отбор должен быть структурой".into()) };
+            for n in s.borrow().iter() { add(crate::meta::place(&m.fields, &n.low).ok_or_else(|| Exc::from(format!("Поле отбора «{}» не обнаружено", n.name)))?, "=", &n.value)?; }
+        }
+        let mut order = format!("\"{}\"", if matches!(m.kind, Kind::Document | Kind::Process) { "Дата" } else if m.kind == Kind::Accounts { "Порядок" } else { "Наименование" });
+        if let Some(v) = some(first + 1) {
+            let t = self.text(v)?;
+            let mut x = t.split_whitespace();
+            let n = x.next().ok_or("Не задан порядок выборки")?;
+            let f = &m.fields[crate::meta::place(&m.fields, &n.to_lowercase()).ok_or_else(|| Exc::from(format!("Поле порядка «{n}» не обнаружено")))?];
+            order = format!("\"{}\"", f.name) + match x.next().map(str::to_lowercase).as_deref() { None | Some("возр" | "asc") => "", Some("убыв" | "desc") => " DESC", _ => return Err("Неверный порядок выборки".into()) };
+        }
+        Ok((format!("\"{}\" WHERE {} ORDER BY {order}", m.table(), w.join(" AND ")), p))
+    }
+    /// Conditions of a query and its parameters from `Новый Структура("Измерение", …)`.
+    fn by_filter(&self, m: &MetaObj, f: Option<&Value>) -> Res<(Vec<String>, Rc<Obj>)> {
+        let p = RefCell::new(vec![]);
+        let mut c = vec![];
+        if let Some(Value::Obj(o)) = f {
+            let Obj::Struct(s) = &**o else { return Err("Отбор должен быть структурой".into()) };
+            for (i, n) in s.borrow().iter().enumerate() {
+                let f = m.field(&n.low).filter(|f| m.fields[*f].role == Role::Dim).ok_or_else(|| Exc::from(format!("Нет измерения «{}»", n.name)))?;
+                c.push(format!("{} = &П{i}", m.fields[f].name));
+                crate::interp::struct_put(&p, &format!("П{i}"), n.value.clone())?;
+            }
+        }
+        Ok((c, Rc::new(Obj::Struct(p))))
+    }
+    /// Resources and attributes of the first row, or empty ones.
+    fn resources(&self, m: &MetaObj, r: Rows) -> Value {
+        let s = RefCell::new(vec![]);
+        for f in m.fields.iter().filter(|f| matches!(f.role, Role::Res | Role::Attr)) {
+            let v = r.cols.iter().position(|c| c.0 == f.name).and_then(|c| Some(r.rows.first()?[c].clone())).unwrap_or_else(|| db::default(&f.ty));
+            let _ = crate::interp::struct_put(&s, &f.name, v);
+        }
+        Value::obj(Obj::Struct(s))
+    }
+
+    // ---- objects
+    pub(crate) fn object_method(&self, o: &Rc<Obj>, d: &Data, low: &str, a: &[Value]) -> Res<Option<Value>> {
+        let m = self.meta(d.meta);
+        let stored = m.kind.stored();
+        Ok(Some(match low {
+            "записать" | "write" if stored || m.kind == Kind::Constant => { self.write_data(o, given(a, 0).cloned(), given(a, 1).cloned())?; Value::Undefined }
+            "установитьссылкунового" | "setnewobjectref" if stored => {
+                if !d.is_new.get() { return Err("Ссылку можно задать только новому объекту".into()); }
+                match need(a, 0)? { Value::Ref(k, id) if *k == d.meta => d.id.set(*id), _ => return Err("Нужна ссылка на объект этого же вида".into()) }
+                Value::Undefined
+            }
+            "получитьссылкунового" | "getnewobjectref" if stored => Value::Ref(d.meta, if d.is_new.get() { d.id.get() } else { [0; 16] }),
+            "этоновый" | "isnew" if stored => Value::Bool(d.is_new.get()),
+            "заблокировать" | "lock" | "разблокировать" | "unlock" => Value::Undefined,
+            "метаданные" | "metadata" => self.meta_value(d.meta),
+            "прочитать" | "read" if m.kind == Kind::Constant => { d.fields.borrow_mut()[0] = self.constant_seen(d.meta)?; Value::Undefined }
+            "прочитать" | "read" if stored => {
+                if d.is_new.get() { return Err("Объект ещё не записан".into()); }
+                let Obj::Data(n) = &*self.new_data(d.meta, Some(d.id.get()))? else { return Ok(None) };
+                *d.fields.borrow_mut() = n.fields.borrow().clone();
+                for (x, y) in d.tabs.iter().zip(&n.tabs) { if let (Obj::RecordSet(x), Obj::RecordSet(y)) = (&**x, &**y) { *x.rows.borrow_mut() = y.rows.borrow().clone(); } }
+                Value::Undefined
+            }
+            "удалить" | "delete" if stored => { self.delete(o, d)?; Value::Undefined }
+            "установитьпометкуудаления" | "setdeletionmark" if stored => {
+                let on = truth(need(a, 0)?)?;
+                self.set(&Value::Obj(o.clone()), "пометкаудаления", Value::Bool(on))?;
+                // a marked document has no records
+                let posted = m.field("проведен").is_some_and(|i| matches!(d.fields.borrow()[i], Value::Bool(true)));
+                let mode = (m.kind == Kind::Document && on && posted).then(|| Value::Sys("РежимЗаписиДокумента".into(), "ОтменаПроведения".into()));
+                self.write_data(o, mode, None)?;
+                Value::Undefined
+            }
+            "проверитьзаполнение" | "checkfilling" => Value::Bool(self.check_filling(o, d)?),
+            "заполнить" | "fill" => { self.event(o, d.meta, "обработказаполнения", &mut vec![given(a, 0).cloned().unwrap_or(Value::Undefined), Value::Undefined, Value::Bool(true)])?; Value::Undefined }
+            "скопировать" | "copy" if stored => {
+                let n = self.new_data(d.meta, None)?;
+                if let Obj::Data(x) = &*n {
+                    *x.fields.borrow_mut() = d.fields.borrow().clone();
+                    for f in ["ссылка", "код", "номер", "дата", "проведен", "пометкаудаления", "имяпредопределенныхданных"] { if let Some(i) = m.field(f) { x.fields.borrow_mut()[i] = db::default(&m.fields[i].ty); } }
+                    for (from, to) in d.tabs.iter().zip(&x.tabs) {
+                        let (Obj::RecordSet(from), Obj::RecordSet(to)) = (&**from, &**to) else { continue };
+                        for r in from.rows.borrow().iter() { if let Obj::Record(r) = &**r { to.rows.borrow_mut().push(Rc::new(Obj::Record(Record { meta: r.meta, tab: r.tab, fields: RefCell::new(r.fields.borrow().clone()) }))) } }
+                    }
+                }
+                self.event(&n, d.meta, "прикопировании", &mut vec![Value::Obj(o.clone())])?;
+                Value::Obj(n)
+            }
+            "установитьновыйномер" | "setnewnumber" | "установитьновыйкод" | "setnewcode" if stored => { let i = m.field("номер").or(m.field("код")).ok_or("Нет номера или кода")?; d.fields.borrow_mut()[i] = db::default(&m.fields[i].ty); self.atomic(|| self.number(o, d, m, given(a, 0)))?; Value::Undefined }
+            "выполнитьзадачу" | "executetask" if m.kind == Kind::Task => {
+                self.need("execute", d.meta)?;
+                let mut x = vec![Value::Bool(false)];
+                self.atomic(|| {
+                    self.event(o, d.meta, "передвыполнением", &mut x)?;
+                    refused(m, &x, 0, "выполнить")?;
+                    self.set(&Value::Obj(o.clone()), "выполнена", Value::Bool(true))?;
+                    let mut x = vec![Value::Bool(false)];
+                    self.event(o, d.meta, "привыполнении", &mut x)?;
+                    refused(m, &x, 0, "выполнить")?;
+                    self.write_data(o, None, None)
+                }).inspect_err(|_| { let _ = self.set(&Value::Obj(o.clone()), "выполнена", Value::Bool(false)); })?;
+                Value::Undefined
+            }
+            "старт" | "start" if m.kind == Kind::Process => return Err("Старт: карта маршрута пока не поддерживается".into()),
+            _ => return Ok(None),
+        }))
+    }
+    /// `ПроверитьЗаполнение`: says what is empty. The module may take fields off the list.
+    fn check_filling(&self, o: &Rc<Obj>, d: &Data) -> Res<bool> {
+        let m = self.meta(d.meta);
+        let list: Vec<Value> = m.fields.iter().filter(|f| f.required).map(|f| f.name.clone()).chain(m.tabs.iter().filter(|t| t.required).map(|t| t.name.clone()))
+            .chain(m.tabs.iter().flat_map(|t| t.fields.iter().filter(|f| f.required).map(move |f| format!("{}.{}", t.name, f.name)))).map(|s| Value::str(&s)).collect();
+        let list = Rc::new(Obj::Array(RefCell::new(list)));
+        let mut a = vec![Value::Bool(false), Value::Obj(list.clone())];
+        self.event(o, d.meta, "обработкапроверкизаполнения", &mut a)?;
+        let mut ok = !matches!(a[0], Value::Bool(true));
+        let mut say = |t: String, field: String| { self.say(t.clone(), Some(Mark { text: t, field, path: String::new() })); ok = false };
+        let empty = |v: &Value| match v { Value::Undefined | Value::Null => true, Value::Str(s) => s.trim().is_empty(), Value::Num(n) => n.is_zero(), Value::Date(d) => *d == 0, Value::Ref(_, i) => *i == [0; 16], _ => false };
+        let Obj::Array(names) = &*list else { return Ok(ok) };
+        for n in names.borrow().iter() {
+            let n = self.text(n)?;
+            let low = n.to_lowercase();
+            if let Some((t, f)) = low.split_once('.') {
+                let Some(t) = m.tabs.iter().position(|x| x.low == t) else { continue };
+                let (Some(k), Obj::RecordSet(s)) = (m.tabs[t].fields.iter().position(|x| x.low == f), &*d.tabs[t]) else { continue };
+                for (i, r) in s.rows.borrow().iter().enumerate() { if let Obj::Record(r) = &**r { if empty(&r.fields.borrow()[k]) { say(format!("Не заполнена колонка «{}» в строке {} списка «{}»", m.tabs[t].fields[k].label(), i + 1, m.tabs[t].label()), format!("{}[{i}].{}", m.tabs[t].name, m.tabs[t].fields[k].name)) } } }
+            } else if let Some(t) = m.tabs.iter().position(|x| x.low == low) {
+                if matches!(&*d.tabs[t], Obj::RecordSet(s) if s.rows.borrow().is_empty()) { say(format!("Не введено ни одной строки в список «{}»", m.tabs[t].label()), m.tabs[t].name.clone()) }
+            } else if let Some(k) = m.field(&low) { if empty(&d.fields.borrow()[k]) { say(format!("Поле «{}» не заполнено", m.fields[k].label()), m.fields[k].name.clone()) } }
+        }
+        Ok(ok)
+    }
+
+    // ---- writing
+    /// All or nothing: an error takes back what the closure wrote.
+    pub(crate) fn atomic(&self, f: impl FnOnce() -> Res<()>) -> Res<()> { self.db.atomic(f) }
+    /// The handler in the module of the object, then subscriptions to the event.
+    pub(crate) fn event(&self, o: &Rc<Obj>, meta: usize, name: &str, args: &mut Vec<Value>) -> Res<()> {
+        if let Some(m) = self.meta_module(meta, false)? {
+            if let Some(f) = m.method(name).or_else(|| m.method(crate::meta::event_en(name))) {
+                let mut a = args[..args.len().min(f.params.len())].to_vec();
+                self.call_module(m.clone(), &f.name.low, &mut a, Some(o.clone()))?;
+                args.splice(..a.len(), a);
+            }
+        }
+        for s in self.cfg.subscriptions.iter().filter(|s| s.event == name && s.sources.contains(&meta)) {
+            let mut a = vec![Value::Obj(o.clone())];
+            a.extend(args.iter().cloned());
+            a.truncate(self.params_of(&s.handler)?);
+            self.call_handler(&s.handler, &mut a)?;
+            let n = a.len().max(1) - 1;
+            args.splice(..n, a.drain(a.len().min(1)..));
+        }
+        Ok(())
+    }
+    pub(crate) fn write_data(&self, o: &Rc<Obj>, mode: Option<Value>, post: Option<Value>) -> Res<()> {
+        let Obj::Data(d) = &**o else { return Ok(()) };
+        let (was_new, id) = (d.is_new.get(), d.id.get());
+        let old = d.fields.borrow().clone();
+        let r = self.atomic(|| if self.meta(d.meta).kind == Kind::Constant { self.write_constant(o, d) } else { self.write_steps(o, d, mode, post) });
+        if r.is_err() {
+            // the object in memory is as before, too
+            d.is_new.set(was_new);
+            if was_new { d.id.set(id); }
+            *d.fields.borrow_mut() = old;
+        }
+        d.sets.borrow_mut().clear();
+        r
+    }
+    fn write_constant(&self, o: &Rc<Obj>, d: &Data) -> Res<()> {
+        let m = self.meta(d.meta);
+        let mut a = vec![Value::Bool(false)];
+        self.event(o, d.meta, "передзаписью", &mut a)?;
+        refused(m, &a, 0, "записать")?;
+        self.need("update", d.meta)?;
+        self.check_rows("update", d.meta, "1=1", &[])?;
+        self.db.run(&format!("UPDATE \"{}\" SET \"Значение\" = ?1", m.table()), &[db::store(&self.cfg, &m.fields[0].ty, &d.fields.borrow()[0])?])?;
+        self.check_rows("update", d.meta, "1=1", &[])?;
+        self.auto_register(d.meta, &[vec![]], &d.exchange)?;
+        let mut a = vec![Value::Bool(false)];
+        self.event(o, d.meta, "призаписи", &mut a)?;
+        refused(m, &a, 0, "записать")
+    }
+    fn write_steps(&self, o: &Rc<Obj>, d: &Data, mode: Option<Value>, post: Option<Value>) -> Res<()> {
+        let m = self.meta(d.meta);
+        let doc = m.kind == Kind::Document;
+        let what = match &mode { Some(Value::Sys(_, v)) => v.to_string(), None => "Запись".into(), _ => return Err("Неверный режим записи".into()) };
+        if what == "Проведение" && matches!(self.get(&Value::Obj(o.clone()), "пометкаудаления")?, Value::Bool(true)) { return Err("Помеченный на удаление документ не может быть проведен".into()); }
+        let post = post.unwrap_or_else(|| Value::Sys("РежимПроведенияДокумента".into(), "Неоперативный".into()));
+        let wm = Value::Sys("РежимЗаписиДокумента".into(), what.as_str().into());
+        let mut a = if doc { vec![Value::Bool(false), wm, post.clone()] } else { vec![Value::Bool(false)] };
+        self.event(o, d.meta, "передзаписью", &mut a)?;
+        refused(m, &a, 0, "записать")?;
+        if d.is_new.get() {
+            if d.id.get() == [0; 16] { d.id.set(db::new_ref()) } else {
+                // given by `УстановитьСсылкуНового`: it may be locked, or taken already
+                self.db.lock(&format!("{}:{}", m.table(), value::hex(&db::ref_blob(&self.cfg, d.meta, &d.id.get()))))?;
+                if self.read(d.meta, &d.id.get())?.is_some() { return Err(format!("Объект с такой ссылкой уже записан: «{}»", show(m)).into()); }
+            }
+        }
+        let me = Value::Ref(d.meta, d.id.get());
+        self.number(o, d, m, None)?;
+        if let (Kind::Accounts, Some(k), Some(c)) = (m.kind, m.field("порядок"), m.field("код")) { let mut f = d.fields.borrow_mut(); if matches!(&f[k], Value::Str(s) if s.is_empty()) { f[k] = f[c].clone() } }
+        {
+            let mut f = d.fields.borrow_mut();
+            f[0] = me.clone();
+            if doc && what != "Запись" { let i = m.field("проведен").ok_or("нет поля Проведен")?; f[i] = Value::Bool(what == "Проведение"); }
+        }
+        self.check_unique(d, m)?;
+        let blob = [Sql::Blob(db::ref_blob(&self.cfg, d.meta, &d.id.get()))];
+        // the right to change needs the row as it was, too; one that others have deleted is a new one
+        let right = if !self.limited() || d.is_new.get() || self.read(d.meta, &d.id.get())?.is_none() { "insert" } else { self.check_rows("update", d.meta, "\"Ссылка\" = ?1", &blob)?; "update" };
+        self.need(right, d.meta)?;
+        if doc && what != "Запись" { self.need(if what == "Проведение" { "posting" } else { "undoposting" }, d.meta)?; }
+        self.insert(&m.table(), Some("Ссылка"), &m.fields, &d.fields.borrow(), None)?;
+        for (t, s) in m.tabs.iter().zip(&d.tabs) {
+            let Obj::RecordSet(s) = &**s else { continue };
+            let name = format!("{}_{}", m.table(), t.name);
+            if !d.is_new.get() { self.db.run(&format!("DELETE FROM \"{name}\" WHERE \"Ссылка\" = ?1"), &blob)?; }
+            for (i, r) in s.rows.borrow().iter().enumerate() {
+                let Obj::Record(r) = &**r else { continue };
+                self.row_set(r, "номерстроки", Value::int(i as i64 + 1))?;
+                self.insert(&name, None, &t.fields, &r.fields.borrow(), Some(&me))?;
+            }
+        }
+        self.check_rows(right, d.meta, "\"Ссылка\" = ?1", &blob)?;
+        d.is_new.set(false);
+        self.auto_register(d.meta, &[vec![me.clone()]], &d.exchange)?;
+        let mut a = vec![Value::Bool(false)];
+        self.event(o, d.meta, "призаписи", &mut a)?;
+        refused(m, &a, 0, "записать")?;
+        if !doc || what == "Запись" { return Ok(()); }
+        let on = what == "Проведение";
+        self.freely_if(self.object_flag(m, if on { "PostInPrivilegedMode" } else { "UnpostInPrivilegedMode" }), || self.post_steps(o, d, m, &blob, on, post))
+    }
+    fn post_steps(&self, o: &Rc<Obj>, d: &Data, m: &MetaObj, blob: &[Sql], on: bool, post: Value) -> Res<()> {
+        // posting always starts without the old records of the document
+        self.drop_records(m, blob)?;
+        self.sequences(d, m, on)?;
+        d.sets.borrow_mut().clear();
+        let mut a = vec![Value::Bool(false), post];
+        if on {
+            self.event(o, d.meta, "обработкапроведения", &mut a)?;
+            refused(m, &a, 0, "провести")?;
+            self.write_sets(d)
+        } else {
+            a.truncate(1);
+            self.event(o, d.meta, "обработкаудаленияпроведения", &mut a)?;
+            refused(m, &a, 0, "отменить проведение")
+        }
+    }
+    fn drop_records(&self, m: &MetaObj, me: &[Sql]) -> Res<()> {
+        for r in self.registers(m) {
+            let t = self.meta(r).table();
+            // two sellers of the last item: the second waits, then sees the balance the first left
+            self.db.lock(&t)?;
+            if self.limited() && !self.db.rows(&format!("SELECT 1 FROM \"{t}\" WHERE \"Регистратор\" = ?1 LIMIT 1"), me)?.is_empty() { self.need("update", r)?; self.check_rows("update", r, "\"Регистратор\" = ?1", me)?; }
+            let keys = self.calc_keys(r, "\"Регистратор\" = ?1", me)?;
+            let old = if self.has_recalcs(r) { self.select(&format!("\"{t}\" WHERE \"Регистратор\" = ?1"), &self.meta(r).fields, me)? } else { vec![] };
+            crate::totals::take(&self.db, self.meta(r), "\"Регистратор\" = ?1", me)?;
+            self.db.run(&format!("DELETE FROM \"{t}\" WHERE \"Регистратор\" = ?1"), me)?;
+            crate::totals::clean(&self.db, self.meta(r))?;
+            let moved = self.displace(r, keys)?;
+            if self.meta(r).kind == Kind::Calc { self.recalcs(r, &old, &moved, None)?; self.clear_recalcs(r, me)?; }
+        }
+        Ok(())
+    }
+    fn registers(&self, m: &MetaObj) -> Vec<usize> { m.registers.iter().copied().filter(|r| self.meta(*r).field("регистратор").is_some()).collect() }
+    fn delete(&self, o: &Rc<Obj>, d: &Data) -> Res<()> {
+        if d.is_new.get() { return Ok(()); }
+        let m = self.meta(d.meta);
+        self.atomic(|| {
+            let mut a = vec![Value::Bool(false)];
+            self.event(o, d.meta, "передудалением", &mut a)?;
+            refused(m, &a, 0, "удалить")?;
+            let me = [Sql::Blob(db::ref_blob(&self.cfg, d.meta, &d.id.get()))];
+            self.need("delete", d.meta)?;
+            self.check_rows("delete", d.meta, "\"Ссылка\" = ?1", &me)?;
+            self.freely_if(self.object_flag(m, "UnpostInPrivilegedMode"), || self.drop_records(m, &me))?;
+            self.sequences(d, m, false)?;
+            for t in &m.tabs { self.db.run(&format!("DELETE FROM \"{}_{}\" WHERE \"Ссылка\" = ?1", m.table(), t.name), &me)?; }
+            self.db.run(&format!("DELETE FROM \"{}\" WHERE \"Ссылка\" = ?1", m.table()), &me)?;
+            // the other side gets `УдалениеОбъекта`
+            self.auto_register(d.meta, &[vec![Value::Ref(d.meta, d.id.get())]], &d.exchange)
+        })?;
+        d.is_new.set(true);
+        Ok(())
+    }
+    /// Tables that share numbers with this one, and the condition of the period of a number.
+    fn numbers(&self, d: &Data, m: &MetaObj) -> (Vec<String>, String) {
+        let t = match &m.numerator { Some(n) => self.cfg.objects.iter().filter(|o| o.numerator.as_ref() == Some(n)).map(MetaObj::table).collect(), None => vec![m.table()] };
+        let w = match (m.field("дата").map(|i| d.fields.borrow()[i].clone()), value::trunc(0, m.number_period)) {
+            (Some(Value::Date(t)), Some(_)) => format!("\"Дата\" >= {} AND \"Дата\" < {}", value::trunc(t, m.number_period).unwrap_or(0), value::next_period(t, m.number_period).unwrap_or(i64::MAX)),
+            _ => "1=1".into(),
+        };
+        (t, w)
+    }
+    /// The next number or code, when it is empty.
+    fn number(&self, o: &Rc<Obj>, d: &Data, m: &MetaObj, prefix: Option<&Value>) -> Res<()> {
+        let Some(i) = m.field("номер").or_else(|| m.field("код")) else { return Ok(()) };
+        let empty = match &d.fields.borrow()[i] { Value::Str(s) => s.trim().is_empty(), Value::Num(n) => n.is_zero(), _ => true };
+        // folders have codes of their own only when they are given
+        if !empty || !m.autonumber { return Ok(()); }
+        let mut a = vec![Value::Bool(true), prefix.cloned().unwrap_or(Value::str(""))];
+        self.event(o, d.meta, if m.field("номер").is_some() { "приустановкеновогономера" } else { "приустановкеновогокода" }, &mut a)?;
+        if !matches!(a[0], Value::Bool(true)) { return Ok(()); }
+        let prefix = if m.code_text { self.text(&a[1])? } else { String::new() };
+        let col = &m.fields[i].name;
+        let (len, p) = (m.code_len, prefix.chars().count());
+        if p >= len { return Err(format!("Префикс «{prefix}» не короче номера: {}", m.name).into()); }
+        let (tables, period) = self.numbers(d, m);
+        let rest = format!("substr(\"{col}\", {})", p + 1);
+        let digits = if self.db.is_pg() { format!("{rest} !~ '[^0-9]'") } else { format!("{rest} NOT GLOB '*[^0-9]*'") };
+        let w = if m.code_text { format!("length(\"{col}\") = {len} AND substr(\"{col}\", 1, {p}) = ?1 AND {digits} AND {period}") } else { period };
+        let mut n = 0u128;
+        let like = if m.code_text { vec![Sql::Text(prefix.clone())] } else { vec![] };
+        for t in &tables { self.db.lock(t)?; }
+        for t in &tables {
+            // from the end of the index to the first that suits; `+`: SQLite must not take the index of dates for it
+            let (what, from) = if m.code_text { (rest.clone(), format!("\"{col}\" >= ?1 AND \"{col}\" < ?1 || '\u{10ffff}' AND")) } else { (format!("\"{col}\""), String::new()) };
+            let last = self.db.rows(&format!("SELECT {what} FROM \"{t}\" WHERE {from} \"{col}\" IS NOT NULL AND {} ORDER BY \"{col}\" DESC LIMIT 1", w.replace("\"Дата\"", "+\"Дата\"")), &like)?;
+            n = n.max(match last.first().and_then(|r| r.first()) { Some(Sql::Text(s)) => s.parse().unwrap_or(0), Some(Sql::Num(n)) => n.trunc().try_into().unwrap_or(0), _ => 0 });
+        }
+        let s = format!("{prefix}{:0w$}", n + 1, w = len - p);
+        if s.chars().count() > len { return Err(format!("Кончились номера: {}", m.name).into()); }
+        d.fields.borrow_mut()[i] = if m.code_text { Value::str(&s) } else { Value::Num(s.parse().map_err(e)?) };
+        Ok(())
+    }
+    fn check_unique(&self, d: &Data, m: &MetaObj) -> Res<()> {
+        let Some(i) = m.field("номер").or_else(|| m.field("код")).filter(|_| m.unique) else { return Ok(()) };
+        let v = d.fields.borrow()[i].clone();
+        if matches!(&v, Value::Str(s) if s.trim().is_empty()) { return Ok(()); }
+        let (tables, period) = self.numbers(d, m);
+        for t in tables {
+            let p = [db::store(&self.cfg, &m.fields[i].ty, &v)?, Sql::Blob(db::ref_blob(&self.cfg, d.meta, &d.id.get()))];
+            if !self.db.rows(&format!("SELECT 1 FROM \"{t}\" WHERE \"{}\" = ?1 AND \"Ссылка\" <> ?2 AND {period} LIMIT 1", m.fields[i].name), &p)?.is_empty() { return Err(format!("Значение «{}» поля «{}» не уникально", v.text(), m.fields[i].name).into()); }
+        }
+        Ok(())
+    }
+
+    /// An error when a row under the condition is out of the restrictions of a right.
+    fn check_rows(&self, right: &str, meta: usize, w: &str, p: &[Sql]) -> Res<()> { if crate::query::access::rows_allowed(self, right, meta, w, p)? { Ok(()) } else { Err(self.refusal(right, meta).into()) } }
+
+    // ---- sequences
+    /// The condition and its parameters from `Новый Структура("Измерение", …)`.
+    fn of_dims(&self, m: &MetaObj, f: Option<&Value>) -> Res<(String, Vec<Sql>)> {
+        let (mut w, mut p) = (vec!["1=1".to_string()], vec![]);
+        if let Some(Value::Obj(o)) = f {
+            let Obj::Struct(s) = &**o else { return Err("Отбор должен быть структурой".into()) };
+            for n in s.borrow().iter() {
+                let f = m.fields.iter().find(|f| f.role == Role::Dim && f.low == *n.low).ok_or_else(|| Exc::from(format!("Нет измерения «{}»", n.name)))?;
+                p.push(db::store(&self.cfg, &f.ty, &db::fit(&f.ty, &n.value))?);
+                w.push(format!("\"{}\" = ?{}", f.name, p.len()));
+            }
+        }
+        Ok((w.join(" AND "), p))
+    }
+    /// Different values of the dimensions among the documents and the boundaries of a sequence.
+    fn sequence_dims(&self, m: &MetaObj, w: &str, p: &[Sql]) -> Res<Vec<Vec<Value>>> {
+        if m.fields.len() == 2 { return Ok(vec![vec![]]); }
+        let mut seen = std::collections::HashSet::new();
+        let mut v = self.select(&format!("\"{}\" WHERE {w}", m.table()), &m.fields[2..], p)?;
+        v.extend(self.select(&format!("\"{}_Границы\" WHERE {w}", m.table()), &m.fields[2..], p)?);
+        v.retain(|d| seen.insert(d.iter().map(Key::of).collect::<Vec<_>>()));
+        Ok(v)
+    }
+    fn dims_where(&self, m: &MetaObj, dims: &[Value]) -> Res<(String, Vec<Sql>)> {
+        let (mut w, mut p) = (vec!["1=1".to_string()], vec![]);
+        for (f, v) in m.fields[2..].iter().zip(dims) { p.push(db::store(&self.cfg, &f.ty, v)?); w.push(format!("\"{}\" = ?{}", f.name, p.len())); }
+        Ok((w.join(" AND "), p))
+    }
+    /// The boundary is the last document that stands in its order; without one nothing is in order yet.
+    fn bound(&self, m: &MetaObj, dims: &[Value]) -> Res<Option<Vec<Value>>> { let (w, p) = self.dims_where(m, dims)?; Ok(self.select(&format!("\"{}_Границы\" WHERE {w}", m.table()), &m.fields[..2], &p)?.pop()) }
+    fn set_bound(&self, m: &MetaObj, dims: &[Value], at: Option<&[Value]>) -> Res<()> {
+        let (w, p) = self.dims_where(m, dims)?;
+        let t = format!("{}_Границы", m.table());
+        self.db.run(&format!("DELETE FROM \"{t}\" WHERE {w}"), &p)?;
+        if let Some(at) = at { self.insert(&t, None, &m.fields, &[at, dims].concat(), None)?; }
+        Ok(())
+    }
+    fn order(&self, v: &[Value]) -> Res<(i64, Vec<u8>)> { Ok((if let Value::Date(d) = v[0] { d } else { 0 }, if let Sql::Blob(b) = db::to_sql(&self.cfg, &v[1])? { b } else { vec![] })) }
+    /// Documents of a sequence after its boundary, not later than the given moment.
+    fn stale(&self, m: &MetaObj, to: Option<&Value>, f: Option<&Value>) -> Res<Vec<Vec<Value>>> {
+        let to = to.map(moment).transpose()?;
+        // a date alone takes all documents of that second
+        let to = to.map(|t| Ok::<_, Exc>((self.order(&t)?, matches!(t[1], Value::Ref(..))))).transpose()?;
+        let (w, p) = self.of_dims(m, f)?;
+        let mut out = vec![];
+        for r in self.select(&format!("\"{}\" WHERE {w} ORDER BY \"Период\", \"Регистратор\"", m.table()), &m.fields, &p)? {
+            let o = self.order(&r)?;
+            if to.as_ref().is_some_and(|(t, exact)| if *exact { o > *t } else { o.0 > t.0 }) { continue; }
+            if match self.bound(m, &r[2..])? { Some(b) => o > self.order(&b)?, None => true } { out.push(r) }
+        }
+        Ok(out)
+    }
+    /// A posted document takes its place in its sequences; what comes after it is no longer in order.
+    fn sequences(&self, d: &Data, doc: &MetaObj, on: bool) -> Res<()> {
+        for m in self.cfg.objects.iter().filter(|o| o.kind == Kind::Sequence && doc.fills && o.documents.contains(&d.meta)) {
+            let t = m.table();
+            self.db.lock(&t)?;
+            let me = Value::Ref(d.meta, d.id.get());
+            let id = [db::to_sql(&self.cfg, &me)?];
+            let old = self.select(&format!("\"{t}\" WHERE \"Регистратор\" = ?1"), &m.fields, &id)?.pop();
+            self.db.run(&format!("DELETE FROM \"{t}\" WHERE \"Регистратор\" = ?1"), &id)?;
+            let new = on.then(|| {
+                let f = d.fields.borrow();
+                let mut r = vec![doc.field("дата").map_or(Value::Date(0), |i| f[i].clone()), me.clone()];
+                for (x, (_, from)) in m.fields[2..].iter().zip(&m.columns) { r.push(from.iter().find(|c| c.0 == d.meta).and_then(|c| doc.field(&c.1.to_lowercase())).map_or_else(|| db::default(&x.ty), |i| db::fit(&x.ty, &f[i]))) }
+                r
+            });
+            let same = |a: &[Value], b: &[Value]| a.iter().zip(b).all(|(a, b)| a.eq(b));
+            let before = |r: &[Value]| -> Res<Option<Vec<Value>>> {
+                let (w, mut p) = self.dims_where(m, &r[2..])?;
+                p.extend([db::to_sql(&self.cfg, &r[0])?, db::to_sql(&self.cfg, &r[1])?]);
+                let (a, b) = (p.len() - 1, p.len());
+                Ok(self.select(&format!("\"{t}\" WHERE {w} AND (\"Период\" < ?{a} OR (\"Период\" = ?{a} AND \"Регистратор\" < ?{b})) ORDER BY \"Период\" DESC, \"Регистратор\" DESC LIMIT 1"), &m.fields[..2], &p)?.pop())
+            };
+            if let Some(o) = old.filter(|o| !new.as_ref().is_some_and(|n| same(o, n))) {
+                if let Some(b) = self.bound(m, &o[2..])? { if self.order(&o)? <= self.order(&b)? { self.set_bound(m, &o[2..], before(&o)?.as_deref())?; } }
+            }
+            let Some(n) = new else { continue };
+            let bound = self.bound(m, &n[2..])?.map(|b| self.order(&b)).transpose()?;
+            let next = || -> Res<bool> { let prev = before(&n)?.map(|p| self.order(&p)).transpose()?; Ok(m.moves && prev <= bound) };
+            if bound.as_ref().is_some_and(|b| self.order(&n).is_ok_and(|n| n <= *b)) || next()? { self.set_bound(m, &n[2..], Some(&n[..2]))?; }
+            self.insert(&t, None, &m.fields, &n, None)?;
+        }
+        Ok(())
+    }
+
+    // ---- register records
+    pub(crate) fn write_sets(&self, d: &Data) -> Res<()> {
+        let sets = d.sets.borrow().clone();
+        for o in &sets {
+            if let Obj::RecordSet(s) = &**o { if s.write.get() {
+                // the records of a document that is being loaded come from the same sender (assumption)
+                if let (Obj::Struct(from), Obj::Struct(to)) = (&*d.exchange, &*s.exchange) { for n in from.borrow().iter().filter(|n| &*n.low != "получатели") { if let Some(x) = to.borrow_mut().iter_mut().find(|x| x.low == n.low) { x.value = n.value.clone() } } }
+                self.write_set(o, true)?;
+                s.write.set(false);
+            } }
+        }
+        Ok(())
+    }
+    /// Sets or takes off an element of `Отбор`.
+    pub(crate) fn filter(&self, o: &Rc<Obj>, i: usize, v: Option<Value>) -> Res<()> {
+        let Obj::RecordSet(s) = &**o else { return Ok(()) };
+        let v = v.map(|v| db::fit(&self.meta(s.meta).fields[i].ty, &v));
+        let mut f = s.filter.borrow_mut();
+        f.retain(|x| x.0 != i);
+        f.extend(v.map(|v| (i, v)));
+        Ok(())
+    }
+    fn where_of(&self, s: &RecordSet) -> Res<(String, Vec<Sql>)> {
+        let m = self.meta(s.meta);
+        let (mut w, mut p) = (vec!["1=1".to_string()], vec![]);
+        for (i, v) in s.filter.borrow().iter() { p.push(db::store(&self.cfg, &m.fields[*i].ty, v)?); w.push(format!("\"{}\" = ?{}", m.fields[*i].name, p.len())); }
+        Ok((w.join(" AND "), p))
+    }
+    pub(crate) fn stored_rows(&self, s: &RecordSet) -> Res<Vec<Rc<Obj>>> {
+        let m = self.meta(s.meta);
+        let (w, p) = self.where_of(s)?;
+        let order = if m.field("номерстроки").is_some() { " ORDER BY \"НомерСтроки\"" } else { "" };
+        Ok(self.look(&format!("\"{}\" WHERE {w}{order}", m.table()), &m.fields, &p)?.into_iter().map(|r| Rc::new(Obj::Record(Record { meta: s.meta, tab: None, fields: RefCell::new(r) }))).collect())
+    }
+    /// `replace`: the records under the filter go away first.
+    pub(crate) fn write_set(&self, o: &Rc<Obj>, replace: bool) -> Res<()> { self.write_set_as(o, replace, [false, true, true]) }
+    /// `how`, for a calculation register: `ТолькоЗапись`, `ЗаписыватьФактическийПериодДействия`, `ЗаписыватьПерерасчеты`.
+    pub(crate) fn write_set_as(&self, o: &Rc<Obj>, replace: bool, how: [bool; 3]) -> Res<()> { self.atomic(|| self.write_set_steps(o, replace, how)) }
+    fn write_set_steps(&self, o: &Rc<Obj>, replace: bool, [only, actual, again]: [bool; 3]) -> Res<()> {
+        let Obj::RecordSet(s) = &**o else { return Ok(()) };
+        let m = self.meta(s.meta);
+        let rec = m.field("регистратор");
+        if let Some(i) = rec { if !s.filter.borrow().iter().any(|f| f.0 == i) { return Err(format!("Регистр «{}» подчинён регистратору: нужен отбор по регистратору", m.name).into()); } }
+        let object = (m.kind == Kind::Recalc).then_some(0);
+        if let Some(i) = object { if replace && !s.filter.borrow().iter().any(|f| f.0 == i) { return Err(format!("Перерасчёт «{}»: запись с замещением требует отбора по объекту перерасчёта", m.name).into()); } }
+        let args = || { let mut a = vec![Value::Bool(false), Value::Bool(replace)]; if m.kind == Kind::Calc { a.extend([only, actual, again].map(Value::Bool)) } a };
+        let mut a = args();
+        self.event(o, s.meta, "передзаписью", &mut a)?;
+        refused(m, &a, 0, "записать")?;
+        let table = m.table();
+        self.db.lock(&table)?;
+        let (w, p) = self.where_of(s)?;
+        self.need("update", s.meta)?;
+        if replace { self.check_rows("update", s.meta, &w, &p)?; }
+        let mut touched = self.calc_keys(s.meta, &w, &p)?;
+        let again = again && !only && self.has_recalcs(s.meta);
+        let old = if m.kind == Kind::Calc && (only || again) { self.select(&format!("\"{table}\" WHERE {w} ORDER BY \"НомерСтроки\""), &m.fields, &p)? } else { vec![] };
+        // records that are added go after those of the recorder
+        let last = match (rec, m.kind == Kind::Calc && !replace) { (Some(i), true) => { let f = s.filter.borrow(); let v = f.iter().find(|f| f.0 == i).map_or(Ok(Sql::Null), |f| db::store(&self.cfg, &m.fields[i].ty, &f.1))?; match self.select(&format!("\"{table}\" WHERE \"Регистратор\" = ?1 ORDER BY \"НомерСтроки\" DESC LIMIT 1"), &[m.fields[m.field("номерстроки").ok_or("нет поля НомерСтроки")?].clone()], &[v])?.pop() { Some(r) => crate::interp::idx(&r[0])?, None => 0 } } _ => 0 };
+        // all records under the filter leave the totals and come back with the new ones
+        crate::totals::take(&self.db, m, &w, &p)?;
+        if replace { self.db.run(&format!("DELETE FROM \"{table}\" WHERE {w}"), &p)?; }
+        // the key of a record: independent registers have one record for it
+        let mut accounts = HashMap::new();
+        let key: Vec<usize> = (0..m.fields.len()).filter(|i| m.fields[*i].role == Role::Dim || m.fields[*i].low == "период").collect();
+        for (i, r) in s.rows.borrow().iter().enumerate() {
+            let Obj::Record(r) = &**r else { continue };
+            if rec.is_some() { self.row_set(r, "номерстроки", Value::int((last + i) as i64 + 1))?; }
+            for (k, v) in s.filter.borrow().iter() {
+                let mut f = r.fields.borrow_mut();
+                if Some(*k) == rec || Some(*k) == object && matches!(f[*k], Value::Undefined | Value::Ref(_, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])) { f[*k] = v.clone() } else if !f[*k].eq(v) { return Err(format!("Запись регистра «{}» не подходит отбору по полю «{}»", m.name, m.fields[*k].name).into()); }
+            }
+            if let Some(k) = m.field("период") {
+                let Value::Date(d) = r.fields.borrow()[k] else { return Err("Неверный период".into()) };
+                if d == 0 { return Err(format!("Не задан период записи регистра «{}»", m.name).into()); }
+                if m.periodic { r.fields.borrow_mut()[k] = Value::Date(value::trunc(d, m.period).unwrap_or(d)); }
+            }
+            if m.kind == Kind::Info {
+                let f = r.fields.borrow();
+                let p = key.iter().map(|k| db::store(&self.cfg, &m.fields[*k].ty, &f[*k])).collect::<Result<Vec<_>, _>>()?;
+                let w: Vec<String> = key.iter().enumerate().map(|(n, k)| format!("\"{}\" = ?{}", m.fields[*k].name, n + 1)).collect();
+                if !self.db.rows(&format!("SELECT 1 FROM \"{table}\" WHERE {} LIMIT 1", if w.is_empty() { "1=1".into() } else { w.join(" AND ") }), &p)?.is_empty() { return Err(format!("Запись с такими ключевыми полями существует: регистр «{}»", m.name).into()); }
+            }
+            if m.kind == Kind::Ledger { self.entry(m, r, &mut accounts)?; }
+            if m.kind == Kind::Calc { self.calculation(m, r)?; }
+            if m.kind == Kind::Recalc {
+                let f = r.fields.borrow();
+                for k in 0..2 { if !matches!(f[k], Value::Ref(_, id) if id != [0; 16]) { return Err(format!("Не задано поле «{}» записи перерасчёта «{}»", m.fields[k].name, m.name).into()); } }
+                if !self.add_recalc(m, &f)? { return Err(format!("Запись с такими ключевыми полями существует: перерасчёт «{}»", m.name).into()); }
+                continue;
+            }
+            self.insert(&table, None, &m.fields, &r.fields.borrow(), None)?;
+            if !replace && rec.is_none() && self.limited() {
+                let f = r.fields.borrow();
+                let p = key.iter().map(|k| db::store(&self.cfg, &m.fields[*k].ty, &f[*k])).collect::<Result<Vec<_>, _>>()?;
+                let w: String = key.iter().enumerate().map(|(n, k)| format!(" AND \"{}\" = ?{}", m.fields[*k].name, n + 1)).collect();
+                self.check_rows("update", s.meta, &format!("1=1{w}"), &p)?;
+            }
+        }
+        // records that are only added stand beside others, and those are not touched
+        if replace || rec.is_some() { self.check_rows("update", s.meta, &w, &p)?; }
+        crate::totals::give(&self.db, m, &w, &p)?;
+        self.auto_register(s.meta, &self.set_keys(s)?, &s.exchange)?;
+        touched.extend(self.calc_keys(s.meta, &w, &p)?);
+        if only {
+            // only resources and attributes may be new: the periods and what depends on them stay as they are
+            let same = |a: &[Value], b: &[Value]| m.fields.iter().enumerate().filter(|(_, f)| matches!(f.role, Role::Std | Role::Dim)).all(|(i, _)| a[i].eq(&b[i]));
+            let rows = s.rows.borrow();
+            if !replace || rows.len() != old.len() || !rows.iter().zip(&old).all(|(r, o)| matches!(&**r, Obj::Record(r) if same(&r.fields.borrow(), o))) { return Err(format!("Регистр «{}»: в режиме «ТолькоЗапись» можно менять только ресурсы и реквизиты записанного набора", m.name).into()); }
+        } else if m.kind == Kind::Calc {
+            let moved = if actual { self.displace(s.meta, touched)? } else { vec![] };
+            if again {
+                let mut all = old;
+                for r in s.rows.borrow().iter() { if let Obj::Record(r) = &**r { all.push(r.fields.borrow().clone()) } }
+                let me = s.filter.borrow().iter().find(|f| Some(f.0) == rec).map(|f| f.1.clone()).unwrap_or(Value::Undefined);
+                self.recalcs(s.meta, &all, &moved, Some((&me, last)))?;
+                // the set is as good as calculated anew
+                if replace && s.filter.borrow().len() == 1 { self.clear_recalcs(s.meta, &[db::store(&self.cfg, &m.fields[rec.unwrap_or(0)].ty, &me)?])?; }
+            }
+        }
+        let mut a = args();
+        self.event(o, s.meta, "призаписи", &mut a)?;
+        refused(m, &a, 0, "записать")?;
+        if !replace && matches!(m.kind, Kind::Calc | Kind::Recalc) { s.rows.borrow_mut().clear() }
+        Ok(())
+    }
+    /// A calculation record before it is written: periods go down to their start, the action period is a whole one when it is not given.
+    pub(crate) fn calculation(&self, m: &MetaObj, r: &Record) -> Res<()> {
+        let get = |n: &str| m.field(n).map(|i| r.fields.borrow()[i].clone());
+        let date = |n: &str| match get(n) { Some(Value::Date(d)) => d, _ => 0 };
+        let put = |n: &str, d: i64| self.row_set(r, n, Value::Date(d));
+        let start = date("периодрегистрации");
+        if start == 0 { return Err(format!("Не задан период регистрации записи регистра «{}»", m.name).into()); }
+        put("периодрегистрации", value::trunc(start, m.period).unwrap_or(start))?;
+        let kind = match get("видрасчета") { Some(Value::Ref(k, id)) if id != [0; 16] => Value::Ref(k, id), _ => return Err(format!("Не задан вид расчёта записи регистра «{}»", m.name).into()) };
+        if m.field("периоддействия").is_some() {
+            let p = match date("периоддействия") { 0 => start, d => d };
+            let p = value::trunc(p, m.period).unwrap_or(p);
+            put("периоддействия", p)?;
+            if date("периоддействияначало") == 0 { put("периоддействияначало", p)? }
+            if date("периоддействияконец") == 0 { put("периоддействияконец", value::next_period(p, m.period).unwrap_or(p + 1) - 1)? }
+            if date("периоддействияконец") < date("периоддействияначало") { return Err(format!("Регистр «{}»: период действия кончается раньше, чем начинается", m.name).into()); }
+            if m.field("базовыйпериодначало").is_some() && truth(&self.freely(|| self.get(&kind, "периоддействиябазовый"))?)? { put("базовыйпериодначало", date("периоддействияначало"))?; put("базовыйпериодконец", date("периоддействияконец"))? }
+        }
+        Ok(())
+    }
+    /// Values of the dimensions of the records under a condition: these compete for the time. Empty for a register without action periods.
+    fn calc_keys(&self, reg: usize, w: &str, p: &[Sql]) -> Res<Vec<Vec<Value>>> {
+        let m = self.meta(reg);
+        if m.kind != Kind::Calc || m.field("периоддействия").is_none() { return Ok(vec![]); }
+        let dims: Vec<_> = m.fields.iter().filter(|f| f.role == Role::Dim).cloned().collect();
+        if dims.is_empty() { return Ok(vec![vec![]]); }
+        self.select(&format!("\"{}\" WHERE {w}", m.table()), &dims, p)
+    }
+    /// Actual action periods of records with these dimensions, anew. A record gives way to displacing types of its registration period and to
+    /// what earlier periods have taken; a reversal frees the time of an earlier record of its type.
+    /// Gives the recorder and the number of each record that has another actual period now; nothing when no recalculation asks for it.
+    fn displace(&self, reg: usize, keys: Vec<Vec<Value>>) -> Res<Vec<(Value, Value)>> {
+        let m = self.meta(reg);
+        let (mut moved, watch) = (vec![], self.has_recalcs(reg));
+        let Some(chart) = m.chart else { return Ok(moved) };
+        let mut seen = std::collections::HashSet::new();
+        let c = self.meta(chart);
+        let all = |n: &str| m.fields.iter().find(|f| f.name == n).cloned().ok_or_else(|| Exc::from("Нет поля регистра расчёта"));
+        let mut over: Option<Vec<(Value, Value)>> = None;
+        for k in keys {
+            if !seen.insert(k.iter().map(Key::of).collect::<Vec<_>>()) { continue; }
+            if over.is_none() { over = Some(self.displacing(c)?) }
+            let over = over.as_deref().unwrap_or(&[]);
+            let beats = |a: &Value, b: &Value| over.iter().any(|(x, y)| x.eq(b) && y.eq(a));
+            let (mut w, mut p) = (vec!["1=1".to_string()], vec![]);
+            for (f, v) in m.fields.iter().filter(|f| f.role == Role::Dim).zip(&k) { p.push(db::store(&self.cfg, &f.ty, v)?); w.push(format!("\"{}\" = ?{}", f.name, p.len())); }
+            let w = w.join(" AND ");
+            let f = ["Регистратор", "НомерСтроки", "ПериодРегистрации", "ВидРасчета", "ПериодДействияНачало", "ПериодДействияКонец", "Сторно", "Активность"].iter().map(|n| all(n)).collect::<Res<Vec<_>>>()?;
+            let rows = self.select(&format!("\"{}\" WHERE {w} ORDER BY \"ПериодРегистрации\"", m.table()), &f, &p)?;
+            let out = format!("{}_ФПД", m.table());
+            let mut was: Vec<Vec<(i64, i64)>> = vec![];
+            if watch {
+                for r in &rows {
+                    let p = [db::store(&self.cfg, &f[0].ty, &r[0])?, db::store(&self.cfg, &f[1].ty, &r[1])?];
+                    was.push(self.periods(&format!("\"{out}\" WHERE \"Регистратор\" = ?1 AND \"НомерСтроки\" = ?2"), &f[4..6], &p)?);
+                }
+            }
+            let mut now = vec![vec![]; was.len()];
+            let place: HashMap<(Key, Key), usize> = if watch { rows.iter().enumerate().map(|(i, r)| ((Key::of(&r[0]), Key::of(&r[1])), i)).collect() } else { HashMap::new() };
+            let ids: Vec<(Value, Value)> = if watch { rows.iter().map(|r| (r[0].clone(), r[1].clone())).collect() } else { vec![] };
+            for r in &rows { self.db.run(&format!("DELETE FROM \"{out}\" WHERE \"Регистратор\" = ?1 AND \"НомерСтроки\" = ?2"), &[db::store(&self.cfg, &f[0].ty, &r[0])?, db::store(&self.cfg, &f[1].ty, &r[1])?])?; }
+            let on = |v: &Value| matches!(v, Value::Bool(true));
+            // whole days: from the first one up to the day after the last
+            let span = |r: &[Value]| match (&r[4], &r[5]) { (Value::Date(a), Value::Date(b)) => (a.div_euclid(value::DAY) * value::DAY, (b.div_euclid(value::DAY) + 1) * value::DAY), _ => (0, 0) };
+            let rows: Vec<&Vec<Value>> = rows.iter().filter(|r| on(&r[7])).collect();
+            let mut taken: Vec<(Value, Vec<(i64, i64)>)> = vec![];
+            for part in rows.chunk_by(|a, b| a[2].eq(&b[2])) {
+                let mut got: Vec<(&Vec<Value>, Vec<(i64, i64)>)> = vec![];
+                for r in part.iter().filter(|r| on(&r[6])) {
+                    let mut back = vec![];
+                    for t in taken.iter_mut().filter(|t| t.0.eq(&r[3])) { let (a, b) = span(r); back.extend(t.1.iter().map(|x| (x.0.max(a), x.1.min(b))).filter(|x| x.0 < x.1)); t.1 = cut(&t.1, (a, b)); }
+                    got.push((r, back));
+                }
+                let mut new = vec![];
+                for r in part.iter().filter(|r| !on(&r[6])) {
+                    let mut s = vec![span(r)];
+                    for t in taken.iter().filter(|t| t.0.eq(&r[3]) || beats(&t.0, &r[3]) || beats(&r[3], &t.0)) { for x in &t.1 { s = cut(&s, *x) } }
+                    for q in part.iter().filter(|q| !on(&q[6]) && beats(&q[3], &r[3])) { s = cut(&s, span(q)) }
+                    new.push((r[3].clone(), s.clone()));
+                    got.push((r, s));
+                }
+                taken.extend(new);
+                let f = [f[0].clone(), f[1].clone(), f[4].clone(), f[5].clone()];
+                for (r, s) in &got { if let Some(i) = place.get(&(Key::of(&r[0]), Key::of(&r[1]))) { now[*i] = s.iter().map(|(a, b)| (*a, b - 1)).collect::<Vec<_>>(); now[*i].sort_unstable() } }
+                for (r, s) in got { for (a, b) in s { self.insert(&out, None, &f, &[r[0].clone(), r[1].clone(), Value::Date(a), Value::Date(b - 1)], None)?; } }
+            }
+            moved.extend(ids.into_iter().zip(was.iter().zip(&now)).filter(|(_, (a, b))| a != b).map(|x| x.0));
+        }
+        Ok(moved)
+    }
+    /// An accounting record before it is written: subcontos stand as in the account, what the account does not keep is empty.
+    fn entry(&self, m: &MetaObj, r: &Record, known: &mut HashMap<[u8; 16], (Vec<Value>, Vec<Value>)>) -> Res<()> {
+        let chart = m.chart.ok_or_else(|| format!("У регистра «{}» нет плана счетов", m.name))?;
+        let (c, mut any) = (self.meta(chart), false);
+        for side in if m.double { &crate::meta::SIDES[..] } else { &[""] } {
+            let acc = m.field(&format!("счет{}", side.to_lowercase())).map(|i| r.fields.borrow()[i].clone());
+            let (fields, kinds) = match acc {
+                Some(Value::Ref(_, id)) if id != [0; 16] => {
+                    any = true;
+                    if !known.contains_key(&id) {
+                        let f = self.read(chart, &id)?.ok_or_else(|| format!("Регистр «{}»: счёт не найден", m.name))?;
+                        let k = match c.tabs.first() { Some(t) => self.select(&format!("\"{}_{}\" WHERE \"Ссылка\" = ?1 ORDER BY \"НомерСтроки\"", c.table(), t.name), &t.fields[1..2], &[Sql::Blob(db::ref_blob(&self.cfg, chart, &id))])?.into_iter().map(|mut r| r.remove(0)).collect(), None => vec![] };
+                        known.insert(id, (f, k));
+                    }
+                    known[&id].clone()
+                }
+                _ => (vec![], vec![]),
+            };
+            let mut f = r.fields.borrow_mut();
+            let slots = self.sub_slots(r.meta, side);
+            if kinds.len() > slots.len() { return Err(format!("Регистр «{}»: у счёта «{}» больше субконто, чем допускает план счетов", m.name, fields[c.field("код").unwrap_or(0)].text()).into()); }
+            let mut had: Vec<(Value, Value)> = slots.iter().filter(|i| matches!(f[**i], Value::Ref(..))).map(|i| (f[*i].clone(), f[*i + 1].clone())).collect();
+            for (n, i) in slots.iter().enumerate() {
+                (f[*i], f[*i + 1]) = match kinds.get(n) {
+                    Some(k) => (k.clone(), had.iter().position(|h| h.0.eq(k)).map_or_else(|| db::default(&m.fields[*i + 1].ty), |h| had.remove(h).1)),
+                    None => (Value::Null, Value::Null),
+                };
+            }
+            if let Some((Value::Ref(k, id), _)) = had.first() {
+                let kind = self.text(&Value::Ref(*k, *id))?;
+                return Err(match fields.get(c.field("код").unwrap_or(0)) { Some(a) => format!("Регистр «{}»: у счёта «{}» нет субконто «{kind}»", m.name, a.text()), None => format!("Регистр «{}»: субконто «{kind}» без счёта", m.name) }.into());
+            }
+            for (i, x) in m.fields.iter().enumerate().filter(|(_, x)| !x.flag.is_empty() && x.side == *side) {
+                if !c.field(&x.flag).and_then(|k| fields.get(k)).is_some_and(|v| matches!(v, Value::Bool(true))) { f[i] = db::default(&x.ty) }
+            }
+        }
+        if any { Ok(()) } else { Err(format!("Регистр «{}»: в записи нет счёта", m.name).into()) }
+    }
+    /// A set with the key of this record as its filter.
+    pub(crate) fn key_set(&self, r: &Record) -> Res<Rc<Obj>> {
+        let m = self.meta(r.meta);
+        let o = self.new_set(r.meta, None);
+        for (i, f) in m.fields.iter().enumerate().filter(|(_, f)| f.role == Role::Dim || f.low == "период") {
+            let mut v = r.fields.borrow()[i].clone();
+            if let (true, Value::Date(d)) = (f.low == "период", &v) { v = Value::Date(value::trunc(*d, m.period).unwrap_or(*d)); }
+            self.filter(&o, i, Some(v))?;
+        }
+        Ok(o)
+    }
+    pub(crate) fn find_record(&self, r: &Record) -> Res<Option<Vec<Value>>> {
+        let o = self.key_set(r)?;
+        let Obj::RecordSet(s) = &*o else { return Ok(None) };
+        let row = self.stored_rows(s)?.pop();
+        Ok(row.and_then(|x| if let Obj::Record(x) = &*x { Some(x.fields.borrow().clone()) } else { None }))
+    }
+    pub(crate) fn read_record(&self, r: &Record) -> Res<()> {
+        let found = self.find_record(r)?;
+        let m = self.meta(r.meta);
+        let mut f = r.fields.borrow_mut();
+        match found { Some(x) => *f = x, None => for (i, x) in m.fields.iter().enumerate().filter(|(_, x)| matches!(x.role, Role::Res | Role::Attr)) { f[i] = db::default(&x.ty) } }
+        Ok(())
+    }
+    pub(crate) fn write_record(&self, r: &Record, replace: bool) -> Res<()> {
+        let o = self.key_set(r)?;
+        if let Obj::RecordSet(s) = &*o {
+            let mut f = r.fields.borrow().clone();
+            if let (Some(k), true) = (self.meta(r.meta).field("период"), self.meta(r.meta).periodic) { if let Value::Date(d) = f[k] { f[k] = Value::Date(value::trunc(d, self.meta(r.meta).period).unwrap_or(d)); } }
+            s.rows.borrow_mut().push(Rc::new(Obj::Record(Record { meta: r.meta, tab: None, fields: RefCell::new(f) })));
+        }
+        self.write_set(&o, replace)
+    }
+}
+/// `МоментВремени`, a boundary with one, or a date: the date and the document.
+fn moment(v: &Value) -> Res<Vec<Value>> {
+    if let Value::Date(d) = v { return Ok(vec![Value::Date(*d), Value::Undefined]); }
+    if let Value::Obj(o) = v { match &**o { Obj::Moment(d, r) => return Ok(vec![Value::Date(*d), r.clone()]), Obj::Bound(v, _) if !matches!(v, Value::Obj(o) if matches!(&**o, Obj::Bound(..))) => return moment(v), _ => {} } }
+    Err("Нужен момент времени или дата".into())
+}
+/// The rows of a query as `ТаблицаЗначений`.
+fn table_of(r: Rows) -> Value {
+    let t = Table::default();
+    t.cols.borrow_mut().extend(r.cols.iter().map(|c| { let s = crate::lexer::Sym::new(&c.0); Col { name: s.name, low: s.low, ty: c.1.clone() } }));
+    for x in r.rows { t.push(x); }
+    Value::obj(Obj::Table(t))
+}
+/// Intervals without the given one.
+pub(crate) fn cut(v: &[(i64, i64)], x: (i64, i64)) -> Vec<(i64, i64)> { v.iter().flat_map(|(a, b)| [(*a, (*b).min(x.0)), ((*a).max(x.1), *b)]).filter(|(a, b)| a < b).collect() }

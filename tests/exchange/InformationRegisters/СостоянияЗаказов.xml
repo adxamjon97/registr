@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<InformationRegister uuid="aa67df7d-a294-5f8b-aa27-15543aebcfa4">
+<Properties><Name>СостоянияЗаказов</Name><InformationRegisterPeriodicity>RecorderPosition</InformationRegisterPeriodicity><WriteMode>RecorderSubordinate</WriteMode></Properties>
+<ChildObjects>
+<Dimension uuid="d4dc1ceb-b3ef-5ef6-bee9-62efdde2a697"><Properties><Name>Заказ</Name><Type><v8:Type>cfg:DocumentRef.Заказ</v8:Type></Type></Properties></Dimension>
+<Resource uuid="f4bca302-e4ce-58ed-9671-29c712cffacf"><Properties><Name>Состояние</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>20</v8:Length></v8:StringQualifiers></Type></Properties></Resource>
+</ChildObjects>
+</InformationRegister>
+</MetaDataObject>

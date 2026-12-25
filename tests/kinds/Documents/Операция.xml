@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<Document uuid="adaa5f48-55b3-5f44-9b50-2d95951b8070">
+<Properties><Name>Операция</Name><NumberType>String</NumberType><NumberLength>5</NumberLength><Autonumbering>true</Autonumbering><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccountingRegister.Проводки</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccountingRegister.Простой</xr:Item></RegisterRecords></Properties>
+<ChildObjects>
+<Attribute uuid="0b00bec5-9cdb-5c51-84f8-5e8614dd742a"><Properties><Name>Дебет</Name><Type><v8:Type>cfg:ChartOfAccountsRef.Основной</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="d8bfe7f8-4e9f-52a2-8df3-4d12d8d28d5d"><Properties><Name>Кредит</Name><Type><v8:Type>cfg:ChartOfAccountsRef.Основной</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="0ef7ff0e-51ca-5141-a750-7d820733ca82"><Properties><Name>КлиентДт</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="e30b9dd4-40f6-5f27-938c-201a65c77ada"><Properties><Name>КлиентКт</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="8c621131-4860-5dd6-8b75-bc9b80398faf"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+<Attribute uuid="67a65ec2-b212-5b73-9b1d-1481beefb6e6"><Properties><Name>Количество</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+</ChildObjects>
+</Document>
+</MetaDataObject>

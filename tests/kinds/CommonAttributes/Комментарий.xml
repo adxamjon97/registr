@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<CommonAttribute uuid="5fd22442-13d5-564f-ad71-9c8295d7daea">
+<Properties><Name>Комментарий</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>200</v8:Length></v8:StringQualifiers></Type><AutoUse>DontUse</AutoUse><Content><xr:Item><xr:Metadata>Catalog.Клиенты</xr:Metadata><xr:Use>Use</xr:Use></xr:Item><xr:Item><xr:Metadata>Document.Заказ</xr:Metadata><xr:Use>Use</xr:Use></xr:Item></Content></Properties>
+</CommonAttribute>
+</MetaDataObject>

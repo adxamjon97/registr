@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Enum uuid="5366d831-b62f-5466-8e1c-ebfc2f9e03c9">
+<Properties><Name>ГруппыТоваров</Name></Properties>
+<ChildObjects>
+<EnumValue uuid="a627d2c1-9b47-5485-ae31-398451f3f5ef"><Properties><Name>Золото</Name></Properties></EnumValue>
+<EnumValue uuid="5ff22345-b0c8-577d-86ac-b7186dfafc11"><Properties><Name>Серебро</Name></Properties></EnumValue>
+</ChildObjects>
+</Enum>
+</MetaDataObject>

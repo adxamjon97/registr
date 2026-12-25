@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<BusinessProcess uuid="0481e130-4a2c-540f-ae07-5ee3bd1d6501">
+<Properties><Name>Согласование</Name><NumberType>String</NumberType><NumberLength>5</NumberLength><Autonumbering>true</Autonumbering><Task>Task.Поручение</Task></Properties>
+<ChildObjects>
+<Attribute uuid="fe81d901-ea8f-5ae2-8bf2-6eb778c19673"><Properties><Name>Предмет</Name><Type><v8:Type>cfg:DocumentRef.Заказ</v8:Type></Type></Properties></Attribute>
+</ChildObjects>
+</BusinessProcess>
+</MetaDataObject>

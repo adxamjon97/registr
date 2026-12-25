@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Configuration uuid="790e1b5f-e4f8-5813-9943-bb57eb6c1676">
+		<InternalInfo>
+			<xr:ContainedObject><xr:ClassId>9cd510cd-abfc-11d4-9434-004095e12fc7</xr:ClassId><xr:ObjectId>b93b19e1-0386-5565-98d6-7d5329f75102</xr:ObjectId></xr:ContainedObject>
+			<xr:ContainedObject><xr:ClassId>9fcd25a0-4822-11d4-9414-008048da11f9</xr:ClassId><xr:ObjectId>d73c4245-bc62-5499-b8ce-7b3d91ae6677</xr:ObjectId></xr:ContainedObject>
+			<xr:ContainedObject><xr:ClassId>e3687481-0a87-462c-a166-9f34594f9bba</xr:ClassId><xr:ObjectId>a5c27a42-96e5-5c48-8c2f-15411ec3f57a</xr:ObjectId></xr:ContainedObject>
+			<xr:ContainedObject><xr:ClassId>9de14907-ec23-4a07-96f0-85521cb6b53b</xr:ClassId><xr:ObjectId>21d712c5-7056-58ea-afe1-376d717e9c24</xr:ObjectId></xr:ContainedObject>
+			<xr:ContainedObject><xr:ClassId>51f2d5d8-ea4d-4064-8892-82951750031e</xr:ClassId><xr:ObjectId>12d65fcb-df01-530c-a4bb-262fccea6156</xr:ObjectId></xr:ContainedObject>
+			<xr:ContainedObject><xr:ClassId>e68182ea-4237-4383-967f-90c1e3370bc7</xr:ClassId><xr:ObjectId>8c9ed4d8-ffcc-56ed-95c3-260afb16d4d8</xr:ObjectId></xr:ContainedObject>
+			<xr:ContainedObject><xr:ClassId>fb282519-d103-4dd3-bc12-cb271d631dfc</xr:ClassId><xr:ObjectId>4174efe4-8316-5f7d-827e-924652406a27</xr:ObjectId></xr:ContainedObject>
+		</InternalInfo>
+		<Properties><Name>МалаяТорговля</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Малая торговля</v8:content></v8:item></Synonym><ConfigurationExtensionCompatibilityMode>Version8_3_24</ConfigurationExtensionCompatibilityMode><DefaultRunMode>ManagedApplication</DefaultRunMode><ScriptVariant>Russian</ScriptVariant><DefaultRoles><xr:Item xsi:type="xr:MDObjectRef">Role.Администратор</xr:Item></DefaultRoles><Vendor>Registr</Vendor><Version>0.1</Version><DefaultLanguage>Language.Русский</DefaultLanguage><DataLockControlMode>Managed</DataLockControlMode><ObjectAutonumerationMode>NotAutoFree</ObjectAutonumerationMode><ModalityUseMode>DontUse</ModalityUseMode><InterfaceCompatibilityMode>Taxi</InterfaceCompatibilityMode><CompatibilityMode>Version8_3_24</CompatibilityMode></Properties>
+		<ChildObjects>
+			<Language>Русский</Language>
+			<Subsystem>Продажи</Subsystem>
+			<Subsystem>Склад</Subsystem>
+			<Subsystem>Настройки</Subsystem>
+			<Role>Администратор</Role>
+			<Role>Продавец</Role>
+			<CommonModule>Торговля</CommonModule>
+			<Constant>Организация</Constant>
+			<Constant>РазрешитьМинус</Constant>
+			<Catalog>Единицы</Catalog>
+			<Catalog>Склады</Catalog>
+			<Catalog>Товары</Catalog>
+			<Catalog>Контрагенты</Catalog>
+			<Document>Поступление</Document>
+			<Document>Реализация</Document>
+			<Document>Оплата</Document>
+			<Enum>ВидыОплаты</Enum>
+			<Report>ОстаткиТоваров</Report>
+			<Report>АнализПродаж</Report>
+			<Report>РасчетыСКонтрагентами</Report>
+			<AccumulationRegister>ОстаткиТоваров</AccumulationRegister>
+			<AccumulationRegister>Продажи</AccumulationRegister>
+			<AccumulationRegister>Расчеты</AccumulationRegister>
+		</ChildObjects>
+	</Configuration>
+</MetaDataObject>

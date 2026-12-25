@@ -1,0 +1,13 @@
+name: Idea / Предложение / Taklif
+description: Something is missing
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need it for?
+      description: Look into TODO.md first, it may be planned.
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes: { label: "How could it work?" }

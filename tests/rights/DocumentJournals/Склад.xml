@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<DocumentJournal uuid="90229272-a541-5aea-98f8-f4684663a262">
+<Properties><Name>Склад</Name><RegisteredDocuments><xr:Item>Document.Накладная</xr:Item></RegisteredDocuments></Properties>
+</DocumentJournal>
+</MetaDataObject>

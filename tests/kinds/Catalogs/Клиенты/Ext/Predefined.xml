@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PredefinedData xmlns="http://v8.1c.ru/8.3/xcf/predef" version="2.18">
+<Item id="eff3add0-3050-5b70-bac5-3618fdc60f33"><Name>Розница</Name><Code>Г0100</Code><Description>Розничные клиенты</Description><IsFolder>true</IsFolder><ChildItems><Item id="921c4f1f-fc97-5edd-a39a-4171d489b3c9"><Name>Прохожий</Name><Code>00100</Code><Description>Прохожий</Description><IsFolder>false</IsFolder></Item></ChildItems></Item>
+</PredefinedData>

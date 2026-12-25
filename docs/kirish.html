@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registr: вход в базу, макет</title>
+<style>
+:root{--bg:#1e1f20;--side:#191a1b;--line:#2c2e30;--text:#dcdcdc;--muted:#9da1a5;--sel:#2c3533;--hover:#262829;--acc:#5bb8a6;--accbg:#1f7567;--ctl:#777c80;--kw:#7ab0e0;--str:#d3a07f;--com:#7da56f;--fn:#dcd9a8;--pre:#c99bd0;--err:#f0907c;--warn:#dcb14a;--dbg:#3b3a20}
+[data-theme=light]{--bg:#fff;--side:#fafafa;--line:#e6e7e8;--text:#24272a;--muted:#63686d;--sel:#e2efec;--hover:#f1f2f3;--acc:#0b6b5d;--accbg:#0b6b5d;--ctl:#83888c;--kw:#1550b8;--str:#9a3324;--com:#2c6e2c;--fn:#6d5320;--pre:#8a2aa0;--err:#b3261e;--warn:#7a5c00;--dbg:#fff4c4}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--side);color:var(--text);font:14px/1.45 "Segoe UI",Inter,Ubuntu,sans-serif}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0}button{cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:6px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.demo{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);align-items:center}.demo button{height:28px;padding:0 12px;border-radius:6px}.demo button.on{background:var(--sel);color:var(--text)}
+.win{width:min(760px,calc(100vw - 16px));height:min(520px,calc(100vh - 70px));margin:16px auto 0;background:var(--bg);border:1px solid var(--ctl);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.top{display:flex;align-items:center;gap:8px;height:56px;padding:0 12px 0 16px;flex:none}.top>svg{width:24px;height:24px}.top b{font-weight:600;margin-right:8px}
+.in{height:32px;border:1px solid var(--line);border-bottom-color:var(--ctl);border-radius:6px;padding:0 10px;display:flex;align-items:center;gap:8px;flex:1;min-width:0;background:var(--bg)}.in svg{width:16px;height:16px;color:var(--muted)}.in input{flex:1;min-width:0;outline:0}.in:focus-within{border-color:var(--acc)}
+.ib{width:32px;height:32px;display:grid;place-items:center;border-radius:6px;color:var(--muted);flex:none}.ib:hover{background:var(--hover);color:var(--text)}
+.list{flex:1;overflow:auto;padding:4px 8px}
+.row{display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 12px;border-radius:8px;text-align:left}.row:hover{background:var(--hover)}.row.on{background:var(--sel)}.row>svg{width:20px;height:20px;color:var(--muted)}.row.on>svg{color:var(--acc)}
+.row div{min-width:0;flex:1}.row b{font-weight:600;display:block}.row small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row>span{color:var(--muted);font-size:12px;white-space:nowrap}
+.foot{display:flex;gap:8px;align-items:center;height:64px;padding:0 16px;border-top:1px solid var(--line);flex:none}.sp{flex:1}
+.btn{height:36px;padding:0 16px 0 12px;border-radius:6px;display:flex;gap:8px;align-items:center;font-weight:600;white-space:nowrap}.btn.g{border:1px solid var(--ctl)}.btn.g:hover{background:var(--hover)}.btn.m{background:var(--accbg);color:#fff}.btn.m:hover{filter:brightness(1.12)}
+.mu{color:var(--muted)}.form{padding:8px 16px;flex:1;overflow:auto}.form h2{font-size:18px;font-weight:600;margin:4px 0 16px}.form label{display:block;font-size:12px;color:var(--muted);margin:16px 0 4px}.form .in{width:100%}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick{display:flex;gap:8px;align-items:center;height:40px;padding:0 12px;border-radius:6px;border:1px solid var(--line)}.pick.on{border-color:var(--acc);background:var(--sel)}.pick:hover{background:var(--hover)}
+.mid{flex:1;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px}.mid svg{width:32px;height:32px;color:var(--muted)}.bar{width:min(360px,80vw);height:6px;border-radius:3px;background:var(--hover);overflow:hidden}.bar i{display:block;height:100%;width:44%;background:var(--acc)}
+.menu{position:absolute;right:12px;top:48px;background:var(--side);border:1px solid var(--ctl);border-radius:8px;padding:4px;min-width:230px;z-index:2}.menu button{display:flex;gap:10px;align-items:center;width:100%;height:32px;padding:0 8px;border-radius:6px}.menu button:hover{background:var(--hover)}.menu svg{width:16px;height:16px;color:var(--muted)}
+
+.head{display:flex;align-items:center;gap:8px;height:56px;padding:0 16px 0 12px;flex:none}.head b{font-weight:600}
+.box{flex:1;display:grid;place-items:center;padding:0 16px 56px;overflow:auto}.card{width:min(320px,100%)}
+.card h1{font-size:20px;font-weight:600;margin:0 0 2px}.card p{margin:0 0 20px;color:var(--muted);font-size:13px}
+.card label{display:block;font-size:12px;color:var(--muted);margin:14px 0 4px}.f{position:relative}.card .in{height:36px;padding-right:2px;border-color:var(--ctl)}.in.bad,.in.bad:focus-within{border-color:var(--err)}.in .ib{width:30px;height:30px}
+.msg{display:flex;gap:6px;align-items:flex-start;font-size:13px;margin-top:6px;color:var(--err)}.msg svg{width:16px;height:16px;margin-top:1px}.msg.cap{color:var(--warn)}
+.card .btn.m{width:100%;justify-content:center;padding:0 16px;margin-top:20px}.btn[disabled]{opacity:.75;cursor:default}.spin svg{animation:r 1s linear infinite}@keyframes r{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spin svg{animation:none}}
+.drop{position:absolute;left:0;right:0;top:40px;background:var(--side);border:1px solid var(--ctl);border-radius:8px;padding:4px;z-index:3;max-height:212px;overflow:auto}
+.drop button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:4px 8px;border-radius:6px;text-align:left}.drop button span{flex:1}.drop button.on{background:var(--sel)}.drop button:hover{background:var(--hover)}.drop svg{width:16px;height:16px;color:var(--acc)}.drop small{display:block;padding:4px 8px;color:var(--muted)}
+.wk{flex:1;display:flex;min-height:0}.rail{width:48px;padding:8px;display:grid;gap:4px;align-content:start;border-right:1px solid var(--line)}.rail .ib:first-child{background:var(--sel);color:var(--acc)}
+.who{padding:8px;border-bottom:1px solid var(--line);margin-bottom:4px}.who b{display:block;font-weight:600}.who small{color:var(--muted)}
+.note{width:min(760px,calc(100vw - 16px));margin:12px auto;color:var(--muted);font-size:13px}
+</style></head><body><!-- Icons: Lucide 1.96.0, ISC and MIT licences, lucide.dev/license --><svg hidden style="display:none"><symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+  <circle cx="12" cy="7" r="4" /></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+  <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" />
+  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+  <path d="m2 2 20 20" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" />
+  <path d="M19 12H5" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+  <path d="M12 9v4" />
+  <path d="M12 17h.01" /></symbol><symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" /><rect width="20" height="8" x="2" y="14" rx="2" ry="2" /><line x1="6" x2="6.01" y1="6" y2="6" /><line x1="6" x2="6.01" y1="18" y2="18" /></symbol><symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5" />
+  <path d="M21 12H9" />
+  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol><symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+  <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></symbol><symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16" />
+  <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol></svg>
+<div class="demo">Показать: <button data-s="in">Вход</button><button data-s="bad">Неверный пароль</button><button data-s="many">Выбор пользователя</button><button data-s="caps">Caps Lock</button><button data-s="wait">Проверка</button><button data-s="off">Нет связи</button><button data-s="work">Смена пользователя</button><button id="th">Светлая / тёмная</button></div>
+<main class="win" id="w"></main><p class="note" lang="uz" id="n"></p>
+<script>
+const I=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`,W=document.getElementById('w'),$=s=>document.querySelector(s),E=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const U=['Азиз Каримов','Анна Соколова','Бухгалтер','Дилноза Рахимова','Кассир 1','Кассир 2','Кладовщик','Менеджер продаж','Шахноза Юсупова'];
+const N={in:"Baza ro'yxatida «Предприятие» yoki «Конфигуратор» bosilgach ochiladi. Oxirgi foydalanuvchi eslab qolinadi, kursor darrov parolda turadi. Foydalanuvchisi yo'q bazada bu oyna chiqmaydi. Maketda to'g'ri parol: 1.",bad:"Xato xabari nomning yoki parolning qaysi biri xatoligini aytmaydi, shunda begona odam nomlarni topa olmaydi. Parol o'chadi, nom qoladi.",many:"Ro'yxat yozilgan harflar bo'yicha qisqaradi. Ro'yxatda ko'rsatilmaydigan foydalanuvchi nomini qo'lda yozadi.",caps:"Caps Lock yoqilgan bo'lsa ogohlantiradi.",wait:"Parol tekshirilayotganda tugma band turadi.",off:"Server javob bermasa sababi va qayta urinish tugmasi chiqadi.",work:"Ish oynasida o'ng yuqoridagi odam belgisi kim ishlayotganini ko'rsatadi va foydalanuvchini almashtiradi."};
+let st='in',user=U[1],pass='',eye=false,open=false,pos=-1,err='',cap=false,busy=false,menu=true,all=true;
+const found=()=>all?U:U.filter(u=>u.toLowerCase().includes(user.trim().toLowerCase()));
+const list=()=>{const f=found();return f.map((u,i)=>`<button role="option" id="o${i}" tabindex="-1" aria-selected="${i==pos}" class="${i==pos?'on':''}" data-u="${u}"><span>${u}</span>${u==user?I('check'):''}</button>`).join('')||'<small>В списке нет. Можно войти по имени.</small>'};
+const head=`<div class="head"><button class="ib" id="back" title="К списку баз (Esc)" aria-label="К списку баз">${I('arrow-left')}</button><b>Торговля</b><span class="mu">Предприятие</span></div>`;
+function draw(focus){document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s==st));$('#n').textContent=N[st];
+ if(st=='off'){W.innerHTML=head+`<div class="mid" style="padding-bottom:80px">${I('server')}<b>Сервер office не отвечает</b><span class="mu">Проверьте, что компьютер в сети предприятия, и повторите.</span><button class="btn g" id="again" style="padding-left:16px">Повторить</button></div>`;$('#again').onclick=()=>go('in');$('#back').onclick=()=>go('in');return}
+ if(st=='work'){W.innerHTML=`<div class="top"><b>Торговля</b><span class="sp"></span><button class="ib" id="me" aria-expanded="${menu}" title="${E(user)}" aria-label="Пользователь: ${E(user)}">${I('user')}</button></div><div class="wk" style="border-top:1px solid var(--line)"><div class="rail"><button class="ib" aria-label="Главное">${I('house')}</button><button class="ib" aria-label="Документы">${I('file-text')}</button><button class="ib" aria-label="Справочники">${I('book-open')}</button></div></div>`+(menu?`<div class="menu"><div class="who"><b>${E(user)}</b><small>Менеджер, Кассир</small></div><button id="sw">${I('log-out')}Сменить пользователя</button></div>`:'');$('#me').onclick=()=>{menu=!menu;draw()};if(menu)$('#sw').onclick=()=>go('in');return}
+ W.innerHTML=head+`<div class="box"><form class="card" novalidate><h1>Вход в базу</h1><p>Торговля, сервер office</p>
+ <label for="u">Пользователь</label><div class="f"><div class="in">${I('user')}<input id="u" role="combobox" aria-expanded="${open}" aria-controls="dl" aria-autocomplete="list" autocomplete="username" spellcheck="false"><button type="button" class="ib" id="dd" tabindex="-1" title="Показать список" aria-label="Показать список">${I('chevron-down')}</button></div><div class="drop" id="dl" role="listbox" ${open?'':'hidden'}>${list()}</div></div>
+ <label for="p">Пароль</label><div class="in ${err?'bad':''}"><input id="p" type="${eye?'text':'password'}" autocomplete="current-password" ${err?'aria-invalid="true" aria-describedby="er"':''}><button type="button" class="ib" id="ey" title="${eye?'Скрыть пароль':'Показать пароль'}" aria-label="${eye?'Скрыть пароль':'Показать пароль'}">${I(eye?'eye-off':'eye')}</button></div>
+ <div aria-live="polite">${err?`<div class="msg" id="er">${I('triangle-alert')}<span>${err}</span></div>`:''}<div class="msg cap" id="cp" ${cap?'':'hidden'}>${I('triangle-alert')}<span>Включён Caps Lock</span></div></div>
+ <button class="btn m ${busy?'spin':''}" ${busy?'disabled':''}>${busy?I('refresh-cw')+'Проверяю пароль':'Войти'}</button></form></div>`;
+ const u=$('#u'),p=$('#p');u.value=user;p.value=pass;
+ const relist=()=>{$('#dl').innerHTML=list();$('#dl').hidden=!open;u.setAttribute('aria-expanded',open);if(pos>=0&&open){u.setAttribute('aria-activedescendant','o'+pos);$('#o'+pos)?.scrollIntoView({block:'nearest'})}else u.removeAttribute('aria-activedescendant');picks()};
+ const picks=()=>document.querySelectorAll('[data-u]').forEach(b=>b.onmousedown=e=>{e.preventDefault();choose(b.dataset.u)});
+ const choose=x=>{user=x;open=false;pos=-1;all=true;err='';draw('p')};picks();
+ u.oninput=()=>{user=u.value;all=false;open=true;pos=-1;relist()};
+ u.onkeydown=e=>{const f=found();if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();if(!open){open=true;all=true;pos=Math.max(0,U.indexOf(user))}else if(f.length)pos=(pos+(e.key=='ArrowDown'?1:-1)+f.length)%f.length;relist()}else if(e.key=='Enter'&&open&&pos>=0){e.preventDefault();choose(f[pos])}else if(e.key=='Escape'&&open){e.stopPropagation();open=false;relist()}};
+ u.onblur=()=>{if(open&&st!='many'){open=false;relist()}};
+ $('#dd').onmousedown=e=>{e.preventDefault();open=!open;all=true;pos=U.indexOf(user);u.focus();relist()};
+ p.oninput=()=>pass=p.value;p.onkeyup=p.onkeydown=e=>{cap=!!e.getModifierState?.('CapsLock');$('#cp').hidden=!cap};
+ $('#ey').onclick=()=>{eye=!eye;draw('p')};$('#back').onclick=()=>go('in');
+ $('form').onsubmit=e=>{e.preventDefault();if(!user.trim()){draw('u');return}open=false;err='';busy=true;draw();setTimeout(()=>{busy=false;if(pass=='1'){const x=user;go('work');user=x;draw()}else{pass='';err='Неверное имя или пароль. Проверьте раскладку клавиатуры.';draw('p')}},600)};
+ if(focus){const x=$('#'+focus);x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
+function go(s){st=s;user=U[1];pass='';eye=open=cap=busy=false;pos=-1;err='';all=true;menu=true;if(s=='bad')err='Неверное имя или пароль. Проверьте раскладку клавиатуры.';if(s=='many'){open=true;pos=1}if(s=='caps'){cap=true;pass='пароль'}if(s=='wait'){busy=true;pass='пароль'}draw(s=='many'?'u':s=='wait'?'':s=='off'||s=='work'?'':'p')}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go(b.dataset.s));
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&st=='work'&&menu){menu=false;draw();$('#me').focus()}});
+$('#th').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme=='light'?'':'light'};go('in');
+</script></body></html>

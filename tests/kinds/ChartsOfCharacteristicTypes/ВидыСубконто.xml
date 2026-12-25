@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<ChartOfCharacteristicTypes uuid="26c386cd-2b3e-5d5a-a403-3c5f4dd94cf1">
+<Properties><Name>ВидыСубконто</Name><CodeLength>4</CodeLength><CodeType>String</CodeType><DescriptionLength>40</DescriptionLength><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type><v8:Type>cfg:DocumentRef.Заказ</v8:Type></Type></Properties>
+</ChartOfCharacteristicTypes>
+</MetaDataObject>

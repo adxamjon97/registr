@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="a3927472-abc5-5356-9736-eeff6d93b477">
+		<Properties><Name>ОстаткиТоваров</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Остатки товаров</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="1791c61d-3174-5a28-8761-3d98fecafb29"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Resource uuid="59994ede-8be0-512a-aaee-5468c1eef7c4"><Properties><Name>Стоимость</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Стоимость</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="331701d1-8bc5-508a-ac01-b28f9373f102"><Properties><Name>Товар</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товар</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Товары</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+			<Dimension uuid="92e201ed-0e46-5a9b-b1da-e35513ece7ad"><Properties><Name>Склад</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Склад</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

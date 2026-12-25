@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<Document uuid="4f747dae-9c57-57b9-b3a1-3a3ca7f13d5c">
+<Properties><Name>Зарплата</Name><NumberType>String</NumberType><NumberLength>5</NumberLength><Autonumbering>true</Autonumbering><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">CalculationRegister.Начисления</xr:Item><xr:Item xsi:type="xr:MDObjectRef">CalculationRegister.Удержания</xr:Item></RegisterRecords></Properties>
+</Document>
+</MetaDataObject>

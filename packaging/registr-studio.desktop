@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Registr
+Comment=Business applications written in BSL
+Exec=registr-studio
+Icon=registr
+Categories=Office;Finance;Development;
+Terminal=false

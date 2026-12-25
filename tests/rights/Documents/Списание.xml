@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<Document uuid="5a3e6721-0001-5a38-b92e-c52b964faca2">
+<Properties><Name>Списание</Name><NumberType>String</NumberType><NumberLength>6</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><Autonumbering>true</Autonumbering><PostInPrivilegedMode>false</PostInPrivilegedMode><UnpostInPrivilegedMode>false</UnpostInPrivilegedMode><RegisterRecords><xr:Item>AccumulationRegister.Остатки</xr:Item></RegisterRecords></Properties>
+<ChildObjects>
+<Attribute uuid="5d5a6992-e835-5662-9a11-13cf02c2ae4c"><Properties><Name>Организация</Name><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Attribute>
+<TabularSection uuid="77faca5a-6218-5aca-b4bd-acc29e05c7e0"><Properties><Name>Строки</Name></Properties><ChildObjects><Attribute uuid="c2e9460e-ba2b-5847-9996-36afe60565dd"><Properties><Name>Товар</Name><Type><v8:Type>cfg:CatalogRef.Товары</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="0c08e20d-d5d3-5bcd-8a12-425b8b68b9e2"><Properties><Name>Количество</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+</ChildObjects></TabularSection>
+</ChildObjects>
+</Document>
+</MetaDataObject>

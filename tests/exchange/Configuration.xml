@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Configuration uuid="4c1f0b1e-7d2a-5e3b-9f10-2a6c8d4e1b77">
+	<Properties>
+		<Name>Обмен</Name>
+		<Synonym/>
+		<ScriptVariant>Russian</ScriptVariant>
+		<DataLockControlMode>Managed</DataLockControlMode>
+	</Properties>
+	<ChildObjects>
+		<Catalog>Клиенты</Catalog>
+		<Catalog>Товары</Catalog>
+		<CommonModule>Обмен</CommonModule>
+		<Constant>Валюта</Constant>
+		<Document>Заказ</Document>
+		<ExchangePlan>Филиалы</ExchangePlan>
+		<InformationRegister>Настройки</InformationRegister>
+		<InformationRegister>СостоянияЗаказов</InformationRegister>
+	</ChildObjects>
+</Configuration>
+</MetaDataObject>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<ScheduledJob uuid="9f86519d-1389-58af-9ac3-7fd28f6b1158">
+<Properties><Name>Сбойное</Name><MethodName>CommonModule.Задания.Упасть</MethodName><Description>Сбойное задание</Description><Key>ошибка</Key><Use>true</Use><Predefined>true</Predefined><RestartCountOnFailure>2</RestartCountOnFailure><RestartIntervalOnFailure>60</RestartIntervalOnFailure></Properties>
+</ScheduledJob>
+</MetaDataObject>

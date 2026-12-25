@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<EventSubscription uuid="0bc9cc8d-9b24-525f-a800-93e1a15df3cb">
+<Properties><Name>ПроверкаКомментария</Name><Source><v8:Type>cfg:CatalogObject.Клиенты</v8:Type><v8:Type>cfg:DocumentObject.Заказ</v8:Type></Source><Event>BeforeWrite</Event><Handler>CommonModule.События.ПередЗаписью</Handler></Properties>
+</EventSubscription>
+</MetaDataObject>

@@ -1,0 +1,282 @@
+//! Users of a base: `ПользователиИнформационнойБазы`. A password is never kept: only a salted slow hash of it.
+use crate::db::{new_id, Db, Sql, R};
+use crate::interp::{truth, Exc, Interp, Res};
+use crate::objects::Obj;
+use crate::rights::DENIED;
+use crate::value::{self, Value};
+use hmac::{Hmac, KeyInit, Mac};
+use sha2::Sha256;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+/// The table appears with the first user: a base without users stays as it was.
+const TABLE: &str = "_Пользователи";
+/// Rounds of the hash for new passwords; an old one keeps the number it was made with.
+const ROUNDS: u32 = 600_000;
+pub const WRONG: &str = "Неверное имя пользователя или пароль";
+pub const NAMELESS: &str = "В базе есть пользователи: укажите имя пользователя и пароль";
+
+/// Why a base did not open for somebody. The text of each is for people; a window keeps the kind to know what to ask again.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Refusal {
+    /// There are users, and nobody is named.
+    Nameless,
+    /// No such user, a wrong password, or a user who may not enter: one answer for all three.
+    Wrong,
+    /// The base itself: a broken table, a connection that is lost.
+    Other(String),
+}
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(match self { Refusal::Nameless => NAMELESS, Refusal::Wrong => WRONG, Refusal::Other(x) => x }) }
+}
+impl From<String> for Refusal { fn from(x: String) -> Refusal { Refusal::Other(x) } }
+impl From<&str> for Refusal { fn from(x: &str) -> Refusal { Refusal::Other(x.into()) } }
+impl From<Refusal> for String { fn from(x: Refusal) -> String { x.to_string() } }
+
+/// One user as the base keeps him.
+#[derive(Clone)]
+pub struct User { pub id: [u8; 16], pub name: String, pub full: String, hash: String, pub roles: Vec<String>, /** May enter with a password. */ pub enters: bool, pub shown: bool }
+impl User { pub fn has_password(&self) -> bool { !self.hash.is_empty() } }
+impl std::fmt::Debug for User { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "User({})", self.name) } }
+/// `ПользовательИнформационнойБазы`: changes are kept by `Записать`.
+pub struct UserObj { pub(crate) rec: RefCell<User>, is_new: Cell<bool> }
+/// Who opens a base.
+#[derive(Clone)]
+pub enum Login {
+    /// From `REGISTR_USER` and `REGISTR_PASSWORD`.
+    Env,
+    Name { name: String, password: String },
+    /// Someone who has entered already.
+    Pass(Pass),
+}
+impl std::fmt::Debug for Login { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(match self { Login::Env => "Env", Login::Name { .. } => "Name", Login::Pass(_) => "Pass" }) } }
+/// Lets the program open the same base again for the same user: a report in its thread, a job. Only an open base gives it, and it holds no password.
+#[derive(Clone)]
+pub struct Pass(Option<[u8; 16]>);
+
+fn pbkdf2(password: &[u8], salt: &[u8], rounds: u32) -> R<[u8; 32]> {
+    let key = Hmac::<Sha256>::new_from_slice(password).map_err(|x| x.to_string())?;
+    let step = |d: &[&[u8]]| -> [u8; 32] { let mut m = key.clone(); for d in d { m.update(d) } m.finalize().into_bytes().into() };
+    // one block: the hash is as long as SHA-256
+    let mut u = step(&[salt, &1u32.to_be_bytes()]);
+    let mut out = u;
+    for _ in 1..rounds {
+        u = step(&[&u]);
+        for (o, x) in out.iter_mut().zip(u) { *o ^= x }
+    }
+    Ok(out)
+}
+fn bytes(hex: &str) -> Option<Vec<u8>> { if !hex.is_ascii() || hex.len() % 2 == 1 { return None } (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect() }
+/// `pbkdf2-sha256$rounds$salt$hash`
+fn hash(password: &str) -> R<String> {
+    let mut salt = [0u8; 16];
+    // a salt that repeats is no salt: no random device, no password
+    crate::db::random(&mut salt).map_err(|x| format!("нет источника случайных чисел: {x}"))?;
+    Ok(format!("pbkdf2-sha256${ROUNDS}${}${}", value::hex(&salt), value::hex(&pbkdf2(password.as_bytes(), &salt, ROUNDS)?)))
+}
+fn verify(password: &str, kept: &str) -> R<bool> {
+    let p: Vec<&str> = kept.split('$').collect();
+    let ["pbkdf2-sha256", rounds, salt, want] = p[..] else { return Ok(false) };
+    let (Some(salt), Some(want), Ok(rounds)) = (bytes(salt), bytes(want), rounds.parse::<u32>()) else { return Ok(false) };
+    let got = pbkdf2(password.as_bytes(), &salt, rounds.max(1))?;
+    // every byte is looked at: the time says nothing about the place of a difference
+    Ok(want.len() == got.len() && std::hint::black_box(got.iter().zip(&want).fold(0u8, |d, (a, b)| d | (a ^ b))) == 0)
+}
+
+fn exists(c: &Db) -> R<bool> {
+    let q = if c.is_pg() { "SELECT 1 FROM pg_class WHERE oid = to_regclass(?1)" } else { "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1" };
+    Ok(!c.rows(q, &[Sql::Text(if c.is_pg() { format!("\"{TABLE}\"") } else { TABLE.into() })])?.is_empty())
+}
+fn load(c: &Db, w: &str, p: &[Sql]) -> R<Vec<User>> {
+    if !exists(c)? { return Ok(vec![]); }
+    let text = |v: &Sql| if let Sql::Text(s) = v { s.clone() } else { String::new() };
+    let on = |v: &Sql| matches!(v, Sql::Int(1) | Sql::Bool(true));
+    c.rows(&format!("SELECT \"Ид\", \"Имя\", \"ПолноеИмя\", \"Пароль\", \"Роли\", \"Вход\", \"Показывать\" FROM \"{TABLE}\" WHERE {w} ORDER BY \"Ключ\""), p)?.iter().map(|r| Ok(User {
+        id: if let Sql::Blob(b) = &r[0] { b[..].try_into().map_err(|_| "Неверный идентификатор пользователя")? } else { return Err("Неверный идентификатор пользователя".into()) },
+        name: text(&r[1]), full: text(&r[2]), hash: text(&r[3]), roles: text(&r[4]).lines().map(Into::into).collect(), enters: on(&r[5]), shown: on(&r[6]),
+    })).collect()
+}
+fn key(name: &str) -> Sql { Sql::Text(name.trim().to_lowercase()) }
+fn find(c: &Db, name: &str, password: &str) -> R<Option<User>> {
+    let u = load(c, "\"Ключ\" = ?1", &[key(name)])?.pop();
+    // the same work for a name that is not there: the time does not tell which names are
+    let none = format!("pbkdf2-sha256${ROUNDS}$00$00");
+    let kept = u.as_ref().map(|u| u.hash.as_str());
+    let good = match kept { Some("") => { verify(password, &none)?; password.is_empty() } k => verify(password, k.unwrap_or(&none))? };
+    Ok(u.filter(|u| good && u.enters))
+}
+
+/// Names a window may offer before anybody has entered; those who are not shown must be typed. `None`: a base without users, or one that is not made yet.
+pub fn offered(base: &str) -> R<Option<Vec<String>>> {
+    if !base.contains("://") && !std::path::Path::new(base).exists() { return Ok(None); }
+    let all = load(&Db::open(base)?, "1=1", &[])?;
+    Ok((!all.is_empty()).then(|| all.into_iter().filter(|u| u.shown && u.enters).map(|u| u.name).collect()))
+}
+/// Looks at a name and a password before the base is opened, for a thread beside a window: it takes time on purpose. `None`: one of the two is wrong, nobody says which.
+pub fn check(base: &str, name: &str, password: &str) -> R<Option<Pass>> { Ok(find(&Db::open(base)?, name, password)?.map(|u| Pass(Some(u.id)))) }
+
+impl Interp {
+    /// Says for whom a base is open. A base without users is open for everyone.
+    pub(crate) fn sign_in(&self, who: Login) -> Result<(), Refusal> {
+        let some = !load(&self.db, "1=1", &[])?.is_empty();
+        let (name, password) = match who {
+            Login::Pass(Pass(None)) => return if some { Err(Refusal::Nameless) } else { Ok(()) },
+            Login::Pass(Pass(Some(id))) => { let u = load(&self.db, "\"Ид\" = ?1", &[Sql::Blob(id.to_vec())])?.pop().filter(|u| u.enters).ok_or(Refusal::Wrong)?; return Ok(self.work_as(Rc::new(u))?); }
+            Login::Name { name, password } => (name, password),
+            Login::Env => (std::env::var("REGISTR_USER").unwrap_or_default(), std::env::var("REGISTR_PASSWORD").unwrap_or_default()),
+        };
+        if !some { return Ok(()); }
+        if name.trim().is_empty() { return Err(Refusal::Nameless); }
+        Ok(self.work_as(Rc::new(find(&self.db, &name, &password)?.ok_or(Refusal::Wrong)?))?)
+    }
+    /// Names to choose from before anybody has entered: the users who may enter and are not hidden from the list.
+    pub(crate) fn users_shown(&self) -> R<Vec<String>> {
+        Ok(load(&self.db, "1=1", &[])?.into_iter().filter(|u| u.enters && u.shown).map(|u| u.name).collect())
+    }
+    /// For a scheduled job: the user it is written to work for. Only an administrator names him.
+    pub(crate) fn pass_of(&self, name: &str) -> R<Pass> {
+        self.administers().then_some(()).ok_or(format!("{DENIED} Администрирование"))?;
+        load(&self.db, "\"Ключ\" = ?1", &[key(name)])?.pop().map(|u| Pass(Some(u.id))).ok_or(format!("Пользователь «{name}» не найден"))
+    }
+    /// Lets the same user open the base once more.
+    pub fn pass(&self) -> Pass { Pass(self.access.user.borrow().as_ref().map(|u| u.id)) }
+    /// The name of the user who works, empty in a base without users.
+    pub fn user_name(&self) -> String { self.access.user.borrow().as_ref().map(|u| u.name.clone()).unwrap_or_default() }
+    /// The roles of the user who works, by their names in the configuration.
+    pub fn user_roles(&self) -> Vec<String> { self.access.user.borrow().as_ref().map(|u| u.roles.clone()).unwrap_or_default() }
+
+    /// All the users; only an administrator sees them.
+    pub fn users(&self) -> Res<Vec<User>> { self.admin()?; Ok(load(&self.db, "1=1", &[])?) }
+    /// Adds a user. The first one must have a role with «Администрирование».
+    pub fn add_user(&self, name: &str, password: &str, roles: &[&str]) -> Res<()> {
+        self.admin()?;
+        let roles = roles.iter().map(|r| self.role_name(r).ok_or_else(|| Exc::from(format!("Роль «{r}» не найдена")))).collect::<Res<Vec<_>>>()?;
+        let hash = if password.is_empty() { String::new() } else { hash(password)? };
+        self.user_write(&UserObj { rec: RefCell::new(User { id: new_id(), name: name.into(), full: name.into(), hash, roles, enters: true, shown: true }), is_new: Cell::new(true) })
+    }
+    /// Keeps what a window has asked about a user; `id` empty: a new one. `password`: `None` leaves the old one.
+    #[allow(clippy::too_many_arguments)]
+    pub fn save_user(&self, id: Option<[u8; 16]>, name: &str, full: &str, password: Option<&str>, roles: &[String], enters: bool, shown: bool) -> Res<[u8; 16]> {
+        self.admin()?;
+        let old = match id { Some(id) => Some(load(&self.db, "\"Ид\" = ?1", &[Sql::Blob(id.to_vec())])?.pop().ok_or("Пользователь удалён")?), None => None };
+        let hash = match password { Some("") => String::new(), Some(p) => hash(p)?, None => old.map(|u| u.hash).unwrap_or_default() };
+        let roles = roles.iter().map(|r| self.role_name(r).ok_or_else(|| Exc::from(format!("Роль «{r}» не найдена")))).collect::<Res<Vec<_>>>()?;
+        let new = id.is_none();
+        let id = id.unwrap_or_else(new_id);
+        self.user_write(&UserObj { rec: RefCell::new(User { id, name: name.into(), full: full.into(), hash, roles, enters, shown }), is_new: Cell::new(new) })?;
+        // the first user of a base is the one who has made him
+        if self.access.user.borrow().is_none() { if let Some(u) = load(&self.db, "\"Ид\" = ?1", &[Sql::Blob(id.to_vec())])?.pop() { self.work_as(Rc::new(u))? } }
+        Ok(id)
+    }
+    pub fn delete_user(&self, id: [u8; 16]) -> Res<()> {
+        self.admin()?;
+        if self.access.user.borrow().as_ref().is_some_and(|u| u.id == id) { return Err("Под этим пользователем вы работаете сейчас".into()) }
+        self.atomic(|| { self.db.lock(TABLE)?; self.db.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Ид\" = ?1"), &[Sql::Blob(id.to_vec())])?; self.master() })
+    }
+    pub fn is_admin(&self) -> bool { self.administers() }
+
+    fn user_value(&self, u: User) -> Value { Value::obj(Obj::User(UserObj { rec: RefCell::new(u), is_new: Cell::new(false) })) }
+    fn is_me(&self, u: &User) -> bool { self.access.user.borrow().as_ref().is_some_and(|m| m.id == u.id) }
+    pub(crate) fn admin(&self) -> Res<()> { if self.administers() { Ok(()) } else { Err(format!("{DENIED} Администрирование").into()) } }
+    fn user_write(&self, u: &UserObj) -> Res<()> {
+        self.admin()?;
+        let r = u.rec.borrow().clone();
+        if r.name.trim().is_empty() { return Err("Не задано имя пользователя".into()); }
+        self.atomic(|| {
+            let c = &self.db;
+            c.lock(TABLE)?;
+            if !exists(c)? {
+                let (blob, text, yes) = if c.is_pg() { ("bytea", "text COLLATE \"C\"", "boolean") } else { ("BLOB", "TEXT", "INTEGER") };
+                c.batch(&format!("CREATE TABLE \"{TABLE}\"(\"Ид\" {blob} PRIMARY KEY, \"Имя\" {text}, \"Ключ\" {text} UNIQUE, \"ПолноеИмя\" {text}, \"Пароль\" {text}, \"Роли\" {text}, \"Вход\" {yes}, \"Показывать\" {yes})"))?;
+            }
+            let id = Sql::Blob(r.id.to_vec());
+            if load(c, "\"Ключ\" = ?1", &[key(&r.name)])?.iter().any(|x| x.id != r.id) { return Err(format!("Пользователь «{}» уже есть", r.name.trim()).into()); }
+            if !u.is_new.get() && load(c, "\"Ид\" = ?1", std::slice::from_ref(&id))?.is_empty() { return Err("Пользователь удалён".into()); }
+            c.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Ид\" = ?1"), std::slice::from_ref(&id))?;
+            c.run(&format!("INSERT INTO \"{TABLE}\"(\"Ид\", \"Имя\", \"Ключ\", \"ПолноеИмя\", \"Пароль\", \"Роли\", \"Вход\", \"Показывать\") VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"),
+                &[id, Sql::Text(r.name.trim().into()), key(&r.name), Sql::Text(r.full.clone()), Sql::Text(r.hash.clone()), Sql::Text(r.roles.join("\n")), Sql::Bool(r.enters), Sql::Bool(r.shown)])?;
+            self.master()
+        })?;
+        u.is_new.set(false);
+        Ok(())
+    }
+    /// Somebody must be able to change the users; nobody at all means that there are no users again.
+    fn master(&self) -> Res<()> {
+        let all = load(&self.db, "1=1", &[])?;
+        for u in &all { for r in u.roles.iter().filter(|_| u.enters).filter_map(|r| self.role_name(r)) { if self.role(&r)?.administers() { return Ok(()); } } }
+        if all.is_empty() { Ok(()) } else { Err("Должен остаться хотя бы один пользователь с правом «Администрирование»".into()) }
+    }
+    /// Methods of `ПользователиИнформационнойБазы`, of a user and of his `Роли`. `None`: there is no such method.
+    pub(crate) fn users_call(&self, o: &Rc<Obj>, low: &str, a: &[Value]) -> Res<Option<Value>> {
+        let need = || a.first().ok_or_else(|| Exc::from("Недостаточно фактических параметров"));
+        let find = |w: &str, k: Sql| -> Res { let u = load(&self.db, w, &[k])?.pop(); if !u.as_ref().is_some_and(|u| self.is_me(u)) { self.admin()?; } Ok(u.map_or(Value::Undefined, |u| self.user_value(u))) };
+        Ok(Some(match (&**o, low) {
+            (Obj::Users, "создатьпользователя" | "createuser") => { self.admin()?; Value::obj(Obj::User(UserObj { rec: RefCell::new(User { id: new_id(), name: String::new(), full: String::new(), hash: String::new(), roles: vec![], enters: true, shown: true }), is_new: Cell::new(true) })) }
+            (Obj::Users, "найтипоимени" | "findbyname") => find("\"Ключ\" = ?1", key(&self.text(need()?)?))?,
+            (Obj::Users, "найтипоуникальномуидентификатору" | "findbyuuid") => match need()? { Value::Sys(t, x) if &**t == "УникальныйИдентификатор" => find("\"Ид\" = ?1", Sql::Blob(crate::meta::uuid(x).ok_or("Нужен УникальныйИдентификатор")?.to_vec()))?, _ => return Err("Нужен УникальныйИдентификатор".into()) },
+            (Obj::Users, "текущийпользователь" | "currentuser") => { let u = self.access.user.borrow().clone(); self.user_value(u.map_or(User { id: [0; 16], name: String::new(), full: String::new(), hash: String::new(), roles: vec![], enters: false, shown: false }, |u| (*u).clone())) }
+            (Obj::Users, "получитьпользователей" | "getusers") => { self.admin()?; Value::obj(Obj::Array(RefCell::new(load(&self.db, "1=1", &[])?.into_iter().map(|u| self.user_value(u)).collect()))) }
+            (Obj::User(u), "записать" | "write") => { self.user_write(u)?; Value::Undefined }
+            (Obj::User(u), "удалить" | "delete") => {
+                self.admin()?;
+                let id = Sql::Blob(u.rec.borrow().id.to_vec());
+                self.atomic(|| { self.db.lock(TABLE)?; if exists(&self.db)? { self.db.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Ид\" = ?1"), std::slice::from_ref(&id))?; } self.master() })?;
+                u.is_new.set(true);
+                Value::Undefined
+            }
+            (Obj::UserRoles(u), low) => {
+                let Obj::User(u) = &**u else { return Ok(None) };
+                let named = || -> Res<String> { let n = match need()? { Value::Sys(k, p) if &**k == crate::metadata::META => p.strip_prefix("Роль.").ok_or("Нужна роль")?.to_string(), v => self.text(v)? }; self.role_name(&n).ok_or_else(|| format!("Роль «{n}» не найдена").into()) };
+                match low {
+                    "добавить" | "add" => { let n = named()?; let r = &mut u.rec.borrow_mut().roles; if !r.contains(&n) { r.push(n) } Value::Undefined }
+                    "удалить" | "delete" => { let n = named()?; u.rec.borrow_mut().roles.retain(|r| *r != n); Value::Undefined }
+                    "содержит" | "contains" => { let n = named()?; Value::Bool(u.rec.borrow().roles.contains(&n)) }
+                    "количество" | "count" => Value::int(u.rec.borrow().roles.len() as i64),
+                    "очистить" | "clear" => { u.rec.borrow_mut().roles.clear(); Value::Undefined }
+                    _ => return Ok(None),
+                }
+            }
+            _ => return Ok(None),
+        }))
+    }
+    pub(crate) fn user_get(&self, o: &Rc<Obj>, low: &str) -> Option<Value> {
+        let Obj::User(u) = &**o else { return None };
+        let r = u.rec.borrow();
+        Some(match low {
+            "имя" | "name" => Value::str(&r.name), "полноеимя" | "fullname" => Value::str(&r.full), "уникальныйидентификатор" | "uuid" => value::uuid(&r.id),
+            "парольустановлен" | "passwordisset" => Value::Bool(!r.hash.is_empty()), "аутентификациястандартная" | "standardauthentication" => Value::Bool(r.enters), "показыватьвспискевыбора" | "showinlist" => Value::Bool(r.shown),
+            "роли" | "roles" => Value::obj(Obj::UserRoles(o.clone())),
+            // a password goes in and never out
+            "пароль" | "password" => Value::str(""),
+            _ => return None,
+        })
+    }
+    pub(crate) fn user_set(&self, u: &UserObj, low: &str, v: &Value) -> Res<()> {
+        let mut r = u.rec.borrow_mut();
+        match low {
+            "имя" | "name" => r.name = self.text(v)?, "полноеимя" | "fullname" => r.full = self.text(v)?,
+            "пароль" | "password" => { let t = self.text(v)?; r.hash = if t.is_empty() { String::new() } else { hash(&t)? } }
+            "аутентификациястандартная" | "standardauthentication" => r.enters = truth(v)?, "показыватьвспискевыбора" | "showinlist" => r.shown = truth(v)?,
+            _ => return Err("Поле объекта недоступно для записи".into()),
+        }
+        Ok(())
+    }
+    pub(crate) fn nth_role(&self, u: &Rc<Obj>, i: usize) -> Option<Value> { let Obj::User(u) = &**u else { return None }; let r = u.rec.borrow(); r.roles.get(i).map(|r| crate::metadata::value(&format!("Роль.{r}"))) }
+}
+
+#[test]
+fn vectors_of_pbkdf2() {
+    // RFC 7914, section 11, and the well-known ones for "password" and "salt"
+    let v = |p: &str, s: &str, n: u32| value::hex(&pbkdf2(p.as_bytes(), s.as_bytes(), n).unwrap());
+    assert_eq!(v("passwd", "salt", 1), "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc");
+    assert_eq!(v("password", "salt", 1), "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b");
+    assert_eq!(v("password", "salt", 2), "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43");
+    assert_eq!(v("password", "salt", 4096), "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a");
+    assert_eq!(v("passwordPASSWORDpassword", "saltSALTsaltSALTsaltSALTsaltSALTsalt", 4096), "348c89dbcbd32b2f32d814b8116e84cf2b17347ebc1800181c4e2a1fb8dd53e1");
+}
+#[test]
+fn a_password_is_kept_as_a_hash() {
+    let (a, b) = (hash("секрет").unwrap(), hash("секрет").unwrap());
+    assert!(a != b && !a.contains("секрет") && a.starts_with("pbkdf2-sha256$600000$"));
+    assert!(verify("секрет", &a).unwrap() && !verify("Секрет", &a).unwrap() && !verify("", &a).unwrap() && !verify("x", "").unwrap() && !verify("x", "мусор$1$2$3").unwrap());
+}

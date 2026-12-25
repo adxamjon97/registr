@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаНомер" id="103"><Group>Horizontal</Group><ShowTitle>false</ShowTitle><ChildItems>
+<InputField name="Номер" id="101"><DataPath>Объект.Number</DataPath></InputField>
+<InputField name="Дата" id="102"><DataPath>Объект.Date</DataPath></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаШапка" id="106"><Group>Horizontal</Group><ShowTitle>false</ShowTitle><ChildItems>
+<InputField name="Контрагент" id="104"><DataPath>Объект.Контрагент</DataPath></InputField>
+<InputField name="Склад" id="105"><DataPath>Объект.Склад</DataPath></InputField>
+</ChildItems></UsualGroup>
+<Table name="Товары" id="107"><DataPath>Объект.Товары</DataPath><Events><Event name="AfterDeleteRow">ТоварыПослеУдаления</Event></Events><ChildItems>
+<LabelField name="ТоварыНомерСтроки" id="108"><DataPath>Объект.Товары.LineNumber</DataPath></LabelField>
+<InputField name="ТоварыТовар" id="109"><DataPath>Объект.Товары.Товар</DataPath><Events><Event name="OnChange">ТоварыТоварПриИзменении</Event></Events></InputField>
+<InputField name="ТоварыКоличество" id="110"><DataPath>Объект.Товары.Количество</DataPath><Events><Event name="OnChange">ТоварыКоличествоПриИзменении</Event></Events></InputField>
+<InputField name="ТоварыЦена" id="111"><DataPath>Объект.Товары.Цена</DataPath><Events><Event name="OnChange">ТоварыКоличествоПриИзменении</Event></Events></InputField>
+<InputField name="ТоварыСумма" id="112"><DataPath>Объект.Товары.Сумма</DataPath><Events><Event name="OnChange">ТоварыСуммаПриИзменении</Event></Events></InputField>
+</ChildItems></Table>
+<InputField name="СуммаДокумента" id="113"><DataPath>Объект.СуммаДокумента</DataPath><ReadOnly>true</ReadOnly></InputField>
+<InputField name="Комментарий" id="114"><DataPath>Объект.Комментарий</DataPath></InputField>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:DocumentObject.Поступление</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+</Attributes>
+</Form>

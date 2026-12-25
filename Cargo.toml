@@ -1,0 +1,40 @@
+[package]
+name = "registr"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Open runtime for business configurations written in BSL: language, metadata, registers, queries (prototype)"
+repository = "https://github.com/adxamjon97/registr"
+keywords = ["bsl", "onec", "business", "accounting", "runtime"]
+categories = ["command-line-utilities", "interpreters"]
+
+[dependencies]
+roxmltree = "0.21"
+rusqlite = { version = "0.43", features = ["bundled", "functions", "collation", "window", "vtab"] }
+rust_decimal = { version = "1.43", features = ["maths"] }
+# passwords of the users of a base
+sha2 = "0.11"
+hmac = "0.13"
+
+# off by default: SQLite alone keeps the program small
+postgres = { version = "0.19.15", optional = true }
+
+# ports of devices: speed and waiting; Windows needs no library for it
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.192"
+
+[features]
+postgres = ["dep:postgres", "rust_decimal/db-postgres"]
+
+# hashing of passwords is slow on purpose; not optimized it would take tests minutes
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+[profile.dev.package.block-buffer]
+opt-level = 3
+
+[profile.release]
+debug = 1

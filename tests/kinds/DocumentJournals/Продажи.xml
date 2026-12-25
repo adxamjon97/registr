@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<DocumentJournal uuid="b1b4d8c4-fae9-5fef-96fe-5f7575f41f46">
+<Properties><Name>Продажи</Name><RegisteredDocuments><xr:Item>Document.Заказ</xr:Item><xr:Item>Document.Оплата</xr:Item></RegisteredDocuments></Properties>
+<ChildObjects>
+<Column uuid="2f8b4f51-a00c-52cf-99d9-1ce45c4d339a"><Properties><Name>Деньги</Name><References><xr:Item>Document.Заказ.Attribute.Сумма</xr:Item><xr:Item>Document.Оплата.Attribute.Сумма</xr:Item></References></Properties></Column>
+</ChildObjects>
+</DocumentJournal>
+</MetaDataObject>

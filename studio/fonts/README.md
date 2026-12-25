@@ -1,0 +1,3 @@
+- Inter: SIL OFL 1.1, `Inter-LICENSE.txt`
+- JetBrains Mono: SIL OFL 1.1, `JetBrainsMono-OFL.txt`
+- `lucide.ttf`: the icons used here from Lucide 1.96.0, `lucide-LICENSE.txt`, made by `icons.py`

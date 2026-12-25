@@ -1,0 +1,90 @@
+//! The list of bases a person works with: one text file, a line for a base.
+use crate::app::default_base;
+use registr::source::Source;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Base { pub name: String, /** A folder of XML, a project of EDT or .cf. */ pub path: String, /** A file or an address of PostgreSQL. */ pub data: String, /** When it was opened last, by the core's count of seconds; 0: never. */ pub used: i64 }
+impl Base {
+    /// A base for a configuration, with its name and a file of data beside it.
+    pub fn of(s: &Source) -> Base { Base { name: s.path.file_stem().unwrap_or_default().to_string_lossy().into_owned(), path: s.path.to_string_lossy().into_owned(), data: default_base(s), used: 0 } }
+    pub fn server(&self) -> bool { self.data.contains("://") }
+}
+#[derive(Default)]
+pub struct Bases { file: PathBuf, pub list: Vec<Base>, pub light: bool }
+
+/// Where the window keeps what a person chose in reports.
+pub fn reports() -> PathBuf { place().with_file_name("reports") }
+/// Who entered which base the last time: only names.
+pub fn users() -> PathBuf { place().with_file_name("users.txt") }
+/// `base`: an address without its password. Empty: nobody has entered it from here.
+pub fn last_user(file: &Path, base: &str) -> String { std::fs::read_to_string(file).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).find(|x| x.0 == bare(base)).map(|x| x.1.into()).unwrap_or_default() }
+pub fn keep_user(file: &Path, base: &str, name: &str) -> std::io::Result<()> {
+    if last_user(file, base) == name { return Ok(()) }
+    let base = bare(base);
+    let old = std::fs::read_to_string(file).unwrap_or_default();
+    let t = old.lines().filter(|l| l.split_once('\t').is_some_and(|x| x.0 != base)).take(200).fold(format!("{base}\t{}\n", name.replace(['\t', '\n', '\r'], " ")), |t, l| t + l + "\n");
+    keep(file, &t)
+}
+/// What is after «?» in an address may be a password, too.
+fn bare(base: &str) -> String { let b = if base.contains("://") { base.split('?').next().unwrap_or("").to_string() } else { std::fs::canonicalize(base).map_or(base.into(), |p| p.to_string_lossy().into_owned()) }; b.replace(['\t', '\n', '\r'], " ") }
+fn place() -> PathBuf {
+    let var = |n| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let dir = if cfg!(windows) { var("APPDATA") } else if cfg!(target_os = "macos") { var("HOME").map(|h| h.join("Library/Application Support")) } else { var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME")?.join(".config"))) };
+    dir.unwrap_or_else(|| ".".into()).join("registr/bases.txt")
+}
+impl Bases {
+    pub fn load() -> Bases { Bases::read(&place()) }
+    pub fn read(file: &Path) -> Bases {
+        let t = std::fs::read_to_string(file).unwrap_or_default();
+        let list = t.lines().filter_map(|l| { let mut c = l.split('\t'); Some(Base { name: c.next()?.into(), path: c.next()?.into(), data: c.next()?.into(), used: c.next()?.parse().ok()? }) }).collect();
+        Bases { file: file.into(), list, light: t.lines().any(|l| l == "light") }
+    }
+    /// An address may hold a password: only the person can read the file.
+    pub fn save(&self) -> Result<(), String> {
+        let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
+        let mut t: String = self.list.iter().map(|b| format!("{}\t{}\t{}\t{}\n", clean(&b.name), clean(&b.path), clean(&b.data), b.used)).collect();
+        if self.light { t.push_str("light\n") }
+        keep(&self.file, &t).map_err(|e| format!("Список баз не сохранён: {e}"))
+    }
+}
+/// Writes a file only this person can read; the old one stays when something goes wrong.
+pub fn keep(file: &Path, t: &str) -> std::io::Result<()> {
+    std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))?;
+    let new = file.with_extension("new");
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    std::io::Write::write_all(&mut o.open(&new)?, t.as_bytes())?;
+    std::fs::rename(&new, file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_last_user_of_a_base_is_kept() {
+        let d = std::env::temp_dir().join(format!("registr-users-{}", std::process::id()));
+        let f = d.join("users.txt");
+        assert_eq!(last_user(&f, "/б/а.db"), "");
+        for (b, n) in [("/б/а.db", "Анна"), ("postgres://u@h/b?password=тайна", "Кассир\t1"), ("/б/а.db", "Азиз")] { keep_user(&f, b, n).unwrap() }
+        assert_eq!((last_user(&f, "/б/а.db"), last_user(&f, "postgres://u@h/b")), ("Азиз".into(), "Кассир 1".into()));
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "/б/а.db\tАзиз\npostgres://u@h/b\tКассир 1\n");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn the_list_is_kept() {
+        let d = std::env::temp_dir().join(format!("registr-bases-{}", std::process::id()));
+        let mut b = Bases::read(&d.join("a/bases.txt"));
+        assert!(b.list.is_empty() && !b.light);
+        b.list = vec![Base { name: "Склад\tи касса".into(), path: "/т/у".into(), data: "postgres://u:p@h/b".into(), used: 5 }, Base::default()];
+        b.light = true;
+        b.save().unwrap();
+        let r = Bases::read(&d.join("a/bases.txt"));
+        assert_eq!((r.list[0].name.as_str(), r.list[0].used, r.list[0].server(), r.list.len(), r.light), ("Склад и касса", 5, true, 2, true));
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(d.join("a/bases.txt")).unwrap().permissions()) & 0o777, 0o600);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+}

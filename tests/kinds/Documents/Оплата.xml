@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Document uuid="58f8b80e-08ea-5d2a-a835-3fa58409ec29">
+<Properties><Name>Оплата</Name><Numerator>DocumentNumerator.Общий</Numerator><Autonumbering>true</Autonumbering></Properties>
+<ChildObjects>
+<Attribute uuid="9eea0ad4-c912-51c0-bb08-fd745b47063a"><Properties><Name>Клиент</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="1409a2b7-5a2b-55c8-8b15-3ab6793cf6e4"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+</ChildObjects>
+</Document>
+</MetaDataObject>

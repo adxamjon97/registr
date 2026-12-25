@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Catalog uuid="41c6e315-6c60-533f-a790-4f07ad03749a">
+<Properties><Name>Клиенты</Name><Hierarchical>true</Hierarchical><HierarchyType>HierarchyFoldersAndItems</HierarchyType><CodeLength>5</CodeLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DescriptionLength>50</DescriptionLength></Properties>
+<ChildObjects>
+<Attribute uuid="c6ce5bd1-01dd-55f9-8006-9774f51fa2c8"><Properties><Name>ИНН</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>9</v8:Length></v8:StringQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+<Attribute uuid="0f2b7c1e-5d3a-4c8b-9e77-1a2b3c4d5e6f"><Properties><Name>Настройки</Name><Type><v8:Type>v8:ValueStorage</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="600fcf49-c3e0-5418-95f3-3ff64950644e"><Properties><Name>Контакт</Name><Type><v8:TypeSet>cfg:DefinedType.Контакт</v8:TypeSet></Type></Properties></Attribute>
+<TabularSection uuid="7cc2d367-c9db-5800-9dd0-449c7ce37bd0"><Properties><Name>Свойства</Name><FillChecking>ShowError</FillChecking></Properties><ChildObjects><Attribute uuid="56f123d6-db32-5fac-8000-dfd4ed68028e"><Properties><Name>Свойство</Name><Type><v8:Type>cfg:ChartOfCharacteristicTypesRef.Свойства</v8:Type></Type></Properties></Attribute><Attribute uuid="6a22fb92-a5f7-58ab-94b3-7799805d4a4f"><Properties><Name>Значение</Name><Type><v8:TypeSet>cfg:Characteristic.Свойства</v8:TypeSet></Type></Properties></Attribute></ChildObjects></TabularSection>
+</ChildObjects>
+</Catalog>
+</MetaDataObject>

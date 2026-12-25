@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<CommonModule uuid="6d858d45-8ac0-58b4-acde-5c3ece04a6ae">
+<Properties><Name>Виды</Name><Global>false</Global><Server>true</Server></Properties>
+</CommonModule>
+</MetaDataObject>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AccountingRegister uuid="02fa67f3-81f3-5c3d-81b3-538453c316f1">
+<Properties><Name>Простой</Name><ChartOfAccounts>ChartOfAccounts.Основной</ChartOfAccounts><Correspondence>false</Correspondence><PeriodAdjustmentLength>0</PeriodAdjustmentLength></Properties>
+<ChildObjects>
+<Resource uuid="5452883d-c629-5443-b79c-30e8e8715f65"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type><Balance>true</Balance></Properties></Resource>
+</ChildObjects>
+</AccountingRegister>
+</MetaDataObject>
