@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Form uuid="83c3fc38-166d-54f1-b970-3a80f104937e">
+<Properties><Name>ФормаСписка</Name><FormType>Managed</FormType></Properties>
+</Form>
+</MetaDataObject>

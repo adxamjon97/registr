@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PredefinedData xmlns="http://v8.1c.ru/8.3/xcf/predef" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="ChartOfCalculationTypesPredefinedItems" version="2.18">
+<Item id="2fc11954-5e80-5a42-9f8c-d88644d8620d"><Name>Оклад</Name><Code>00001</Code><Description>Оклад</Description><ActionPeriodIsBase>false</ActionPeriodIsBase><Displaced><CalculationType>ChartOfCalculationTypes.Начисления.Отпуск</CalculationType><CalculationType>ChartOfCalculationTypes.Начисления.Больничный</CalculationType></Displaced></Item>
+<Item id="81beecee-ad2e-57ae-936c-181270d6c63e"><Name>Отпуск</Name><Code>00002</Code><Description>Отпуск</Description><ActionPeriodIsBase>false</ActionPeriodIsBase><Displaced><CalculationType>ChartOfCalculationTypes.Начисления.Больничный</CalculationType></Displaced></Item>
+<Item id="77dbd048-3473-534c-8907-a84624e7b3ab"><Name>Больничный</Name><Code>00003</Code><Description>Больничный</Description><ActionPeriodIsBase>false</ActionPeriodIsBase></Item>
+<Item id="c0a53ac3-6aaf-525a-b3c7-bf4d3f37bbeb"><Name>Премия</Name><Code>00004</Code><Description>Премия</Description><ActionPeriodIsBase>false</ActionPeriodIsBase><Base><CalculationType>ChartOfCalculationTypes.Начисления.Оклад</CalculationType></Base><Leading><CalculationType>ChartOfCalculationTypes.Начисления.Оклад</CalculationType><CalculationType>ChartOfCalculationTypes.Начисления.Больничный</CalculationType></Leading></Item>
+</PredefinedData>

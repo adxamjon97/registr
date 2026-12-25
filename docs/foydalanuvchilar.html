@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registr: пользователи, макет</title>
+<style>
+:root{--bg:#1e1f20;--side:#191a1b;--line:#2c2e30;--text:#dcdcdc;--muted:#9da1a5;--sel:#2c3533;--hover:#262829;--acc:#5bb8a6;--accbg:#1f7567;--ctl:#777c80;--kw:#7ab0e0;--str:#d3a07f;--com:#7da56f;--fn:#dcd9a8;--pre:#c99bd0;--err:#f0907c;--warn:#dcb14a;--dbg:#3b3a20}
+[data-theme=light]{--bg:#fff;--side:#fafafa;--line:#e6e7e8;--text:#24272a;--muted:#63686d;--sel:#e2efec;--hover:#f1f2f3;--acc:#0b6b5d;--accbg:#0b6b5d;--ctl:#83888c;--kw:#1550b8;--str:#9a3324;--com:#2c6e2c;--fn:#6d5320;--pre:#8a2aa0;--err:#b3261e;--warn:#7a5c00;--dbg:#fff4c4}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",Inter,Ubuntu,sans-serif;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0}button{cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:4px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.ib{width:32px;height:32px;display:grid;place-items:center;border-radius:6px;color:var(--muted);flex:none}.ib:hover{background:var(--hover);color:var(--text)}.ib.on{color:var(--acc);background:var(--sel)}
+.main{height:32px;padding:0 14px 0 10px;border-radius:6px;background:var(--accbg);color:#fff;font-weight:600;display:flex;gap:8px;align-items:center;white-space:nowrap;flex:none}.main:hover{filter:brightness(1.12)}
+.sp{flex:1}.mu{color:var(--muted)}.r{text-align:right;font-variant-numeric:tabular-nums}
+#demo{height:36px;display:flex;gap:4px;align-items:center;padding:0 12px;border-bottom:1px solid var(--line);font-size:13px;flex:none}#demo button{height:28px;padding:0 12px;border-radius:6px;color:var(--muted)}#demo button.on{background:var(--sel);color:var(--text)}
+.win{flex:1;min-height:0;display:grid;grid-template-columns:48px auto 1fr;grid-template-rows:48px 1fr auto}
+.top{grid-column:1/4;display:flex;align-items:center;gap:8px;padding:0 12px 0 0}.logo{width:48px;display:grid;place-items:center;flex:none}.logo svg{width:22px;height:22px}
+.find{height:32px;flex:0 1 420px;margin:0 auto;border-radius:6px;background:var(--hover);color:var(--muted);display:flex;align-items:center;gap:8px;padding:0 10px;text-align:left}.find kbd{margin-left:auto;font:12px sans-serif}
+.rail{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0 8px}
+.side{width:276px;overflow:auto;padding:0 8px 8px;min-height:0}
+.t{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border-radius:6px;text-align:left;white-space:nowrap}.t:hover{background:var(--hover)}.t.on{background:var(--sel)}.t svg{width:16px;height:16px;color:var(--muted)}.t.on svg{color:var(--acc)}.t .c{width:12px;height:12px}.t small{margin-left:auto;color:var(--muted);font-size:12px}
+.work{min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);border-top:1px solid var(--line);border-top-left-radius:8px;overflow:hidden}
+.tabs{height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;flex:none}.tabs button.tb{height:28px;padding:0 10px;border-radius:6px;color:var(--muted);display:flex;gap:8px;align-items:center;white-space:nowrap}.tabs .tb svg{width:16px;height:16px}.tabs .tb.on{color:var(--text);background:var(--sel)}
+.view{flex:1;overflow:auto;min-height:0}
+pre{margin:0;padding:8px 0;font:14px/22px Consolas,"JetBrains Mono","DejaVu Sans Mono",monospace;tab-size:4}pre div{display:flex;min-width:max-content;padding-right:24px}pre u{flex:0 0 56px;text-align:right;padding-right:20px;color:var(--muted);text-decoration:none;position:relative}.bp u:before{content:"";position:absolute;left:8px;top:6px;width:10px;height:10px;border-radius:50%;background:#e0503c}.dbg .cur{background:var(--dbg)}.wv{text-decoration:underline wavy var(--warn);text-underline-offset:4px}
+.k{color:var(--kw)}.s{color:var(--str)}.n{color:var(--acc)}.c1{color:var(--com)}.f{color:var(--fn)}
+.st{grid-column:1/4;height:28px;display:flex;align-items:center;gap:4px;padding:0 12px;color:var(--muted);font-size:12px}.st button,.st span{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px}.st button:hover{background:var(--hover);color:var(--text)}.st svg{width:14px;height:14px}
+.pn{border-top:1px solid var(--line);height:176px;display:flex;flex:none;min-height:0}.pn>div{flex:1;padding:8px 16px;overflow:auto;min-width:0}.pn>div+div{border-left:1px solid var(--line)}.pn h4{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--muted)}.pn .t{height:26px;font-size:13px}
+.page{max-width:920px;margin:0 auto;padding:16px 24px 32px}h1{font-size:20px;font-weight:600;margin:0;display:flex;gap:10px;align-items:center}h1 svg{width:22px;height:22px;color:var(--acc)}
+.sec{display:flex;align-items:center;margin:20px 0 4px;font-weight:600;min-height:32px}.sec span{margin-right:8px}
+table{border-collapse:collapse;width:100%}th{font-weight:400;font-size:12px;color:var(--muted);text-align:left;height:28px}td{height:36px;border-top:1px solid var(--line)}td,th{padding:0 10px}td:first-child svg{color:var(--muted)}tbody tr:hover{background:var(--hover)}tr.on{background:var(--sel)!important}.w{width:36px}.r,th.r{text-align:right}.ty{display:flex;align-items:center;gap:8px}.ty svg{width:16px;height:16px;color:var(--muted)}
+.more td{background:var(--sel);padding:4px 10px 12px 46px;border-top:0}.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px}.gr label,.fl label{font-size:12px;color:var(--muted);display:block}
+.in{height:32px;width:100%;border:1px solid var(--line);border-bottom-color:var(--ctl);border-radius:6px;padding:0 10px;display:flex;align-items:center;gap:8px;background:var(--bg);color:var(--text)}.in svg{width:16px;height:16px;margin-left:auto;color:var(--muted)}
+.lnk{color:var(--acc);display:inline-flex;gap:6px;align-items:center;height:32px;margin-top:4px}.lnk svg{width:16px;height:16px}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}.fl{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px 16px;margin:12px 0}.tot{display:flex;justify-content:flex-end;gap:32px;padding:16px 10px;font-variant-numeric:tabular-nums}.tot b{font-size:18px}
+.menu{position:fixed;z-index:9;background:var(--side);border:1px solid var(--ctl);border-radius:8px;padding:4px;min-width:260px}.menu .t{height:32px}.menu hr{border:0;border-top:1px solid var(--line);margin:4px}
+#tip{position:fixed;z-index:20;background:var(--text);color:var(--bg);font-size:12px;padding:4px 8px;border-radius:4px;pointer-events:none;white-space:nowrap}
+#pal{position:fixed;z-index:10;left:50%;top:44px;width:min(560px,94vw);transform:translateX(-50%);background:var(--side);border:1px solid var(--ctl);border-radius:8px;padding:8px}#pal .t{height:32px}
+@media(max-width:800px){.side{width:200px}.find kbd{display:none}.fl,.gr{grid-template-columns:1fr 1fr}}
+
+.t .tx{overflow:hidden;text-overflow:ellipsis}.t .pl{display:none;margin-left:auto}.t:hover .pl,.t:focus-within .pl,.t.op .pl{display:grid;place-items:center;width:24px;height:24px;border-radius:4px}.t:hover small.h,.t.op small.h{display:none}.t .pl:hover{background:var(--sel)}
+.t em{font-style:normal;margin-left:auto;color:var(--acc);font-size:12px}
+input.in,select.in{outline-offset:-1px}input.in::placeholder{color:var(--muted)}
+.cell{width:100%;height:32px;padding:0 8px;border-radius:6px;border:1px solid transparent;display:flex;align-items:center;gap:8px;text-align:left}.cell:hover{border-color:var(--line)}input.cell:focus{border-color:var(--acc);background:var(--bg);outline:none}.cell svg{width:16px;height:16px;color:var(--muted)}
+td{padding:0 2px}th{padding:0 10px}td .ib{width:28px;height:28px}tr .act{opacity:0}tr:hover .act,tr:focus-within .act{opacity:1}
+tr.new td{background:none}.hd{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:16px 0 0}.hd label{font-size:12px;color:var(--muted);display:block;margin-bottom:2px}
+.ck{display:flex;align-items:center;gap:8px;height:32px;width:100%;text-align:left}.ck i{width:18px;height:18px;border:1px solid var(--ctl);border-radius:4px;display:grid;place-items:center;flex:none}.ck.on i{background:var(--accbg);border-color:var(--accbg);color:#fff}.ck i svg{width:14px;height:14px;opacity:0}.ck.on i svg{opacity:1}
+.pop{position:fixed;z-index:12;background:var(--bg);border:1px solid var(--ctl);border-radius:8px;padding:8px;width:320px;box-shadow:0 8px 24px #0003}.pop .t{height:32px}.pop h4{margin:8px 8px 4px;font-size:12px;font-weight:400;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0 0;border-top:1px solid var(--line);margin-top:8px}.two label{font-size:12px;color:var(--muted)}
+.err{color:var(--err);font-size:12px;padding:0 8px 6px;display:flex;gap:6px;align-items:center}.err svg{width:14px;height:14px}.bad{border-color:var(--err)!important}
+.dlg{position:fixed;inset:0;background:#0006;z-index:15;display:grid;place-items:center}.dlg>div{background:var(--bg);border-radius:10px;border:1px solid var(--line);padding:20px;width:min(560px,94vw)}.dlg h2{font-size:18px;margin:0 0 4px}
+.ch{display:flex;gap:10px;align-items:center;min-height:36px;border-top:1px solid var(--line)}.ch b{font-weight:400}.ch small{margin-left:auto;color:var(--muted)}.ch .plus{color:var(--acc)}.ch .minus{color:var(--err)}
+.sec2{border:1px solid var(--line);border-radius:6px;height:32px;padding:0 14px}.sec2:hover{background:var(--hover)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--acc);display:inline-block}
+.note{font-size:12px;color:var(--muted);margin:2px 0 8px}
+@media(max-width:800px){.hd,.gr{grid-template-columns:1fr}}
+
+.win{grid-template-columns:48px 220px 1fr;grid-template-rows:48px 1fr}.work{border-left:1px solid var(--line)}
+.side{width:auto!important}.cap{font-size:12px;color:var(--muted);padding:12px 8px 4px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%}.split.one{grid-template-columns:1fr}
+.list{padding:16px 24px;overflow:auto}.card{border-left:1px solid var(--line);padding:16px 20px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.card label.q{font-size:12px;color:var(--muted);display:block;margin-bottom:2px}.card h2{font-size:16px;margin:0;display:flex;align-items:center}
+td{padding:0 10px;height:40px}tbody tr{cursor:pointer}tbody tr.on{background:var(--sel)}.off td{color:var(--muted)}
+.ck{align-items:flex-start;height:auto;min-height:32px;padding:6px 0}.ck small{display:block;color:var(--muted);font-size:12px}
+.see{background:var(--hover);border-radius:6px;padding:8px 12px;font-size:13px}.foot{margin-top:auto;display:flex;gap:8px;justify-content:flex-end;padding-top:8px}
+.err{padding:4px 0 0}.pw{position:relative}.pw .ib{position:absolute;right:0;top:0}
+@media(max-width:900px){.win{grid-template-columns:48px 0 1fr}.side{display:none}.split{grid-template-columns:1fr}.card{border-left:0;border-top:1px solid var(--line)}}
+</style></head><body>
+<!-- Icons: Lucide, ISC and MIT licences, lucide.dev/license --><svg hidden style="display:none"><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5" />
+  <path d="M21 12H9" />
+  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol><symbol id="i-shopping-cart" viewBox="0 0 24 24"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /> <path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /> <circle cx="18" cy="20" r="2" /> <circle cx="8" cy="20" r="2" /></symbol><symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+  <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol></svg>
+<div id="demo"><span class="mu">Макет: пользователи базы.</span><button data-g="users" class="on">Пользователи</button><button data-g="new">Новый</button><button data-g="now">Сейчас работают</button><button data-g="first">Пустая база</button><span class="sp"></span><button id="th">Тёмная тема</button></div>
+<div class="win">
+ <div class="top"><span class="logo"><svg viewBox="0 0 64 64"><path fill="#e39a1f" d="M8 8h12v13H8zM8 25.5h12v13H8zM8 43h12v13H8z"/><path fill="currentColor" d="M24 8h15a16 16 0 0 1 7 30.4L58 56H43L33 40h-9V28h14a4 4 0 0 0 0-8H24z"/></svg></span><b>Малая торговля</b><button class="find"><svg class="i"><use href="#i-search"/></svg>Найти в списке<kbd>Ctrl+F</kbd></button><button class="ib" title="Тема"><svg class="i"><use href="#i-sun"/></svg></button></div>
+ <nav class="rail"><button class="ib" title="Продажи"><svg class="i"><use href="#i-shopping-cart"/></svg></button><button class="ib" title="Склад"><svg class="i"><use href="#i-package"/></svg></button><button class="ib on" title="Настройки"><svg class="i"><use href="#i-settings"/></svg></button></nav>
+ <aside class="side"><div style="padding:8px;font-weight:600">Настройки</div><div class="cap">Доступ</div><div id="menu"></div></aside>
+ <div class="work"><div class="view" id="view"></div></div>
+</div><div id="dlg" class="dlg" hidden></div>
+<script>
+const $=i=>document.getElementById(i),all=(s,f)=>document.querySelectorAll(s).forEach(f),I=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`,esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const R={'Администратор':['Все разделы, пользователи, копии базы',['Продажи','Склад','Деньги','Настройки']],'Продавец':['Продаёт и принимает деньги, цены не меняет',['Продажи','Склад']],'Кладовщик':['Принимает и отпускает товар, сумм не видит',['Склад']]};
+let U=[{n:'Директор',f:'Каримов Анвар',r:['Администратор'],e:1,s:1,at:'сейчас'},{n:'Лола',f:'Юсупова Лола',r:['Продавец'],e:1,s:1,at:'сейчас'},{n:'Бехзод',f:'Бехзод Алиев',r:['Продавец','Кладовщик'],e:1,s:1,at:'вчера, 18:40'},{n:'Обмен',f:'Обмен с сайтом',r:['Администратор'],e:1,s:0,at:'сегодня, 04:00'},{n:'Дилноза',f:'Дилноза Рахимова',r:['Продавец'],e:0,s:1,at:'02.11.2026'}];
+let S=[{n:'Директор',c:'OFIS-1',a:'09:02',l:'сейчас',me:1},{n:'Лола',c:'KASSA-1',a:'09:15',l:'2 минуты назад'},{n:'Лола',c:'KASSA-2',a:'вчера, 17:50',l:'14 часов назад'}];
+let page='users',cur=1,d=null,err='';
+const pick=k=>{cur=k;d=k==null?null:k<0?{n:'',f:'',r:[],e:1,s:1,p:''}:JSON.parse(JSON.stringify(U[k]));err=''};pick(1);
+function menu(){$('menu').innerHTML=[['users','Пользователи','users'],['now','Сейчас работают','monitor']].map(([p,t,i])=>`<button class="t ${page==p||page=='first'&&p=='users'?'on':''}" data-m="${p}">${I(i)}${t}</button>`).join('');all('[data-m]',b=>b.onclick=()=>show(b.dataset.m))}
+function show(p){page=p=='new'?'users':p;if(p=='new')pick(-1);else if(p=='users'&&cur<0)pick(1);all('[data-g]',b=>b.classList.toggle('on',b.dataset.g==p));menu();view()}
+const ck=(k,t,on,n='')=>`<button class="ck ${on?'on':''}" role="checkbox" aria-checked="${!!on}" data-c="${k}"><i>${I('check')}</i><span>${t}${n?`<small>${n}</small>`:''}</span></button>`;
+function card(){if(!d)return'';const see=[...new Set(d.r.flatMap(r=>R[r][1]))];return`<div class="card"><h2>${cur<0?'Новый пользователь':esc(d.n)}<span class="sp"></span><button class="ib" id="cl" title="Закрыть">${I('x')}</button></h2>
+<div><label class="q" for="n">Имя для входа</label><input class="in ${err?'bad':''}" id="n" value="${esc(d.n)}">${err?`<div class="err">${I('triangle-alert')}${err}</div>`:''}</div>
+<div><label class="q" for="f">Полное имя</label><input class="in" id="f" value="${esc(d.f)}"></div>
+<div><label class="q">Роли</label>${Object.entries(R).map(([r,v])=>ck('r:'+r,r,d.r.includes(r),v[0])).join('')}</div>
+<div class="see"><span class="mu">Увидит разделы:</span> ${see.length?see.join(', '):'ничего, выберите роль'}</div>
+${cur<0||d.pw?`<div><label class="q" for="p">${cur<0?'Пароль':'Новый пароль'}</label><div class="pw"><input class="in" type="password" id="p"><button class="ib" id="ey" title="Показать пароль">${I('eye')}</button></div></div>`:`<button class="lnk" id="pw" style="margin:0">${I('key')}Сменить пароль</button>`}
+<div>${ck('e','Может входить',d.e)}${ck('s','Показывать в списке при входе',d.s)}</div>
+<div class="foot"><button class="sec2" id="no">Отмена</button><button class="main" id="ok">${I('check')}${cur<0?'Добавить':'Сохранить'}</button></div></div>`}
+function view(){let h;
+ if(page=='first')h=`<div class="page" style="max-width:520px;padding-top:80px"><h1>${I('users')}Пользователей пока нет</h1><p class="mu">Базу сейчас открывает любой, у кого есть файл. Добавьте первого пользователя: он станет администратором и добавит остальных.</p><button class="main" id="ad">${I('plus')}Добавить администратора</button></div>`;
+ else if(page=='now')h=`<div class="list"><div class="bar"><h1>Сейчас работают</h1><span class="sp"></span><button class="ib" title="Обновить">${I('refresh-cw')}</button></div><table><thead><tr><th>Пользователь</th><th>Компьютер</th><th>Начало</th><th>Последнее действие</th><th style="width:120px"></th></tr></thead><tbody>${S.map((s,i)=>`<tr><td>${s.n}</td><td>${s.c}</td><td>${s.a}</td><td>${s.l}</td><td class="r">${s.me?'<span class="mu">это вы</span>':`<button class="lnk" style="margin:0" data-k="${i}">${I('log-out')}Завершить</button>`}</td></tr>`).join('')}</tbody></table></div>`;
+ else h=`<div class="split ${d?'':'one'}"><div class="list"><div class="bar"><h1>Пользователи</h1><span class="sp"></span><button class="main" id="ad">${I('plus')}Добавить</button></div><table><thead><tr><th>Имя</th><th>Полное имя</th><th>Роли</th><th>Был</th></tr></thead><tbody>${U.map((u,i)=>`<tr tabindex="0" data-u="${i}" class="${i==cur&&d?'on':''} ${u.e?'':'off'}"><td>${esc(u.n)}</td><td>${esc(u.f)}</td><td>${u.r.join(', ')}</td><td>${u.e?u.at:'вход закрыт'}</td></tr>`).join('')}</tbody></table></div>${card()}</div>`;
+ $('view').innerHTML=h;
+ all('[data-u]',b=>{b.onclick=()=>{pick(+b.dataset.u);view()};b.onkeydown=e=>{if(e.key=='Enter')b.click()}});
+ if($('ad'))$('ad').onclick=()=>{if(page=='first'){U=[];show('new');d.r=['Администратор'];view()}else{pick(-1);view()}$('n').focus()};
+ const keep=()=>{d.n=$('n').value;d.f=$('f').value;if($('p'))d.p=$('p').value};
+ all('[data-c]',b=>b.onclick=()=>{keep();const k=b.dataset.c;if(k[1]==':'){const r=k.slice(2);d.r=d.r.includes(r)?d.r.filter(x=>x!=r):[...d.r,r]}else d[k]=d[k]?0:1;const p=d.p;view();if($('p')&&p)$('p').value=p});
+ if($('cl')){$('cl').onclick=$('no').onclick=()=>{pick(null);view()};if($('pw'))$('pw').onclick=()=>{keep();d.pw=1;view();$('p').focus()};if($('ey'))$('ey').onclick=()=>{$('p').type=$('p').type=='password'?'text':'password'};
+  $('ok').onclick=()=>{keep();err=!d.n.trim()?'Введите имя':U.some((u,i)=>i!=cur&&u.n.toLowerCase()==d.n.trim().toLowerCase())?'Такой пользователь уже есть':'';
+   const left=U.filter((u,i)=>i!=cur).concat(d).some(u=>u.e&&u.r.includes('Администратор'));if(!err&&!left)err='Нужен хотя бы один администратор, который может войти';
+   if(err)return view();delete d.pw;delete d.p;if(cur<0){d.at='ещё не входил';U.push(d);pick(U.length-1)}else{U[cur]=d;pick(cur)}view()}}
+ all('[data-k]',b=>b.onclick=()=>{const s=S[+b.dataset.k],g=$('dlg');g.hidden=false;g.innerHTML=`<div role="dialog" style="width:440px"><h2>Завершить работу «${s.n}»?</h2><p class="mu">Компьютер ${s.c}. Программа там закроется. Что не записано, пропадёт.</p><div class="foot"><button class="sec2" id="gn">Отмена</button><button class="main" id="gy">${I('log-out')}Завершить</button></div></div>`;$('gn').onclick=()=>g.hidden=true;$('gy').onclick=()=>{S.splice(+b.dataset.k,1);g.hidden=true;view()};$('gn').focus()})}
+all('[data-g]',b=>b.onclick=()=>show(b.dataset.g));
+$('th').onclick=()=>{const l=document.documentElement;l.dataset.theme=l.dataset.theme=='light'?'':'light';$('th').textContent=l.dataset.theme?'Тёмная тема':'Светлая тема'};
+document.onkeydown=e=>{if(e.key=='Escape'){if(!$('dlg').hidden)$('dlg').hidden=true;else if(d){pick(null);view()}}};
+show('users');
+</script></body></html>

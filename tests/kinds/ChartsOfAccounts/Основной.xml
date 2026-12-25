@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<ChartOfAccounts uuid="ed86d662-fc71-5f79-bb62-a1aeddf39671">
+<Properties><Name>Основной</Name><ExtDimensionTypes>ChartOfCharacteristicTypes.ВидыСубконто</ExtDimensionTypes><MaxExtDimensionCount>2</MaxExtDimensionCount><CodeMask>@@.@@</CodeMask><CodeLength>5</CodeLength><DescriptionLength>50</DescriptionLength><CodeSeries>WholeChartOfAccounts</CodeSeries><CheckUnique>true</CheckUnique><DefaultPresentation>AsCode</DefaultPresentation><AutoOrderByCode>true</AutoOrderByCode><OrderLength>5</OrderLength></Properties>
+<ChildObjects>
+<AccountingFlag uuid="e8d31eef-ea77-54ee-9bfd-f0aa8e1e90e2"><Properties><Name>Количественный</Name><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></AccountingFlag>
+<ExtDimensionAccountingFlag uuid="4d83a8a6-4f87-57f0-90fb-f41b2df97553"><Properties><Name>Суммовой</Name><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></ExtDimensionAccountingFlag>
+</ChildObjects>
+</ChartOfAccounts>
+</MetaDataObject>

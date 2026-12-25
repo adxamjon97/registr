@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Template uuid="64fb8bd4-a475-5094-95be-24ef54000abe"><Properties><Name>Основная</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Основная</v8:content></v8:item></Synonym><TemplateType>DataCompositionSchema</TemplateType></Properties></Template>
+</MetaDataObject>

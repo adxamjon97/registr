@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Form uuid="0cf108b2-cc88-53b4-91af-0f666fd30d26"><Properties><Name>ФормаДокумента</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Форма документа</v8:content></v8:item></Synonym><FormType>Managed</FormType></Properties></Form>
+</MetaDataObject>

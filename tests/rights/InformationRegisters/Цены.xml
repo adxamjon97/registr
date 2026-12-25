@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<InformationRegister uuid="c94af54f-b059-5b88-abf2-77c2cc90b19f">
+<Properties><Name>Цены</Name><InformationRegisterPeriodicity>Day</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode></Properties>
+<ChildObjects>
+<Resource uuid="933184b5-fd83-58b6-8068-441229d209a0"><Properties><Name>Цена</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Resource>
+<Dimension uuid="e8de8b5d-2ca1-5b2b-bbe7-4575efd20181"><Properties><Name>Товар</Name><Type><v8:Type>cfg:CatalogRef.Товары</v8:Type></Type></Properties></Dimension>
+</ChildObjects>
+</InformationRegister>
+</MetaDataObject>

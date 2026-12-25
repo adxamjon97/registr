@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<Events></Events>
+<ChildItems>
+<CheckBoxField name="ТолькоСрочные" id="22"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Только срочные</v8:content></v8:item></Title><DataPath>ТолькоСрочные</DataPath><Events><Event name="OnChange">ТолькоСрочныеПриИзменении</Event></Events></CheckBoxField>
+<Table name="Список" id="28"><DataPath>Список</DataPath><ChildItems>
+<LabelField name="СписокНомер" id="23"><DataPath>Список.Номер</DataPath></LabelField>
+<LabelField name="СписокДата" id="24"><DataPath>Список.Дата</DataPath></LabelField>
+<LabelField name="СписокКлиент" id="25"><DataPath>Список.Клиент</DataPath></LabelField>
+<LabelField name="СписокСрочный" id="26"><DataPath>Список.Срочный</DataPath></LabelField>
+<LabelField name="СписокСуммаДокумента" id="27"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item></Title><DataPath>Список.СуммаДокумента</DataPath></LabelField>
+</ChildItems></Table>
+</ChildItems>
+<Attributes>
+<Attribute name="Список" id="1"><Type><v8:Type>cfg:DynamicList</v8:Type></Type><MainAttribute>true</MainAttribute><Settings xsi:type="DynamicList"><ManualQuery>true</ManualQuery><QueryText>ВЫБРАТЬ Заказ.Ссылка, Заказ.Проведен, Заказ.Номер, Заказ.Дата, Заказ.Клиент, Заказ.Срочный, Заказ.СуммаДокумента ИЗ Документ.Заказ КАК Заказ</QueryText><MainTable>Document.Заказ</MainTable></Settings></Attribute>
+<Attribute name="ТолькоСрочные" id="2"><Type><v8:Type>xs:boolean</v8:Type></Type></Attribute>
+</Attributes>
+<Commands>
+</Commands>
+</Form>

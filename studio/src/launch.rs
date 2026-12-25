@@ -1,0 +1,380 @@
+//! The first window: which base to open and how. The mockup is `docs/launcher.html`.
+use crate::app::{default_base, hide_password};
+use crate::bases::{Base, Bases};
+use crate::icons;
+use crate::look::{self, Look, ROW, SMALL, TEXT, bold, caption, field, icon_button, main_button, plain_button, sans, text};
+use crate::view::sign;
+use eframe::egui::{self, Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, Panel, Rect, RichText, ScrollArea, Sense, Stroke, Ui, ViewportCommand, pos2, vec2};
+use registr::source::{Form, Source};
+use registr::value::{DAY, date_text, now};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mode { Studio, Work }
+/// A new base, or the one with this number under change.
+struct Edit { of: Option<usize>, form: Form, base: Base, server: bool, error: String, /** A new configuration is made in the folder. */ blank: bool }
+enum Done { Ready(Source, Option<String>), Saved(PathBuf), Took(Duration) }
+struct Job { title: String, start: Instant, about: Option<Duration>, cancel: Arc<AtomicBool>, news: Receiver<Result<Done, String>>, then: Option<Mode> }
+enum Screen { List, Edit(Box<Edit>), Job(Job), /** Ready, but the converter has left something out. */ Note(Box<Source>, String, Mode) }
+
+pub struct Launch {
+    pub bases: Bases, pub cur: usize, find: String, screen: Screen, said: String,
+    /// What the person chose: the window becomes this.
+    pub chosen: Option<(Mode, Source, String)>,
+    picked: Option<Receiver<Option<PathBuf>>>,
+}
+fn form(p: &str) -> Form { if p.to_lowercase().ends_with(".cf") { Form::Cf } else if Path::new(p).join("src/Configuration").is_dir() { Form::Edt } else { Form::Xml } }
+fn when(t: i64) -> String { if t == 0 { return String::new() } match now() / DAY - t / DAY { 0 => format!("сегодня, {}", date_text(t, "HH:mm")), 1 => "вчера".into(), _ => date_text(t, "dd.MM.yyyy") } }
+/// The home folder is «~» for people.
+fn near(p: &str) -> String { std::env::var("HOME").ok().filter(|h| !h.is_empty()).and_then(|h| p.strip_prefix(&h).map(|r| format!("~{r}"))).unwrap_or_else(|| p.into()) }
+fn far(p: &str) -> String { let p = p.trim(); match (p.strip_prefix("~/"), std::env::var("HOME")) { (Some(r), Ok(h)) => format!("{h}/{r}"), _ => p.into() } }
+
+impl Launch {
+    pub fn new(bases: Bases) -> Launch { Launch { bases, cur: 0, find: String::new(), screen: Screen::List, said: String::new(), chosen: None, picked: None } }
+    fn shown(&self) -> Vec<usize> { let f = self.find.to_lowercase(); (0..self.bases.list.len()).filter(|i| self.bases.list[*i].name.to_lowercase().contains(f.trim())).collect() }
+    fn save(&mut self) { if let Err(x) = self.bases.save() { self.said = x } }
+    fn edit(&mut self, of: Option<usize>) {
+        let base = of.map(|i| self.bases.list[i].clone()).unwrap_or_default();
+        self.screen = Screen::Edit(Box::new(Edit { of, form: form(&base.path), server: base.server(), base, error: String::new(), blank: false }));
+    }
+    /// Puts a base into the list: a dropped folder, a chosen file.
+    pub fn take(&mut self, p: &Path) {
+        match Source::find(p) {
+            Ok(s) => { self.edit(None); if let Screen::Edit(e) = &mut self.screen { (e.form, e.base) = (s.form, Base::of(&s)) } }
+            Err(x) => self.said = x,
+        }
+    }
+    fn accept(&mut self) {
+        let Screen::Edit(e) = &mut self.screen else { return };
+        if e.blank {
+            let p = far(&e.base.path);
+            if p.trim().is_empty() { e.error = "Выберите пустую папку для новой конфигурации".into(); return }
+            let title = Some(e.base.name.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| Path::new(&p).file_name().unwrap_or_default().to_string_lossy().into_owned());
+            if let Err(x) = registr::change::empty(Path::new(&p), &title) { e.error = x; return }
+            (e.blank, e.form) = (false, Form::Xml);
+        }
+        let s = match Source::find(Path::new(&far(&e.base.path))) { Ok(s) => s, Err(x) => { e.error = x; return } };
+        if e.server && !e.base.server() { e.error = "Адрес сервера начинается с postgres://".into(); return }
+        e.base.path = s.path.to_string_lossy().into_owned();
+        if !e.server && (e.base.data.trim().is_empty() || e.base.server()) { e.base.data = default_base(&s) }
+        e.base.data = far(&e.base.data);
+        if e.base.name.trim().is_empty() { e.base.name = Base::of(&s).name }
+        match e.of { Some(i) => { self.bases.list[i] = e.base.clone(); self.cur = i } None => { self.bases.list.insert(0, e.base.clone()); self.cur = 0 } }
+        (self.screen, self.said) = (Screen::List, String::new());
+        self.find.clear();
+        self.save();
+    }
+    /// Opens the current base; what is not XML is converted on the way.
+    pub fn open(&mut self, ctx: &Context, mode: Mode) {
+        let Some(b) = self.bases.list.get(self.cur) else { return };
+        let (title, path) = (format!("Читаю конфигурацию «{}»", b.name), b.path.clone());
+        self.job(ctx, title, Some(mode), move |cancel, say| {
+            let s = Source::find(Path::new(&path))?;
+            if let Some(d) = s.estimate()? { say(Done::Took(d)) }
+            s.prepare(cancel).map(|n| Done::Ready(s, n))
+        });
+    }
+    /// A configuration given to the program: it comes into the list if it is not there.
+    pub fn open_other(&mut self, ctx: &Context, s: Source, data: String, mode: Mode) {
+        let mut b = Base::of(&s);
+        if !data.is_empty() { b.data = data }
+        self.cur = self.bases.list.iter().position(|x| (&x.path, &x.data) == (&b.path, &b.data)).unwrap_or_else(|| { self.bases.list.insert(0, b); 0 });
+        self.open(ctx, mode);
+    }
+    fn save_cf(&mut self, ctx: &Context) {
+        let Some(b) = self.bases.list.get(self.cur) else { return };
+        let (title, path) = (format!("Сохраняю «{}» в .cf", b.name), b.path.clone());
+        self.job(ctx, title, None, move |cancel, _| {
+            let s = Source::find(Path::new(&path))?;
+            s.prepare(cancel)?;
+            // the first name that is free: other files are not touched
+            let stem = s.path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            let to = (0..).map(|n| s.path.with_file_name(if n == 0 { format!("{stem}.cf") } else { format!("{stem}-{n}.cf") })).find(|p| !p.exists()).unwrap_or_default();
+            s.save_cf(&to, cancel).map(|_| Done::Saved(to))
+        });
+    }
+    fn job(&mut self, ctx: &Context, title: String, then: Option<Mode>, work: impl FnOnce(&AtomicBool, &dyn Fn(Done)) -> Result<Done, String> + Send + 'static) {
+        let (tx, news) = channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (c, ctx) = (cancel.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let r = work(&c, &|d| { let _ = tx.send(Ok(d)); ctx.request_repaint() });
+            let _ = tx.send(r);
+            ctx.request_repaint();
+        });
+        self.said.clear();
+        self.screen = Screen::Job(Job { title, start: Instant::now(), about: None, cancel, news, then });
+    }
+    fn receive(&mut self) {
+        if let Some(p) = self.picked.as_ref().and_then(|r| r.try_recv().ok()) { self.picked = None; if let (Some(p), Screen::Edit(e)) = (p, &mut self.screen) { let of = e.of; self.take(&p); if let Screen::Edit(e) = &mut self.screen { e.of = of } } }
+        while let Screen::Job(j) = &mut self.screen {
+            let Ok(n) = j.news.try_recv() else { break };
+            let then = j.then;
+            match n {
+                Ok(Done::Took(d)) => j.about = Some(d),
+                Ok(Done::Saved(p)) => { self.said = format!("Сохранено: {}", near(&p.to_string_lossy())); self.screen = Screen::List }
+                Ok(Done::Ready(s, None)) => self.choose(s, then),
+                Ok(Done::Ready(s, Some(note))) => self.screen = Screen::Note(Box::new(s), note, then.unwrap_or(Mode::Studio)),
+                Err(x) => { self.said = x; self.screen = Screen::List }
+            }
+        }
+    }
+    fn choose(&mut self, s: Source, mode: Option<Mode>) {
+        self.screen = Screen::List;
+        let (Some(b), Some(m)) = (self.bases.list.get_mut(self.cur), mode) else { return };
+        b.used = now();
+        self.chosen = Some((m, s, b.data.clone()));
+        // the last used goes first
+        self.bases.list[..=self.cur].rotate_right(1);
+        self.cur = 0;
+        self.save();
+    }
+
+    // ---- drawing ----
+
+    pub fn draw(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        let dark = !self.bases.light;
+        if !look::ready(&ctx, dark) { return }
+        let l = look::of(dark);
+        self.receive();
+        if let Some(p) = ctx.input(|i| i.raw.dropped_files.first().and_then(|f| Some(f.path().to_path_buf()))) { self.take(&p) }
+        ui.painter().rect_filled(ui.max_rect(), 0.0, l.bg);
+        match &self.screen { Screen::List if self.bases.list.is_empty() => self.empty(l, ui), Screen::List => self.list(l, ui, &ctx), Screen::Edit(_) => self.form(l, ui, &ctx), Screen::Job(_) | Screen::Note(..) => self.wait(l, ui) }
+    }
+    fn middle(ui: &mut Ui, h: f32, f: impl FnOnce(&mut Ui)) { ui.vertical_centered(|ui| { ui.add_space(((ui.available_height() - h) / 2.0).max(16.0)); f(ui) }); }
+    fn empty(&mut self, l: &Look, ui: &mut Ui) {
+        let mut add = false;
+        Self::middle(ui, 150.0, |ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(32.0, 40.0), Sense::hover());
+            look::icon(ui, r.center(), icons::DATABASE, 32.0, l.muted);
+            ui.label(RichText::new("Баз пока нет").font(bold(TEXT)));
+            ui.add_space(4.0);
+            ui.label(RichText::new("Добавьте папку XML, проект EDT или файл .cf").color(l.muted));
+            ui.add_space(12.0);
+            add = main_button(ui, l, icons::PLUS, "Добавить базу", "Ins").clicked();
+            if !self.said.is_empty() { ui.add_space(12.0); ui.label(RichText::new(&self.said).color(l.err)); }
+        });
+        if add || ui.input(|i| i.key_pressed(Key::Insert)) { self.edit(None) }
+    }
+    fn list(&mut self, l: &Look, ui: &mut Ui, ctx: &Context) {
+        let shown = self.shown();
+        if !shown.contains(&self.cur) { self.cur = shown.first().copied().unwrap_or(self.cur) }
+        let popup = egui::Popup::is_any_open(ctx);
+        let (mut mode, mut new) = (None, false);
+        if !popup {
+            let at = shown.iter().position(|i| *i == self.cur).unwrap_or(0);
+            ctx.input_mut(|i| {
+                if i.consume_key(Modifiers::NONE, Key::ArrowDown) { self.cur = shown.get(at + 1).copied().unwrap_or(self.cur) }
+                if i.consume_key(Modifiers::NONE, Key::ArrowUp) { self.cur = at.checked_sub(1).map_or(self.cur, |a| shown[a]) }
+                if i.consume_key(Modifiers::COMMAND, Key::Enter) { mode = Some(Mode::Studio) } else if i.consume_key(Modifiers::NONE, Key::Enter) { mode = Some(Mode::Work) }
+                new = i.consume_key(Modifiers::NONE, Key::Insert);
+            });
+            if shown.is_empty() { mode = None }
+        }
+        Panel::top("launch-top").exact_size(56.0).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin::symmetric(8, 0))).show(ui, |ui| ui.horizontal_centered(|ui| {
+            sign(ui, !self.bases.light);
+            ui.label(RichText::new("Registr").font(bold(TEXT)));
+            ui.add_space(8.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let m = icon_button(ui, l, icons::ELLIPSIS, "Ещё", false);
+                self.menu(l, &m, ctx);
+                new |= icon_button(ui, l, icons::PLUS, "Добавить базу Ins", false).clicked();
+                let f = field(ui, l, "launch-find", "Найти базу", &mut self.find);
+                // the keyboard belongs to the search: letters find, arrows and Enter choose
+                if ctx.memory(|m| m.focused().is_none()) && !popup { f.request_focus() }
+            });
+        }));
+        Panel::bottom("launch-foot").exact_size(56.0).frame(Frame::NONE.inner_margin(Margin::symmetric(16, 0))).show(ui, |ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add_enabled_ui(!shown.is_empty(), |ui| {
+            if main_button(ui, l, icons::PLAY, "Предприятие", "Работать с данными, Enter").clicked() { mode = Some(Mode::Work) }
+            if plain_button(ui, l, icons::BRACES, "Конфигуратор", "Менять конфигурацию, Ctrl+Enter").clicked() { mode = Some(Mode::Studio) }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(&self.said).size(SMALL).color(if self.said.starts_with("Сохранено") { l.muted } else { l.err })).truncate()).on_hover_text(&self.said));
+        })));
+        egui::CentralPanel::default().frame(Frame::NONE.inner_margin(Margin::symmetric(8, 4))).show(ui, |ui| {
+            if shown.is_empty() { ui.label(RichText::new("Нет базы с таким именем").color(l.muted)); }
+            ScrollArea::vertical().auto_shrink(false).show_rows(ui, 2.0 * ROW, shown.len(), |ui, rows| for i in &shown[rows] {
+                let b = &self.bases.list[*i];
+                let on = *i == self.cur;
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 2.0 * ROW), Sense::click());
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, &b.name));
+                if on || resp.hovered() { ui.painter().rect_filled(r, 8.0, if on { l.sel } else { l.hover }); }
+                look::icon(ui, pos2(r.left() + 22.0, r.center().y), if b.server() { icons::SERVER } else { icons::DATABASE }, 20.0, if on { l.acc } else { l.muted });
+                let right = |x: f32, t: &str| { let g = ui.painter().layout_no_wrap(t.into(), sans(SMALL), l.muted); ui.painter().galley(pos2(x - g.size().x, r.center().y - g.size().y / 2.0), g, l.muted); };
+                right(r.right() - 12.0, &when(b.used));
+                right(r.right() - 120.0, if b.server() { "PostgreSQL" } else { form(&b.path).ru() });
+                let w = r.width() - 270.0;
+                text(ui, pos2(r.left() + 44.0, r.center().y - 9.0), &b.name, bold(TEXT), l.text, w);
+                text(ui, pos2(r.left() + 44.0, r.center().y + 10.0), &if b.server() { hide_password(&b.data) } else { near(&b.path) }, sans(SMALL), l.muted, w);
+                if on && resp.has_focus() { ui.painter().rect_stroke(r, 8.0, Stroke::new(2.0, l.acc), egui::StrokeKind::Inside); }
+                if resp.clicked() { self.cur = *i }
+                if resp.double_clicked() { self.cur = *i; mode = Some(Mode::Work) }
+            });
+        });
+        if new { self.edit(None); return }
+        if let Some(m) = mode { self.open(ctx, m) }
+    }
+    fn menu(&mut self, l: &Look, m: &egui::Response, ctx: &Context) {
+        let has = !self.shown().is_empty();
+        egui::Popup::menu(m).width(240.0).show(|ui| {
+            let mut one = |icon, label, on: bool| ui.add_enabled_ui(on, |ui| look::line(ui, l, look::Line { icon, label, ..Default::default() }).clicked()).inner;
+            if one(icons::PENCIL, "Изменить", has) { self.edit(Some(self.cur)) }
+            if one(icons::FOLDER_OPEN, "Показать в папке", has) { let p = PathBuf::from(&self.bases.list[self.cur].path); if let Err(x) = reveal(&p) { self.said = x } }
+            if one(icons::FILE_TEXT, "Сохранить как .cf", has) { self.save_cf(ctx) }
+            if one(icons::X, "Убрать из списка", has) { let b = self.bases.list.remove(self.cur); self.save(); self.said = format!("Сохранено: «{}» убрана из списка, файлы на месте", b.name) }
+            if one(icons::SUN_MOON, "Светлая или тёмная тема", true) { self.bases.light = !self.bases.light; self.save() }
+        });
+    }
+    fn form(&mut self, l: &Look, ui: &mut Ui, ctx: &Context) {
+        let Screen::Edit(e) = &mut self.screen else { return };
+        let (mut ok, mut back, mut pick) = (ctx.input(|i| i.key_pressed(Key::Enter)) && !egui::Popup::is_any_open(ctx), ctx.input(|i| i.key_pressed(Key::Escape)), false);
+        Panel::bottom("launch-foot").exact_size(56.0).frame(Frame::NONE.inner_margin(Margin::symmetric(16, 0))).show(ui, |ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ok |= main_button(ui, l, icons::CHECK, if e.of.is_some() { "Готово" } else { "Добавить" }, "Enter").clicked();
+            back |= plain_button(ui, l, "", "Отмена", "Esc").clicked();
+        }));
+        egui::CentralPanel::default().frame(Frame::NONE.inner_margin(16)).show(ui, |ui| {
+            ui.label(RichText::new(if e.of.is_some() { "База" } else { "Новая база" }).font(bold(18.0)));
+            ui.add_space(14.0);
+            let new = e.of.is_none();
+            ui.columns(3 + new as usize, |c| for (ui, (f, i, t)) in c.iter_mut().zip([(Some(Form::Xml), icons::FOLDER_OPEN, "Папка XML"), (Some(Form::Edt), icons::FOLDER_TREE, "Проект EDT"), (Some(Form::Cf), icons::FILE_TEXT, "Файл .cf"), (None, icons::PLUS, "С нуля")]) {
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
+                let on = f.map_or(e.blank, |f| !e.blank && e.form == f);
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, t));
+                ui.painter().rect(r, 6.0, if on { l.sel } else if resp.hovered() { l.hover } else { l.bg }, Stroke::new(1.0, if on || resp.has_focus() { l.acc } else { l.line }), egui::StrokeKind::Inside);
+                look::icon(ui, pos2(r.left() + 22.0, r.center().y), i, 18.0, if on { l.acc } else { l.muted });
+                text(ui, pos2(r.left() + 40.0, r.center().y), t, sans(TEXT), l.text, r.width() - 48.0);
+                if resp.clicked() { e.blank = f.is_none(); e.form = f.unwrap_or(Form::Xml); e.error.clear() }
+            });
+            ui.add_space(16.0);
+            caption(ui, l, if e.blank { "Пустая папка для новой конфигурации" } else { "Где конфигурация" });
+            ui.add_space(4.0);
+            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                pick = icon_button(ui, l, icons::FOLDER_OPEN, "Выбрать", false).clicked();
+                field(ui, l, "launch-path", if e.form == Form::Cf { "Путь к файлу .cf" } else { "Путь к папке" }, &mut e.base.path);
+            });
+            ui.add_space(16.0);
+            caption(ui, l, "Название");
+            ui.add_space(4.0);
+            field(ui, l, "launch-name", "По имени папки", &mut e.base.name);
+            ui.add_space(16.0);
+            caption(ui, l, "Данные");
+            ui.add_space(4.0);
+            let names = ["Файл на этом компьютере", "Сервер PostgreSQL"];
+            egui::ComboBox::from_id_salt("launch-data").width(ui.available_width()).selected_text(names[e.server as usize]).show_ui(ui, |ui| for (v, n) in [(false, names[0]), (true, names[1])] { ui.selectable_value(&mut e.server, v, n); });
+            ui.add_space(8.0);
+            let mut data = if e.server == e.base.server() { e.base.data.clone() } else { String::new() };
+            let secret = data.rsplit_once('@').is_some();
+            if e.server { if ui.add(egui::TextEdit::singleline(&mut data).id(Id::unique("launch-server")).password(secret).hint_text(RichText::new("postgres://имя:пароль@сервер/база").color(l.muted)).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7))).changed() { e.base.data = data } }
+            else if field(ui, l, "launch-file", "Файл .db рядом с конфигурацией", &mut data).changed() { e.base.data = data }
+            if !e.error.is_empty() { ui.add_space(12.0); ui.label(RichText::new(&e.error).color(l.err)); }
+        });
+        if pick && self.picked.is_none() {
+            let (tx, rx) = channel();
+            let (cf, ctx) = (e.form == Form::Cf, ctx.clone());
+            self.picked = Some(rx);
+            // the dialog of the system does not stop the window; macOS lets only the main thread show it
+            let ask = move || { let d = rfd::FileDialog::new(); let _ = tx.send(if cf { d.add_filter("Конфигурация 1С", &["cf"]).pick_file() } else { d.pick_folder() }); ctx.request_repaint() };
+            if cfg!(target_os = "macos") { ask() } else { std::thread::spawn(ask); }
+        }
+        if back { self.screen = Screen::List } else if ok { self.accept() }
+    }
+    fn wait(&mut self, l: &Look, ui: &mut Ui) {
+        let esc = ui.input(|i| i.key_pressed(Key::Escape));
+        let enter = ui.input(|i| i.key_pressed(Key::Enter));
+        let mut go = false;
+        match &mut self.screen {
+            Screen::Job(j) => {
+                let past = j.start.elapsed();
+                ui.ctx().request_repaint_after(Duration::from_millis(200));
+                // most bases open at once: nothing flashes
+                if past < Duration::from_millis(250) { return }
+                Self::middle(ui, 150.0, |ui| {
+                    ui.label(RichText::new(&j.title).font(bold(TEXT)));
+                    ui.add_space(14.0);
+                    let (r, _) = ui.allocate_exact_size(vec2(360.0f32.min(ui.available_width()), 6.0), Sense::hover());
+                    // the time is only a guess, so the end is never shown before it comes
+                    let part = j.about.filter(|a| !a.is_zero()).map_or(0.05, |a| (past.as_secs_f32() / a.as_secs_f32()).min(0.95));
+                    ui.painter().rect_filled(r, 3.0, l.sel);
+                    ui.painter().rect_filled(Rect::from_min_size(r.min, vec2(r.width() * part, r.height())), 3.0, l.acc);
+                    ui.add_space(14.0);
+                    let t = |d: Duration| format!("{}:{:02}", d.as_secs() / 60, d.as_secs() % 60);
+                    let left = j.about.map(|a| if a > past { format!(", осталось около {}. В следующий раз откроется сразу", t(a - past)) } else { ", ещё немного".into() }).unwrap_or_default();
+                    ui.label(RichText::new(format!("Прошло {}{left}", t(past))).color(l.muted));
+                    ui.add_space(16.0);
+                    if plain_button(ui, l, "", "Отмена", "Esc").clicked() || esc { j.cancel.store(true, Ordering::Relaxed) }
+                });
+            }
+            Screen::Note(_, note, _) => Self::middle(ui, 150.0, |ui| {
+                ui.set_max_width(480.0);
+                ui.label(RichText::new("Конфигурация прочитана не полностью").font(bold(TEXT)));
+                ui.add_space(8.0);
+                ui.label(RichText::new(&*note).color(l.muted));
+                ui.add_space(16.0);
+                go = main_button(ui, l, icons::CHECK, "Всё равно открыть", "Enter").clicked() || enter;
+                ui.add_space(8.0);
+                if plain_button(ui, l, "", "Отмена", "Esc").clicked() || esc { self.said = std::mem::take(note) }
+            }),
+            _ => {}
+        }
+        if go { if let Screen::Note(s, _, m) = std::mem::replace(&mut self.screen, Screen::List) { self.choose(*s, Some(m)) } } else if matches!(&self.screen, Screen::Note(_, n, _) if n.is_empty()) { self.screen = Screen::List }
+    }
+}
+fn reveal(p: &Path) -> Result<(), String> { open(if p.is_dir() { p } else { p.parent().unwrap_or(p) }) }
+/// Opens a file or a folder with the program the system has for it.
+pub fn open(p: &Path) -> Result<(), String> {
+    let c = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    std::process::Command::new(c).arg(p).spawn().map(|_| ()).map_err(|e| format!("{c}: {e}"))
+}
+/// The size and the name of the window for a screen.
+pub fn window(ctx: &Context, title: &str, size: [f32; 2], min: [f32; 2]) {
+    ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(min.into()));
+    ctx.send_viewport_cmd(ViewportCommand::InnerSize(size.into()));
+    ctx.send_viewport_cmd(ViewportCommand::Title(title.into()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Event as In, RawInput};
+    fn frame(w: &mut Launch, ctx: &Context, events: Vec<In>) { ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(760.0, 540.0))), events, focused: true, ..Default::default() }, |ui| w.draw(ui)).textures_delta.clear() }
+    fn key(w: &mut Launch, ctx: &Context, modifiers: Modifiers, key: Key) { frame(w, ctx, vec![In::ModifiersChanged(modifiers), In::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]); for _ in 0..3 { frame(w, ctx, vec![In::ModifiersChanged(Modifiers::NONE)]) } }
+    fn until(w: &mut Launch, ctx: &Context, f: impl Fn(&Launch) -> bool) { let t = Instant::now(); while !f(w) { frame(w, ctx, vec![]); assert!(t.elapsed() < Duration::from_secs(20), "не дождались: {}", w.said); std::thread::sleep(Duration::from_millis(5)) } }
+    #[test]
+    fn a_base_is_added_and_opened() {
+        let dir = std::env::temp_dir().join(format!("registr-launch-{}", std::process::id()));
+        let ctx = Context::default();
+        let mut w = Launch::new(Bases::read(&dir.join("bases.txt")));
+        for _ in 0..3 { frame(&mut w, &ctx, vec![]) }
+        key(&mut w, &ctx, Modifiers::NONE, Key::Insert);
+        assert!(matches!(w.screen, Screen::Edit(_)));
+        // nothing is given: the person is told, the form stays
+        if let Screen::Edit(e) = &mut w.screen { e.base.path = "/нет/такой".into() }
+        key(&mut w, &ctx, Modifiers::NONE, Key::Enter);
+        assert!(matches!(&w.screen, Screen::Edit(e) if e.error.contains("/нет/такой")));
+        for p in ["../tests/cfg", "../tests/kinds"] { w.take(Path::new(p)); key(&mut w, &ctx, Modifiers::NONE, Key::Enter) }
+        assert_eq!(w.bases.list.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["kinds", "cfg"]);
+        assert!(w.bases.list[1].data.ends_with("tests/cfg.db"));
+        // the search leaves one, Ctrl+Enter opens the studio
+        frame(&mut w, &ctx, vec![In::Text("cf".into())]);
+        key(&mut w, &ctx, Modifiers::COMMAND, Key::Enter);
+        until(&mut w, &ctx, |w| w.chosen.is_some());
+        let (mode, s, data) = w.chosen.take().unwrap();
+        assert!(mode == Mode::Studio && s.xml.ends_with("tests/cfg") && data.ends_with("cfg.db"));
+        // the last used is the first now, also on the disk
+        assert_eq!(Bases::read(&dir.join("bases.txt")).list[0].name, "cfg");
+        w.find.clear();
+        key(&mut w, &ctx, Modifiers::NONE, Key::ArrowDown);
+        key(&mut w, &ctx, Modifiers::NONE, Key::Enter);
+        until(&mut w, &ctx, |w| w.chosen.is_some());
+        assert!(matches!(w.chosen.take(), Some((Mode::Work, s, _)) if s.xml.ends_with("tests/kinds")));
+        w.bases.light = true;
+        w.screen = Screen::Note(Box::new(Source::find(Path::new("../tests/cfg")).unwrap()), "потеряно".into(), Mode::Work);
+        for _ in 0..3 { frame(&mut w, &ctx, vec![]) }
+        key(&mut w, &ctx, Modifiers::NONE, Key::Escape);
+        assert!(matches!(w.screen, Screen::List) && w.chosen.is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

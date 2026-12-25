@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Catalog uuid="661db75b-acc2-5ed3-83b0-50a6091f32bb">
+<Properties><Name>Товары</Name><CodeLength>9</CodeLength><CodeType>String</CodeType><DescriptionLength>50</DescriptionLength><Autonumbering>true</Autonumbering></Properties>
+<ChildObjects>
+<Attribute uuid="e0f88cbf-408c-5111-874e-845f207123a2"><Properties><Name>Цена</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+</ChildObjects>
+</Catalog>
+</MetaDataObject>

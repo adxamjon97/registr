@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PredefinedData xmlns="http://v8.1c.ru/8.3/xcf/predef" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="ChartOfCalculationTypesPredefinedItems" version="2.18">
+<Item id="bb74a8f3-cc67-5712-b98b-e6934e2a0e88"><Name>Налог</Name><Code>00001</Code><Description>Налог</Description><ActionPeriodIsBase>false</ActionPeriodIsBase><Base><CalculationType>ChartOfCalculationTypes.Начисления.Оклад</CalculationType><CalculationType>ChartOfCalculationTypes.Начисления.Отпуск</CalculationType></Base><Leading><CalculationType>ChartOfCalculationTypes.Начисления.Оклад</CalculationType><CalculationType>ChartOfCalculationTypes.Начисления.Отпуск</CalculationType></Leading></Item>
+</PredefinedData>

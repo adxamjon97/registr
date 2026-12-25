@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<ScheduledJob uuid="14a1a746-037a-5dd8-b7e1-32615e4745b9">
+<Properties><Name>БезРасписания</Name><MethodName>CommonModule.Задания.Записать</MethodName><Description>БезРасписания задание</Description><Key></Key><Use>true</Use><Predefined>true</Predefined><RestartCountOnFailure>0</RestartCountOnFailure><RestartIntervalOnFailure>0</RestartIntervalOnFailure></Properties>
+</ScheduledJob>
+</MetaDataObject>

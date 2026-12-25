@@ -1,0 +1,17 @@
+[package]
+name = "registr-studio"
+version = "0.2.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Window of Registr: list of bases, studio with a debugger, work of a user (egui)"
+
+[workspace]
+
+[dependencies]
+registr = { path = "..", features = ["postgres"] }
+eframe = { version = "=0.38.1", default-features = false, features = ["glow", "clipboard", "wayland", "x11", "accesskit"] }
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
+
+[profile.release]
+strip = true
+lto = "thin"

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Constant uuid="c41a3a8a-b904-5d19-be4a-3169f0ae11dc">
+<Properties><Name>Валюта</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>3</v8:Length></v8:StringQualifiers></Type></Properties>
+</Constant>
+</MetaDataObject>

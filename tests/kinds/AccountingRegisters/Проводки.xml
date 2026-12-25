@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AccountingRegister uuid="5f21a9b5-f51c-568c-a1c0-bb12fc1217d1">
+<Properties><Name>Проводки</Name><ChartOfAccounts>ChartOfAccounts.Основной</ChartOfAccounts><Correspondence>true</Correspondence><PeriodAdjustmentLength>0</PeriodAdjustmentLength></Properties>
+<ChildObjects>
+<Resource uuid="430276d3-11ea-52fd-ab80-de0fdb642721"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type><Balance>true</Balance></Properties></Resource>
+<Resource uuid="824ed388-34dd-5e04-bc01-b899fc5a98fa"><Properties><Name>Количество</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits></v8:NumberQualifiers></Type><Balance>false</Balance><AccountingFlag>ChartOfAccounts.Основной.AccountingFlag.Количественный</AccountingFlag></Properties></Resource>
+<Attribute uuid="a1fd2d80-dfa7-58e6-85d1-15247eb8bc3d"><Properties><Name>Содержание</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>50</v8:Length></v8:StringQualifiers></Type></Properties></Attribute>
+<Dimension uuid="bbd45020-94a2-53e2-afaf-b3d761862fd9"><Properties><Name>Филиал</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>10</v8:Length></v8:StringQualifiers></Type><Balance>true</Balance></Properties></Dimension>
+<Dimension uuid="d65cb889-989a-5f40-8ff2-29fb82881c93"><Properties><Name>Валюта</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>3</v8:Length></v8:StringQualifiers></Type><Balance>false</Balance></Properties></Dimension>
+</ChildObjects>
+</AccountingRegister>
+</MetaDataObject>

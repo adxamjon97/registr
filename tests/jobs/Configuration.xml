@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Configuration uuid="71c9f1ca-e64b-5337-9448-fe6eb871d851"><Properties><Name>Задания</Name></Properties><ChildObjects><CommonModule>Задания</CommonModule><CommonForm>Ожидание</CommonForm><SessionParameter>Метка</SessionParameter><Catalog>Записи</Catalog><ScheduledJob>Ежечасное</ScheduledJob><ScheduledJob>Сбойное</ScheduledJob><ScheduledJob>Вечное</ScheduledJob><ScheduledJob>БезРасписания</ScheduledJob><ScheduledJob>Шаблон</ScheduledJob></ChildObjects></Configuration>
+</MetaDataObject>

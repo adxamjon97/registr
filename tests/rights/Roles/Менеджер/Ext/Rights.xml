@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Rights xmlns="http://v8.1c.ru/8.2/roles" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="Rights" version="2.18">
+<setForNewObjects>false</setForNewObjects>
+<setForAttributesByDefault>true</setForAttributesByDefault>
+<independentRightsOfChildObjects>false</independentRightsOfChildObjects>
+<object>
+<name>Catalog.Организации</name>
+<right><name>Read</name><value>true</value>
+<restrictionByCondition><condition>ГДЕ Ссылка В (&amp;МоиОрганизации)</condition></restrictionByCondition></right>
+<right><name>View</name><value>true</value></right>
+</object>
+<object>
+<name>Catalog.Товары</name>
+<right><name>Read</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>Insert</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>Update</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>Delete</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>View</name><value>true</value></right>
+<right><name>Edit</name><value>true</value></right>
+</object>
+<object>
+<name>Catalog.Товары.Attribute.Цена</name>
+<right><name>Edit</name><value>false</value></right>
+</object>
+<object>
+<name>Document.Накладная</name>
+<right><name>Read</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>Insert</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>Update</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>Posting</name><value>true</value></right>
+<right><name>UndoPosting</name><value>true</value></right>
+<right><name>View</name><value>true</value></right>
+<right><name>Edit</name><value>true</value></right>
+</object>
+<object>
+<name>Document.Списание</name>
+<right><name>Read</name><value>true</value></right>
+<right><name>Insert</name><value>true</value></right>
+<right><name>Update</name><value>true</value></right>
+<right><name>Posting</name><value>true</value></right>
+</object>
+<object>
+<name>DocumentJournal.Склад</name>
+<right><name>Read</name><value>true</value></right>
+<right><name>View</name><value>true</value></right>
+</object>
+<object>
+<name>AccumulationRegister.Остатки</name>
+<right><name>Read</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>Update</name><value>true</value>
+<restrictionByCondition><condition>#ПоОрганизации("Организация")</condition></restrictionByCondition></right>
+<right><name>View</name><value>true</value></right>
+</object>
+<object>
+<name>InformationRegister.Цены</name>
+<right><name>Read</name><value>true</value>
+<restrictionByCondition><condition>Ц ИЗ РегистрСведений.Цены КАК Ц
+	ВНУТРЕННЕЕ СОЕДИНЕНИЕ РегистрСведений.Доступ КАК Д
+	ПО Ц.Товар.Организация = Д.Организация // чьи товары
+ГДЕ Д.Сотрудник = &amp;Сотрудник</condition></restrictionByCondition></right>
+<right><name>Update</name><value>true</value>
+<restrictionByCondition><condition>Ц ИЗ РегистрСведений.Цены КАК Ц
+	ВНУТРЕННЕЕ СОЕДИНЕНИЕ РегистрСведений.Доступ КАК Д
+	ПО Ц.Товар.Организация = Д.Организация // чьи товары
+ГДЕ Д.Сотрудник = &amp;Сотрудник</condition></restrictionByCondition></right>
+</object>
+<object>
+<name>Constant.Курс</name>
+<right><name>Read</name><value>true</value></right>
+</object>
+<object>
+<name>SessionParameter.Сотрудник</name>
+<right><name>Get</name><value>true</value></right>
+</object>
+<restrictionTemplate>
+<name>ПоОрганизации(Поле)</name>
+<condition>#Если "#Параметр(1)" = "" #Тогда
+ГДЕ ЛОЖЬ
+#ИначеЕсли СтрСодержит(#ИмяТекущейТаблицы, "Регистр") И "#ИмяТекущегоПраваДоступа" = "Чтение" #Тогда
+#ТекущаяТаблица1("#Параметр(1)")
+#Иначе
+Т ГДЕ Т.#Параметр(1) В (&amp;МоиОрганизации)
+#КонецЕсли</condition>
+</restrictionTemplate>
+<restrictionTemplate>
+<name>ТекущаяТаблица1(Поле)</name>
+<condition>Т ИЗ #ИмяТекущейТаблицы КАК Т ЛЕВОЕ СОЕДИНЕНИЕ РегистрСведений.Доступ КАК Д ПО Т.#Поле = Д.Организация И Д.Сотрудник = &amp;Сотрудник ГДЕ НЕ Д.Организация ЕСТЬ NULL</condition>
+</restrictionTemplate>
+</Rights>

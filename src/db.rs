@@ -1,0 +1,636 @@
+//! Storage: SQLite, or PostgreSQL with the feature `postgres`. The runtime writes one dialect of SQL, that of SQLite;
+//! `pg.rs` rewrites it. In SQLite numbers are exact decimals kept as text (collation and functions `dec_*`). A reference
+//! is 32 bytes: uuid of the metadata object + id, so composite reference types need one column. A field of several storage
+//! types is a blob: a reference as it is, nothing for Неопределено, else a letter of the type and the value as text.
+use crate::meta::{Config, Field, Kind, Ty};
+use crate::value::{self, Value};
+use rusqlite::functions::{Aggregate, Context, FunctionFlags};
+use rusqlite::types::{ToSqlOutput, Value as Lite, ValueRef};
+use rusqlite::{params_from_iter, Connection, OpenFlags};
+use rust_decimal::Decimal;
+use std::cell::{Cell, RefCell};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+pub type R<T> = Result<T, String>;
+/// `database is locked`: what SQLite says when another program holds its transaction for too long.
+pub fn e<E: std::fmt::Display>(x: E) -> String { let t = x.to_string(); if t.contains("database is locked") { BUSY.into() } else { format!("СУБД: {t}") } }
+/// Others hold what is needed, longer than one waits.
+pub const BUSY: &str = "Конфликт блокировок при выполнении транзакции: данные заняты другим пользователем, время ожидания истекло. Повторите попытку";
+pub const CROSS: &str = "Конфликт блокировок при выполнении транзакции: взаимная блокировка с другим пользователем. Повторите попытку";
+
+pub fn num_sql(n: Decimal) -> String { if n.is_zero() { "0".into() } else { n.normalize().to_string() } }
+pub fn ref_blob(cfg: &Config, m: usize, id: &[u8; 16]) -> Vec<u8> { [cfg.objects[m].uuid, *id].concat() }
+/// A value on its way to the database or back.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Sql { Null, Bool(bool), Int(i64), Num(Decimal), Text(String), Blob(Vec<u8>) }
+impl rusqlite::ToSql for Sql {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(match self {
+            Sql::Null => ToSqlOutput::Owned(Lite::Null),
+            Sql::Bool(b) => (*b as i64).into(),
+            Sql::Int(i) => (*i).into(),
+            Sql::Num(n) => num_sql(*n).into(),
+            Sql::Text(s) => ToSqlOutput::Borrowed(ValueRef::Text(s.as_bytes())),
+            Sql::Blob(b) => ToSqlOutput::Borrowed(ValueRef::Blob(b)),
+        })
+    }
+}
+enum Conn {
+    Lite(Connection),
+    #[cfg(feature = "postgres")]
+    Pg(Box<crate::pg::Pg>),
+}
+/// Whose work it is: the number of the last order and that of this one.
+type Order = (Arc<AtomicU64>, u64);
+pub struct Db { conn: Conn, in_tx: Cell<bool>, /** Queries give no rows, only the types of their columns. */ pub(crate) dry: Cell<bool>, /** Registers are read without their totals. */ pub plain: Cell<bool>, /** Whether reports read the copy by columns: `None`, when it is worth it. */ pub columns: Cell<Option<bool>>, order: RefCell<Option<Order>>, cut: Cell<bool> }
+/// Stops the statement that runs now; may be kept by another thread.
+pub enum Stopper {
+    Lite(rusqlite::InterruptHandle),
+    #[cfg(feature = "postgres")]
+    Pg(postgres::CancelToken),
+}
+impl Stopper {
+    pub fn stop(&self) {
+        match self {
+            Stopper::Lite(h) => h.interrupt(),
+            #[cfg(feature = "postgres")]
+            Stopper::Pg(t) => { let _ = t.cancel_query(postgres::NoTls); }
+        }
+    }
+}
+const CUT: &str = "Прервано";
+/// Whether an error says that the work was stopped.
+pub(crate) fn stopped(x: &str) -> bool { x == CUT || x.contains("interrupted") || x.contains("canceling statement") }
+impl Db {
+    /// A file of SQLite, `:memory:`, or an address `postgres://…`.
+    pub fn open(path: &str) -> R<Db> {
+        let conn = if path.starts_with("postgres://") || path.starts_with("postgresql://") {
+            #[cfg(feature = "postgres")]
+            { Conn::Pg(Box::new(crate::pg::Pg::open(path)?)) }
+            #[cfg(not(feature = "postgres"))]
+            { return Err("эта сборка не поддерживает PostgreSQL: нужна сборка с --features postgres".into()) }
+        } else { let c = open(path, false)?; crate::columns::register(&c, path).map_err(e)?; Conn::Lite(c) };
+        Ok(Self::over(conn))
+    }
+    /// A file of SQLite that nothing is written into, not even that it was opened.
+    pub fn look(path: &str) -> R<Db> { Ok(Self::over(Conn::Lite(open(path, true)?))) }
+    fn over(conn: Conn) -> Db {
+        Db { conn, in_tx: Cell::new(false), dry: Cell::new(false), plain: Cell::new(std::env::var_os("REGISTR_NO_TOTALS").is_some()), columns: Cell::new(std::env::var("REGISTR_COLUMNS").ok().map(|x| x != "0")), order: RefCell::new(None), cut: Cell::new(false) }
+    }
+    pub fn stopper(&self) -> Stopper {
+        match &self.conn {
+            Conn::Lite(c) => Stopper::Lite(c.get_interrupt_handle()),
+            #[cfg(feature = "postgres")]
+            Conn::Pg(c) => Stopper::Pg(c.token()),
+        }
+    }
+    /// Work goes on while the counter has this number.
+    pub fn until(&self, o: Option<Order>) { *self.order.borrow_mut() = o; self.cut.set(false) }
+    pub fn go_on(&self) -> R<()> { match &*self.order.borrow() { Some((c, n)) if c.load(Ordering::Relaxed) != *n => { self.cut.set(true); Err(CUT.into()) } _ => Ok(()) } }
+    /// Whether the last error came from a stop.
+    pub fn interrupted(&self) -> bool { self.cut.replace(false) }
+    pub fn is_pg(&self) -> bool { !matches!(self.conn, Conn::Lite(_)) }
+    pub fn batch(&self, sql: &str) -> R<()> {
+        match &self.conn {
+            Conn::Lite(c) => c.execute_batch(sql).map_err(e),
+            #[cfg(feature = "postgres")]
+            Conn::Pg(c) => c.batch(sql),
+        }
+    }
+    /// Runs a statement with parameters `?1`, `?2`… and gives the number of its rows.
+    pub fn run(&self, sql: &str, p: &[Sql]) -> R<u64> {
+        match &self.conn {
+            Conn::Lite(c) => c.prepare_cached(sql).map_err(e)?.execute(params_from_iter(p)).map(|n| n as u64).map_err(e),
+            #[cfg(feature = "postgres")]
+            Conn::Pg(c) => c.run(sql, p),
+        }
+    }
+    pub fn rows(&self, sql: &str, p: &[Sql]) -> R<Vec<Vec<Sql>>> {
+        self.go_on()?;
+        let r = self.read(sql, p);
+        if let Err(x) = &r { if x.contains("interrupted") || x.contains("canceling statement") { self.cut.set(true) } }
+        r
+    }
+    fn read(&self, sql: &str, p: &[Sql]) -> R<Vec<Vec<Sql>>> {
+        match &self.conn {
+            Conn::Lite(c) => {
+                let mut st = c.prepare_cached(sql).map_err(e)?;
+                let n = st.column_count();
+                let mut rs = st.query(params_from_iter(p)).map_err(e)?;
+                let mut out = vec![];
+                while let Some(r) = rs.next().map_err(e)? {
+                    out.push((0..n).map(|i| Ok(match r.get_ref(i).map_err(e)? {
+                        ValueRef::Null => Sql::Null,
+                        ValueRef::Integer(i) => Sql::Int(i),
+                        ValueRef::Real(_) => return Err("неточное число в базе данных".into()),
+                        ValueRef::Text(t) => Sql::Text(std::str::from_utf8(t).map_err(e)?.to_string()),
+                        ValueRef::Blob(b) => Sql::Blob(b.to_vec()),
+                    })).collect::<R<Vec<_>>>()?);
+                }
+                Ok(out)
+            }
+            #[cfg(feature = "postgres")]
+            Conn::Pg(c) => c.rows(sql, p),
+        }
+    }
+    pub fn begin(&self) -> R<()> { self.batch(if self.is_pg() { "BEGIN" } else { "BEGIN IMMEDIATE" })?; self.in_tx.set(true); Ok(()) }
+    pub fn commit(&self) -> R<()> {
+        // PostgreSQL answers COMMIT of a failed transaction with a quiet rollback: ask first
+        if self.is_pg() { if let Err(x) = self.batch("SELECT 1") { self.rollback()?; return Err(x); } }
+        let r = self.batch("COMMIT");
+        if r.is_err() { self.rollback()?; }
+        self.in_tx.set(false);
+        r
+    }
+    pub fn rollback(&self) -> R<()> { self.in_tx.set(false); self.batch("ROLLBACK") }
+    /// All or nothing: an error takes back what the closure wrote.
+    pub fn atomic<T, X: From<String>>(&self, f: impl FnOnce() -> Result<T, X>) -> Result<T, X> {
+        let own = !self.in_tx.get();
+        if own { self.begin()?; } else { self.batch("SAVEPOINT w")?; }
+        match f() {
+            Ok(v) => { if own { self.commit()? } else { self.batch("RELEASE w")? } Ok(v) }
+            Err(x) => { if own { self.rollback()? } else { self.batch("ROLLBACK TO w; RELEASE w")? } Err(x) }
+        }
+    }
+    pub(crate) fn in_tx(&self) -> bool { self.in_tx.get() }
+    /// How long to wait for the locks of others.
+    pub fn wait(&self, ms: u32) -> R<()> {
+        match &self.conn {
+            Conn::Lite(c) => c.busy_timeout(std::time::Duration::from_millis(ms.into())).map_err(e),
+            #[cfg(feature = "postgres")]
+            Conn::Pg(c) => c.batch(&format!("SET lock_timeout = {ms}")),
+        }
+    }
+    /// The name of a table or a column as the database keeps it.
+    pub(crate) fn name(&self, n: &str) -> String {
+        #[cfg(feature = "postgres")]
+        if self.is_pg() { return crate::pg::short(n); }
+        n.to_string()
+    }
+    /// Others wait here until this transaction ends. In SQLite there is one writer already.
+    pub fn lock(&self, name: &str) -> R<()> {
+        if self.is_pg() { self.rows("SELECT pg_advisory_xact_lock(hashtextextended(current_schema() || ' ' || ?1, 0)) IS NULL", &[Sql::Text(name.into())])?; }
+        Ok(())
+    }
+    /// The same against `lock` only: such locks do not hinder each other.
+    pub fn lock_shared(&self, name: &str) -> R<()> {
+        if self.is_pg() { self.rows("SELECT pg_advisory_xact_lock_shared(hashtextextended(current_schema() || ' ' || ?1, 0)) IS NULL", &[Sql::Text(name.into())])?; }
+        Ok(())
+    }
+}
+pub fn to_sql(cfg: &Config, v: &Value) -> R<Sql> {
+    Ok(match v {
+        Value::Undefined => Sql::Blob(vec![]),
+        Value::Null => Sql::Null,
+        Value::Bool(b) => Sql::Bool(*b),
+        Value::Num(n) => Sql::Num(*n),
+        Value::Str(s) => Sql::Text(s.to_string()),
+        Value::Date(d) => Sql::Int(*d),
+        Value::Ref(m, id) => Sql::Blob(ref_blob(cfg, *m, id)),
+        Value::Sys(t, n) if crate::builtins::enum_index(t, n).is_some() => Sql::Num(crate::builtins::enum_index(t, n).unwrap_or(0).into()),
+        Value::Type(t) => Sql::Blob(mark('Y', &type_code(cfg, t).ok_or_else(|| format!("Тип «{t}» нельзя передать в базу данных"))?)),
+        v => return Err(format!("Значение «{}» нельзя передать в базу данных", v.text())),
+    })
+}
+/// The value as a field of type `ty` keeps it.
+pub fn store(cfg: &Config, ty: &Ty, v: &Value) -> R<Sql> {
+    if !ty.mixed() { return to_sql(cfg, v); }
+    if let Value::Obj(o) = v { if let crate::objects::Obj::Store(b) = &**o { return Ok(Sql::Blob(mark_bytes(b))); } }
+    if let Value::Obj(o) = v { if let crate::objects::Obj::Types(t) = &**o { return Ok(Sql::Blob(mark('T', &types_text(cfg, t)))); } }
+    Ok(match to_sql(cfg, v)? {
+        Sql::Bool(b) => Sql::Blob(mark('B', if b { "1" } else { "0" })), Sql::Int(i) => Sql::Blob(mark('D', &i.to_string())),
+        Sql::Num(n) => Sql::Blob(mark('N', &num_sql(n))), Sql::Text(s) => Sql::Blob(mark('S', &s)), x => x,
+    })
+}
+/// A type of values as the function `type_code` gives it: a letter of `mark`, or the number of an object.
+pub fn type_code(cfg: &Config, t: &str) -> Option<String> {
+    Some(match t { "число" => "N".into(), "строка" => "S".into(), "дата" => "D".into(), "булево" => "B".into(), "неопределено" => "U".into(), _ => { let (k, n) = t.split_once('.')?; let k = k.strip_suffix("ссылка").or_else(|| k.strip_suffix("ref")).unwrap_or(k); value::hex(&cfg.objects.iter().find(|o| o.low == n && (o.kind.ru().to_lowercase() == k || o.kind.tag().to_lowercase() == k))?.uuid) } })
+}
+/// A marked value is never 32 bytes long: that is a reference.
+fn mark(c: char, s: &str) -> Vec<u8> {
+    let mut b = format!("{c}{s}").into_bytes();
+    if b.len() == 32 { b.push(0) }
+    b
+}
+/// The bytes of `ХранилищеЗначения`; a zero at the end does no harm to them.
+fn mark_bytes(b: &[u8]) -> Vec<u8> {
+    let mut o = vec![b'V'];
+    o.extend(b);
+    if o.len() == 32 { o.push(0) }
+    o
+}
+fn unmark(b: &[u8]) -> Option<(char, &str)> {
+    if b.is_empty() || b.len() == 32 { return None; }
+    Some((b[0] as char, std::str::from_utf8(if b.len() == 33 && b[32] == 0 { &b[1..32] } else { &b[1..] }).ok()?))
+}
+/// `ОписаниеТипов` as text, for the types of characteristics.
+pub fn types_text(cfg: &Config, t: &Ty) -> String {
+    let mut v = vec![];
+    if let Some(n) = t.num { v.push(format!("число:{n}")) }
+    if let Some(n) = t.str { v.push(format!("строка:{n}")) }
+    if t.date { v.push("дата".into()) }
+    if t.boolean { v.push("булево".into()) }
+    v.extend(t.refs.iter().map(|r| value::hex(&cfg.objects[*r].uuid)));
+    v.join(",")
+}
+pub(crate) fn types_of(cfg: &Config, s: &str) -> Ty {
+    let mut t = Ty::default();
+    for x in s.split(',') {
+        match x.split_once(':') {
+            Some(("число", n)) => t.num = n.parse().ok(), Some(("строка", n)) => t.str = n.parse().ok(),
+            _ => match x { "дата" => t.date = true, "булево" => t.boolean = true, x => t.refs.extend(crate::meta::uuid(x).and_then(|u| cfg.by_uuid.get(&u))) },
+        }
+    }
+    t
+}
+pub fn from_sql(cfg: &Config, v: &Sql, ty: &Ty) -> R<Value> {
+    Ok(match v {
+        Sql::Null => Value::Null,
+        Sql::Bool(b) => Value::Bool(*b),
+        Sql::Num(n) => number(*n, ty),
+        Sql::Int(i) if ty.boolean => Value::Bool(*i != 0),
+        Sql::Int(i) if ty.date => Value::Date(*i),
+        Sql::Int(i) => Value::int(*i),
+        Sql::Text(s) => if ty.num.is_some() { number(s.parse().map_err(e)?, ty) } else { Value::str(s) },
+        Sql::Blob(b) if b.is_empty() && ty.store => default(ty),
+        Sql::Blob(b) if b.is_empty() => Value::Undefined,
+        Sql::Blob(b) if b.len() == 32 => {
+            let m = b[..16].try_into().ok().and_then(|u: [u8; 16]| cfg.by_uuid.get(&u)).ok_or("ссылка на объект, которого нет в конфигурации")?;
+            Value::Ref(*m, b[16..].try_into().map_err(e)?)
+        }
+        Sql::Blob(b) if b[0] == b'V' => Value::obj(crate::objects::Obj::Store(std::rc::Rc::new(b[1..].to_vec()))),
+        Sql::Blob(b) => match unmark(b).ok_or("неизвестное двоичное значение")? {
+            ('N', s) => Value::Num(s.parse().map_err(e)?), ('S', s) => Value::str(s), ('D', s) => Value::Date(s.parse().map_err(e)?), ('B', s) => Value::Bool(s == "1"),
+            ('T', s) => Value::obj(crate::objects::Obj::Types(types_of(cfg, s))),
+            ('Y', s) => Value::Type(match s { "N" => "число".into(), "S" => "строка".into(), "D" => "дата".into(), "B" => "булево".into(), "U" => "неопределено".into(), s => { let o = cfg.objects.iter().find(|o| value::hex(&o.uuid) == s).ok_or("тип объекта, которого нет в конфигурации")?; format!("{}ссылка.{}", o.kind.ru().to_lowercase(), o.low).into() } }),
+            _ => return Err("неизвестное двоичное значение".into()),
+        },
+    })
+}
+fn number(n: Decimal, ty: &Ty) -> Value { ty.sys.and_then(|t| Some(Value::Sys(t.into(), crate::builtins::enum_at(t, n)?.into()))).unwrap_or(Value::Num(n.normalize())) }
+pub fn default(ty: &Ty) -> Value {
+    if ty.store { return Value::obj(crate::objects::Obj::Store(Default::default())); }
+    if ty.any || ty.count() != 1 { return Value::Undefined; }
+    if ty.num.is_some() { number(Decimal::ZERO, ty) } else if ty.str.is_some() { Value::str("") } else if ty.date { Value::Date(0) }
+    else if ty.boolean { Value::Bool(false) } else { Value::Ref(ty.refs[0], [0; 16]) }
+}
+/// The value as the field keeps it: rounded, cut, or the default when the type does not fit.
+pub fn fit(ty: &Ty, v: &Value) -> Value {
+    if ty.store && !matches!(v, Value::Obj(o) if matches!(**o, crate::objects::Obj::Store(_))) { return default(ty); }
+    if ty.any { return v.clone(); }
+    match v {
+        Value::Num(n) if ty.sys.is_some() => number(*n, ty),
+        Value::Num(n) if ty.num.is_some() => Value::Num(value::round(*n, ty.num.unwrap_or(0) as i32)),
+        Value::Str(s) if ty.str.is_some() => match ty.str { Some(l) if l > 0 && s.chars().count() > l as usize => Value::str(&s.chars().take(l as usize).collect::<String>()), _ => v.clone() },
+        Value::Date(_) if ty.date => v.clone(),
+        Value::Bool(_) if ty.boolean => v.clone(),
+        Value::Ref(m, _) if ty.refs.contains(m) => v.clone(),
+        Value::Sys(t, _) if ty.sys == Some(t) => v.clone(),
+        Value::Str(s) if ty.num.is_some() => s.trim().replace(',', ".").parse().map_or(default(ty), |n| Value::Num(value::round(n, ty.num.unwrap_or(0) as i32))),
+        Value::Num(_) | Value::Date(_) | Value::Bool(_) if ty.str.is_some() => Value::str(&v.text()),
+        _ => default(ty),
+    }
+}
+/// SQL of a value of type `ty` as a mixed field keeps it.
+pub fn mix(x: String, ty: &Ty) -> String {
+    let f = if ty.mixed() { return x } else if ty.num.is_some() { "mix_n" } else if ty.str.is_some() { "mix_s" } else if ty.date { "mix_d" } else if ty.boolean { "mix_b" } else { return x };
+    format!("{f}({x})")
+}
+
+fn dec(c: &Context, i: usize) -> rusqlite::Result<Option<Decimal>> { dec_of(c.get_raw(i)) }
+fn dec_of(v: ValueRef) -> rusqlite::Result<Option<Decimal>> {
+    match v {
+        ValueRef::Null => Ok(None),
+        ValueRef::Integer(n) => Ok(Some(n.into())),
+        ValueRef::Text(t) => std::str::from_utf8(t).ok().and_then(|s| s.parse().ok()).map(Some).ok_or_else(|| user("не число")),
+        _ => Err(user("не число")),
+    }
+}
+fn user(s: &str) -> rusqlite::Error { rusqlite::Error::UserFunctionError(s.to_string().into()) }
+/// A number as most of them are kept: up to 18 digits. The mantissa and the count of digits after the point.
+pub(crate) fn short(t: &[u8]) -> Option<(i64, usize)> {
+    let (neg, d) = match t { [b'-', d @ ..] => (true, d), d => (false, d) };
+    if d.is_empty() || d.len() > 19 { return None; }
+    let (mut n, mut point) = (0i64, None);
+    for (i, c) in d.iter().enumerate() {
+        match c { b'0'..=b'9' => n = n.checked_mul(10)?.checked_add((c - b'0') as i64)?, b'.' if point.is_none() => point = Some(i), _ => return None }
+    }
+    Some((if neg { -n } else { n }, point.map_or(0, |i| d.len() - 1 - i)))
+}
+/// The order of numbers kept as text.
+fn order(a: &str, b: &str) -> std::cmp::Ordering {
+    if a == b { return std::cmp::Ordering::Equal; }
+    if let (Some(x), Some(y)) = (short(a.as_bytes()), short(b.as_bytes())) {
+        let up = |x: (i64, usize), s: usize| x.0 as i128 * POWERS[s - x.1];
+        let s = x.1.max(y.1);
+        return up(x, s).cmp(&up(y, s));
+    }
+    match (a.parse::<Decimal>(), b.parse::<Decimal>()) { (Ok(x), Ok(y)) => x.cmp(&y), _ => a.cmp(b) }
+}
+pub(crate) const POWERS: [i128; 20] = { let mut p = [1; 20]; let mut i = 1; while i < 20 { p[i] = p[i - 1] * 10; i += 1 } p };
+/// Digits after the point a sum keeps by itself; numbers with more of them go to `rest`.
+pub(crate) const KEPT: usize = 10;
+#[derive(Default)]
+struct Total { sum: i128, rest: Decimal, n: i64 }
+impl Total {
+    fn add(&mut self, v: ValueRef, away: bool) -> rusqlite::Result<bool> {
+        let over = || user("переполнение суммы");
+        let quick = match v { ValueRef::Null => return Ok(false), ValueRef::Integer(n) => Some((n, 0)), ValueRef::Text(t) => short(t).filter(|x| x.1 <= KEPT), _ => None };
+        match quick {
+            Some((n, s)) => { let x = n as i128 * POWERS[KEPT - s]; self.sum = if away { self.sum.checked_sub(x) } else { self.sum.checked_add(x) }.ok_or_else(over)?; }
+            None => { let d = dec_of(v)?.unwrap_or_default(); self.rest = if away { self.rest.checked_sub(d) } else { self.rest.checked_add(d) }.ok_or_else(over)?; }
+        }
+        Ok(true)
+    }
+    fn value(&self) -> rusqlite::Result<Decimal> {
+        scaled(self.sum)?.checked_add(self.rest).ok_or_else(|| user("переполнение суммы"))
+    }
+}
+/// A sum of `KEPT` digits after the point as a number.
+pub(crate) fn scaled(mut n: i128) -> rusqlite::Result<Decimal> {
+    let mut s = KEPT as u32;
+    while s > 0 && n % 10 == 0 { n /= 10; s -= 1 }
+    Decimal::try_from_i128_with_scale(n, s).map_err(|_| user("переполнение суммы"))
+}
+/// `dec_sum(n)`; `dec_avg(n)`; `dec_net(kind, n)`: a receipt (kind 0) is added, an expense taken away.
+#[derive(Clone, Copy, PartialEq)]
+enum Sum { All, Mean, Net }
+impl Sum {
+    fn take(self, c: &Context<'_>, a: &mut Total, back: bool) -> rusqlite::Result<()> {
+        let (at, away) = if self == Sum::Net { (1, !matches!(c.get_raw(0), ValueRef::Text(b"0") | ValueRef::Integer(0))) } else { (0, false) };
+        if a.add(c.get_raw(at), away != back)? { a.n += if back { -1 } else { 1 } }
+        Ok(())
+    }
+    fn result(self, a: Option<&Total>) -> rusqlite::Result<Option<String>> {
+        a.filter(|a| a.n > 0).map(|a| Ok(num_sql(if self == Sum::Mean { a.value()? / Decimal::from(a.n) } else { a.value()? }))).transpose()
+    }
+}
+impl Aggregate<Total, Option<String>> for Sum {
+    fn init(&self, _: &mut Context<'_>) -> rusqlite::Result<Total> { Ok(Total::default()) }
+    fn step(&self, c: &mut Context<'_>, a: &mut Total) -> rusqlite::Result<()> { self.take(c, a, false) }
+    fn finalize(&self, _: &mut Context<'_>, a: Option<Total>) -> rusqlite::Result<Option<String>> { self.result(a.as_ref()) }
+}
+impl rusqlite::functions::WindowAggregate<Total, Option<String>> for Sum {
+    fn value(&self, a: Option<&mut Total>) -> rusqlite::Result<Option<String>> { self.result(a.as_deref()) }
+    fn inverse(&self, c: &mut Context<'_>, a: &mut Total) -> rusqlite::Result<()> { self.take(c, a, true) }
+}
+/// `LIKE` without regard to case in any alphabet; SQLite's own knows only Latin.
+fn like(p: &[char], s: &[char]) -> bool {
+    match p.split_first() {
+        None => s.is_empty(),
+        Some(('%', p)) => (0..=s.len()).any(|i| like(p, &s[i..])),
+        Some((c, p)) => s.split_first().is_some_and(|(x, s)| (*c == '_' || c == x) && like(p, s)),
+    }
+}
+/// Small letters into `to`, without memory of its own for each row.
+fn lower(s: &str, to: &mut String) {
+    to.clear();
+    for c in s.chars() {
+        match c {
+            '\0'..='\u{7f}' => to.push(c.to_ascii_lowercase()),
+            'а'..='я' => to.push(c),
+            'А'..='Я' => to.push(char::from_u32(c as u32 + 32).unwrap_or(c)),
+            _ => to.extend(c.to_lowercase()),
+        }
+    }
+}
+/// A mask of `LIKE` made ready: most are a word with `%` around it.
+enum Mask { Word { word: String, open: bool, close: bool }, Any(Vec<char>) }
+impl Mask {
+    fn new(p: &str) -> Mask {
+        let mut m = String::new();
+        lower(p, &mut m);
+        let word = m.trim_matches('%');
+        if word.is_empty() || word.contains(['%', '_']) { return Mask::Any(m.chars().collect()) }
+        Mask::Word { word: word.into(), open: m.starts_with('%'), close: m.ends_with('%') }
+    }
+    fn fits(&self, s: &str) -> bool {
+        thread_local!(static LOW: RefCell<String> = const { RefCell::new(String::new()) });
+        LOW.with_borrow_mut(|b| {
+            lower(s, b);
+            match self {
+                Mask::Word { word, open: true, close: true } => b.contains(word.as_str()),
+                Mask::Word { word, open: false, close: true } => b.starts_with(word.as_str()),
+                Mask::Word { word, open: true, close: false } => b.ends_with(word.as_str()),
+                Mask::Word { word, .. } => b == word,
+                Mask::Any(p) => like(p, &b.chars().collect::<Vec<_>>()),
+            }
+        })
+    }
+}
+#[test]
+fn masks() {
+    for (p, s, want) in [("%ГАЙ%", "Болт и гайка", true), ("болт%", "БОЛТ и гайка", true), ("%болт", "Болт и гайка", false), ("болт", "Болт", true), ("болт", "Болты", false), ("%", "", true), ("", "", true), ("", "а", false), ("б_лт%", "Болты", true), ("%o%k%", "BOOK", true), ("%ё%", "ЁЛКА", true), ("%оʻ%", "Oʻzbek ОʻЗ", true), ("%%", "x", true)] {
+        assert_eq!(Mask::new(p).fits(s), want, "{p} {s}");
+    }
+    for (a, b, o) in [("2", "10", -1), ("-2", "-10", 1), ("1.5", "1.50", 0), ("0.1", "0.09", 1), ("12345678901234567890", "3", 1), ("-0.5", "0", -1)] { assert_eq!(order(a, b) as i32, o, "{a} {b}") }
+    assert_eq!((short(b"-12.50"), short(b""), short(b"1e5"), short(b"9223372036854775808")), (Some((-1250, 2)), None, None, None));
+}
+/// `ПОДОБНО` with sets of characters: `[абв]`, `[а-я]`, `[^0-9]`. The character `e` takes the meaning from the one after it. A bracket that is not closed is a character.
+fn like_set(p: &[char], s: &[char], e: Option<char>) -> bool {
+    let Some((c, rest)) = p.split_first() else { return s.is_empty() };
+    let one = |x: char, rest: &[char]| s.first() == Some(&x) && like_set(rest, &s[1..], e);
+    if Some(*c) == e { return match rest.split_first() { Some((x, rest)) => one(*x, rest), None => false } }
+    match c {
+        '%' => (0..=s.len()).any(|i| like_set(rest, &s[i..], e)),
+        '_' => !s.is_empty() && like_set(rest, &s[1..], e),
+        '[' => {
+            let not = rest.first() == Some(&'^');
+            let set = &rest[not as usize..];
+            // a bracket right at the beginning belongs to the set
+            let Some(n) = set.iter().skip(1).position(|c| *c == ']').map(|n| n + 1) else { return one('[', rest) };
+            let Some(x) = s.first() else { return false };
+            let (mut i, mut hit) = (0, false);
+            while i < n { if i + 2 < n && set[i + 1] == '-' { hit |= (set[i]..=set[i + 2]).contains(x); i += 3 } else { hit |= set[i] == *x; i += 1 } }
+            hit != not && like_set(&set[n + 1..], &s[1..], e)
+        }
+        c => one(*c, rest),
+    }
+}
+fn open(path: &str, look: bool) -> R<Connection> {
+    let c = if look { Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX) } else { Connection::open(path) }.map_err(e)?;
+    if !look { c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF; PRAGMA cache_size=-65536;").map_err(e)?; }
+    c.create_collation("DEC", order).map_err(e)?;
+    let f = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
+    type Fun = fn(Decimal, Decimal) -> Option<Decimal>;
+    let two: [(&str, Fun); 4] = [("dec_add", |a, b| a.checked_add(b)), ("dec_sub", |a, b| a.checked_sub(b)), ("dec_mul", |a, b| a.checked_mul(b)), ("dec_div", |a, b| a.checked_div(b))];
+    for (n, op) in two {
+        // a division is not told to be the same each time: SQLite would count one of constants before `CASE` has checked for zero
+        c.create_scalar_function(n, 2, if n == "dec_div" { FunctionFlags::SQLITE_UTF8 } else { f }, move |x| match (dec(x, 0)?, dec(x, 1)?) {
+            (Some(a), Some(b)) => op(a, b).map(|d| Some(num_sql(d))).ok_or_else(|| user("деление на ноль или переполнение")),
+            _ => Ok(None),
+        }).map_err(e)?;
+    }
+    c.create_scalar_function("dec_cmp", 2, f, |x| Ok(match (dec(x, 0)?, dec(x, 1)?) { (Some(a), Some(b)) => Some(a.cmp(&b) as i64), _ => None })).map_err(e)?;
+    c.create_scalar_function("dec_round", 2, f, |x| Ok(dec(x, 0)?.map(|d| num_sql(value::round(d, x.get::<i64>(1).unwrap_or(0) as i32))))).map_err(e)?;
+    c.create_scalar_function("like", 2, f, |x| {
+        if matches!(x.get_raw(0), ValueRef::Null) || matches!(x.get_raw(1), ValueRef::Null) { return Ok(None) }
+        // the mask is the same for all rows
+        let m = x.get_or_create_aux(0, |v| -> Result<Mask, rusqlite::types::FromSqlError> { Ok(Mask::new(v.as_str()?)) })?;
+        let s = x.get_raw(1).as_str().map_err(|_| user("не строка"))?;
+        Ok(Some(m.fits(s)))
+    }).map_err(e)?;
+    c.create_scalar_function("like_set", 3, f, |x| {
+        let text = |i: usize| -> rusqlite::Result<Option<Vec<char>>> { Ok(x.get::<Option<String>>(i)?.map(|s| s.chars().collect())) };
+        Ok(match (text(0)?, text(1)?, text(2)?) { (Some(p), Some(s), Some(e)) => Some(like_set(&p, &s, e.first().copied())), _ => None })
+    }).map_err(e)?;
+    // those of SQLite know only Latin letters
+    c.create_scalar_function("upper", 1, f, |x| Ok(x.get::<Option<String>>(0)?.map(|s| s.to_uppercase()))).map_err(e)?;
+    c.create_scalar_function("lower", 1, f, |x| Ok(x.get::<Option<String>>(0)?.map(|s| s.to_lowercase()))).map_err(e)?;
+    c.create_scalar_function("date_trunc", 2, f, |x| {
+        let p: String = x.get(1)?;
+        x.get::<Option<i64>>(0)?.map(|d| value::trunc(d, &p).ok_or_else(|| user("вид периода"))).transpose()
+    }).map_err(e)?;
+    c.create_scalar_function("date_next", 2, f, |x| {
+        let p: String = x.get(1)?;
+        x.get::<Option<i64>>(0)?.map(|d| value::next_period(d, &p).ok_or_else(|| user("вид периода"))).transpose()
+    }).map_err(e)?;
+    c.create_scalar_function("date_part", 2, f, |x| {
+        let p: String = x.get(1)?;
+        Ok(x.get::<Option<i64>>(0)?.map(|d| value::date_part(d, &p).to_string()))
+    }).map_err(e)?;
+    c.create_scalar_function("date_add", 3, f, |x| {
+        let p: String = x.get(1)?;
+        Ok(match (x.get::<Option<i64>>(0)?, dec(x, 2)?) { (Some(d), Some(n)) => Some(rust_decimal::prelude::ToPrimitive::to_i64(&n).and_then(|n| value::date_add(d, &p, n)).ok_or_else(|| user("вид периода"))?), _ => None })
+    }).map_err(e)?;
+    c.create_scalar_function("date_diff", 3, f, |x| {
+        let p: String = x.get(2)?;
+        Ok(match (x.get::<Option<i64>>(0)?, x.get::<Option<i64>>(1)?) { (Some(a), Some(b)) => Some(value::date_diff(a, b, &p).ok_or_else(|| user("вид периода"))?.to_string()), _ => None })
+    }).map_err(e)?;
+    for (n, k) in [("mix_n", 'N'), ("mix_s", 'S'), ("mix_d", 'D'), ("mix_b", 'B')] {
+        c.create_scalar_function(n, 1, f, move |x| Ok(match x.get_raw(0) {
+            ValueRef::Null => None,
+            ValueRef::Integer(i) => Some(mark(k, &i.to_string())),
+            ValueRef::Text(t) => Some(mark(k, &if k == 'N' { std::str::from_utf8(t).ok().and_then(|s| s.parse().ok()).map(num_sql).ok_or_else(|| user("не число"))? } else { String::from_utf8_lossy(t).into_owned() })),
+            _ => return Err(user("неверный тип значения")),
+        })).map_err(e)?;
+    }
+    fn unmixed(x: &Context, k: char) -> rusqlite::Result<Option<String>> { Ok(x.get::<Option<Vec<u8>>>(0)?.and_then(|b| unmark(&b).filter(|u| u.0 == k).map(|u| u.1.to_string()))) }
+    c.create_scalar_function("unmix_n", 1, f, |x| unmixed(x, 'N')).map_err(e)?;
+    c.create_scalar_function("unmix_s", 1, f, |x| unmixed(x, 'S')).map_err(e)?;
+    c.create_scalar_function("unmix_d", 1, f, |x| Ok(unmixed(x, 'D')?.and_then(|s| s.parse::<i64>().ok()))).map_err(e)?;
+    c.create_scalar_function("unmix_b", 1, f, |x| Ok(unmixed(x, 'B')?.and_then(|s| s.parse::<i64>().ok()))).map_err(e)?;
+    c.create_scalar_function("type_code", 1, f, |x| Ok(x.get::<Option<Vec<u8>>>(0)?.map(|b| mark('Y', &match b.len() { 0 => "U".to_string(), 32 => value::hex(b[..16].try_into().unwrap_or(&[0; 16])), _ => (b[0] as char).to_string() })))).map_err(e)?;
+    c.create_window_function("dec_net", 2, f, Sum::Net).map_err(e)?;
+    c.create_window_function("dec_sum", 1, f, Sum::All).map_err(e)?;
+    c.create_aggregate_function("dec_avg", 1, f, Sum::Mean).map_err(e)?;
+    Ok(c)
+}
+
+pub(crate) fn column(pg: bool, f: &Field) -> String {
+    let t = if f.ty.mixed() { if pg { "bytea" } else { "BLOB" } } else if pg { pg_type(&f.ty) } else if f.ty.num.is_some() { "TEXT COLLATE DEC" } else if f.ty.str.is_some() { "TEXT" } else if f.ty.date || f.ty.boolean { "INTEGER" } else { "BLOB" };
+    format!("\"{}\" {t}", f.name)
+}
+fn pg_type(ty: &Ty) -> &'static str {
+    // "C": the same order of text as in SQLite, whatever the locale of the server
+    if ty.num.is_some() { "numeric" } else if ty.str.is_some() { "text COLLATE \"C\"" } else if ty.date { "bigint" } else if ty.boolean { "boolean" } else { "bytea" }
+}
+/// Makes the tables as the configuration has them. Data of what it has no more stay where they are.
+pub fn migrate(c: &Db, cfg: &Config) -> R<()> {
+    let plan = crate::shape::plan(c, cfg)?;
+    crate::shape::apply(c, cfg, &plan)?;
+    let mut sql = String::new();
+    for m in &cfg.objects {
+        if matches!(m.kind, Kind::Enum | Kind::Report | Kind::Processor | Kind::Journal) { continue; }
+        let t = m.table();
+        let pk = if m.kind.stored() { "Ссылка" } else { "" };
+        table(c, &mut sql, &t, &m.fields, pk, cfg)?;
+        for s in &m.tabs {
+            let mut f = vec![Field { title: String::new(), name: "Ссылка".into(), low: "ссылка".into(), ty: Ty::refs(vec![cfg.by_uuid[&m.uuid]]), role: crate::meta::Role::Std, required: false, side: "", flag: String::new(), index: false }];
+            f.extend(s.fields.iter().cloned());
+            let t = format!("{t}_{}", s.name);
+            table(c, &mut sql, &t, &f, "", cfg)?;
+            sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_i\" ON \"{t}\"(\"Ссылка\");");
+            for x in s.fields.iter().filter(|x| x.index) { sql += &index(&t, &x.name) }
+        }
+        let has = |n: &str| m.fields.iter().any(|f| f.name == n);
+        if has("Регистратор") { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_r\" ON \"{t}\"(\"Регистратор\");"); }
+        if m.kind == Kind::Recalc && !m.fields.is_empty() { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_r\" ON \"{t}\"(\"ОбъектПерерасчета\");"); }
+        if m.kind == Kind::Sequence { table(c, &mut sql, &format!("{t}_Границы"), &m.fields, "", cfg)?; }
+        if m.kind == Kind::Calc && has("ПериодДействия") {
+            let f: Vec<Field> = m.fields.iter().filter(|f| matches!(f.name.as_str(), "Регистратор" | "НомерСтроки" | "ПериодДействияНачало" | "ПериодДействияКонец")).cloned().collect();
+            table(c, &mut sql, &format!("{t}_ФПД"), &f, "", cfg)?;
+            sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_ФПД_r\" ON \"{t}_ФПД\"(\"Регистратор\");");
+        }
+        if has("Период") { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_p\" ON \"{t}\"(\"Период\");"); }
+        if has("Код") { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_n\" ON \"{t}\"(\"Код\");"); }
+        // numbers repeat in every period, and the next one is looked for within its own
+        if has("Номер") { sql += &format!("DROP INDEX IF EXISTS \"{t}_n\"; CREATE INDEX IF NOT EXISTS \"{t}_nd\" ON \"{t}\"(\"Номер\", \"Дата\");"); }
+        if m.kind.stored() { for n in ["Дата", "Наименование", "Родитель", "Владелец"] { if has(n) { sql += &index(&t, n) } } }
+        let dims: Vec<String> = m.fields.iter().filter(|f| f.role == crate::meta::Role::Dim).take(8).map(|f| format!("\"{}\"", f.name)).collect();
+        if !dims.is_empty() { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_d\" ON \"{t}\"({});", dims.join(",")); }
+        // the first dimension already leads that index
+        let led = m.fields.iter().find(|f| f.role == crate::meta::Role::Dim).map(|f| &f.name);
+        for f in m.fields.iter().filter(|f| f.index && Some(&f.name) != led) { sql += &index(&t, &f.name) }
+    }
+    // changes of the objects of exchange plans
+    for (i, m) in cfg.objects.iter().enumerate() {
+        let Some(f) = crate::exchange::changes_fields(cfg, i) else { continue };
+        let t = crate::exchange::changes_table(m);
+        table(c, &mut sql, &t, &f, "", cfg)?;
+        let key: Vec<String> = f.iter().filter(|x| x.name != "НомерСообщения").map(|x| format!("\"{}\"", x.name)).collect();
+        sql += &format!("CREATE UNIQUE INDEX IF NOT EXISTS \"{t}_u\" ON \"{t}\"({});", key.join(","));
+    }
+    sql += crate::schedule::TABLES;
+    if !c.is_pg() { sql += crate::columns::TABLE }
+    c.batch(&sql)?;
+    for m in &cfg.objects { totals(c, m, false)? }
+    crate::shape::note(c, &plan)
+}
+/// An index by one field.
+fn index(t: &str, f: &str) -> String { format!("CREATE INDEX IF NOT EXISTS \"{t}_{f}_x\" ON \"{t}\"(\"{f}\");") }
+/// The totals of a register. `again`: counted anew.
+pub fn totals(c: &Db, m: &crate::meta::MetaObj, again: bool) -> R<()> {
+    for t in crate::totals::tables(m) { crate::totals::build(c, m, &t, &columns(c, &t.0)?, again, |f| column(c.is_pg(), f))? }
+    crate::columns::build(c, m, again)
+}
+pub(crate) fn columns(c: &Db, t: &str) -> R<Vec<String>> {
+    let q = if c.is_pg() { "SELECT attname::text FROM pg_attribute WHERE attrelid = to_regclass(?1) AND attnum > 0 AND NOT attisdropped" } else { "SELECT name FROM pragma_table_info(?1)" };
+    let t0 = if c.is_pg() { format!("\"{}\"", c.name(t)) } else { t.to_string() };
+    Ok(c.rows(q, &[Sql::Text(t0)])?.into_iter().filter_map(|r| if let Some(Sql::Text(s)) = r.into_iter().next() { Some(s) } else { None }).collect())
+}
+fn table(c: &Db, sql: &mut String, t: &str, f: &[Field], pk: &str, cfg: &Config) -> R<()> {
+    let have = columns(c, t)?;
+    if have.is_empty() {
+        let cols: Vec<String> = f.iter().map(|f| column(c.is_pg(), f) + if f.name == pk { " PRIMARY KEY" } else { "" }).collect();
+        *sql += &format!("CREATE TABLE \"{t}\"({}){};", cols.join(","), if pk.is_empty() || c.is_pg() { "" } else { " WITHOUT ROWID" });
+        return Ok(());
+    }
+    for x in f.iter().filter(|x| !have.contains(&c.name(&x.name))) {
+        let d = match store(cfg, &x.ty, &default(&x.ty))? { Sql::Int(i) => i.to_string(), Sql::Bool(b) => b.to_string(), Sql::Num(n) => format!("'{n}'"), Sql::Text(s) => format!("'{s}'"), Sql::Blob(b) => format!("x'{}'", value::hex(&b)), _ => "NULL".into() };
+        *sql += &format!("ALTER TABLE \"{t}\" ADD COLUMN {} DEFAULT {d};", column(c.is_pg(), x));
+    }
+    Ok(())
+}
+/// Bytes nobody can guess, from the system.
+pub fn random(b: &mut [u8]) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        #[link(name = "bcrypt")]
+        extern "system" { fn BCryptGenRandom(kind: *mut std::ffi::c_void, to: *mut u8, size: u32, flags: u32) -> i32; }
+        // 2: the generator the system prefers
+        if unsafe { BCryptGenRandom(std::ptr::null_mut(), b.as_mut_ptr(), b.len() as u32, 2) } == 0 { Ok(()) } else { Err(std::io::Error::other("BCryptGenRandom")) }
+    }
+    #[cfg(not(windows))]
+    { std::fs::File::open("/dev/urandom").and_then(|mut f| std::io::Read::read_exact(&mut f, b)) }
+}
+/// An id of a new object: the time comes first (version 7), so objects written together lie together in the database, and a
+/// large catalog or journal grows at its end instead of all over the file.
+pub fn new_ref() -> [u8; 16] {
+    let mut b = new_id();
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    b[..6].copy_from_slice(&ms.to_be_bytes()[2..]);
+    b[6] = b[6] & 0x0f | 0x70;
+    b
+}
+pub fn new_id() -> [u8; 16] {
+    let mut b = [0u8; 16];
+    if random(&mut b).is_err() {
+        // no random device: RandomState is seeded by the system. Enough for an id, not for a secret
+        use std::hash::{BuildHasher, Hasher};
+        for k in b.chunks_mut(8) { k.copy_from_slice(&std::hash::RandomState::new().build_hasher().finish().to_le_bytes()); }
+    }
+    (b[6], b[8]) = (b[6] & 0x0f | 0x40, b[8] & 0x3f | 0x80);
+    b
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Catalog uuid="346ff464-83d5-514a-9937-6225ab0420e7">
+<Properties><Name>Товары</Name><CodeLength>9</CodeLength><CodeType>String</CodeType><DescriptionLength>50</DescriptionLength><Autonumbering>true</Autonumbering></Properties>
+<ChildObjects>
+<Attribute uuid="d8eef27d-4313-5861-b4b4-0ef10395ba0c"><Properties><Name>Группа</Name><Type><v8:Type>cfg:EnumRef.ГруппыТоваров</v8:Type></Type></Properties></Attribute>
+</ChildObjects>
+</Catalog>
+</MetaDataObject>

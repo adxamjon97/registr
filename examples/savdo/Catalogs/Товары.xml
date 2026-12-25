@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="1a1083d9-7119-59b4-a0eb-0816d02470cc">
+		<Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item></Synonym><CodeLength>6</CodeLength><CodeType>String</CodeType><DescriptionLength>100</DescriptionLength><Autonumbering>true</Autonumbering><CheckUnique>true</CheckUnique><Hierarchical>true</Hierarchical><HierarchyType>HierarchyFoldersAndItems</HierarchyType></Properties>
+		<ChildObjects>
+			<Attribute uuid="656a0800-fcdb-57cb-bc77-ab436110c318"><Properties><Name>Артикул</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Артикул</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>25</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="085bbc7b-c17a-522d-b440-74e5050f4b6a"><Properties><Name>Штрихкод</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Штрихкод</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>13</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="61c88ef3-34c1-53bf-bc1d-142e3ff9897e"><Properties><Name>Единица</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Единица</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Единицы</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="0eedb5dd-bebe-508c-a3e4-bd1ac09644b9"><Properties><Name>Цена</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Цена продажи</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

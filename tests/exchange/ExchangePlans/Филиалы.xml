@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<ExchangePlan uuid="b392ebcd-8296-513f-9074-639ba56c29bd">
+<Properties><Name>Филиалы</Name><CodeLength>3</CodeLength><DescriptionLength>50</DescriptionLength>
+<Content>
+<xr:Item><xr:Metadata>Catalog.Клиенты</xr:Metadata><xr:AutoRecord>Allow</xr:AutoRecord></xr:Item>
+<xr:Item><xr:Metadata>Document.Заказ</xr:Metadata><xr:AutoRecord>Allow</xr:AutoRecord></xr:Item>
+<xr:Item><xr:Metadata>InformationRegister.СостоянияЗаказов</xr:Metadata><xr:AutoRecord>Allow</xr:AutoRecord></xr:Item>
+<xr:Item><xr:Metadata>InformationRegister.Настройки</xr:Metadata><xr:AutoRecord>Allow</xr:AutoRecord></xr:Item>
+<xr:Item><xr:Metadata>Constant.Валюта</xr:Metadata><xr:AutoRecord>Deny</xr:AutoRecord></xr:Item>
+</Content>
+</Properties>
+<ChildObjects>
+<Attribute uuid="a65b0110-943a-594a-a5ee-d85076e60656"><Properties><Name>Адрес</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>100</v8:Length></v8:StringQualifiers></Type></Properties></Attribute>
+</ChildObjects>
+</ExchangePlan>
+</MetaDataObject>

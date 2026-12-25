@@ -1,0 +1,24 @@
+name: Bug / Ошибка / Xato
+description: Something works wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Any language. Do not attach real accounting data or passwords.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it
+      description: The smallest configuration or BSL code that shows it. `examples/savdo` is a good start.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version or commit, placeholder: 0.1.0 }
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes: { label: System, options: [Windows, macOS, Linux] }
+    validations: { required: true }

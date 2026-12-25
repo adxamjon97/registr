@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<Sequence uuid="7c283979-eb00-56fa-8b08-2d9bc3fd9fb7">
+<Properties><Name>ПоКлиентам</Name><MoveBoundaryOnPosting>Move</MoveBoundaryOnPosting><Documents><xr:Item xsi:type="xr:MDObjectRef">Document.Операция</xr:Item></Documents></Properties>
+<ChildObjects>
+<Dimension uuid="f9f711fa-9097-5fc7-9760-196c4010f187"><Properties><Name>Клиент</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type><DocumentMap><xr:Item xsi:type="xr:MDObjectRef">Document.Операция.Attribute.КлиентДт</xr:Item></DocumentMap><RegisterRecordsMap/></Properties></Dimension>
+</ChildObjects>
+</Sequence>
+</MetaDataObject>

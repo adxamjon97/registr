@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registr — maket</title>
+<style>
+:root{--bg:#eef1f0;--surface:#fff;--s2:#f5f7f6;--text:#1b2422;--muted:#55625e;--border:#cfd7d4;--ctl:#7d8b86;--pri:#0b6b5d;--on:#fff;--sel:#dcebe7;--bad:#b3261e;--badbg:#fcebe9;--ok:#1c6b3a}
+[data-theme=dark]{--bg:#161a19;--surface:#1e2322;--s2:#252b2a;--text:#e3e8e6;--muted:#a2afaa;--border:#37403d;--ctl:#7c8a85;--pri:#6cc7b6;--on:#0d2320;--sel:#24403b;--bad:#ff9a90;--badbg:#3b2220;--ok:#7fd19c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI","Noto Sans",Ubuntu,sans-serif;height:100vh;display:grid;grid-template:48px 1fr 32px/208px 1fr}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+header{grid-column:1/3;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;padding:0 16px}
+header b{font-size:16px;width:176px}header input{flex:0 1 400px}header .sp{flex:1}
+input,select{height:32px;padding:0 8px;border:1px solid var(--ctl);border-radius:4px;background:var(--surface);min-width:0}
+nav{background:var(--s2);border-right:1px solid var(--border);padding:12px 8px;overflow:auto}
+nav h3{margin:12px 8px 4px;font-size:12px;font-weight:600;color:var(--muted)}nav h3:first-child{margin-top:0}
+nav button{display:block;width:100%;height:32px;text-align:left;border:0;border-radius:4px;background:none;padding:0 8px}
+nav button:hover,tbody tr:hover{background:var(--s2)}nav button:hover{background:var(--sel)}nav button[aria-current=page]{background:var(--sel);font-weight:600;box-shadow:inset 3px 0 var(--pri)}
+main{overflow:auto;padding:16px 24px;min-width:0}section{display:none;max-width:1080px}section.on{display:block}
+h1{font-size:20px;line-height:1.25;margin:0 0 12px;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}.bar .sp{flex:1}
+.btn{height:32px;padding:0 12px;border:1px solid var(--ctl);border-radius:4px;background:var(--surface)}.btn:hover{background:var(--s2)}.btn:active{background:var(--sel)}
+.pri{background:var(--pri);border-color:var(--pri);color:var(--on);font-weight:600}.pri:hover{background:var(--pri);filter:brightness(1.1)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border)}
+th,td{height:32px;padding:0 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}th{background:var(--s2);font-weight:600;position:sticky;top:-16px}
+.n{text-align:right;font-variant-numeric:tabular-nums}tr.sel td{background:var(--sel)}tfoot td{font-weight:600;background:var(--s2)}tr[data-go]{cursor:pointer}
+.f{display:grid;grid-template-columns:auto minmax(120px,280px) auto minmax(120px,280px);gap:8px 12px;align-items:center;margin-bottom:24px;justify-content:start}.f label{color:var(--muted)}
+.err{border-left:4px solid var(--bad);background:var(--badbg);padding:12px 16px;margin-bottom:16px;border-radius:0 4px 4px 0}.err b{color:var(--bad)}
+.why{color:var(--bad);font-size:12px}td input{width:88px;height:28px}td.bad input{border:2px solid var(--bad)}
+footer{grid-column:1/3;background:var(--surface);border-top:1px solid var(--border);display:flex;gap:24px;align-items:center;padding:0 16px;font-size:12px;color:var(--muted)}footer .ok{color:var(--ok)}
+.chip{border:1px solid var(--ctl);border-radius:16px;padding:0 12px;height:28px;background:var(--sel)}
+.k{font-size:12px;opacity:.8;margin-left:6px}
+</style></head><body>
+<header><b>Registr</b><input aria-label="Поиск" placeholder="Поиск документов и товаров, Ctrl+F"><span class="sp"></span><button class="btn" id="th">Тёмная тема</button><span>Администратор</span></header>
+<nav aria-label="Разделы"><h3>Продажи</h3><button data-go="list">Реализация товаров</button><button data-na>Заказы клиентов</button><h3>Закупки</h3><button data-na>Поступление товаров</button><h3>Склад</h3><button data-go="rep">Остатки товаров</button><button data-na>Перемещение товаров</button><h3>Финансы</h3><button data-na>Касса: приход</button><button data-na>Касса: расход</button><h3>НСИ</h3><button data-na>Номенклатура</button><button data-na>Контрагенты</button></nav>
+<main>
+<section id="list"><h1>Реализация товаров</h1><div class="bar"><button class="btn pri" data-go="doc">Создать<span class="k">Ins</span></button><button class="btn" data-go="doc">Открыть</button><button class="btn">Провести</button><button class="btn">Обновить</button><span class="sp"></span><button class="chip" onclick="this.remove()">Период: декабрь 2026 &nbsp;✕</button></div>
+<table><thead><tr><th>Дата ↓</th><th>Номер</th><th>Контрагент</th><th>Склад</th><th>Состояние</th><th class="n">Сумма, ₽</th></tr></thead><tbody>
+<tr class="sel" data-go="doc"><td>24.12.2026 10:05</td><td>00000000112</td><td>АО Север</td><td>Магазин</td><td>✓ Проведён</td><td class="n">1 860,00</td></tr>
+<tr data-go="doc"><td>24.12.2026 10:04</td><td>00000000111</td><td>ИП Иванов</td><td>Основной склад</td><td>✓ Проведён</td><td class="n">6 760,00</td></tr>
+<tr data-go="doc"><td>24.12.2026 10:03</td><td>00000000110</td><td>ООО Вектор</td><td>Магазин</td><td>✎ Записан</td><td class="n">3 900,00</td></tr></tbody></table></section>
+<section id="doc"><h1>Реализация товаров (новый)</h1><div class="bar"><button class="btn pri" id="post">Провести и закрыть<span class="k">Ctrl+Enter</span></button><button class="btn">Записать<span class="k">Ctrl+S</span></button><button class="btn">Печать</button><span class="sp"></span><button class="btn" data-go="list">Закрыть<span class="k">Esc</span></button></div>
+<div class="err" id="err" role="alert"><b>⚠ Документ не проведён.</b> На складе «Магазин» не хватает товара «Сахар»: нужно 80, есть 65.<br>Уменьшите количество или выберите другой склад. Введённые данные сохранены в форме.</div>
+<div class="f"><label for="d">Дата</label><input id="d" value="24.12.2026 11:30"><label for="n">Номер</label><input id="n" placeholder="Присвоится при записи" readonly><label for="c">Контрагент</label><input id="c" value="ООО Ромашка"><label for="s">Склад</label><select id="s"><option>Магазин<option>Основной склад</select></div>
+<div class="bar"><button class="btn">Добавить строку<span class="k">Ins</span></button><button class="btn">Подбор товаров</button></div>
+<table><thead><tr><th class="n">№</th><th>Товар</th><th class="n">Количество</th><th class="n">Остаток</th><th class="n">Цена, ₽</th><th class="n">Сумма, ₽</th></tr></thead><tbody>
+<tr><td class="n">1</td><td>Кофе</td><td class="n"><input class="n" aria-label="Количество, строка 1" value="5"></td><td class="n">132</td><td class="n">780,00</td><td class="n">3 900,00</td></tr>
+<tr><td class="n">2</td><td>Сахар <span class="why" id="why">⚠ не хватает 15</span></td><td class="n bad" id="cell"><input class="n" id="q" aria-label="Количество, строка 2" value="80"></td><td class="n">65</td><td class="n">85,00</td><td class="n" id="sum">6 800,00</td></tr></tbody><tfoot><tr><td></td><td>Итого</td><td></td><td></td><td></td><td class="n" id="tot">10 700,00</td></tr></tfoot></table></section>
+<section id="rep"><h1>Остатки товаров</h1><div class="bar"><button class="btn pri">Сформировать<span class="k">F5</span></button><button class="btn">Сохранить в Excel</button><span class="sp"></span><button class="chip" onclick="this.remove()">На дату: сейчас &nbsp;✕</button></div>
+<table><thead><tr><th>Товар</th><th class="n">Магазин, шт</th><th class="n">Основной склад, шт</th><th class="n">Всего, шт</th></tr></thead><tbody id="rb"></tbody><tfoot id="rf"></tfoot></table></section>
+<section id="na"><h1 id="nat"></h1><p>Bu bo‘lim maketda chizilmagan.</p></section>
+</main>
+<footer><span class="ok">● База: демо (SQLite)</span><span>Проведено документов: 170</span><span>Maket: tugmalar faqat ko‘rinish uchun</span></footer>
+<script>
+const $=i=>document.getElementById(i),fmt=(x,d=0)=>x.toLocaleString('ru-RU',{minimumFractionDigits:d});
+function go(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==id));document.querySelectorAll('nav button').forEach(b=>b.dataset.go==(id=='doc'?'list':id)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'),n=e.target.closest('[data-na]');if(g)go(g.dataset.go);if(n){$('nat').textContent=n.textContent;go('na');n.setAttribute('aria-current','page')}});
+const theme=t=>{document.documentElement.dataset.theme=t;$('th').textContent=t=='dark'?'Светлая тема':'Тёмная тема'};
+$('th').onclick=()=>theme(document.documentElement.dataset.theme=='dark'?'light':'dark');
+function calc(){const v=+$('q').value.replace(',','.')||0,b=v>65;$('sum').textContent=fmt(v*85,2);$('tot').textContent=fmt(3900+v*85,2);$('why').textContent=b?'⚠ не хватает '+(v-65):'';$('cell').classList.toggle('bad',b);$('err').style.display=b?'':'none';return b}
+$('q').oninput=calc;$('post').onclick=()=>calc()?$('q').focus():go('list');
+const R=[['Кофе',132,323],['Молоко',146,186],['Сахар',65,188],['Сыр',178,310],['Хлеб',109,174],['Чай',145,148]],row=r=>`<tr><td>${r[0]}</td>${[r[1],r[2],r[1]+r[2]].map(x=>`<td class="n">${fmt(x)}</td>`).join('')}</tr>`;
+$('rb').innerHTML=R.map(row).join('');$('rf').innerHTML=row(['Итого',R.reduce((a,r)=>a+r[1],0),R.reduce((a,r)=>a+r[2],0)]);
+const h=location.hash.slice(1).split('-');theme(h[1]||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));go(h[0]||'doc');
+</script></body></html>

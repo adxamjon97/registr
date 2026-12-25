@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<InformationRegister uuid="aaec4136-973a-595d-8411-1ba8bb49e144">
+<Properties><Name>Курсы</Name><InformationRegisterPeriodicity>Day</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode></Properties>
+<ChildObjects>
+<Dimension uuid="32163f64-2480-53d4-960e-9e443f711da9"><Properties><Name>Валюта</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>3</v8:Length></v8:StringQualifiers></Type></Properties></Dimension>
+<Resource uuid="bfafb722-e22a-5e73-8b7d-de5e46673089"><Properties><Name>Курс</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>4</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Resource>
+</ChildObjects>
+</InformationRegister>
+</MetaDataObject>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document xmlns="http://v8.1c.ru/8.2/data/spreadsheet" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<columns><size>4</size><columnsItem><index>0</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>1</index><column><formatIndex>2</formatIndex></column></columnsItem><columnsItem><index>2</index><column><formatIndex>3</formatIndex></column></columnsItem><columnsItem><index>3</index><column><formatIndex>4</formatIndex></column></columnsItem></columns>
+<rowsItem><index>0</index><row><formatIndex>5</formatIndex><c><i>1</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Продажи по клиентам</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>1</index><row><formatIndex>6</formatIndex><c><i>1</i><c><f>8</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Клиент, товар</v8:content></v8:item></tl></c></c><c><c><f>8</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item></tl></c></c><c><c><f>8</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>2</index><row><formatIndex>6</formatIndex><c><i>1</i><c><f>9</f><parameter>Клиент</parameter><detailParameter>Клиент</detailParameter></c></c><c><c><f>10</f><parameter>Количество</parameter></c></c><c><c><f>10</f><parameter>Сумма</parameter></c></c></row></rowsItem>
+<rowsItem><index>3</index><row><formatIndex>6</formatIndex><c><i>1</i><c><f>11</f><parameter>Товар</parameter><detailParameter>Заказ</detailParameter></c></c><c><c><f>12</f><parameter>Количество</parameter></c></c><c><c><f>12</f><parameter>Сумма</parameter></c></c></row></rowsItem>
+<rowsItem><index>4</index><row><formatIndex>6</formatIndex><c><i>1</i><c><f>13</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Всего заказов: [Число]</v8:content></v8:item></tl></c></c></row></rowsItem>
+<drawing><drawingType>Picture</drawingType><id>1</id><formatIndex>1</formatIndex><beginRow>0</beginRow><beginRowOffset>0</beginRowOffset><endRow>1</endRow><endRowOffset>0</endRowOffset><beginColumn>3</beginColumn><beginColumnOffset>15</beginColumnOffset><endColumn>4</endColumn><endColumnOffset>0</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>1</zOrder><pictureIndex>0</pictureIndex></drawing>
+<height>5</height>
+<merge><r>0</r><c>1</c><w>2</w></merge>
+<namedItem xsi:type="NamedItemDrawing"><name>Логотип</name><drawingID>1</drawingID></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Шапка</name><area><type>Rows</type><beginRow>0</beginRow><endRow>1</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Клиент</name><area><type>Rows</type><beginRow>2</beginRow><endRow>2</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Строка</name><area><type>Rows</type><beginRow>3</beginRow><endRow>3</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Подвал</name><area><type>Rows</type><beginRow>4</beginRow><endRow>4</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Имена</name><area><type>Columns</type><beginRow>-1</beginRow><endRow>-1</endRow><beginColumn>0</beginColumn><endColumn>1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Числа</name><area><type>Columns</type><beginRow>-1</beginRow><endRow>-1</endRow><beginColumn>2</beginColumn><endColumn>3</endColumn></area></namedItem>
+<line width="1" gap="false"><v8ui:style xsi:type="v8ui:SpreadsheetDocumentCellLineType">Solid</v8ui:style></line>
+<font ref="style:ШрифтЗаголовка" kind="StyleItem"/>
+<font faceName="Arial" height="9" bold="true" italic="false" underline="false" strikeout="false" kind="Absolute" scale="100"/>
+<format><width>24</width></format>
+<format><width>240</width></format>
+<format><width>88</width></format>
+<format><width>96</width></format>
+<format><height>84</height></format>
+<format><height>54</height></format>
+<format><font>0</font><verticalAlignment>Center</verticalAlignment></format>
+<format><border>0</border><font>1</font><horizontalAlignment>Center</horizontalAlignment><verticalAlignment>Center</verticalAlignment><backColor>#DFF1EC</backColor></format>
+<format><border>0</border><font>1</font><backColor>#F4F4F4</backColor><fillType>Parameter</fillType></format>
+<format><border>0</border><font>1</font><backColor>#F4F4F4</backColor><horizontalAlignment>Right</horizontalAlignment><fillType>Parameter</fillType><format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2; ЧН=0,00</v8:content></v8:item></format></format>
+<format><border>0</border><indent>2</indent><fillType>Parameter</fillType></format>
+<format><border>0</border><horizontalAlignment>Right</horizontalAlignment><fillType>Parameter</fillType><format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2; ЧН=0,00</v8:content></v8:item></format></format>
+<format><font>1</font><fillType>Template</fillType></format>
+<picture><index>0</index><picture t="false">iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGElEQVR4nGNgOMHwH4TvMEAwpgCMgVMAANnBHWFn8ACUAAAAAElFTkSuQmCC</picture></picture>
+</document>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<CalculationRegister uuid="e0556b83-4da8-50b4-9f1b-0f87041d1580">
+<Properties><Name>Начисления</Name><Periodicity>Month</Periodicity><ActionPeriod>true</ActionPeriod><BasePeriod>true</BasePeriod><Schedule>InformationRegister.ГрафикиРаботы</Schedule><ScheduleValue>InformationRegister.ГрафикиРаботы.Resource.Часы</ScheduleValue><ScheduleDate>InformationRegister.ГрафикиРаботы.Dimension.Дата</ScheduleDate><ChartOfCalculationTypes>ChartOfCalculationTypes.Начисления</ChartOfCalculationTypes></Properties>
+<ChildObjects>
+<Resource uuid="dc0d4b61-64be-5015-9de7-e4069f7e639f"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Resource>
+<Attribute uuid="bde2fdf5-b6cf-5918-bccf-5e1deb87842b"><Properties><Name>График</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>20</v8:Length></v8:StringQualifiers></Type><ScheduleLink>InformationRegister.ГрафикиРаботы.Dimension.График</ScheduleLink></Properties></Attribute>
+<Dimension uuid="e5ad4ae1-fa33-5c18-9fae-6eaf056e481b"><Properties><Name>Сотрудник</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Dimension>
+<Recalculation>Перерасчет</Recalculation>
+</ChildObjects>
+</CalculationRegister>
+</MetaDataObject>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PredefinedData xmlns="http://v8.1c.ru/8.3/xcf/predef" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Item id="278e4bba-a04e-5e33-94b2-51225ca7dc4f"><Name>Проба</Name><Code>0001</Code><Description>Проба</Description><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>3</v8:Digits><v8:FractionDigits>0</v8:FractionDigits></v8:NumberQualifiers></Type></Item>
+<Item id="4ac1c88a-e935-549e-a54a-f7c2b20b1b98"><Name>Рекомендатель</Name><Code>0002</Code><Description>Кто привёл</Description><Type><v8:Type xmlns:d="http://v8.1c.ru/8.1/data/enterprise/current-config">d:CatalogRef.Клиенты</v8:Type></Type></Item>
+</PredefinedData>

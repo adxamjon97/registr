@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Document uuid="0b089fa5-64be-5c7e-99d6-93a988663c6c">
+<Properties><Name>Заказ</Name><NumberType>String</NumberType><NumberLength>6</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><Autonumbering>true</Autonumbering><DefaultObjectForm>Document.Заказ.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.Заказ.Form.ФормаСписка</DefaultListForm></Properties>
+<ChildObjects>
+<Attribute uuid="b9b88521-4547-582f-b17e-6acb9acca80b"><Properties><Name>Клиент</Name><FillChecking>ShowError</FillChecking><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="303b1ab8-e99c-5bb4-ab10-bc08002512cb"><Properties><Name>Срочный</Name><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="39a2138a-1d23-5735-b41c-c94f9c5448e6"><Properties><Name>ПричинаСрочности</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>100</v8:Length></v8:StringQualifiers></Type></Properties></Attribute>
+<Attribute uuid="2369246c-49a0-5398-8e2e-2049a40483a2"><Properties><Name>СуммаДокумента</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+<Attribute uuid="f5f6e2c0-7533-5c2d-b1ba-3a97dac89985"><Properties><Name>Комментарий</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>100</v8:Length></v8:StringQualifiers></Type></Properties></Attribute>
+<TabularSection uuid="3bec62a3-74bc-5d71-81f7-d85de7889e35"><Properties><Name>Товары</Name></Properties><ChildObjects><Attribute uuid="7eca009c-ded2-5696-aab0-42af32d9d629"><Properties><Name>Товар</Name><Type><v8:Type>cfg:CatalogRef.Товары</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="ed3f807a-8f89-5e78-b143-b73db1f6075c"><Properties><Name>Количество</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+<Attribute uuid="a69d0e13-f8b2-51c3-9206-e9cc8721a64f"><Properties><Name>Цена</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+<Attribute uuid="d6437fc6-b3cb-584f-a24f-c7ffc2c8ac64"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+</ChildObjects></TabularSection>
+<Form>ФормаДокумента</Form>
+<Form>ФормаСписка</Form>
+</ChildObjects>
+</Document>
+</MetaDataObject>

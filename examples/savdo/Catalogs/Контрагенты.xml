@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="361357c6-fe67-5900-b809-a3b5cf9ec911">
+		<Properties><Name>Контрагенты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Контрагенты</v8:content></v8:item></Synonym><CodeLength>6</CodeLength><CodeType>String</CodeType><DescriptionLength>100</DescriptionLength><Autonumbering>true</Autonumbering><CheckUnique>true</CheckUnique></Properties>
+		<ChildObjects>
+			<Attribute uuid="2180d1ca-e281-5ab9-bab2-04cf2056ab24"><Properties><Name>ИНН</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>ИНН</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>14</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="0cca1aaa-d2ca-5ef1-8fa4-f88c8f8ba5d4"><Properties><Name>Телефон</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Телефон</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>20</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="bf93663d-735e-50de-831b-f6da912865dd"><Properties><Name>Адрес</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Адрес</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>200</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

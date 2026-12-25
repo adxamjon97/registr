@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<ScheduledJob uuid="d3a37aa9-f337-5984-9aa0-d3d91289a9ab">
+<Properties><Name>Ежечасное</Name><MethodName>CommonModule.Задания.Записать</MethodName><Description>Ежечасное задание</Description><Key></Key><Use>true</Use><Predefined>true</Predefined><RestartCountOnFailure>0</RestartCountOnFailure><RestartIntervalOnFailure>0</RestartIntervalOnFailure></Properties>
+</ScheduledJob>
+</MetaDataObject>

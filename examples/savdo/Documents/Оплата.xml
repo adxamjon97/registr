@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="ec31b714-f128-5acd-8ca2-98191bf09c75">
+		<Properties><Name>Оплата</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Оплата</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><BasedOn><xr:Item xsi:type="xr:MDObjectRef">Document.Реализация</xr:Item></BasedOn><DefaultObjectForm>Document.Оплата.Form.ФормаДокумента</DefaultObjectForm><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.Расчеты</xr:Item></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="311563ff-9a0b-54ce-9f29-a68a809b4905"><Properties><Name>ВидОплаты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид оплаты</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыОплаты</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="ab64a67c-acde-5f6c-b3b7-443f40736ea9"><Properties><Name>Контрагент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Контрагент</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Контрагенты</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="7e5885b0-783c-54b0-b6a3-dbfa75c05b85"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="bce2e570-dcd4-5750-9dd0-cd6f81c6cd37"><Properties><Name>Основание</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Основание</v8:content></v8:item></Synonym><Type><v8:Type>cfg:DocumentRef.Реализация</v8:Type><v8:Type>cfg:DocumentRef.Поступление</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="3678e690-9582-5319-a20f-686e5ff663b8"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>200</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Form>ФормаДокумента</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>
