@@ -2,7 +2,8 @@
 use crate::icons;
 use crate::look::{self, Line, Look, ROW, SMALL, TEXT, bold, caption, icon_button, line, link, main_button, plain_button, sans, text};
 use crate::object::{error, tick};
-use eframe::egui::{self, Align, Color32, Context, Frame, Id, Key, Layout, Margin, Modifiers, Panel, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use crate::order::{Bin, red};
+use eframe::egui::{self, Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, Panel, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use registr::interp::Interp;
 use registr::sessions::Session;
 use registr::users::User;
@@ -10,8 +11,9 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Tab { Users, Now }
-pub const TABS: [(Tab, &str, &str); 2] = [(Tab::Users, "Пользователи", icons::USERS), (Tab::Now, "Сейчас работают", icons::MONITOR)];
+pub enum Tab { Users, Now, Bin }
+/// Headings and the pages under them.
+const TABS: [(&str, &[(Tab, &str, &str)]); 2] = [("Доступ", &[(Tab::Users, "Пользователи", icons::USERS), (Tab::Now, "Сейчас работают", icons::MONITOR)]), ("База", &[(Tab::Bin, "Удаление помеченных", icons::TRASH_2)])];
 #[derive(Clone, PartialEq, Default)]
 struct Data { name: String, full: String, roles: Vec<String>, enters: bool, shown: bool }
 /// The user on the card. `password`: `None` leaves the one he has.
@@ -22,11 +24,11 @@ enum Ask { /** The card has changes: the row to show then, or none. */ Leave(Opt
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Said { No, /** The rights of the program itself are others now. */ Me }
 
-pub struct Access { pub tab: Tab, users: Vec<User>, seen: HashMap<[u8; 16], i64>, now: Vec<Session>, roles: Vec<(String, String, String)>, card: Option<Card>, ask: Option<Ask>, read: Instant, focus: Option<&'static str>, pub note: String }
+pub struct Access { pub tab: Tab, users: Vec<User>, seen: HashMap<[u8; 16], i64>, now: Vec<Session>, roles: Vec<(String, String, String)>, card: Option<Card>, ask: Option<Ask>, read: Instant, focus: Option<&'static str>, pub note: String, bin: Option<Bin>, /** An object to open. */ pub go: Option<crate::order::Obj> }
 
-fn plural(n: i64, w: [&str; 3]) -> String { format!("{n} {}", match (n % 10, n % 100) { (_, 11..=14) => w[2], (1, _) => w[0], (2..=4, _) => w[1], _ => w[2] }) }
+pub(crate) fn plural(n: i64, w: [&str; 3]) -> String { format!("{n} {}", match (n % 10, n % 100) { (_, 11..=14) => w[2], (1, _) => w[0], (2..=4, _) => w[1], _ => w[2] }) }
 /// A time as people say it.
-fn ago(t: i64, now: i64) -> String {
+pub(crate) fn ago(t: i64, now: i64) -> String {
     let (d, m) = ((now.div_euclid(86400) - t.div_euclid(86400)), (now - t) / 60);
     let hour = || format!("{:02}:{:02}", t.rem_euclid(86400) / 3600, t.rem_euclid(3600) / 60);
     match (d, m) { (_, ..1) => "сейчас".into(), (_, 1..60) => format!("{} назад", plural(m, ["минуту", "минуты", "минут"])), (0, _) => format!("сегодня, {}", hour()), (1, _) => format!("вчера, {}", hour()), _ => registr::value::date_text(t, "ДФ=dd.MM.yyyy") }
@@ -34,7 +36,7 @@ fn ago(t: i64, now: i64) -> String {
 
 impl Access {
     pub fn open(i: &Interp) -> Result<Access, String> {
-        let mut a = Access { tab: Tab::Users, users: vec![], seen: HashMap::new(), now: vec![], roles: i.roles(), card: None, ask: None, read: Instant::now(), focus: None, note: String::new() };
+        let mut a = Access { tab: Tab::Users, users: vec![], seen: HashMap::new(), now: vec![], roles: i.roles(), card: None, ask: None, read: Instant::now(), focus: None, note: String::new(), bin: None, go: None };
         a.read(i)?;
         Ok(a)
     }
@@ -43,6 +45,8 @@ impl Access {
         (self.users, self.seen, self.now, self.read) = (i.users().map_err(e)?, i.last_seen().map_err(e)?, i.sessions().map_err(e)?, Instant::now());
         Ok(())
     }
+    /// Comes to a page.
+    pub fn turn(&mut self, i: &Interp, t: Tab) { self.tab = t; self.again(i); if t == Tab::Bin { match &mut self.bin { Some(b) => b.visit(i), None => self.bin = Some(Bin::read(i)) } } }
     pub fn again(&mut self, i: &Interp) { if let Err(x) = self.read(i) { self.note = x } }
     pub fn dirty(&self) -> bool { self.card.as_ref().is_some_and(|c| c.now != c.was || c.password.as_ref().is_some_and(|p| !p.is_empty())) }
     fn title(&self, role: &str) -> String { self.roles.iter().find(|r| r.0.to_lowercase() == role.to_lowercase()).map_or(role.into(), |r| r.1.clone()) }
@@ -87,10 +91,10 @@ impl Access {
     }
     /// True: the key was for this page.
     pub fn keys(&mut self, ctx: &Context, i: &Interp) -> Said {
-        if self.ask.is_some() { return Said::No }
+        if self.ask.is_some() || self.tab == Tab::Bin && self.bin.as_ref().is_some_and(Bin::asking) { return Said::No }
         let hit = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
         if hit(Modifiers::COMMAND, Key::S) || hit(Modifiers::COMMAND, Key::Enter) { return self.save(i).unwrap_or(Said::No) }
-        if hit(Modifiers::NONE, Key::F5) { self.again(i) }
+        if hit(Modifiers::NONE, Key::F5) { self.again(i); if let (Tab::Bin, Some(b)) = (self.tab, &mut self.bin) { b.visit(i) } }
         if self.tab == Tab::Users {
             if hit(Modifiers::NONE, Key::Insert) { self.add(i) }
             if self.card.is_some() && hit(Modifiers::NONE, Key::Escape) { if self.dirty() { self.ask = Some(Ask::Leave(None)) } else { self.show(i, None) } }
@@ -99,8 +103,14 @@ impl Access {
     }
     pub fn side(&mut self, l: &Look, ui: &mut Ui) -> Option<Tab> {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
-        text(ui, pos2(r.left() + 8.0, r.center().y), "Доступ", bold(TEXT), l.text, r.width() - 16.0);
-        TABS.iter().filter(|t| line(ui, l, Line { icon: t.2, label: t.1, on: self.tab == t.0, ..Default::default() }).clicked()).map(|t| t.0).last()
+        text(ui, pos2(r.left() + 8.0, r.center().y), "Настройки базы", bold(TEXT), l.text, r.width() - 16.0);
+        let mut to = None;
+        for (t, tabs) in TABS {
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
+            text(ui, pos2(r.left() + 8.0, r.bottom() - 11.0), t, sans(SMALL), l.muted, r.width() - 16.0);
+            for t in tabs { if line(ui, l, Line { icon: t.2, label: t.1, on: self.tab == t.0, ..Default::default() }).clicked() { to = Some(t.0) } }
+        }
+        to
     }
     pub fn draw(&mut self, ui: &mut Ui, l: &Look, i: &Interp, find: &str) -> Said {
         // others come and go
@@ -113,7 +123,7 @@ impl Access {
             let frame = Frame::NONE.inner_margin(Margin { left: 20, right: 20, top: 16, bottom: 16 });
             Panel::right("access-card").exact_size(w).resizable(false).show_separator_line(true).frame(frame).show(ui, |ui| said = self.card(l, ui, i));
         }
-        page.show(ui, |ui| match self.tab { Tab::Now => self.working(l, ui, i), Tab::Users if self.users.is_empty() => self.nobody(l, ui, i), Tab::Users => self.list(l, ui, i, find) });
+        page.show(ui, |ui| match self.tab { Tab::Bin => if let Some(b) = &mut self.bin { self.go = b.draw(ui, l, i, find) }, Tab::Now => self.working(l, ui, i), Tab::Users if self.users.is_empty() => self.nobody(l, ui, i), Tab::Users => self.list(l, ui, i, find) });
         if self.ask.is_some() { if let Some(s) = self.question(l, ui.ctx(), i) { said = s } }
         if let Some(f) = self.focus.take() { ui.memory_mut(|m| m.request_focus(Id::unique(f))); ui.ctx().request_repaint() }
         said
@@ -256,7 +266,7 @@ impl Access {
     fn question(&mut self, l: &Look, ctx: &Context, i: &Interp) -> Option<Said> {
         let q = self.ask.clone()?;
         let name = self.card.as_ref().map(|c| c.was.name.clone()).unwrap_or_default();
-        let (title, note, yes, icon, red) = match &q {
+        let (title, note, yes, icon, risky) = match &q {
             Ask::Leave(_) => ("Сохранить изменения?".to_string(), String::new(), "Сохранить", icons::SAVE, false),
             Ask::Delete => (format!("Удалить «{name}»?"), "Его документы останутся. Если человек просто не должен входить, снимите отметку «Может входить».".into(), "Удалить", icons::TRASH_2, true),
             Ask::End(s) => (format!("Завершить работу «{}»?", if s.user.is_empty() { "Без имени" } else { &s.user }), format!("Компьютер {}. Программа там закроется. Что не записано, пропадёт.", s.computer), "Завершить", icons::LOG_OUT, true),
@@ -268,11 +278,10 @@ impl Access {
             if !note.is_empty() { ui.add_space(8.0); ui.add(egui::Label::new(RichText::new(note).color(l.muted)).wrap()); }
             ui.add_space(20.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let mut look = *l;
-                if red { look.main = if l.dark { Color32::from_rgb(0xb0, 0x3a, 0x2c) } else { l.err } }
+                let look = if risky { red(l) } else { *l };
                 let y = main_button(ui, &look, icon, yes, "");
                 // Enter must not do what cannot be undone
-                if !red && ui.memory(|m| m.focused().is_none()) { y.request_focus() }
+                if !risky && ui.memory(|m| m.focused().is_none()) { y.request_focus() }
                 ok = y.clicked();
                 if matches!(q, Ask::Leave(_)) { drop = plain_button(ui, l, "", "Не сохранять", "").clicked() }
                 no = plain_button(ui, l, "", "Отмена", "Esc").clicked();

@@ -112,7 +112,7 @@ pub struct App {
     pub object: Option<object::Ask>,
     /// A command that waits until the field under the keyboard gives its text.
     pub later: Option<Cmd>,
-    reads: usize,
+    reads: usize, reading: bool, checking: bool,
     /// What to say when the configuration is checked again.
     said: String,
     moved: Option<(Kind, String, String)>,
@@ -139,7 +139,7 @@ impl App {
         App {
             ctx, dark: true, run, cfg_path: String::new(), base: String::new(), failure: String::new(), project: None, tree: vec![], unfolded: HashSet::from(["Документы".to_string()]), pages: vec![], cur: 0,
             methods: vec![], problems: vec![], exports: Exports::new(), points: BTreeMap::new(), query: String::new(), found: vec![], usages: vec![], usages_of: String::new(), asked: 0, indexed: 0, side: Some(Side::Tree), bottom: None,
-            palette: Palette::default(), complete: Complete::default(), ask: Ask::No, git: None, message: String::new(), session: None, vars: vec![], output: vec![], eval: String::new(), status: String::new(), news: channel(), focus: None, reveal: false, leave: false, object: None, later: None, reads: 0, said: String::new(), moved: None, renamed: None, starts: false,
+            palette: Palette::default(), complete: Complete::default(), ask: Ask::No, git: None, message: String::new(), session: None, vars: vec![], output: vec![], eval: String::new(), status: String::new(), news: channel(), focus: None, reveal: false, leave: false, object: None, later: None, reads: 0, reading: false, checking: false, said: String::new(), moved: None, renamed: None, starts: false,
         }
     }
     pub fn open(&mut self, cfg: &str, base: &str) { (self.cfg_path, self.base) = (cfg.into(), base.into()); self.load() }
@@ -155,12 +155,14 @@ impl App {
     fn fail(&mut self, x: String) { self.failure = x.clone(); self.status = x }
     fn loaded(&mut self, s: Source) {
         self.reads += 1;
+        self.reading = false;
         match Project::load(s) { Ok(p) => self.placed(p), Err(x) => self.fail(x) }
     }
     /// Reads the configuration again in another thread, after a change of ours.
     fn reread(&mut self, show: Option<(Kind, String)>) {
         let Some(s) = self.project.as_ref().map(|p| p.source.clone()) else { return };
         self.reads += 1;
+        self.reading = true;
         let (of, tx, wake) = (self.reads, self.news.0.clone(), self.wake());
         std::thread::spawn(move || { let _ = tx.send(News::Read { of, project: Project::load(s), show }); wake() });
     }
@@ -198,6 +200,7 @@ impl App {
         let Some(p) = self.project.clone() else { return };
         self.asked += 1;
         self.indexed = self.asked;
+        self.checking = true;
         let (of, tx, open, wake) = (self.asked, self.news.0.clone(), self.texts(), self.wake());
         self.status = "Проверка конфигурации…".into();
         std::thread::spawn(move || {
@@ -233,10 +236,10 @@ impl App {
         while let Ok(n) = self.news.1.try_recv() {
             match n {
                 News::Ready(s, r) => match r { Ok(note) => { self.loaded(s); if let Some(n) = note { self.print(format!("edtconv: {n}")) } } Err(x) => self.fail(x) },
-                News::Read { of, project, show } if of == self.reads => match project {
+                News::Read { of, project, show } if of == self.reads => { self.reading = false; match project {
                     Ok(p) => { self.placed(p); if let Some((k, n)) = show { if let Some(o) = self.project.as_ref().and_then(|p| p.cfg.find(k, &n.to_lowercase())) { self.go_object(o); if let Some(s) = self.sheet() { s.start.set(true) } self.unfolded.insert(k.title().into()); self.show_tree() } } }
                     Err(x) => self.fail(x),
-                },
+                } },
                 News::Uses(r) => if let Some(a) = &mut self.object { match r { Ok(u) => a.uses = Some(u), Err(x) => (a.uses, a.bad) = (Some(vec![]), x) } },
                 News::Done(r) => match r {
                     Err(x) => if let Some(a) = &mut self.object { (a.busy, a.bad) = (false, x) } else { self.status = x },
@@ -258,11 +261,13 @@ impl App {
                 }
                 News::Base(changes, size) => { self.status.clear(); if changes.iter().any(|c| c.serious()) { self.ask_object(Asked::Base { changes, size }) } else if let Err(x) = self.launch() { self.status = x } }
                 News::Index { of, methods, problems, ms } if of == self.indexed => {
+                    self.checking = false;
                     let Some(p) = &self.project else { continue };
                     self.exports = p.exports(&methods);
                     (self.methods, self.problems) = (methods, problems);
                     self.status = format!("Проверено модулей: {}, {ms} мс", p.files.iter().filter(|f| f.path.exists()).count());
-                    if !self.said.is_empty() { self.status = std::mem::take(&mut self.said) }
+                    // a check of what was there before the reading must not take the message
+                    if !self.reading && !self.said.is_empty() { self.status = std::mem::take(&mut self.said) }
                     for i in 0..self.pages.len() { self.check(i) }
                 }
                 News::Found { of, hits, usages } if of == self.asked => {
@@ -381,7 +386,11 @@ impl App {
         let Some(q) = &mut self.object else { return };
         match a {
             object::Answer::Cancel => {
-                if let Some(object::Ask { form: Asked::Names { places, .. }, .. }) = self.object.take() { self.status = format!("Старое имя осталось, мест: {}", places.len()); if std::mem::take(&mut self.starts) { self.look_at_base() } }
+                if let Some(object::Ask { form: Asked::Names { places, .. }, .. }) = self.object.take() { 
+                    self.status = format!("Старое имя осталось, мест: {}", places.len());
+                    // the check that still goes after the saving says this at its end, not what it was to say
+                    if std::mem::take(&mut self.starts) { self.look_at_base() } else if self.reading || self.checking { self.said = self.status.clone() }
+                }
             }
             object::Answer::Go(w) => { self.object = None; self.done(Out::Go(w)) }
             object::Answer::Do => {
@@ -1120,6 +1129,18 @@ mod tests {
         assert_eq!(std::fs::read_to_string(cfg.join("Configuration.xml")).unwrap(), std::fs::read_to_string("../examples/savdo/Configuration.xml").unwrap());
     }
     #[test]
+    fn an_old_check_does_not_take_the_message() {
+        let mut s = stand_of("message", "../examples/savdo");
+        let a = &mut s.app;
+        a.said = "Сохранено: Товары".into();
+        a.reread(None);
+        let (methods, problems) = (a.methods.clone(), a.problems.clone());
+        a.news.0.send(News::Index { of: a.indexed, methods, problems, ms: 0 }).unwrap();
+        a.receive();
+        assert!(!a.status.starts_with("Сохранено"), "{}", a.status);
+        s.until(|a| a.status.starts_with("Сохранено"));
+    }
+    #[test]
     fn the_old_name_of_a_field_is_replaced_where_it_is_used() {
         let mut s = stand_of("names", "../examples/savdo");
         let cfg = s.dir.join("cfg");
@@ -1145,7 +1166,7 @@ mod tests {
         s.until(|a| a.object.is_some());
         s.turn();
         s.press(Key::Escape);
-        assert!(s.app.object.is_none() && s.app.status.starts_with("Старое имя осталось"));
+        s.until(|a| a.object.is_none() && !a.reading && !a.checking && a.status.starts_with("Старое имя осталось"));
         // nobody uses it: nothing to ask
         s.app.go_object(s.app.project.as_ref().unwrap().cfg.find(Kind::Catalog, "контрагенты").unwrap());
         s.app.sheet().unwrap().edit("x".into(), "Дом".into(), Box::new(|d| d.set(&[("Attribute", "Адрес")], "Name", "Дом")));

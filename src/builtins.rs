@@ -354,7 +354,7 @@ impl Interp {
                 })(),
                 "заполнитьзначениясвойств" | "fillpropertyvalues" => (|| { self.fill(&need(0)?, &need(1)?, arg(2).map(|v| self.text(v)).transpose()?, arg(3).map(|v| self.text(v)).transpose()?)?; Ok(Value::Undefined) })(),
                 "подробноепредставлениеошибки" | "краткоепредставлениеошибки" => need(0).map(|v| match &v { Value::Obj(o) => match &**o { Obj::Error { text, place } => Value::str(&if low.starts_with("подробное") { format!("{{{place}}}: {text}") } else { text.clone() }), _ => Value::Undefined }, _ => Value::Undefined }),
-                _ => return self.word_call(low, a).or_else(|| self.regex_call(low, a)).or_else(|| self.uses_call(low, a)).or_else(|| self.storage_call(low, a)),
+                _ => return self.word_call(low, a).or_else(|| self.regex_call(low, a)).or_else(|| self.uses_call(low, a)).or_else(|| self.holds_call(low, a)).or_else(|| self.storage_call(low, a)),
             })
         })();
         r

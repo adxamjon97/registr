@@ -51,6 +51,8 @@ kompyuter yoki ishonchli ichki tarmoq uchun. Testlarni PostgreSQL'da yurgizish (
 | `src/schedule.rs` | РегламентныеЗадания, jadval (`ТребуетсяВыполнение`) va rejalashtiruvchi |
 | `src/users.rs`, `src/rights.rs`, `src/access.rs` | foydalanuvchilar va kirish; rollar, huquqlar, cheklov shablonlari; so'rovlarga qator cheklovini qo'yish |
 | `src/regex.rs`, `src/zones.rs`, `src/uses.rs` | Regulyar ifodalar, vaqt zonalari, havolalarni topish va o'chirish nazorati |
+| `src/clash.rs`, `src/holds.rs` | Ikki kishining o'zgarishlarini birlashtirish, obyektni ushlab turish |
+| `studio/src/order.rs` | Oynalar: ikki o'zgarish, «Где используется», «Удаление помеченных» |
 | `src/sessions.rs` | Bazada hozir kim ishlayotgani, seansni tugatish, oxirgi kirish vaqti |
 | `src/login.rs` | Kirish oynasining holati: ism, parol, tanlash uchun ismlar, xato matni. Interfeys kutubxonasiga bog'liq emas, hamma oyna shuni chizadi |
 | `src/calc.rs` | hisob registrining перерасчёты, bazasi va grafigi |
@@ -221,8 +223,12 @@ Regulyar ifodalar (`src/regex.rs`): `СтрНайтиПоРегулярному�
 Vaqt zonalari (`src/zones.rs`): `УниверсальноеВремя`, `МестноеВремя`, `СмещениеСтандартногоВремени`, `ЧасовойПоясСеанса` va boshqalar; nom `Asia/Tashkent` yoki `GMT+5`. Linux va macOS'da tizim bazasi, Windows'da dastur ichidagisi ishlatiladi.
 `Формат`: `ЧФ` (son matn ichida: `ЧФ=Ч%`), `ЧВН` (oldidagi nollar), chorak va `tt`. Notanish kalit natijani o'zgartirmaydi.
 
-Har bir obyekt jadvalida qator versiyasi bor (`ВерсияДанных`). Obyekt ochilgandan keyin uni boshqa odam o'zgartirsa yoki o'chirsa, eskisi yozilmaydi va xato chiqadi; `Прочитать()` dan keyin yozsa bo'ladi. `Заблокировать()` hali hech narsa qilmaydi.
-Havolalar (`src/uses.rs`): `НайтиПоСсылкам`, `НайтиПомеченныеНаУдаление`, `УдалитьОбъекты`. Oxirgisi boshqa joyda ishlatilayotgan obyektni o'chirmaydi va joylarini jadvalga yozadi. `Объект.Удалить()` tekshirmasdan o'chiradi, 1C'dagi kabi. Mustaqil registr yozuvi uchun `Данные` ustunida o'lchovlar strukturasi turadi. Qidiruv hozircha indekssiz, katta bazada sekin bo'lishi mumkin.
+Har bir obyekt jadvalida qator versiyasi (`ВерсияДанных`) va oxirgi o'zgartirgan odam bor. Obyekt ochilgandan keyin uni boshqa odam o'zgartirsa, modulda xato chiqadi, `Прочитать()` dan keyin yozsa bo'ladi. Oynada xato o'rniga ikki o'zgarish solishtiriladi (`src/clash.rs`): faqat bir kishi o'zgartirgan maydon o'zi olinadi, ikkalasi o'zgartirganini odam tanlaydi. Jadval qismi butunlay bir tomondan olinadi, qatorma-qator birlashtirilmaydi.
+
+`Заблокировать()`, `Разблокировать()`, `ЗаблокироватьДанныеДляРедактирования`, `РазблокироватьДанныеДляРедактирования` ishlaydi (`src/holds.rs`): ushlab turilgan obyektni boshqa seans yoza va o'chira olmaydi, xatoda kim ushlagani aytiladi. Ushlash seans bilan birga tugaydi: dastur birdan o'chsa, 90 soniyadan keyin bo'shaydi. Farqlar: formalar obyektni o'zi ushlamaydi (o'rniga solishtirish oynasi bor); kalit faqat havola bo'la oladi, registr yozuvi emas; oynasiz ishlayotgan dastur tranzaksiya ichida birinchi marta ushlasa, ushlash faqat shu dasturda hisobga olinadi.
+Havolalar (`src/uses.rs`): `НайтиПоСсылкам`, `НайтиПомеченныеНаУдаление`, `УдалитьОбъекты`. Oxirgisi boshqa joyda ishlatilayotgan obyektni o'chirmaydi va joylarini jadvalga yozadi. `Объект.Удалить()` tekshirmasdan o'chiradi, 1C'dagi kabi. Mustaqil registr yozuvi uchun `Данные` ustunida o'lchovlar strukturasi turadi. Qidiruv hozircha indekssiz, katta bazada sekin bo'lishi mumkin. Qidiruv har jadvalni bir marta o'qiydi. Har bir havola ustuniga indeks o'lchab ko'rildi: 1 million qatorli jadval 126 dan 232 MB ga, yozish 18 dan 41 soniyaga oshdi, qidiruv esa indekssiz ham 0,15 soniya, shuning uchun indeks qo'yilmadi.
+
+Parol: bir ismga ketma-ket 5 marta xato terilsa, keyingi urinish 5, 10, 20, 40, so'ng 60 soniya kutadi. To'g'ri parol ham kutadi. 15 daqiqa jim tursa yoki administrator foydalanuvchini qayta saqlasa, hisob noldan boshlanadi.
 Registr menejeri: `Остатки`, `Обороты`, `Выбрать`, `ВыбратьПоРегистратору`; natija ustunlari o'lchov va resurs nomi bilan chiqadi (1C bilan solishtirilmagan).
 
 ## Foydalanuvchilar va huquqlar

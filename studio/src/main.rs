@@ -13,6 +13,7 @@ mod launch;
 mod login;
 mod look;
 mod object;
+mod order;
 mod plot;
 mod preview;
 mod project;

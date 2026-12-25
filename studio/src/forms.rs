@@ -22,6 +22,8 @@ pub struct Managed {
     typed: HashMap<(usize, Option<usize>), Cell>,
     choices: HashMap<usize, Vec<Choice>>,
     pub error: Option<(String, Vec<String>)>,
+    /// A command that met the change of another, and the object whose uses are asked for: the window takes them.
+    pub clash: Option<(registr::clash::Clash, &'static str)>, pub uses: Option<crate::order::Obj>,
     acts: Vec<Act>, items: Vec<Item>, find: String, reveal: bool,
     /// Elements some message is about, by row, and its text.
     marked: HashMap<(usize, Option<usize>), String>,
@@ -33,7 +35,7 @@ const LINE: f32 = 36.0;
 const FIELD: f32 = 420.0;
 
 impl Managed {
-    pub fn new(f: Rc<Obj>) -> Managed { Managed { f, typed: HashMap::new(), marked: HashMap::new(), sought: Default::default(), choices: HashMap::new(), error: None, acts: vec![], items: vec![], find: String::new(), reveal: false } }
+    pub fn new(f: Rc<Obj>) -> Managed { Managed { f, typed: HashMap::new(), marked: HashMap::new(), sought: Default::default(), choices: HashMap::new(), error: None, acts: vec![], clash: None, uses: None, items: vec![], find: String::new(), reveal: false } }
     pub fn dirty(&self) -> bool { form(&self.f).dirty.get() || !self.typed.is_empty() }
     /// Keeps what a call said: an error, messages, or nothing.
     pub fn say<T>(&mut self, i: &Interp, r: Result<T, registr::interp::Exc>) -> Option<T> {
@@ -59,6 +61,27 @@ impl Managed {
     pub fn insert(&mut self) { if let Some(t) = (1..self.items.len()).find(|k| self.items[*k].what == What::Table && !self.items[*k].gone) { self.acts.push(Act::Add(t)) } }
     pub fn refresh(&mut self, i: &Interp) { self.choices.clear(); i.refresh_lists() }
     pub fn main(&mut self, i: &Interp) { if let Some(c) = i.standard(&self.f).first() { self.acts.push(Act::Command(c.0)) } }
+    /// Marks the row of a list for deletion, or takes the mark off.
+    pub fn mark(&mut self, i: &Interp) { if let Some(t) = self.list(i) { self.acts.push(Act::Drop(t)) } }
+    /// Writes the form for the window; what stands in the way is on it, or in `clash`.
+    pub fn write_now(&mut self, i: &Interp) -> bool {
+        let r = i.write_form(&self.f.clone(), None);
+        if r.is_err() && self.clashed(i, "Write") { return false }
+        self.say(i, r) == Some(true)
+    }
+    /// Whether a refused command met the change of another.
+    fn clashed(&mut self, i: &Interp, command: &'static str) -> bool {
+        let Ok(v) = i.main_value(&self.f) else { return false };
+        match i.clash(&v) { Ok(Some(c)) => { i.messages.borrow_mut().clear(); i.marks.borrow_mut().clear(); self.clash = Some((c, command)); true } _ => false }
+    }
+    /// Takes both changes and does the command again.
+    pub fn merged(&mut self, i: &Interp, c: &registr::clash::Clash, theirs: &[bool], command: &'static str) {
+        if let Ok(v) = i.main_value(&self.f) { i.settle(&v, c, theirs) }
+        form(&self.f).dirty.set(true);
+        self.choices.clear();
+        self.acts.push(Act::Command(command));
+    }
+    pub fn name(&self, i: &Interp) -> String { i.main_value(&self.f).and_then(|v| i.get(&v, "ссылка")).and_then(|v| i.text(&v)).unwrap_or_default() }
     pub fn write(&mut self) { self.acts.push(Act::Command("Write")) }
 
     /// Runs what the person asked for.
@@ -72,7 +95,7 @@ impl Managed {
             match &a { Act::Enter(k, row, _) => { self.marked.remove(&(*k, *row)); } Act::Press(_) | Act::Command(_) | Act::Add(_) | Act::Drop(_) => self.marked.clear(), _ => {} }
             let r = match a {
                 Act::Press(k) => i.press(&f, k),
-                Act::Command(c) => i.command(&f, &format!("Form.StandardCommand.{c}")),
+                Act::Command(c) => { let r = i.command(&f, &format!("Form.StandardCommand.{c}")); if r.is_err() && self.clashed(i, c) { break } r }
                 Act::Enter(k, row, v) => i.enter(&f, k, row, v),
                 Act::Stand(t, r) => i.stand(&f, t, Some(r)),
                 Act::Open(t, c) => i.choose_row(&f, t, c),
@@ -118,16 +141,18 @@ impl Managed {
         let bar = self.items[0].bar;
         let auto = bar.is_none_or(|b| self.items[b].autofill) && self.items[0].autofill;
         let std = if auto { i.standard(&self.f) } else { vec![] };
+        let kept = i.main_value(&self.f).ok().and_then(|v| if let Value::Obj(o) = &v { if let Obj::Data(d) = &**o { (i.cfg.objects[d.meta].kind.stored() && !d.is_new.get()).then(|| (d.meta, d.id.get())) } else { None } } else { None });
         let doc = i.main_value(&self.f).ok().and_then(|v| if let Value::Obj(o) = &v { if let Obj::Data(d) = &**o { (i.cfg.objects[d.meta].kind == registr::meta::Kind::Document && !d.is_new.get()).then(|| matches!(i.get(&v, "проведен"), Ok(Value::Bool(true)))) } else { None } } else { None });
         ui.horizontal(|ui| {
             if !root { back = icon_button(ui, l, icons::ARROW_LEFT, "Назад Esc", false).clicked() }
             let right = std.iter().enumerate().map(|(n, s)| if n > 0 && s.0 == "Write" { 40.0 } else { ui.painter().layout_no_wrap(s.1.into(), bold(TEXT), l.text).size().x + if n == 0 { 56.0 } else { 36.0 } }).sum::<f32>();
-            ui.allocate_ui_with_layout(vec2((ui.available_width() - right - if doc.is_some() { 40.0 } else { 0.0 } - if self.dirty() && !root { 80.0 } else { 16.0 }).max(120.0), 32.0), Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(i.form_title(&self.f)).font(bold(20.0))).truncate()));
+            ui.allocate_ui_with_layout(vec2((ui.available_width() - right - if doc.is_some() { 40.0 } else { 0.0 } - if kept.is_some() { 40.0 } else { 0.0 } - if self.dirty() && !root { 80.0 } else { 16.0 }).max(120.0), 32.0), Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(i.form_title(&self.f)).font(bold(20.0))).truncate()));
             if let Some(p) = doc { let (r, h) = ui.allocate_exact_size(vec2(24.0, 32.0), Sense::hover()); look::icon(ui, r.center(), if p { icons::CIRCLE_CHECK } else { icons::CIRCLE_DASHED }, 18.0, if p { l.acc } else { l.muted }); h.on_hover_text(if p { "Проведён" } else { "Записан, не проведён" }); }
             if self.dirty() && !root { caption(ui, l, "изменён") }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| for (n, (c, t)) in std.iter().enumerate() {
                 let r = if n == 0 { main_button(ui, l, if matches!(*c, "Create") { icons::PLUS } else { icons::CHECK }, t, if *c == "Create" { "Ins" } else { "Ctrl+Enter" }) } else if *c == "Write" { icon_button(ui, l, icons::SAVE, "Записать Ctrl+S", false) } else { plain_button(ui, l, "", t, "") };
                 if r.clicked() { self.acts.push(Act::Command(c)) }
+                if n + 1 == std.len() { if let Some(x) = kept { if icon_button(ui, l, icons::LINK, "Где используется", false).clicked() { self.uses = Some(x) } } }
             });
         });
         ui.add_space(8.0);

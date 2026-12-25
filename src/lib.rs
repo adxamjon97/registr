@@ -38,6 +38,8 @@ pub mod sections;
 pub mod regex;
 pub mod uses;
 pub mod sessions;
+mod holds;
+pub mod clash;
 pub mod zones;
 pub mod shape;
 pub mod sheet;

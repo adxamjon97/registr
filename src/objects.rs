@@ -23,12 +23,16 @@ pub struct RecordSet {
 pub struct Data {
     /// `version`: which state of the row this object was read from, and the one before the transaction that is open: it comes back when that is rolled back. `None`: not read from the base.
     pub version: Cell<Option<[i64; 2]>>,
+    /// As it was read; only forms keep it.
+    pub base: RefCell<Option<crate::clash::State>>,
+    /// `Заблокировать`.
+    pub held: RefCell<Option<crate::holds::Held>>,
     pub meta: usize, pub id: Cell<[u8; 16]>, pub is_new: Cell<bool>, pub fields: RefCell<Vec<Value>>,
     pub tabs: Vec<Rc<Obj>>, pub sets: RefCell<Vec<Rc<Obj>>>, pub extra: Rc<Obj>, pub exchange: Rc<Obj>, pub vars: RefCell<HashMap<Rc<str>, Value>>,
 }
 /// Rows of a query. With ИТОГИ the rows are a tree in preorder and `tree` has an entry for each row; `plan` says what they were grouped by.
 #[derive(Default)]
-pub struct Rows { pub cols: Vec<(String, Ty)>, pub rows: Vec<Vec<Value>>, pub tree: Vec<Node>, pub plan: Rc<crate::query::Plan> }
+pub struct Rows { pub cols: Vec<(String, Ty)>, pub rows: Vec<Vec<Value>>, pub tree: Vec<Node>, pub plan: Rc<crate::query::Plan>, /** Whose rows `Менеджер.Выбрать` has taken: each of them can give its object. */ pub of: Option<usize> }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum RowKind { Detail, Group(usize), /** Of a parent in a hierarchy. */ Tree(usize), Overall }
 /// `end`: the row after the last one under this row. `Group` holds the column number. `point`: which grouping it is of, from 1; 0 is the overall total, detail rows are after the last one.

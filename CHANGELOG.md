@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), versions foll
 
 - Regular expressions and time zones in the language.
 - Objects keep a version: a change made by somebody else in the meantime is not overwritten. References are found before objects are deleted.
+- The window compares two changes of one object and puts them together, shows where an object is used, and deletes marked objects that nothing needs.
+- `Заблокировать` and `ЗаблокироватьДанныеДляРедактирования`; a pause after wrong passwords; `ПолучитьОбъект` of a selection.
 
 ## 0.1.0
 

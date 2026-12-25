@@ -150,3 +150,38 @@ fn the_first_user_is_the_one_who_works() {
     // reports work in their own threads for the same user
     Interp::open_as(&root, &b.0, registr::users::Login::Pass(i.pass())).unwrap();
 }
+
+#[test]
+fn what_one_holds_others_do_not_change() {
+    let b = base("holds");
+    let enter = |n: &str, p: &str| { let i = Interp::open_as(&root(), &b.0, registr::users::Login::Name { name: n.into(), password: p.into() }).unwrap(); i.sit(&b.0, || {}).unwrap(); i };
+    let run = |i: &Interp, t: &str| i.call_export("Код.Пуск", vec![registr::value::Value::str(t)]).map(|v| i.text(&v).unwrap().to_string()).map_err(|x| x.to_string());
+    let (one, two) = (enter("Администратор", "Пароль1"), enter("Администратор", "Пароль1"));
+    run(&one, "С = Справочники.Товары.СоздатьЭлемент(); С.Наименование = \"Гвоздь\"; С.Заблокировать(); С.Записать()").unwrap();
+    const F: &str = "С = Справочники.Товары.НайтиПоНаименованию(\"Гвоздь\"); О = С.ПолучитьОбъект(); ";
+    // kept by a variable of a module that lives between the calls: the storage of a form does it in life
+    assert_eq!(run(&one, &format!("{F}ЗаблокироватьДанныеДляРедактирования(С, О.ВерсияДанных, \"форма\"); ЗаблокироватьДанныеДляРедактирования(С, , \"форма\"); О.Записать(); Р = 1")).unwrap(), "1");
+    for t in ["О.Записать()", "О.Удалить()", "О.Заблокировать()", "ЗаблокироватьДанныеДляРедактирования(С)"] {
+        let x = run(&two, &format!("{F}{t}")).unwrap_err();
+        assert!(x.contains("Гвоздь") && x.contains("заблокирован") && x.contains("Администратор"), "{t}: {x}");
+    }
+    // another owner in the same session is refused, too
+    assert!(run(&one, &format!("{F}О.Заблокировать()")).unwrap_err().contains("в этом сеансе"));
+    run(&one, &format!("{F}РазблокироватьДанныеДляРедактирования(С, \"другая\")")).unwrap();
+    assert!(run(&two, &format!("{F}О.Записать()")).is_err());
+    run(&one, "РазблокироватьДанныеДляРедактирования(, \"форма\")").unwrap();
+    // an object lets go when nobody has it
+    assert_eq!(run(&two, &format!("{F}О.Заблокировать(); О.Заблокировать(); Р = О.Заблокирован()")).unwrap(), "Да");
+    two.act(false);
+    assert_eq!(run(&one, &format!("{F}О.Заблокировать(); О.Разблокировать(); Б = С.ПолучитьОбъект(); Б.Заблокировать(); Р = О.Заблокирован()")).unwrap(), "Нет");
+    // an old version is not held
+    assert!(run(&one, &format!("{F}В = О.ВерсияДанных; О.Записать(); ЗаблокироватьДанныеДляРедактирования(С, В)")).unwrap_err().contains("изменены"));
+    one.act(false);
+    run(&two, &format!("{F}О.Записать()")).unwrap();
+    // what a session held is free when it is gone; a program without a window takes a seat by itself
+    let job = Interp::open_as(&root(), &b.0, registr::users::Login::Name { name: "Администратор".into(), password: "Пароль1".into() }).unwrap();
+    run(&job, &format!("{F}ЗаблокироватьДанныеДляРедактирования(С)")).unwrap();
+    assert!(run(&two, &format!("{F}О.Записать()")).is_err());
+    drop(job);
+    run(&two, &format!("{F}О.Записать()")).unwrap();
+}

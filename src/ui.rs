@@ -18,7 +18,7 @@ fn asked(i: &Interp, t: &str, p: Vec<Named>) -> Result<Rows, String> {
 }
 /// A list or a balance as text. `head`: a title and whether the column is of numbers. `cut`: there are more rows.
 #[derive(Default)]
-pub struct Table { pub title: String, pub head: Vec<(String, bool)>, pub rows: Vec<Vec<String>>, pub ids: Vec<Option<[u8; 16]>>, pub sel: usize, pub cut: bool }
+pub struct Table { pub title: String, pub head: Vec<(String, bool)>, pub rows: Vec<Vec<String>>, pub ids: Vec<Option<[u8; 16]>>, pub sel: usize, pub cut: bool, /** Marked for deletion. */ pub marked: Vec<bool> }
 pub fn title(i: &Interp, m: usize) -> String { let o = &i.cfg.objects[m]; if o.synonym.is_empty() { label(&o.name) } else { o.synonym.clone() } }
 pub fn show(i: &Interp, v: &Value) -> String { match v { Value::Date(0) => String::new(), Value::Date(d) => date_text(*d, "dd.MM.yyyy HH:mm"), v => i.text(v).unwrap_or_default() } }
 /// The same for a value of a field: money is aligned by its hundredths. More digits after the comma are shown only when they
@@ -71,15 +71,17 @@ pub fn search(i: &Interp, m: usize, find: &str) -> Result<Table, String> {
     if doc { f.sort_by_key(|f| f.low != "дата"); }
     let cols: String = f.iter().map(|f| format!(", Т.{}", f.name)).collect();
     let (cond, p) = if find.trim().is_empty() { (String::new(), vec![]) } else { let (c, p) = sought(&i.cfg, f.iter().map(|f| (format!("Т.{}", f.name), &f.ty)), find); (format!(" ГДЕ {c}"), p) };
-    let r = asked(i, &format!("ВЫБРАТЬ ПЕРВЫЕ {} Т.Ссылка{cols}{} ИЗ {}.{} КАК Т{cond} УПОРЯДОЧИТЬ ПО {}", LIMIT + 1, if doc { ", Т.Проведен" } else { "" }, o.kind.ru(), o.name, if doc { "Т.Дата УБЫВ, Т.Номер УБЫВ" } else { "Т.Наименование" }), p)?;
+    let mark = o.field("пометкаудаления").is_some() && i.may(false, m, None, o.fields.iter().find(|f| f.low == "пометкаудаления"));
+    let r = asked(i, &format!("ВЫБРАТЬ ПЕРВЫЕ {} Т.Ссылка{cols}{}{} ИЗ {}.{} КАК Т{cond} УПОРЯДОЧИТЬ ПО {}", LIMIT + 1, if doc { ", Т.Проведен" } else { "" }, if mark { ", Т.ПометкаУдаления" } else { "" }, o.kind.ru(), o.name, if doc { "Т.Дата УБЫВ, Т.Номер УБЫВ" } else { "Т.Наименование" }), p)?;
     let mut head: Vec<(String, bool)> = f.iter().map(|f| (f.label(), f.ty.num.is_some())).collect();
     if doc { head.push(("Состояние".into(), false)); }
     let cut = r.rows.len() > LIMIT;
     let rows = r.rows.iter().take(LIMIT);
     Ok(Table {
         title: title(i, m), head, sel: 0, cut,
+        marked: rows.clone().map(|r| mark && matches!(r.last(), Some(Value::Bool(true)))).collect(),
         ids: rows.clone().map(|r| if let Value::Ref(_, id) = &r[0] { Some(*id) } else { None }).collect(),
-        rows: rows.map(|r| r[1..].iter().enumerate().map(|(k, v)| match v { Value::Bool(b) if doc && k == f.len() => if *b { "Проведён" } else { "Записан" }.into(), v => f.get(k).map_or_else(|| show(i, v), |f| show_field(i, v, &f.ty)) }).collect()).collect(),
+        rows: rows.map(|r| r[1..r.len() - mark as usize].iter().enumerate().map(|(k, v)| match v { Value::Bool(b) if doc && k == f.len() => if *b { "Проведён" } else { "Записан" }.into(), v => f.get(k).map_or_else(|| show(i, v), |f| show_field(i, v, &f.ty)) }).collect()).collect(),
     })
 }
 pub fn balance(i: &Interp, m: usize) -> Result<Table, String> {
@@ -97,7 +99,7 @@ pub fn balance(i: &Interp, m: usize) -> Result<Table, String> {
     let r = query(i, &format!("ВЫБРАТЬ {} ИЗ {}.{}.Остатки КАК О", cols.join(", "), o.kind.ru(), o.name))?;
     let mut rows: Vec<Vec<String>> = r.rows.iter().map(|x| x.iter().zip(&r.cols).map(|(v, t)| show_field(i, v, &t.1)).collect()).collect();
     rows.sort();
-    Ok(Table { title: format!("{}: остатки", title(i, m)), head: f.iter().map(|f| (label(&f.1), f.2)).collect(), ids: vec![None; rows.len()], rows, sel: usize::MAX, cut: false })
+    Ok(Table { title: format!("{}: остатки", title(i, m)), head: f.iter().map(|f| (label(&f.1), f.2)).collect(), ids: vec![None; rows.len()], marked: vec![false; rows.len()], rows, sel: usize::MAX, cut: false })
 }
 
 /// Sections of the program: a heading and its metadata objects, those that the user may see.
@@ -218,8 +220,25 @@ impl Form {
         for m in fields.iter().chain(tabs.iter().flat_map(|t| &t.fields)).flat_map(|f| &f.ty.refs) { if !lists.contains_key(m) { lists.insert(*m, choices(i, *m)?); } }
         let posted = m.kind == Kind::Document && matches!(i.get(&obj, "проведен").map_err(e)?, Value::Bool(true));
         let mut f = Form { meta, saved: id.is_some() || one, posted, changed: false, cells: read(&obj, &fields)?, fields, tabs, error: None, choices: lists, obj };
+        i.remember(&f.obj);
         if id.is_none() { for t in 0..f.tabs.len() { f.add_row(t); } }
         Ok(f)
+    }
+    pub fn object(&self) -> &Value { &self.obj }
+    /// Shows the object as it is now: after `Interp::settle`.
+    pub fn again(&mut self, i: &Interp) -> Result<(), String> {
+        let e = |x: Exc| x.to_string();
+        let read = |v: &Value, f: &[Field]| f.iter().map(|f| Ok(cell(i, &i.get(v, &f.low).map_err(e)?, f))).collect::<Result<Vec<_>, String>>();
+        self.cells = read(&self.obj, &self.fields)?;
+        for t in &mut self.tabs {
+            let set = i.get(&self.obj, &i.cfg.objects[self.meta].tabs[t.index].low).map_err(e)?;
+            let (mut rows, mut n) = (vec![], 0);
+            while let Some(r) = i.nth(&set, n).map_err(e)? { rows.push(read(&r, &t.fields)?); n += 1 }
+            t.rows = rows;
+        }
+        if i.cfg.objects[self.meta].kind == Kind::Document { self.posted = matches!(i.get(&self.obj, "проведен").map_err(e)?, Value::Bool(true)) }
+        (self.changed, self.error) = (true, None);
+        Ok(())
     }
     pub fn add_row(&mut self, t: usize) {
         let t = &mut self.tabs[t];

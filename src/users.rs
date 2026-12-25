@@ -23,11 +23,13 @@ pub enum Refusal {
     Nameless,
     /// No such user, a wrong password, or a user who may not enter: one answer for all three.
     Wrong,
+    /// Too many wrong passwords for this name one after another: seconds until the next try. The right password waits, too.
+    Wait(i64),
     /// The base itself: a broken table, a connection that is lost.
     Other(String),
 }
 impl std::fmt::Display for Refusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(match self { Refusal::Nameless => NAMELESS, Refusal::Wrong => WRONG, Refusal::Other(x) => x }) }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(match self { Refusal::Nameless => NAMELESS, Refusal::Wrong => WRONG, Refusal::Wait(n) => return write!(f, "Слишком много неверных попыток. Повторите через {n} с"), Refusal::Other(x) => x }) }
 }
 impl From<String> for Refusal { fn from(x: String) -> Refusal { Refusal::Other(x) } }
 impl From<&str> for Refusal { fn from(x: &str) -> Refusal { Refusal::Other(x.into()) } }
@@ -97,6 +99,35 @@ fn load(c: &Db, w: &str, p: &[Sql]) -> R<Vec<User>> {
     })).collect()
 }
 fn key(name: &str) -> Sql { Sql::Text(name.trim().to_lowercase()) }
+/// Failed entries: how many in a row for a name, whether there is such a user or not, and when the last one was.
+const TRIES: &str = "_Попытки";
+/// So many are free; then each next one waits twice as long, up to a minute. After a quarter of an hour of silence the count begins again.
+const FREE: i64 = 5;
+const FORGET: i64 = 900;
+fn pause(n: i64) -> i64 { if n < FREE { 0 } else { (5 << (n - FREE).min(4)).min(60) } }
+/// Seconds that this name still has to wait.
+fn waits(c: &Db, name: &str, now: i64) -> R<i64> {
+    if !crate::sessions::exists(c, TRIES)? { return Ok(0) }
+    Ok(match c.rows(&format!("SELECT \"Число\", \"Когда\" FROM \"{TRIES}\" WHERE \"Ключ\" = ?1"), &[key(name)])?.first().map(|r| (&r[0], &r[1])) {
+        // a clock that was set back does not shut anybody out for long
+        Some((Sql::Int(n), Sql::Int(at))) if now - at < FORGET => (at + pause(*n) - now).clamp(0, pause(*n)),
+        _ => 0,
+    })
+}
+fn failed(c: &Db, name: &str, now: i64) -> R<()> {
+    let (text, int) = if c.is_pg() { ("text COLLATE \"C\"", "bigint") } else { ("TEXT", "INTEGER") };
+    c.batch(&format!("CREATE TABLE IF NOT EXISTS \"{TRIES}\"(\"Ключ\" {text} PRIMARY KEY, \"Число\" {int}, \"Когда\" {int})"))?;
+    c.run(&format!("DELETE FROM \"{TRIES}\" WHERE \"Когда\" <= ?1"), &[Sql::Int(now - FORGET)])?;
+    c.run(&format!("INSERT INTO \"{TRIES}\"(\"Ключ\", \"Число\", \"Когда\") VALUES(?1, 1, ?2) ON CONFLICT(\"Ключ\") DO UPDATE SET \"Число\" = \"{TRIES}\".\"Число\" + 1, \"Когда\" = excluded.\"Когда\""), &[key(name), Sql::Int(now)]).map(|_| ())
+}
+fn forgive(c: &Db, name: &str) -> R<()> { if crate::sessions::exists(c, TRIES)? { c.run(&format!("DELETE FROM \"{TRIES}\" WHERE \"Ключ\" = ?1"), &[key(name)])?; } Ok(()) }
+/// Who enters with this name and password, or why nobody does.
+fn enter(c: &Db, name: &str, password: &str) -> Result<User, Refusal> {
+    let now = crate::sessions::clock(c)?;
+    match waits(c, name, now)? { 0 => {} n => return Err(Refusal::Wait(n)) }
+    // a base that cannot be written now still lets the right one in
+    match find(c, name, password)? { Some(u) => { let _ = forgive(c, name); Ok(u) } None => { let _ = failed(c, name, now); Err(Refusal::Wrong) } }
+}
 fn find(c: &Db, name: &str, password: &str) -> R<Option<User>> {
     let u = load(c, "\"Ключ\" = ?1", &[key(name)])?.pop();
     // the same work for a name that is not there: the time does not tell which names are
@@ -113,7 +144,7 @@ pub fn offered(base: &str) -> R<Option<Vec<String>>> {
     Ok((!all.is_empty()).then(|| all.into_iter().filter(|u| u.shown && u.enters).map(|u| u.name).collect()))
 }
 /// Looks at a name and a password before the base is opened, for a thread beside a window: it takes time on purpose. `None`: one of the two is wrong, nobody says which.
-pub fn check(base: &str, name: &str, password: &str) -> R<Option<Pass>> { Ok(find(&Db::open(base)?, name, password)?.map(|u| Pass(Some(u.id)))) }
+pub fn check(base: &str, name: &str, password: &str) -> R<Option<Pass>> { match enter(&Db::open(base)?, name, password) { Ok(u) => Ok(Some(Pass(Some(u.id)))), Err(Refusal::Wrong) => Ok(None), Err(x) => Err(x.into()) } }
 
 impl Interp {
     /// Says for whom a base is open. A base without users is open for everyone.
@@ -127,7 +158,7 @@ impl Interp {
         };
         if !some { return Ok(()); }
         if name.trim().is_empty() { return Err(Refusal::Nameless); }
-        Ok(self.work_as(Rc::new(find(&self.db, &name, &password)?.ok_or(Refusal::Wrong)?))?)
+        Ok(self.work_as(Rc::new(enter(&self.db, &name, &password)?))?)
     }
     /// Names to choose from before anybody has entered: the users who may enter and are not hidden from the list.
     pub(crate) fn users_shown(&self) -> R<Vec<String>> {
@@ -195,6 +226,8 @@ impl Interp {
             c.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Ид\" = ?1"), std::slice::from_ref(&id))?;
             c.run(&format!("INSERT INTO \"{TABLE}\"(\"Ид\", \"Имя\", \"Ключ\", \"ПолноеИмя\", \"Пароль\", \"Роли\", \"Вход\", \"Показывать\") VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"),
                 &[id, Sql::Text(r.name.trim().into()), key(&r.name), Sql::Text(r.full.clone()), Sql::Text(r.hash.clone()), Sql::Text(r.roles.join("\n")), Sql::Bool(r.enters), Sql::Bool(r.shown)])?;
+            // an administrator who gives a new password opens the door at once
+            forgive(c, &r.name)?;
             self.master()
         })?;
         u.is_new.set(false);
@@ -279,4 +312,33 @@ fn a_password_is_kept_as_a_hash() {
     let (a, b) = (hash("секрет").unwrap(), hash("секрет").unwrap());
     assert!(a != b && !a.contains("секрет") && a.starts_with("pbkdf2-sha256$600000$"));
     assert!(verify("секрет", &a).unwrap() && !verify("Секрет", &a).unwrap() && !verify("", &a).unwrap() && !verify("x", "").unwrap() && !verify("x", "мусор$1$2$3").unwrap());
+}
+
+#[cfg(test)]
+mod tests_of_entry {
+    use super::*;
+    #[test]
+    fn a_name_waits_after_wrong_passwords() {
+        let c = Db::open(":memory:").unwrap();
+        let t = 1_000_000;
+        assert_eq!(waits(&c, "Лола", t).unwrap(), 0);
+        for _ in 0..4 { failed(&c, "Лола", t).unwrap() }
+        assert_eq!(waits(&c, "Лола", t).unwrap(), 0);
+        failed(&c, " лола ", t).unwrap();
+        // in any case of letters; others do not wait
+        assert_eq!((waits(&c, "ЛОЛА", t).unwrap(), waits(&c, "Лола", t + 3).unwrap(), waits(&c, "Лола", t + 5).unwrap(), waits(&c, "Директор", t).unwrap()), (5, 2, 0, 0));
+        for n in [10, 20, 40, 60, 60] { failed(&c, "Лола", t).unwrap(); assert_eq!(waits(&c, "Лола", t).unwrap(), n) }
+        // a clock set back
+        assert_eq!(waits(&c, "Лола", t - 100_000).unwrap(), 60);
+        // the right password waits, too
+        assert_eq!(Refusal::Wait(7).to_string(), "Слишком много неверных попыток. Повторите через 7 с");
+        failed(&c, "Лола", crate::sessions::clock(&c).unwrap()).unwrap();
+        for _ in 0..5 { failed(&c, "Лола", crate::sessions::clock(&c).unwrap()).unwrap() }
+        assert!(matches!(enter(&c, "Лола", ""), Err(Refusal::Wait(_))));
+        // silence or an administrator ends it
+        forgive(&c, "Лола").unwrap();
+        assert!(matches!(enter(&c, "Лола", ""), Err(Refusal::Wrong)));
+        failed(&c, "Кто", t).unwrap();
+        assert_eq!(waits(&c, "Кто", t + FORGET).unwrap(), 0);
+    }
 }

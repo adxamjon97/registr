@@ -149,7 +149,7 @@ impl Interp {
             "создатьменеджерзначения" | "createvaluemanager" if k == Kind::Constant => Value::Obj(self.new_data(i, None)?),
             "выбрать" | "select" if k.stored() || matches!(k, Kind::Accum | Kind::Info) => {
                 let (tail, p) = self.selection(m, a)?;
-                self.picked(m, &tail, &p)?
+                self.picked(i, m, &tail, &p)?
             }
             "найтипокоду" | "findbycode" | "найтипономеру" | "findbynumber" | "найтипонаименованию" | "findbydescription" | "найтипореквизиту" | "findbyattribute" if k.stored() => {
                 let (f, v) = match low { "найтипокоду" | "findbycode" => ("код".into(), need(a, 0)?), "найтипономеру" | "findbynumber" => ("номер".into(), need(a, 0)?), "найтипореквизиту" | "findbyattribute" => (self.text(need(a, 0)?)?.to_lowercase(), need(a, 1)?), _ => ("наименование".into(), need(a, 0)?) };
@@ -176,7 +176,7 @@ impl Interp {
             "выбратьпорегистратору" | "selectbyrecorder" if matches!(k, Kind::Accum | Kind::Info) && m.field("регистратор").is_some() => {
                 let f = &m.fields[m.field("регистратор").expect("looked at")];
                 let p = [db::store(&self.cfg, &f.ty, &db::fit(&f.ty, need(a, 0)?))?];
-                self.picked(m, &format!("\"{}\" WHERE \"{}\" = ?1 ORDER BY \"НомерСтроки\"", m.table(), f.name), &p)?
+                self.picked(i, m, &format!("\"{}\" WHERE \"{}\" = ?1 ORDER BY \"НомерСтроки\"", m.table(), f.name), &p)?
             }
             // a table with the names of the dimensions and of the resources themselves
             "остатки" | "balance" | "обороты" | "turnovers" if k == Kind::Accum => {
@@ -214,10 +214,10 @@ impl Interp {
             _ => return Ok(None),
         }))
     }
-    fn picked(&self, m: &MetaObj, tail: &str, p: &[Sql]) -> Res {
+    fn picked(&self, of: usize, m: &MetaObj, tail: &str, p: &[Sql]) -> Res {
         let rows = self.look(tail, &m.fields, p)?;
         let list = (0..rows.len()).collect();
-        Ok(Value::obj(Obj::Selection { rows: Rc::new(Rows { cols: m.fields.iter().map(|f| (f.name.clone(), f.ty.clone())).collect(), rows, ..Default::default() }), list, at: Cell::new(0) }))
+        Ok(Value::obj(Obj::Selection { rows: Rc::new(Rows { cols: m.fields.iter().map(|f| (f.name.clone(), f.ty.clone())).collect(), rows, of: Some(of), ..Default::default() }), list, at: Cell::new(0) }))
     }
     /// What `Выбрать` of a manager takes: `([Родитель], [Владелец])` or `([ДатаНачала], [ДатаОкончания])`, then `([Отбор], [Порядок])`.
     fn selection(&self, m: &MetaObj, a: &[Value]) -> Res<(String, Vec<Sql>)> {
@@ -296,7 +296,9 @@ impl Interp {
             }
             "получитьссылкунового" | "getnewobjectref" if stored => Value::Ref(d.meta, if d.is_new.get() { d.id.get() } else { [0; 16] }),
             "этоновый" | "isnew" if stored => Value::Bool(d.is_new.get()),
-            "заблокировать" | "lock" | "разблокировать" | "unlock" => Value::Undefined,
+            "заблокировать" | "lock" => { if stored { self.hold_object(d)? } Value::Undefined }
+            "разблокировать" | "unlock" => { self.free_object(d)?; Value::Undefined }
+            "заблокирован" | "islocked" => Value::Bool(d.held.borrow().is_some()),
             "метаданные" | "metadata" => self.meta_value(d.meta),
             "прочитать" | "read" if m.kind == Kind::Constant => { d.fields.borrow_mut()[0] = self.constant_seen(d.meta)?; Value::Undefined }
             "прочитать" | "read" if stored => {
@@ -304,7 +306,9 @@ impl Interp {
                 let Obj::Data(n) = &*self.new_data(d.meta, Some(d.id.get()))? else { return Ok(None) };
                 *d.fields.borrow_mut() = n.fields.borrow().clone();
                 d.version.set(n.version.get());
+                let kept = d.base.borrow().is_some();
                 for (x, y) in d.tabs.iter().zip(&n.tabs) { if let (Obj::RecordSet(x), Obj::RecordSet(y)) = (&**x, &**y) { *x.rows.borrow_mut() = y.rows.borrow().clone(); } }
+                if kept { self.remember(&Value::Obj(o.clone())) }
                 Value::Undefined
             }
             "удалить" | "delete" if stored => { self.delete(o, d)?; Value::Undefined }
@@ -411,7 +415,7 @@ impl Interp {
             if was_new { d.id.set(id); }
             d.version.set(version);
             *d.fields.borrow_mut() = old;
-        }
+        } else if d.base.borrow().is_some() { self.remember(&Value::Obj(o.clone())) }
         d.sets.borrow_mut().clear();
         r
     }
@@ -486,17 +490,19 @@ impl Interp {
     /// The row gets another version, if it is still the one this object was read from.
     fn turn(&self, d: &Data, m: &MetaObj, id: &Sql) -> Res<()> {
         if d.is_new.get() { return Ok(()) }
+        self.not_held((d.meta, d.id.get()))?;
         let mut b = [0; 8];
         db::random(&mut b).map_err(|x| x.to_string())?;
         let new = i64::from_le_bytes(b) | 1;
-        let c = db::VERSION;
+        let (c, by) = (db::VERSION, db::AUTHOR);
+        let me = Sql::Text(format!("{}\t{}\t{}", crate::sessions::here(), crate::sessions::computer(), self.user_name()));
         let Some(old) = d.version.get() else {
             // it came from another base: whatever is here gives way to it, and those who have read that will know
-            self.db.run(&format!("UPDATE \"{}\" SET \"{c}\" = ?1 WHERE \"Ссылка\" = ?2", m.table()), &[Sql::Int(new), id.clone()])?;
+            self.db.run(&format!("UPDATE \"{}\" SET \"{c}\" = ?1, \"{by}\" = ?3 WHERE \"Ссылка\" = ?2", m.table()), &[Sql::Int(new), id.clone(), me])?;
             d.version.set(Some([new, new]));
             return Ok(())
         };
-        let n = self.db.run(&format!("UPDATE \"{}\" SET \"{c}\" = ?1 WHERE \"Ссылка\" = ?2 AND \"{c}\" IN (?3, ?4)", m.table()), &[Sql::Int(new), id.clone(), Sql::Int(old[0]), Sql::Int(old[1])])?;
+        let n = self.db.run(&format!("UPDATE \"{}\" SET \"{c}\" = ?1, \"{by}\" = ?5 WHERE \"Ссылка\" = ?2 AND \"{c}\" IN (?3, ?4)", m.table()), &[Sql::Int(new), id.clone(), Sql::Int(old[0]), Sql::Int(old[1]), me])?;
         if n == 0 { return Err(format!("{}: объект изменён или удалён после того, как его открыли. Откройте его заново и повторите изменения", show(m)).into()) }
         // while a transaction of the module is open, the state before it may come back
         d.version.set(Some([new, if self.trans.get().0 > 0 { old[1] } else { new }]));

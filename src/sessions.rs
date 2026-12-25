@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
-const TABLE: &str = "_Сеансы";
+pub(crate) const TABLE: &str = "_Сеансы";
 /// When each user was here last; it stays when he has gone.
 const SEEN: &str = "_Входы";
 /// Seconds: how often a seat says that it is alive, and after how many of silence it is empty.
@@ -21,16 +21,22 @@ pub struct Session { pub id: [u8; 16], pub number: i64, pub user: String, pub co
 pub struct Seat { id: [u8; 16], number: i64, acted: Arc<AtomicI64>, ended: Arc<AtomicBool>, stop: Option<Sender<()>>, thread: Option<std::thread::JoinHandle<()>> }
 
 /// Seconds by the clock of the server: computers of one base may have different ones.
-fn clock(c: &Db) -> R<i64> {
+pub(crate) fn clock(c: &Db) -> R<i64> {
     if c.is_pg() { if let Some(Sql::Int(n)) = c.rows("SELECT extract(epoch FROM clock_timestamp())::bigint", &[])?.first().and_then(|r| r.first()) { return Ok(*n) } }
     Ok(here())
 }
-fn here() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) }
+/// A seat that has not said anything since is empty.
+pub(crate) fn alive_since(c: &Db) -> R<i64> { Ok(clock(c)? - SILENT) }
+pub(crate) fn here() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) }
 /// The name of this computer.
 pub fn computer() -> String {
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    NAME.get_or_init(asked).clone()
+}
+fn asked() -> String {
     std::env::var("COMPUTERNAME").ok().or_else(|| std::fs::read_to_string("/proc/sys/kernel/hostname").ok()).or_else(|| std::env::var("HOSTNAME").ok()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| "?".into())
 }
-fn exists(c: &Db, t: &str) -> R<bool> {
+pub(crate) fn exists(c: &Db, t: &str) -> R<bool> {
     let q = if c.is_pg() { "SELECT 1 FROM pg_class WHERE oid = to_regclass(?1)" } else { "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1" };
     Ok(!c.rows(q, &[Sql::Text(if c.is_pg() { format!("\"{t}\"") } else { t.into() })])?.is_empty())
 }
@@ -53,6 +59,9 @@ impl Seat {
             }
             let now = clock(&c)?;
             c.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Жив\" < ?1"), &[Sql::Int(now - SILENT)])?;
+            let held = crate::holds::TABLE;
+            if exists(&c, held)? { c.run(&format!("DELETE FROM \"{held}\" WHERE \"Сеанс\" NOT IN (SELECT \"Ид\" FROM \"{TABLE}\")"), &[])?; }
+            else { c.batch(&format!("CREATE TABLE \"{held}\"(\"Ключ\" {blob} PRIMARY KEY, \"Сеанс\" {blob})"))?; }
             let taken: Vec<i64> = c.rows(&format!("SELECT \"Номер\" FROM \"{TABLE}\""), &[])?.iter().filter_map(|r| if let Sql::Int(n) = r[0] { Some(n) } else { None }).collect();
             let n = (1..).find(|n| !taken.contains(n)).unwrap_or(1);
             c.run(&format!("INSERT INTO \"{TABLE}\"(\"Ид\", \"Номер\", \"Пользователь\", \"Компьютер\", \"Начало\", \"Жив\", \"Действие\", \"Конец\") VALUES(?1, ?2, ?3, ?4, ?5, ?5, ?5, 0)"), &[me.clone(), Sql::Int(n), Sql::Text(name), Sql::Text(computer()), Sql::Int(now)])?;
@@ -76,10 +85,12 @@ impl Seat {
                 said = did;
             }
             if let (Some(u), Ok(now)) = (who, clock(&c)) { let _ = seen(&c, u, now); }
+            let _ = c.run(&format!("DELETE FROM \"{}\" WHERE \"Сеанс\" = ?1", crate::holds::TABLE), std::slice::from_ref(&me));
             let _ = c.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Ид\" = ?1"), &[me]);
         });
         Ok(Some(Seat { id, number, acted, ended, stop: Some(stop), thread: Some(thread) }))
     }
+    pub(crate) fn id(&self) -> [u8; 16] { self.id }
     pub fn number(&self) -> i64 { self.number }
     /// The person has just done something.
     pub fn act(&self) { self.acted.store(here(), Relaxed) }
@@ -105,7 +116,7 @@ impl Interp {
         Ok(self.db.rows(&format!("SELECT \"Ид\", \"Был\" FROM \"{SEEN}\""), &[])?.iter().filter_map(|r| if let (Sql::Blob(b), Sql::Int(t)) = (&r[0], &r[1]) { Some((b[..].try_into().ok()?, t + shift)) } else { None }).collect())
     }
     /// The person has done something. True: an administrator has ended this session.
-    pub fn act(&self, did: bool) -> bool { self.seat.borrow().as_ref().is_some_and(|s| { if did { s.act() } s.ended() }) }
+    pub fn act(&self, did: bool) -> bool { let _ = self.let_go(); self.seat.borrow().as_ref().is_some_and(|s| { if did { s.act() } s.ended() }) }
     pub(crate) fn seat_number(&self) -> i64 { self.seat.borrow().as_ref().map_or(1, |s| s.number()) }
     /// Those who work now, by their numbers.
     pub fn sessions(&self) -> Res<Vec<Session>> {

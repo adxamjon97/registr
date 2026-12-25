@@ -528,6 +528,8 @@ fn pg_type(ty: &Ty) -> &'static str {
 }
 /// A column of every table of objects; no field of a configuration can have such a name.
 pub(crate) const VERSION: &str = "#Версия";
+/// Who made the last change: seconds, the computer, the user, with tabs between.
+pub(crate) const AUTHOR: &str = "#Автор";
 /// Makes the tables as the configuration has them. Data of what it has no more stay where they are.
 pub fn migrate(c: &Db, cfg: &Config) -> R<()> {
     let plan = crate::shape::plan(c, cfg)?;
@@ -539,6 +541,7 @@ pub fn migrate(c: &Db, cfg: &Config) -> R<()> {
         let pk = if m.kind.stored() { "Ссылка" } else { "" };
         table(c, &mut sql, &t, &m.fields, pk, cfg)?;
         if m.kind.stored() && !columns(c, &t)?.iter().any(|x| x == VERSION) { sql += &format!("ALTER TABLE \"{t}\" ADD COLUMN \"{VERSION}\" BIGINT NOT NULL DEFAULT 0;") }
+        if m.kind.stored() && !columns(c, &t)?.iter().any(|x| x == AUTHOR) { sql += &format!("ALTER TABLE \"{t}\" ADD COLUMN \"{AUTHOR}\" TEXT;") }
         for s in &m.tabs {
             let mut f = vec![Field { title: String::new(), name: "Ссылка".into(), low: "ссылка".into(), ty: Ty::refs(vec![cfg.by_uuid[&m.uuid]]), role: crate::meta::Role::Std, required: false, side: "", flag: String::new(), index: false }];
             f.extend(s.fields.iter().cloned());

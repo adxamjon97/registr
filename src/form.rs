@@ -249,7 +249,7 @@ impl Interp {
             values.push(match a.holds {
                 Holds::Object(m) if a.main => {
                     let v = match (par("ключ"), par("значениекопирования")) {
-                        (Value::Ref(m, id), _) if id != [0; 16] => { let o = Value::Obj(self.new_data(m, Some(id))?); existing = Some(o.clone()); o }
+                        (Value::Ref(m, id), _) if id != [0; 16] => { let o = Value::Obj(self.new_data(m, Some(id))?); self.remember(&o); existing = Some(o.clone()); o }
                         (_, c @ Value::Ref(..)) if !matches!(c, Value::Ref(_, x) if x == [0; 16]) => { let c = self.call_method(&c, "ПолучитьОбъект", vec![])?; self.call_method(&c, "Скопировать", vec![])? }
                         _ => {
                             let o = self.new_data(m, None)?;
@@ -324,6 +324,7 @@ impl Interp {
         self.asks.borrow_mut().push(Ask::Close(o.clone()));
         f.waits.borrow_mut().clear();
         self.drop_stored(&f.id);
+        self.free_all(&f.id)?;
         self.fire(o, 0, "onclose", vec![Value::Bool(false)])?;
         let n = f.notify.replace(Value::Undefined);
         self.notify(&n, result)?;

@@ -251,3 +251,81 @@ fn what_is_used_is_found_and_not_deleted() {
     assert_eq!(run(&format!("{T}Для Каждого В Из Новый Структура(\"А, Б\", Документы.Приход.Выбрать(), Документы.Продажа.Выбрать()) Цикл Пока В.Значение.Следующий() Цикл М.Добавить(В.Значение.Ссылка) КонецЦикла КонецЦикла; Т = Новый ТаблицаЗначений; УдалитьОбъекты(М, , Т); Р = \"\" + Т.Количество() + (Кольцо.ПолучитьОбъект() = Неопределено)")).unwrap(), "0Да");
     assert_eq!(q(&i, "ВЫБРАТЬ КОЛИЧЕСТВО(*) ИЗ РегистрНакопления.Остатки КАК П").unwrap(), "0");
 }
+
+#[test]
+fn changes_of_two_are_put_together() {
+    let i = base();
+    sell(&i, "Кольцо", "1").unwrap();
+    let find = |n: &str| i.cfg.objects.iter().position(|o| o.name == n && o.kind.stored()).unwrap();
+    let e = |x: registr::interp::Exc| x.to_string();
+    use registr::ui::{Edit, Form};
+    let set = |f: &mut Form, n: &str, v: &str| { let k = f.fields.iter().position(|x| x.name == n).unwrap(); f.cells[k].edit = Edit::Text(v.into()) };
+    let of = |f: &Form, n: &str| { let k = f.fields.iter().position(|x| x.name == n).unwrap(); if let Edit::Text(t) = &f.cells[k].edit { t.clone() } else { String::new() } };
+    let goods = find("Товары");
+    let id = registr::ui::choices(&i, goods).unwrap().into_iter().find(|c| c.text == "Кольцо").unwrap().id;
+    let open = |m: usize, id| Form::open(&i, m, Some(id)).unwrap();
+    let (mut a, mut b) = (open(goods, id), open(goods, id));
+    // nobody has changed anything: no question
+    assert!(i.clash(a.object()).map_err(e).unwrap().is_none());
+    set(&mut a, "Код", "К-1");
+    set(&mut a, "Наименование", "Кольцо Лолы");
+    assert!(a.write(&i, None));
+    set(&mut b, "Наименование", "Кольцо моё");
+    assert!(!b.write(&i, None));
+    let c = i.clash(b.object()).map_err(e).unwrap().unwrap();
+    assert_eq!((c.points.len(), c.points[0].label.as_str(), c.points[0].mine.0.as_str(), c.points[0].theirs.0.as_str()), (1, "Наименование", "Кольцо моё", "Кольцо Лолы"));
+    assert!(c.theirs.iter().any(|t| t == "Код") && c.mine.is_empty() && !c.computer.is_empty());
+    assert!((registr::value::now() - c.when.unwrap()).abs() < 60);
+    i.settle(b.object(), &c, &[false]);
+    b.again(&i).unwrap();
+    assert!(b.write(&i, None), "{:?}", b.error);
+    let c = open(goods, id);
+    assert_eq!((of(&c, "Код").trim(), of(&c, "Наименование").as_str()), ("К-1", "Кольцо моё"));
+    // rows of a document: one has added, another has changed
+    let doc = find("Приход");
+    let id = registr::ui::choices(&i, doc).unwrap()[0].id;
+    let (mut a, mut b) = (open(doc, id), open(doc, id));
+    let n = a.tabs[0].rows.len();
+    let row = a.tabs[0].rows[0].clone();
+    a.tabs[0].rows.push(row);
+    assert!(a.write(&i, None), "{:?}", a.error);
+    let k = b.tabs[0].fields.iter().position(|f| f.name == "Количество").unwrap();
+    b.tabs[0].rows[0][k].edit = Edit::Text("77".into());
+    assert!(!b.write(&i, None));
+    let c = i.clash(b.object()).map_err(e).unwrap().unwrap();
+    assert_eq!(c.points.len(), 1);
+    assert!(c.points[0].theirs.1.starts_with("добавлена: Кольцо") && c.points[0].mine.1.starts_with("изменена: Кольцо"), "{:?}", c.points[0]);
+    i.settle(b.object(), &c, &[true]);
+    b.again(&i).unwrap();
+    assert_eq!(b.tabs[0].rows.len(), n + 1);
+    assert!(b.write(&i, None), "{:?}", b.error);
+}
+#[test]
+fn marked_objects_go_when_nothing_needs_them() {
+    let i = base();
+    sell(&i, "Кольцо", "1").unwrap();
+    let goods = i.cfg.objects.iter().position(|o| o.name == "Товары" && o.kind.stored()).unwrap();
+    i.call_export("Код.Пуск", vec![Value::str("Н = Справочники.Товары.СоздатьЭлемент(); Н.Наименование = \"Брошь\"; Н.Записать()")]).unwrap();
+    let id = |n: &str| (goods, registr::ui::choices(&i, goods).unwrap().into_iter().find(|c| c.text == n).unwrap().id);
+    assert!(i.turn_mark(id("Брошь")).unwrap() && i.turn_mark(id("Кольцо")).unwrap());
+    let t = registr::ui::list(&i, goods).unwrap();
+    assert_eq!(t.marked.iter().filter(|m| **m).count(), 2);
+    let m = i.marked_objects().unwrap();
+    assert_eq!((m.free.len(), m.free[0].1.as_str(), m.held.len(), m.held[0].1.as_str()), (1, "Брошь", 1, "Кольцо"));
+    assert!(m.held[0].2.iter().any(|p| p.open.is_some() && p.text.contains("Приход")), "{:?}", m.held[0].2);
+    assert_eq!(i.places(id("Кольцо")).unwrap().len(), m.held[0].2.len());
+    // what is in use stays even when it is asked to go
+    assert_eq!(i.delete_marked(&[id("Брошь"), id("Кольцо")]).unwrap(), 1);
+    assert!(!i.turn_mark(id("Кольцо")).unwrap() && i.marked_objects().unwrap().held.is_empty());
+}
+
+#[test]
+fn a_selection_of_a_manager_gives_objects() {
+    let i = base();
+    let run = |t: &str| i.call_export("Код.Пуск", vec![Value::str(t)]).map(|v| i.text(&v).unwrap()).map_err(|x| x.to_string());
+    const T: &str = "В = Справочники.Товары.Выбрать(); ";
+    assert_eq!(run(&format!("{T}В.Следующий(); О = В.ПолучитьОбъект(); О.Наименование = \"Брошь\"; О.Записать(); Р = О.Ссылка.Наименование + \" \" + В.Метаданные().Имя")).unwrap(), "Брошь Товары");
+    assert!(run(&format!("{T}В.ПолучитьОбъект()")).unwrap_err().contains("не стоит на записи"));
+    // a selection of a query has no objects, as in 1C
+    assert!(run("З = Новый Запрос(\"ВЫБРАТЬ Т.Ссылка ИЗ Справочник.Товары КАК Т\"); В = З.Выполнить().Выбрать(); В.Следующий(); В.ПолучитьОбъект()").unwrap_err().contains("не обнаружен"));
+}

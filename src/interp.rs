@@ -65,10 +65,11 @@ pub struct Interp {
     pub(crate) extra: RefCell<crate::dcs_run::Extra>,
     /// The user and his rights.
     pub(crate) access: crate::rights::Access,
-    /// How others see this session.
     /// `УстановитьЧасовойПоясСеанса`; empty: the zone of this computer.
     pub(crate) zone: RefCell<String>,
+    /// How others see this session, and what it keeps from them.
     pub(crate) seat: RefCell<Option<crate::sessions::Seat>>,
+    pub(crate) holds: Rc<crate::holds::Holds>,
 }
 const EVENTS_DEPTH: u32 = 400;
 
@@ -102,7 +103,7 @@ impl Interp {
     /// A session of a base that has its tables.
     pub(crate) fn around(cfg: std::sync::Arc<Config>, db: Db, jobs: crate::jobs::Here, debug: Option<crate::debug::Runtime>) -> Interp {
         let module_index = cfg.modules.iter().enumerate().map(|(i, m)| (m.0.to_lowercase().into(), i)).collect();
-        Interp { cfg, db, jobs, debug, temps: Default::default(), drafts: Default::default(), extra: Default::default(), access: Default::default(), zone: Default::default(), seat: Default::default(), forms: Default::default(), opened: Default::default(), asks: Default::default(), sheets: Default::default(), session: Default::default(), session_module: Default::default(), modules: Default::default(), objects: Default::default(), managers: Default::default(), module_index, messages: Default::default(), marks: Default::default(), trans: Cell::new((0, false)), depth: Cell::new(0) }
+        Interp { cfg, db, jobs, debug, temps: Default::default(), drafts: Default::default(), extra: Default::default(), access: Default::default(), zone: Default::default(), seat: Default::default(), holds: Default::default(), forms: Default::default(), opened: Default::default(), asks: Default::default(), sheets: Default::default(), session: Default::default(), session_module: Default::default(), modules: Default::default(), objects: Default::default(), managers: Default::default(), module_index, messages: Default::default(), marks: Default::default(), trans: Cell::new((0, false)), depth: Cell::new(0) }
     }
     /// Twenty seconds, as in 1C; other programs may be busy with the tables longer only while a base opens.
     pub(crate) fn patience(&self) -> R<()> {
@@ -526,7 +527,7 @@ impl Interp {
                 }
             }
         }
-        Ok(Rc::new(Obj::Data(Data { version: Cell::new(version), meta, is_new: Cell::new(id.is_none()), id: Cell::new(id.unwrap_or([0; 16])), fields: RefCell::new(fields), tabs, sets: Default::default(), extra: Rc::new(Obj::Struct(Default::default())), exchange: exchange(), vars: Default::default() })))
+        Ok(Rc::new(Obj::Data(Data { version: Cell::new(version), held: Default::default(), base: Default::default(), meta, is_new: Cell::new(id.is_none()), id: Cell::new(id.unwrap_or([0; 16])), fields: RefCell::new(fields), tabs, sets: Default::default(), extra: Rc::new(Obj::Struct(Default::default())), exchange: exchange(), vars: Default::default() })))
     }
     pub(crate) fn record_set(&self, d: &Data, reg: usize) -> Rc<Obj> {
         if let Some(s) = d.sets.borrow().iter().find(|s| matches!(&***s, Obj::RecordSet(r) if r.meta == reg)) { return s.clone(); }
@@ -755,7 +756,7 @@ impl Interp {
     fn has_method(&self, o: &Obj, low: &str) -> bool {
 match o {
             Obj::Data(d) if matches!(low, "моментвремени" | "pointintime") => self.meta(d.meta).kind == Kind::Document,
-            Obj::Data(_) => matches!(low, "скомпоноватьрезультат" | "composeresult" | "получитьмакет" | "gettemplate" | "записать" | "write" | "этоновый" | "isnew" | "заблокировать" | "lock" | "разблокировать" | "unlock" | "удалить" | "delete" | "прочитать" | "read" | "метаданные" | "metadata" | "проверитьзаполнение" | "checkfilling" | "заполнить" | "fill" | "установитьпометкуудаления" | "setdeletionmark" | "скопировать" | "copy" | "установитьновыйномер" | "setnewnumber" | "установитьновыйкод" | "setnewcode" | "установитьссылкунового" | "setnewobjectref" | "получитьссылкунового" | "getnewobjectref" | "выполнитьзадачу" | "executetask"),
+            Obj::Data(_) => matches!(low, "скомпоноватьрезультат" | "composeresult" | "получитьмакет" | "gettemplate" | "записать" | "write" | "этоновый" | "isnew" | "заблокировать" | "lock" | "разблокировать" | "unlock" | "заблокирован" | "islocked" | "удалить" | "delete" | "прочитать" | "read" | "метаданные" | "metadata" | "проверитьзаполнение" | "checkfilling" | "заполнить" | "fill" | "установитьпометкуудаления" | "setdeletionmark" | "скопировать" | "copy" | "установитьновыйномер" | "setnewnumber" | "установитьновыйкод" | "setnewcode" | "установитьссылкунового" | "setnewobjectref" | "получитьссылкунового" | "getnewobjectref" | "выполнитьзадачу" | "executetask"),
             Obj::RecordSet(s) => matches!(low, "записать" | "write" | "добавить" | "add" | "добавитьприход" | "addreceipt" | "добавитьрасход" | "addexpense" | "добавитьдебет" | "adddebit" | "добавитькредит" | "addcredit" | "количество" | "count" | "очистить" | "clear" | "выгрузить" | "unload" | "загрузить" | "load" | "метаданные" | "metadata") || s.tab.is_none() && matches!(low, "прочитать" | "read"),
             Obj::Form(_) => crate::form::form_method(low),
             Obj::Manager(_) => ["найтипо", "findby", "создать", "create", "пустаяссылка", "emptyref", "выбрать", "select", "получить", "getlast", "getfirst", "срез", "slice", "gettemplate"].iter().any(|p| low.starts_with(p)) && low != "getcommontemplate",
@@ -1061,6 +1062,15 @@ match o {
             }
             (Obj::Result(r), "пустой" | "isempty") => Value::Bool(r.rows.is_empty()),
             (Obj::Selection { list, at, .. }, "следующий" | "next") => { let y = at.get() < list.len(); at.set(if y { at.get() + 1 } else { list.len() + 1 }); Value::Bool(y) }
+            (Obj::Selection { rows, list, at }, "получитьобъект" | "getobject" | "моментвремени" | "pointintime" | "метаданные" | "metadata" | "получитьменеджерзаписи" | "getrecordmanager") if rows.of.is_some() => {
+                let (Some(m), Some(k)) = (rows.of, list.get(at.get().wrapping_sub(1))) else { return Err("Выборка не стоит на записи".into()) };
+                if self.meta(m).kind.stored() { return self.method_in(&rows.rows[*k][0].clone(), n, a) }
+                match &*n.low {
+                    "метаданные" | "metadata" => self.meta_value(m),
+                    "получитьменеджерзаписи" | "getrecordmanager" if self.meta(m).kind == Kind::Info => { let r = self.new_record(m, None); *r.fields.borrow_mut() = rows.rows[*k].clone(); self.read_record(&r)?; Value::obj(Obj::RecordManager(r)) }
+                    _ => return Err(miss()),
+                }
+            }
             (Obj::Selection { list, .. }, "количество" | "count") => Value::int(list.len() as i64),
             (Obj::Selection { at, .. }, "сбросить" | "reset") => { at.set(0); Value::Undefined }
             (Obj::Random(s), "случайноечисло" | "randomnumber") => {

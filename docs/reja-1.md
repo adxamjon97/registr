@@ -61,7 +61,7 @@ Konfigurator, EDT, administrator ishi, integratsiya, mobil va o'rnatish ikkinchi
 | T21. ЗначениеВСтрокуВнутр, XMLСтрока, XMLЗначение, КодироватьСтроку | Bor | yo'q | XMLСтрока uchun bitta qiymat yozuvchisi, T18 bilan umumiy | 2 | S |
 | T22. НСтр va foydalanuvchi tili | Til foydalanuvchidan olinadi [?] | qisman: til berilmasa konfiguratsiyaniki, form.rs:1271 | Joriy tilni sessiyadan olish, tarjima yo'q bo'lsa asosiy til | 1 | S |
 | T23. ИнформацияОбОшибке to'liq (Причина, ОтчетОбОшибке) | Sabab zanjiri bor | qisman: Причина doim bo'sh, interp.rs:601 | Zanjirni saqlash, qator va chaqiruvlar ro'yxati bilan | 1 | S |
-| T24. НайтиПоСсылкам, УдалитьОбъекты | Bor | **bor** (`src/uses.rs`), oynasi yo'q | Z6 dagi havola indeksi | 1 | M |
+| T24. НайтиПоСсылкам, УдалитьОбъекты | Bor | **bor** (`src/uses.rs`), oynasi bilan | Z6 dagi havola indeksi | 1 | M |
 | T25. Sessiya va dastur (ПараметрЗапуска, СистемнаяИнформация, ЗавершитьРаботуСистемы, МонопольныйРежим) | Bor | yo'q | 1C'niki yetarli | 2 | S |
 | T26. Xavfsiz rejim | Tashqi kod cheklanadi | yo'q | Boshidan "ruxsat ro'yxati" bilan: fayl, tarmoq, dastur ochish alohida ruxsat | 2 | M |
 | T27. ЗаписьЖурналаРегистрации | Bor | yo'q: faqat daraja nomlari, builtins.rs:22 | Bitta jadval va kunlik bo'lim, qidiruv indeks bilan. Ko'rish oynasi 2-qismda | 2 | M |
@@ -109,11 +109,11 @@ Konfigurator, EDT, administrator ishi, integratsiya, mobil va o'rnatish ikkinchi
 | Imkoniyat | 1C'da qanday | Bizda (bor/qisman/yo'q, fayl) | Yaxshiroq yechim | Muhimligi (1-3) | Hajmi (S/M/L) |
 |---|---|---|---|---|---|
 | Z1. Yozish hodisalari va obunalar | ПередЗаписью, ПриЗаписи va hokazo | bor: write.rs:346, :391; menejer hodisalariga obuna yo'q | 1C'niki yetarli | 1 | S |
-| Z2. Ikki kishi bitta obyektni ochsa | Birinchisi ushlaydi, ikkinchisi xato oladi | **qisman**: versiya va xato bor; ikki o'zgarishni yonma-yon ko'rsatish yo'q | Obyektda versiya raqami, yozishda taqqoslash. Mos kelmasa ikki o'zgarish yonma-yon: "Narx: sizda 120, bazada 125". Uzoq blokirovka kerak emas [maket] | 1 | M |
+| Z2. Ikki kishi bitta obyektni ochsa | Birinchisi ushlaydi, ikkinchisi xato oladi | **bor** (`src/clash.rs`): jadval qismi butunlay bir tomondan olinadi | Obyektda versiya raqami, yozishda taqqoslash. Mos kelmasa ikki o'zgarish yonma-yon: "Narx: sizda 120, bazada 125". Uzoq blokirovka kerak emas [maket] | 1 | M |
 | Z3. Raqam va kod berish | Prefiks, davr, umumiy numerator | bor: write.rs:495 | 1C'niki yetarli | 1 | S |
 | Z4. To'ldirishni tekshirish | ПроверитьЗаполнение | bor: write.rs:317 | 1C'niki yetarli | 1 | S |
-| Z5. O'chirishda havola nazorati | O'chirishdan oldin havola qidiriladi | **qisman**: `УдалитьОбъекты` tekshiradi, oynasi yo'q | Z6 indeksidan tekshirish, o'sha tranzaksiya ichida | 1 | M |
-| Z6. "Qayerda ishlatilgan" | Hamma jadval bo'ylab qidiruv, katta bazada uzoq [?] | **qisman**: `НайтиПоСсылкам`, indekssiz | Havola ustunlariga oddiy indeks (jadvalga yozish biroz sekinlashadi, o'lchanadi) yoki faqat kerakli turlarga (kim, kimga) jadvali. Avval oddiy indeks | 1 | M |
+| Z5. O'chirishda havola nazorati | O'chirishdan oldin havola qidiriladi | **bor**: `УдалитьОбъекты` va oynasi | Z6 indeksidan tekshirish, o'sha tranzaksiya ichida | 1 | M |
+| Z6. "Qayerda ishlatilgan" | Hamma jadval bo'ylab qidiruv, katta bazada uzoq [?] | **bor**: `НайтиПоСсылкам` va oynasi. Indeks o'lchandi va qo'yilmadi (yozish 2,2 baravar sekin) | Havola ustunlariga oddiy indeks (jadvalga yozish biroz sekinlashadi, o'lchanadi) yoki faqat kerakli turlarga (kim, kimga) jadvali. Avval oddiy indeks | 1 | M |
 | Z7. Belgilanganlarni o'chirish oynasi | Ro'yxat, sabab, birga o'chirish | yo'q | Har biri yonida darhol "3 hujjatda ishlatilgan", bog'liqlar guruhi bilan bitta tugma [maket] | 2 | M |
 | Z8. Ma'lumotlar tarixi (versiyalar) | Alohida yoqiladi, versiyalar solishtiriladi, qaytariladi, 8.3.11 dan | yo'q | Bitta faqat qo'shiladigan jadval, faqat o'zgargan maydonlar, yozish tranzaksiyasida: 1C'dagi kabi keyin qayta ishlash shart emas. Formada "kim, qachon, nima" [maket] | 2 | M |
 | Z9. Guruhiy o'zgartirish | Alohida ishlov (БСП) | yo'q | Ro'yxatda bir necha qator tanlab shu yerda o'zgartirish, yozishdan oldin farqi va bekor qilish (Z8 orqali) [maket] | 2 | M |
@@ -268,9 +268,9 @@ Har bosqich oldingisiga tayanadi. Qavsda jadvaldagi raqam, "keyin:" esa nima tug
 - [ ] Fayl, matn, XML, JSON (T16, T18)
 
 ### 2. Ma'lumot yo'qolmasligi uchun
-- [ ] Obyekt versiyasi va ziddiyat oynasi (Z2) [maket]
-- [ ] Havola ustunlariga indeks va НайтиПоСсылкам (Z6, T24)
-- [ ] O'chirishda havola nazorati (Z5), keyin: Z6
+- [x] Obyekt versiyasi va ziddiyat oynasi (Z2) [maket]
+- [x] Havola qidiruvi, indekssiz, va НайтиПоСсылкам (Z6, T24)
+- [x] O'chirishda havola nazorati (Z5), keyin: Z6
 - [ ] Qiymat bo'yicha blokirovka (R7)
 
 ### 3. Ro'yxatlar

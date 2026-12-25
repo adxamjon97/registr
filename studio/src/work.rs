@@ -4,6 +4,7 @@ use crate::app::hide_password;
 use crate::forms::{self, Managed};
 use crate::icons;
 use crate::look::{self, Line, Look, ROW, SMALL, TEXT, bold, caption, icon, icon_button, line, link, main_button, plain_button, sans, text};
+use crate::order::{Answer, Merge, Obj, Uses, took};
 use crate::preview::Preview;
 use crate::project;
 use crate::report::{Cook, Window};
@@ -23,10 +24,13 @@ use std::time::Instant;
 enum Page { List(usize, Table), Balance(usize, Table), Form(Box<Form>), /** The configuration's own form of a list. */ Own(usize, Box<Managed>), Report(Box<Window>), /** Users and sessions. */ Access(Box<Access>) }
 /// Where to go when the form is left.
 #[derive(Clone, Copy, PartialEq)]
-enum Leave { To(usize), Access(Tab), Quit, /** Another user comes. */ Out, /** Only the top form is closed. */ Top }
+enum Leave { To(usize), Access(Tab), /** An object that was found elsewhere. */ Open(Obj), Quit, /** Another user comes. */ Out, /** Only the top form is closed. */ Top }
+/// What is done again after a clash.
+#[derive(Clone, Copy, PartialEq)]
+enum Again { /** The plain form, and whether it closes. */ Plain(bool), Own(&'static str) }
 /// A question or a warning of a module: title, text, answers, who waits.
 type Question = (String, String, Vec<(Value, String)>, Value);
-pub struct Work { /** Sections of the user, `section` is the one seen. */ parts: Vec<Section>, i: Interp, /** The text the rows of the list were found by, and what is being typed. */ sought: (String, (String, Instant)), name: String, base: String, page: Page, /** Forms of the configuration over the page, the last one is seen. */ over: Vec<Managed>, /** A spreadsheet document shown by itself. */ paper: Option<(Rc<registr::objects::Obj>, String)>, /** A document as it is printed. */ preview: Option<Preview>, cook: Cook, /** The report a thing was opened from. */ back: Option<Box<Window>>, /** Where choices of reports are kept. */ kept: PathBuf, asked: Vec<Question>, find: String, pub dark: bool, note: String, leave: Option<Leave>, pub quit: bool, /** Another user wants to enter. */ pub out: bool, /** His name and his roles, empty in a base without users. */ user: (String, String), /** The section whose list stands beside. */ section: usize, side: bool, /** All the fields of the form are shown. */ all: bool, focus: Option<Id>, reveal: bool, /** Others see this session. */ seated: bool, /** An administrator has ended it. */ ended: Option<Instant> }
+pub struct Work { /** Sections of the user, `section` is the one seen. */ parts: Vec<Section>, i: Interp, /** The text the rows of the list were found by, and what is being typed. */ sought: (String, (String, Instant)), name: String, base: String, page: Page, /** Forms of the configuration over the page, the last one is seen. */ over: Vec<Managed>, /** A spreadsheet document shown by itself. */ paper: Option<(Rc<registr::objects::Obj>, String)>, /** A document as it is printed. */ preview: Option<Preview>, cook: Cook, /** The report a thing was opened from. */ back: Option<Box<Window>>, /** Where choices of reports are kept. */ kept: PathBuf, asked: Vec<Question>, find: String, pub dark: bool, note: String, leave: Option<Leave>, pub quit: bool, /** Another user wants to enter. */ pub out: bool, /** His name and his roles, empty in a base without users. */ user: (String, String), /** The section whose list stands beside. */ section: usize, side: bool, /** All the fields of the form are shown. */ all: bool, focus: Option<Id>, reveal: bool, /** Others see this session. */ seated: bool, /** An administrator has ended it. */ ended: Option<Instant>, clash: Option<(Merge, Again)>, /** Where an object is used, over everything else. */ uses: Option<Uses> }
 
 const WIDTH: f32 = 872.0;
 /// Fields seen at once; the others are under «Ещё».
@@ -49,7 +53,7 @@ impl Work {
         let i = Interp::open_as(xml, base, who)?;
         let (s, parts) = (kinds(&i), interface(&i));
         let first = s.first().and_then(|s| s.1.first()).map(|m| parts.first().map_or(*m, |p| p.groups[0].1[0])).ok_or_else(|| match &*i.user_name() { "" => "В конфигурации нет документов и справочников".to_string(), u => format!("Пользователю «{u}» не открыт ни один раздел. Права даёт администратор базы.") })?;
-        let mut w = Work { parts, sought: (String::new(), (String::new(), Instant::now())), name: name.into(), base: hide_password(base), over: vec![], paper: None, preview: None, cook: Cook::new(xml, base, Login::Pass(i.pass())), back: None, kept: crate::bases::reports(), asked: vec![], page: Page::Balance(first, Table { title: String::new(), head: vec![], rows: vec![], ids: vec![], sel: 0, cut: false }), find: String::new(), dark, note: String::new(), leave: None, quit: false, out: false, user: (i.user_name(), roles(&i)), section: 0, side: s.iter().any(|s| s.1.len() > 1), all: false, focus: None, reveal: false, seated: false, ended: None, i };
+        let mut w = Work { parts, sought: (String::new(), (String::new(), Instant::now())), name: name.into(), base: hide_password(base), over: vec![], paper: None, preview: None, cook: Cook::new(xml, base, Login::Pass(i.pass())), back: None, kept: crate::bases::reports(), asked: vec![], page: Page::Balance(first, Table { title: String::new(), head: vec![], rows: vec![], ids: vec![], sel: 0, cut: false, marked: vec![] }), find: String::new(), dark, note: String::new(), leave: None, quit: false, out: false, user: (i.user_name(), roles(&i)), section: 0, side: s.iter().any(|s| s.1.len() > 1), all: false, focus: None, reveal: false, seated: false, ended: None, clash: None, uses: None, i };
         w.go(first);
         w.place();
         Ok(w)
@@ -108,15 +112,17 @@ impl Work {
             if to != Leave::Top { self.try_go(to) }
             return
         }
-        match to { Leave::Top => {} Leave::To(m) => { if m != self.here() { self.find.clear() } self.go(m); self.place() } Leave::Quit => self.quit = true, Leave::Out => self.out = true, Leave::Access(t) => self.access(t) }
+        match to { Leave::Top => {} Leave::To(m) => { if m != self.here() { self.find.clear() } self.go(m); self.place() } Leave::Quit => self.quit = true, Leave::Out => self.out = true, Leave::Access(t) => self.access(t), Leave::Open((m, id)) => { self.find.clear(); self.open_object(m, Some(id)); self.place() } }
     }
     /// The pages of an administrator.
     fn access(&mut self, t: Tab) {
-        if let Page::Access(a) = &mut self.page { if a.tab != t { a.tab = t; a.again(&self.i) } return }
-        match Access::open(&self.i) { Ok(mut a) => { a.tab = t; self.cook.cancel(); self.drop_own(); self.back = None; self.find.clear(); self.note.clear(); self.page = Page::Access(a.into()); self.section = self.parts.len(); self.side = true } Err(x) => self.note = x }
+        if let Page::Access(a) = &mut self.page { if a.tab != t { self.find.clear(); a.turn(&self.i, t) } return }
+        match Access::open(&self.i) { Ok(mut a) => { a.turn(&self.i, t); self.cook.cancel(); self.drop_own(); self.back = None; self.find.clear(); self.note.clear(); self.page = Page::Access(a.into()); self.section = self.parts.len(); self.side = true } Err(x) => self.note = x }
     }
     fn said(&mut self, s: Said) {
         if let Page::Access(a) = &mut self.page { if !a.note.is_empty() { self.note = std::mem::take(&mut a.note) } }
+        let go = if let Page::Access(a) = &mut self.page { a.go.take() } else { None };
+        if let Some(x) = go { return self.try_go(Leave::Open(x)) }
         if s == Said::No { return }
         // the base has its first user, and he works here: reports in their threads enter as he does
         let base = self.cook.base().to_string();
@@ -184,11 +190,59 @@ impl Work {
             if close && f.error.is_none() { self.go(m) }
             self.note = format!("{name}: {}", if mode == Some("Проведение") { "проведено" } else { "записано" });
         } else {
+            if let Ok(Some(c)) = self.i.clash(f.object()) { f.error = None; self.note.clear(); return self.clashed(c, Again::Plain(close)) }
             // a field with a mistake must be seen
             let k = self.i.cfg.objects[m].kind;
             self.all |= f.fields.iter().zip(&f.cells).any(|(x, c)| c.bad && !main_field(k, x));
             self.note.clear();
         }
+    }
+    /// Marks the chosen row of a list for deletion, or takes the mark off.
+    fn mark(&mut self) {
+        let Page::List(m, t) = &self.page else { return };
+        let (m, Some(Some(id))) = (*m, t.ids.get(t.sel)) else { return };
+        if !self.i.cfg.objects[m].kind.stored() { return }
+        let (x, name) = ((m, *id), self.i.text(&Value::Ref(m, *id)).unwrap_or_default());
+        let r = self.i.turn_mark(x);
+        let said: Vec<String> = self.i.messages.borrow_mut().drain(..).collect();
+        self.go(m);
+        self.note = match r { Ok(true) => format!("Помечено на удаление: {name}"), Ok(false) => format!("Пометка снята: {name}"), Err(x) => said.into_iter().chain([x.to_string()]).collect::<Vec<_>>().join(" ") };
+    }
+    fn find_uses(&mut self, x: Obj) { match Uses::of(&self.i, x) { Ok(u) => self.uses = Some(u), Err(x) => self.note = x } }
+    fn used(&mut self, l: &Look, ui: &mut Ui) {
+        let Some(u) = &mut self.uses else { return };
+        let (back, go) = u.draw(ui, l, &self.i);
+        if back || go.is_some() { self.uses = None }
+        let Some((m, id)) = go else { return };
+        // over a form of the configuration another one opens; the page itself gives way and asks first
+        if self.over.is_empty() { self.try_go(Leave::Open((m, id))) } else { if let Err(x) = self.i.show_ref(&Value::Ref(m, id)) { self.note = x.to_string() } self.asks() }
+    }
+    /// The object was changed by another: takes what does not cross at once, asks about the rest.
+    fn clashed(&mut self, c: registr::clash::Clash, again: Again) {
+        let name = match (again, &self.page) { (Again::Plain(_), Page::Form(f)) => self.i.get(f.object(), "ссылка").and_then(|v| self.i.text(&v)).unwrap_or_default(), _ => self.over.last().map(|w| w.name(&self.i)).unwrap_or_default() };
+        let m = Merge::new(c, name);
+        if m.clash.points.is_empty() { self.merge(m, again) } else { self.clash = Some((m, again)) }
+    }
+    fn merge(&mut self, m: Merge, again: Again) {
+        match again {
+            Again::Plain(close) => {
+                let Page::Form(f) = &mut self.page else { return };
+                self.i.settle(f.object(), &m.clash, &m.theirs);
+                if let Err(x) = f.again(&self.i) { self.note = x; return }
+                self.write(close);
+            }
+            Again::Own(c) => { let own = if let Page::Own(_, w) = &mut self.page { Some(&mut **w) } else { None }; let Some(w) = self.over.last_mut().or(own) else { return }; w.merged(&self.i, &m.clash, &m.theirs, c); w.run(&self.i); self.asks(); self.took_clash() }
+        }
+        let who = if m.clash.who.is_empty() { "В базе" } else { &m.clash.who };
+        if let (None, Some(t)) = (&self.clash, took(&m.clash, who)) { if !self.note.is_empty() { self.note.push_str(". ") } self.note.push_str(&format!("Объединено с изменениями другого. {t}")) }
+    }
+    /// A form of the configuration has met a clash or asks where its object is used.
+    fn took_clash(&mut self) {
+        let own = if let Page::Own(_, w) = &mut self.page { Some(&mut **w) } else { None };
+        let Some(w) = self.over.last_mut().or(own) else { return };
+        let (c, u) = (w.clash.take(), w.uses.take());
+        if let Some((c, n)) = c { self.clashed(c, Again::Own(n)) }
+        if let Some(x) = u { self.find_uses(x) }
     }
     fn open_selected(&mut self) { if let Page::List(m, t) = &self.page { if let Some(Some(id)) = t.ids.get(t.sel) { self.open_object(*m, Some(*id)) } } }
     /// Looks for the text in the whole list when only its first rows are at hand.
@@ -214,7 +268,8 @@ impl Work {
         let form = matches!(self.page, Page::Form(_));
         if !self.asked.is_empty() { return }
         let hit = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
-        if self.leave.is_some() { return }
+        if self.leave.is_some() || self.clash.is_some() { return }
+        if self.uses.is_some() { if hit(Modifiers::NONE, Key::Escape) { self.uses = None } return }
         if let Some(p) = &mut self.preview { if p.keys(ctx) { self.preview = None } return }
         if self.paper.is_some() { if hit(Modifiers::NONE, Key::Escape) { self.paper = None } return }
         let over = !self.over.is_empty();
@@ -229,6 +284,7 @@ impl Work {
                 if hit(Modifiers::NONE, Key::ArrowDown) { w.step(i, 1) }
                 if hit(Modifiers::NONE, Key::ArrowUp) { w.step(i, -1) }
                 if hit(Modifiers::NONE, Key::Enter) { w.enter(i) }
+                if hit(Modifiers::NONE, Key::Delete) { w.mark(i) }
             }
             if over && hit(Modifiers::NONE, Key::Escape) { self.try_go(Leave::Top) }
             return
@@ -244,6 +300,7 @@ impl Work {
             if hit(Modifiers::COMMAND, Key::F) { self.focus = Some(Id::unique("find")) }
             if hit(Modifiers::NONE, Key::F5) { let m = self.here(); self.go(m) }
             if hit(Modifiers::NONE, Key::Insert) { if let Page::List(m, _) = self.page { self.open_object(m, None); return } }
+            if ctx.memory(|m| m.focused().is_none()) && hit(Modifiers::NONE, Key::Delete) { self.mark() }
             if hit(Modifiers::NONE, Key::ArrowDown) { self.step(1) }
             if hit(Modifiers::NONE, Key::ArrowUp) { self.step(-1) }
             if hit(Modifiers::NONE, Key::Escape) { self.find.clear() }
@@ -280,6 +337,7 @@ impl Work {
         if self.side { Panel::left("sections").resizable(true).default_size(220.0).size_range(160.0..=400.0).show_separator_line(false).frame(plain.inner_margin(Margin { left: 8, right: 8, top: 0, bottom: 8 })).show(ui, |ui| self.sections(l, ui)); }
         egui::CentralPanel::default().frame(Frame::NONE.fill(l.bg).stroke(Stroke::new(1.0, l.line)).corner_radius(egui::CornerRadius { nw: 8, ..egui::CornerRadius::ZERO })).show(ui, |ui| {
             if let Some(p) = &mut self.preview { if p.draw(ui, l) { self.preview = None } return }
+            if self.uses.is_some() { let side = ((ui.available_width() - WIDTH) / 2.0).clamp(16.0, 120.0); Frame::NONE.inner_margin(Margin { left: side as i8, right: side as i8, top: 16, bottom: 8 }).show(ui, |ui| self.used(l, ui)); return }
             if self.paper.is_none() && self.over.is_empty() { if let Page::Access(a) = &mut self.page { let s = a.draw(ui, l, &self.i, &self.find); self.said(s); return } }
             if self.paper.is_none() && self.over.is_empty() { if let Page::Report(w) = &mut self.page { w.tick(&ctx, &self.i, &mut self.cook); let a = w.draw(ui, l, &self.i, &mut self.cook); self.report_asks(a); return } }
             let side = ((ui.available_width() - WIDTH) / 2.0).clamp(16.0, 1000.0);
@@ -294,6 +352,11 @@ impl Work {
                 self.asks();
                 ctx.request_repaint();
             }
+            return
+        }
+        if let Some((m, again)) = &mut self.clash {
+            let again = *again;
+            if let Some(a) = m.draw(&ctx, l) { if let Some((m, _)) = self.clash.take() { if a == Answer::Write { self.merge(m, again) } } ctx.request_repaint() }
             return
         }
         if self.leave.is_some() { self.question(l, &ctx); if self.leave.is_none() { ctx.request_repaint() } return }
@@ -340,22 +403,27 @@ impl Work {
         let (w, root) = match self.over.last_mut() { Some(w) => (w, false), None => match own { Some(w) => (w, true), None => return } };
         let back = w.draw(ui, l, &self.i, root);
         w.run(&self.i);
+        self.took_clash();
         self.asks();
         if back { self.try_go(Leave::Top) }
     }
+    /// Whether the page is a list to look in.
+    fn searches(&self) -> bool { !(!self.over.is_empty() || matches!(self.page, Page::Form(_) | Page::Own(..) | Page::Report(_)) || matches!(&self.page, Page::Access(a) if a.tab == Tab::Now) || self.preview.is_some() || self.uses.is_some()) }
     fn top(&mut self, l: &Look, ui: &mut Ui) {
         let full = ui.max_rect();
         ui.horizontal_centered(|ui| {
             sign(ui, self.dark);
             ui.label(RichText::new(&self.name).font(bold(TEXT))).on_hover_text(format!("База: {}", self.base));
             ui.add_space(16.0);
-            ui.add(egui::Label::new(RichText::new(&self.note).size(SMALL).color(l.muted)).truncate());
+            // what is said ends before the search, and is read whole under the pointer
+            let room = if self.searches() { (full.center().x - 226.0 - ui.cursor().left()).max(40.0) } else { ui.available_width() - 96.0 };
+            ui.allocate_ui_with_layout(vec2(room.max(40.0), 32.0), Layout::left_to_right(Align::Center), |ui| { ui.add(egui::Label::new(RichText::new(&self.note).size(SMALL).color(l.muted)).truncate()); });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if !self.user.0.is_empty() { self.who(l, ui) }
                 if icon_button(ui, l, icons::SUN_MOON, "Светлая или тёмная тема", false).clicked() { self.dark = !self.dark }
             });
         });
-        if !self.over.is_empty() || matches!(self.page, Page::Form(_) | Page::Own(..) | Page::Report(_)) || matches!(&self.page, Page::Access(a) if a.tab == Tab::Now) || self.preview.is_some() { return }
+        if !self.searches() { return }
         let w = 420.0f32.min(full.width() - 400.0);
         if w < 120.0 { return }
         let r = egui::Rect::from_center_size(full.center(), vec2(w, 32.0));
@@ -393,7 +461,7 @@ impl Work {
         ScrollArea::vertical().id_salt("rail").auto_shrink(false).max_height(h).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| for (n, s) in self.parts.iter().enumerate() {
             if icon_button(ui, l, section_icon(&self.i, s), &s.title, n == self.section).clicked() { to = Some(n) }
         });
-        if admin && icon_button(ui, l, icons::USERS, "Пользователи", self.section == self.parts.len()).clicked() { return self.try_go(Leave::Access(Tab::Users)) }
+        if admin && icon_button(ui, l, icons::DATABASE, "Настройки базы", self.section == self.parts.len()).clicked() { return self.try_go(Leave::Access(Tab::Users)) }
         let Some(n) = to else { return };
         // a section of one thing opens it, others open their list
         if let [(_, g)] = &self.parts[n].groups[..] { if let [m] = g[..] { self.section = n; return self.try_go(Leave::To(m)) } }
@@ -429,15 +497,16 @@ impl Work {
         ui.add_space(8.0);
         // the state of a document is an icon before the row
         let doc = self.i.cfg.objects[m].kind == Kind::Document;
+        let state = doc || t.marked.iter().any(|m| *m);
         let cols = t.head.len() - doc as usize;
         let shown = self.shown(t);
-        let w = ui.available_width() - 40.0 * doc as u8 as f32;
+        let w = ui.available_width() - 40.0 * state as u8 as f32;
         // a column is as wide as its texts ask, but neither a short nor a long one takes too little or too much
         let need: Vec<f32> = (0..cols).map(|n| t.rows.iter().take(50).map(|r| r[n].chars().count()).chain([t.head[n].0.chars().count()]).max().unwrap_or(0).clamp(9, 36) as f32 + 3.0).collect();
         let share: Vec<f32> = need.iter().map(|x| x / need.iter().sum::<f32>()).collect();
         let cell = |ui: &Ui, r: egui::Rect, n: usize, s: &str, f, c| {
             let one = w * share[n];
-            let x = r.left() + 40.0 * doc as u8 as f32 + w * share[..n].iter().sum::<f32>();
+            let x = r.left() + 40.0 * state as u8 as f32 + w * share[..n].iter().sum::<f32>();
             if t.head[n].1 { let g = ui.painter().layout_no_wrap(s.into(), f, c); ui.painter().galley(pos2(x + one - 10.0 - g.size().x, r.center().y - g.size().y / 2.0), g, c); } else { text(ui, pos2(x + 10.0, r.center().y), s, f, c, one - 20.0); }
         };
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
@@ -457,12 +526,16 @@ impl Work {
             let on = edit && *k == t.sel;
             if on || resp.hovered() { ui.painter().rect_filled(r, 0.0, if on { l.sel } else { l.hover }); }
             look::rule(ui, r, l);
-            if doc {
+            let marked = t.marked.get(*k) == Some(&true);
+            if marked {
+                icon(ui, pos2(r.left() + 20.0, r.center().y), icons::TRASH_2, 17.0, l.muted);
+                ui.interact(egui::Rect::from_min_size(r.min, vec2(40.0, 36.0)), resp.id.with("state"), Sense::hover()).on_hover_text("Помечен на удаление. Del снимет пометку");
+            } else if doc {
                 let posted = t.rows[*k].last().is_some_and(|s| s == "Проведён");
                 icon(ui, pos2(r.left() + 20.0, r.center().y), if posted { icons::CIRCLE_CHECK } else { icons::CIRCLE_DASHED }, 17.0, l.muted);
                 ui.interact(egui::Rect::from_min_size(r.min, vec2(40.0, 36.0)), resp.id.with("state"), Sense::hover()).on_hover_text(if posted { "Проведён" } else { "Записан, не проведён" });
             }
-            for n in 0..cols { cell(ui, r, n, &t.rows[*k][n], sans(TEXT), l.text) }
+            for n in 0..cols { cell(ui, r, n, &t.rows[*k][n], sans(TEXT), if marked { l.muted } else { l.text }) }
             if resp.clicked() { sel = Some(*k) }
             if resp.double_clicked() { sel = Some(*k); open = true }
         });
@@ -477,7 +550,7 @@ impl Work {
         let m = f.meta;
         let kind = self.i.cfg.objects[m].kind;
         let doc = kind == Kind::Document;
-        let (mut back, mut write, mut all) = (false, None, self.all);
+        let (mut back, mut write, mut all, mut uses) = (false, None, self.all, false);
         ui.horizontal(|ui| {
             if kind != Kind::Constant { back = icon_button(ui, l, icons::ARROW_LEFT, "К списку Esc", false).clicked() }
             let number = f.fields.iter().zip(&f.cells).find(|(x, _)| matches!(x.low.as_str(), "номер" | "код")).and_then(|(_, c)| if let Edit::Text(s) = &c.edit { Some(s.trim().to_string()) } else { None }).unwrap_or_default();
@@ -488,6 +561,7 @@ impl Work {
                 if kind == Kind::Constant { if main_button(ui, l, icons::CHECK, "Записать", "Ctrl+S").clicked() { write = Some(false) } return }
                 if main_button(ui, l, icons::CHECK, if doc { "Провести и закрыть" } else { "Записать и закрыть" }, "Ctrl+Enter").clicked() { write = Some(true) }
                 if icon_button(ui, l, icons::SAVE, "Записать Ctrl+S", false).clicked() { write = Some(false) }
+                if f.saved && icon_button(ui, l, icons::LINK, "Где используется", false).clicked() { uses = true }
             });
         });
         ui.add_space(12.0);
@@ -540,6 +614,7 @@ impl Work {
             }
         });
         self.all = all;
+        if uses { if let Ok(Value::Ref(m, id)) = self.i.get(f.object(), "ссылка") { return self.find_uses((m, id)) } }
         if back { self.try_go(Leave::To(m)) } else if let Some(c) = write { self.write(c) }
     }
     fn question(&mut self, l: &Look, ctx: &Context) {
@@ -559,8 +634,8 @@ impl Work {
         let Some(to) = self.leave else { return };
         if let (true, Some(w)) = (write || drop, self.over.last_mut()) {
             self.leave = None;
-            let ok = drop || w.settle(&self.i) && { let f = w.f.clone(); let r = self.i.write_form(&f, None); w.say(&self.i, r) == Some(true) };
-            if ok { self.left(to) }
+            let ok = drop || w.settle(&self.i) && w.write_now(&self.i);
+            if ok { self.left(to) } else { self.took_clash() }
             return
         }
         if let (Page::Access(a), true) = (&mut self.page, write) { self.leave = None; let s = a.save(&self.i); if let Some(s) = s { self.said(s); self.left(to) } return }
@@ -721,6 +796,69 @@ mod tests {
         while other.ended.is_none() { assert!(t.elapsed().as_secs() < 30); std::thread::sleep(std::time::Duration::from_millis(200)); frame(&mut other, &ctx, vec![]) }
         assert!(w.ended.is_none());
         drop((w, other));
+        let _ = std::fs::remove_file(&base);
+    }
+    #[test]
+    fn two_people_and_the_marked_ones() {
+        let base = std::env::temp_dir().join(format!("registr-order-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&base);
+        let (xml, b) = (Path::new("../tests/cfg"), base.to_str().unwrap().to_string());
+        let ctx = Context::default();
+        let open = || { let mut w = Work::open(xml, &b, "Проба", false, Login::Env).unwrap(); for _ in 0..2 { frame(&mut w, &ctx, vec![]) } w };
+        let mut a = open();
+        a.i.call_export("Тест.Начать", vec![]).unwrap();
+        let goods = a.i.cfg.objects.iter().position(|o| o.name == "Товары" && o.kind == Kind::Catalog).unwrap();
+        let mut z = open();
+        let all = registr::ui::choices(&a.i, goods).unwrap();
+        let id = all[0].id;
+        let put = |w: &mut Work, n: &str, t: &str| { let Page::Form(f) = &mut w.page else { panic!() }; let k = f.fields.iter().position(|x| x.name == n).unwrap(); f.cells[k].edit = Edit::Text(t.into()); f.changed = true };
+        a.open_object(goods, Some(id));
+        z.open_object(goods, Some(id));
+        put(&mut a, "Наименование", "Имя А");
+        put(&mut a, "Код", "А1");
+        a.write(false);
+        put(&mut z, "Наименование", "Имя Б");
+        z.write(true);
+        // the question is there, keys below it do nothing, Esc goes back to the form with everything typed
+        assert!(z.clash.is_some());
+        for _ in 0..3 { frame(&mut z, &ctx, vec![]) }
+        key(&mut z, &ctx, Modifiers::NONE, Key::Escape);
+        assert!(z.clash.is_none() && matches!(&z.page, Page::Form(f) if f.changed && f.error.is_none()));
+        z.write(true);
+        let (m, again) = z.clash.take().unwrap();
+        assert_eq!((m.clash.points.len(), m.theirs.len()), (1, 1));
+        z.merge(m, again);
+        assert!(matches!(z.page, Page::List(..)) && z.note.contains("Код"), "{}", z.note);
+        assert_eq!(z.i.text(&Value::Ref(goods, id)).unwrap(), "Имя Б");
+        // a change of another field goes in without a question
+        a.open_object(goods, Some(id));
+        z.open_object(goods, Some(id));
+        put(&mut a, "Код", "А2");
+        a.write(true);
+        put(&mut z, "Наименование", "Имя В");
+        z.write(true);
+        assert!(z.clash.is_none() && matches!(z.page, Page::List(..)) && z.note.contains("Объединено"), "{}", z.note);
+        // the mark, by the key and back
+        for _ in 0..2 { frame(&mut z, &ctx, vec![]) }
+        let marked = |w: &Work| if let Page::List(_, t) = &w.page { t.marked.iter().filter(|m| **m).count() } else { 0 };
+        key(&mut z, &ctx, Modifiers::NONE, Key::Delete);
+        assert_eq!(marked(&z), 1, "{}", z.note);
+        key(&mut z, &ctx, Modifiers::NONE, Key::Delete);
+        assert_eq!(marked(&z), 0);
+        key(&mut z, &ctx, Modifiers::NONE, Key::Delete);
+        // where it is used: over the form, Esc closes only it
+        z.open_object(goods, Some(id));
+        z.find_uses((goods, id));
+        for _ in 0..2 { frame(&mut z, &ctx, vec![]) }
+        assert!(z.uses.is_some(), "{}", z.note);
+        key(&mut z, &ctx, Modifiers::NONE, Key::Escape);
+        assert!(z.uses.is_none() && matches!(z.page, Page::Form(_)));
+        z.left(Leave::Access(Tab::Bin));
+        for _ in 0..3 { frame(&mut z, &ctx, vec![]) }
+        z.dark = true;
+        for _ in 0..2 { frame(&mut z, &ctx, vec![]) }
+        assert!(matches!(&z.page, Page::Access(a) if a.tab == Tab::Bin));
+        drop((a, z));
         let _ = std::fs::remove_file(&base);
     }
     #[test]
