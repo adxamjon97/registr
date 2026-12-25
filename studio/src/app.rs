@@ -1030,7 +1030,7 @@ mod tests {
     #[cfg(unix)]
     fn a_program_that_does_not_connect_ends_too() {
         let mut s = stand("fail");
-        s.app.run = Some("/bin/false".into());
+        s.app.run = Some("false".into());
         s.press(Key::F5);
         // the start is not at once: the base is looked at first, and there is no session yet
         s.until(|a| a.status.contains("с кодом 1"));
