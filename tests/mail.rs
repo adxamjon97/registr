@@ -87,7 +87,7 @@ fn a_letter_goes_by_tls() {
     // a reader that knows its business finds the same
     let p = b.file("письмо.eml");
     std::fs::write(&p, &l).unwrap();
-    if let Ok(o) = std::process::Command::new("python3").env("PYTHONIOENCODING", "utf-8").args(["-I", "-c", "import email,sys\nfrom email import policy\nm=email.message_from_binary_file(open(sys.argv[1],'rb'),policy=policy.default)\nprint(m['subject'],m['from'],m['cc'],[a.get_filename() for a in m.walk() if a.get_filename()],m.get_body(('html',)).get_content().strip(),sep='|')", &p]).output() {
+    if let Ok(o) = std::process::Command::new("python3").args(["-I", "-X", "utf8", "-c", "import email,sys\nfrom email import policy\nm=email.message_from_binary_file(open(sys.argv[1],'rb'),policy=policy.default)\nprint(m['subject'],m['from'],m['cc'],[a.get_filename() for a in m.walk() if a.get_filename()],m.get_body(('html',)).get_content().strip(),sep='|')", &p]).output() {
         assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), "Счёт №1|\"Фирма \\\"Ромашка\\\"\" <from@example.ru>|\"Копия, Иван\" <cc@example.ru>|['logo.png', 'Отчёт за год.txt']|<b>HTML</b><img src=cid:logo>", "{}", String::from_utf8_lossy(&o.stderr));
     }
 }
@@ -137,7 +137,8 @@ fn what_is_refused() {
     fails(&i, "П = Новый ИнтернетПочтовыйПрофиль; П.АдресСервераPOP3 = \"localhost\"; С = Новый ИнтернетПочта; С.Подключиться(П);", "POP3");
     fails(&i, &format!("{LETTER} С = Новый ИнтернетПочта; С.Послать(М);"), "не подключена");
     let none = { TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port() };
-    fails(&i, &joined(none, ""), "отказано");
+    // Windows tries a refused address for two seconds, and `localhost` has two of them
+    fails(&i, &joined(none, "П.Таймаут = 15;"), "отказано");
     let quiet = TcpListener::bind("127.0.0.1:0").unwrap();
     fails(&i, &joined(quiet.local_addr().unwrap().port(), ""), "время ожидания");
 }

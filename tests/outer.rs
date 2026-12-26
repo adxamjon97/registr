@@ -4,7 +4,7 @@ use registr::interp::Interp;
 use registr::objects::Obj;
 use registr::users::Login;
 use registr::value::Value;
-use std::fs::{create_dir_all, read_to_string, write};
+use std::fs::{create_dir_all, write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -254,6 +254,6 @@ fn a_file_is_converted_once() {
     for _ in 0..2 { is(&i, &format!("Р = ВнешниеОбработки.Создать({}).Удвоить(2)", q(&f)), "4") }
     // the same file from the temporary storage
     is(&i, &format!("А = ПоместитьВоВременноеХранилище(Новый ДвоичныеДанные({})); Р = ВнешниеОбработки.Подключить(А, , Истина)", q(&f)), "Проба");
-    assert_eq!(read_to_string(b.dir.join("calls")).unwrap(), "epf2xml\n");
+    assert_eq!(std::fs::read_to_string(b.dir.join("calls")).unwrap(), "epf2xml\n");
     assert!(run(&i, "Р = ВнешниеОбработки.Создать(\"/no/such.epf\")").is_err());
 }

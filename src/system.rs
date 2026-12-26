@@ -75,7 +75,7 @@ fn client() -> [u8; 16] {
 pub(crate) fn connection(base: Option<&str>) -> String {
     let q = |s: &str| s.replace('"', "\"\"");
     let Some(b) = base else { return "File=\":memory:\";".into() };
-    let Some((_, rest)) = b.split_once("://") else { return format!("File=\"{}\";", q(crate::keep::folder_of(b).unwrap_or(b))) };
+    let Some((_, rest)) = b.split_once("://") else { return format!("File=\"{}\";", q(&crate::source::plain(crate::keep::folder_of(b).unwrap_or(b).into()).to_string_lossy())) };
     let (rest, more) = rest.find(['?', '#']).map_or((rest, ""), |i| rest.split_at(i));
     let cut = !rest.contains('@') && more.contains('@');
     // a password may have any signs in it, `/` and `@` too

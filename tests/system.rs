@@ -23,8 +23,9 @@ fn the_computer_and_the_program() {
 }
 #[test]
 fn the_session() {
-    let f = std::env::temp_dir().join(format!("registr-system-{}.db", std::process::id()));
-    let at = f.to_string_lossy().into_owned();
+    // on Windows the folder may have a short name, and the base knows the whole one
+    let f = std::env::temp_dir().canonicalize().unwrap().join(format!("registr-system-{}.db", std::process::id()));
+    let at = f.to_string_lossy().trim_start_matches(r"\\?\").to_string();
     let i = open(&at);
     assert_eq!(ok(&i, "Р = СтрокаСоединенияИнформационнойБазы()"), format!("File=\"{at}\";"));
     assert_eq!(ok(&open(":memory:"), "Р = СтрокаСоединенияИнформационнойБазы()"), "File=\":memory:\";");

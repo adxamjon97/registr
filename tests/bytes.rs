@@ -60,7 +60,7 @@ fn archives_there_and_back() {
     let e = fails(&i, &format!("Ч = Новый ЧтениеZipФайла(\"{zip}\", \"другое-слово\"); Ч.ИзвлечьВсе(\"{out}\");"), "парол");
     assert!(!e.contains("другое-слово"));
     // another program reads it, if there is one here
-    if let Ok(o) = std::process::Command::new("python3").args(["-I", "-c", "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(z.namelist()[0], z.read(z.namelist()[0], b'\\xe1\\xa5\\xaa\\xe0\\xa5\\xe2').decode())", &zip]).output() { assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), "два.txt два", "{}", String::from_utf8_lossy(&o.stderr)) }
+    if let Ok(o) = std::process::Command::new("python3").args(["-I", "-X", "utf8", "-c", "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(z.namelist()[0], z.read(z.namelist()[0], b'\\xe1\\xa5\\xaa\\xe0\\xa5\\xe2').decode())", &zip]).output() { assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), "два.txt два", "{}", String::from_utf8_lossy(&o.stderr)) }
 }
 /// An archive by hand: a stored file with any name and any attributes.
 fn hand(name: &str, attr: u32, data: &[u8], claims: u32) -> Vec<u8> {

@@ -59,7 +59,7 @@ fn command() -> Result<Command, String> {
 }
 
 /// Windows answers `\\?\C:\…`; a person and other programs know `C:\…`.
-fn plain(p: PathBuf) -> PathBuf {
+pub(crate) fn plain(p: PathBuf) -> PathBuf {
     if !cfg!(windows) { return p }
     match p.to_str().and_then(|s| s.strip_prefix(r"\\?\")) { Some(s) if s.as_bytes().get(1) == Some(&b':') => s.into(), _ => p }
 }

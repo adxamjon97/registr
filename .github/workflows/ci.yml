@@ -30,6 +30,7 @@ jobs:
       - run: cargo build --release --locked # a test of the studio runs this program
       - run: cargo test --release --locked --no-fail-fast
       - run: cargo test --release --locked --no-fail-fast
+        if: ${{ !cancelled() }} # one run shows the failures of both
         working-directory: studio
   postgres:
     runs-on: ubuntu-24.04
