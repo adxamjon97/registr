@@ -1,4 +1,5 @@
 //! Global functions, constructors and system enumerations.
+use std::collections::HashMap;
 use crate::meta::{Kind, Ty};
 use crate::interp::{idx, num, secs, struct_put, truth, Exc, Interp, Res};
 use crate::objects::*;
@@ -8,6 +9,28 @@ use std::rc::Rc;
 
 /// The names of a system enumeration and of its values: `Русское|English`.
 const ENUMS: &[(&str, &[&str])] = &[
+    ("ХешФункция|HashFunction", &["CRC32", "MD5", "SHA1", "SHA256", "SHA512"]),
+    ("РежимСохраненияПутейZIP|ZIPStorePathMode", &["НеСохранятьПути|DontStorePath", "СохранятьОтносительныеПути|StoreRelativePath", "СохранятьПолныеПути|StoreFullPath"]),
+    ("РежимОбработкиПодкаталоговZIP|ZIPSubDirProcessingMode", &["НеОбрабатывать|DontProcess", "ОбрабатыватьРекурсивно|ProcessRecursively"]),
+    ("РежимВосстановленияПутейФайловZIP|ZIPRestoreFilePathsMode", &["Восстанавливать|Restore", "НеВосстанавливать|DontRestore"]),
+    ("МетодСжатияZIP|ZIPCompressionMethod", &["Сжатие|Deflate", "Копирование|Copy", "BZIP2"]),
+    ("УровеньСжатияZIP|ZIPCompressionLevel", &["Минимальный|Minimum", "Оптимальный|Optimal", "Максимальный|Maximum"]),
+    ("МетодШифрованияZIP|ZIPEncryptionMethod", &["Zip20", "AES128", "AES192", "AES256"]),
+    ("КодировкаИменФайловВZipФайле|FileNamesEncodingInZipFile", &["Авто|Auto", "UTF8", "КодировкаОСДополнительноUTF8|OSEncodingWithUTF8"]),
+    ("РежимОткрытияФайла|FileOpenMode", &["Дописать|Append", "Обрезать|Truncate", "Открыть|Open", "ОткрытьИлиСоздать|OpenOrCreate", "Создать|Create", "СоздатьНовый|CreateNew"]),
+    ("ДоступКФайлу|FileAccess", &["Запись|Write", "Чтение|Read", "ЧтениеИЗапись|ReadAndWrite"]),
+    ("ПозицияВПотоке|PositionInStream", &["Начало|Begin", "Текущая|Current", "Конец|End"]),
+    ("ПорядокБайтов|ByteOrder", &["LittleEndian", "BigEndian"]),
+    ("ИспользованиеByteOrderMark|ByteOrderMarkUse", &["Авто|Auto", "Использовать|Use", "НеИспользовать|DontUse"]),
+    ("СпособКодированияСтроки|StringEncodingMethod", &["КодировкаURL|URLEncoding", "URLВКодировкеURL|URLInURLEncoding"]),
+    ("ПротоколИнтернетПочты|InternetMailProtocol", &["SMTP", "POP3", "IMAP"]),
+    ("СпособSMTPАутентификации|SMTPAuthenticationMode", &["БезАутентификации|None", "ПоУмолчанию|Default", "CRAMMD5", "Login", "Plain"]),
+    ("СпособPOP3Аутентификации|POP3AuthenticationMode", &["APOP", "CRAMMD5", "Обычная|General"]),
+    ("СпособIMAPАутентификации|IMAPAuthenticationMode", &["ПоУмолчанию|Default", "CRAMMD5", "Login", "Plain"]),
+    ("ТипТекстаПочтовогоСообщения|InternetMailTextType", &["ПростойТекст|PlainText", "HTML", "РазмеченныйТекст|RichText"]),
+    ("ВажностьИнтернетПочтовогоСообщения|InternetMailMessageImportance", &["Высокая|High", "Наивысшая|Highest", "Наименьшая|Lowest", "Низкая|Low", "Обычная|Normal"]),
+    ("ОбработкаТекстаИнтернетПочтовогоСообщения|InternetMailTextProcessing", &["Обрабатывать|Process", "НеОбрабатывать|DontProcess"]),
+    ("СпособКодированияНеASCIIСимволовИнтернетПочтовогоСообщения|InternetMailMessageNonASCIISymbolsEncodingMode", &["MIME", "QuotedPrintable", "БезКодирования|None"]),
     ("ВидДвиженияНакопления|AccumulationRecordType", &["Приход|Receipt", "Расход|Expense"]),
     ("ВидДвиженияБухгалтерии|AccountingRecordType", &["Дебет|Debit", "Кредит|Credit"]),
     ("ВидСчета|AccountType", &["Активный|Active", "Пассивный|Passive", "АктивноПассивный|ActivePassive"]),
@@ -15,16 +38,23 @@ const ENUMS: &[(&str, &[&str])] = &[
     ("ВидГраницы|BoundaryType", &["Включая|Including", "Исключая|Excluding"]),
     ("РежимЗаписиДокумента|DocumentWriteMode", &["Запись|Write", "Проведение|Posting", "ОтменаПроведения|UndoPosting"]),
     ("РежимБлокировкиДанных|DataLockMode", &["Исключительный|Exclusive", "Разделяемый|Shared"]),
+    ("ОперативноеПроведение|RealTimePosting", &["Разрешить|Allow", "Запретить|Deny"]),
     ("РежимПроведенияДокумента|DocumentPostingMode", &["Оперативный|RealTime", "Неоперативный|Regular"]),
     ("ОбходРезультатаЗапроса|QueryResultIteration", &["Прямой|Linear", "ПоГруппировкам|ByGroups", "ПоГруппировкамСИерархией|ByGroupsWithHierarchy"]),
     ("НаправлениеПоиска|SearchDirection", &["СНачала|FromBegin", "СКонца|FromEnd"]),
     ("ТипЗаписиЗапроса|QueryRecordType", &["ДетальнаяЗапись|DetailRecord", "ИтогПоГруппировке|GroupTotal", "ИтогПоИерархии|TotalByHierarchy", "ОбщийИтог|Overall"]),
     ("СтатусСообщения|MessageStatus", &["БезСтатуса|WithoutStatus", "Обычное|Ordinary", "Информация|Information", "Внимание|Attention", "Важное|Important", "ОченьВажное|VeryImportant"]),
     ("УровеньЖурналаРегистрации|EventLogLevel", &["Ошибка|Error", "Предупреждение|Warning", "Информация|Information", "Примечание|Note"]),
+    ("СтатусТранзакцииЗаписиЖурналаРегистрации|EventLogEntryTransactionStatus", &["Зафиксирована|Committed", "НеЗавершена|Unfinished", "НетТранзакции|NotApplicable", "Отменена|RolledBack"]),
+    ("РежимТранзакцииЗаписиЖурналаРегистрации|EventLogEntryTransactionMode", &["Независимая|Independent", "Транзакционная|Transactional"]),
+    ("ТипПлатформы|PlatformType", &["Linux_x86|Linux_x86", "Linux_x86_64|Linux_x86_64", "Linux_ARM64|Linux_ARM64", "Linux_E2K|Linux_E2K", "MacOS_x86|MacOS_x86", "MacOS_x86_64|MacOS_x86_64", "Windows_x86|Windows_x86", "Windows_x86_64|Windows_x86_64"]),
+    ("СкоростьКлиентскогоСоединения|ClientConnectionSpeed", &["Обычная|Normal", "Низкая|Low"]),
+    ("ВидКлиентскогоПриложения|ClientApplicationType", &["ТонкийКлиент|ThinClient", "ТолстыйКлиент|ThickClient", "ВебКлиент|WebClient", "МобильныйКлиент|MobileClient"]),
     ("РежимДиалогаВопрос|QuestionDialogMode", &["ДаНет|YesNo", "ДаНетОтмена|YesNoCancel", "ОК|OK", "ОКОтмена|OKCancel", "ПовторитьОтмена|RetryCancel", "ПрерватьПовторитьПропустить|AbortRetryIgnore"]),
     ("КодВозвратаДиалога|DialogReturnCode", &["Да|Yes", "Нет|No", "ОК|OK", "Отмена|Cancel", "Повторить|Retry", "Прервать|Abort", "Пропустить|Ignore", "Таймаут|Timeout"]),
     ("РежимОткрытияОкнаФормы|FormWindowOpeningMode", &["Независимый|Independent", "БлокироватьВесьИнтерфейс|LockWholeInterface", "БлокироватьОкноВладельца|LockOwnerWindow"]),
     ("ВидСравненияКомпоновкиДанных|DataCompositionComparisonType", &["Равно|Equal", "НеРавно|NotEqual", "Больше|Greater", "БольшеИлиРавно|GreaterOrEqual", "Меньше|Less", "МеньшеИлиРавно|LessOrEqual", "ВСписке|InList", "НеВСписке|NotInList", "Содержит|Contains", "НеСодержит|NotContains", "НачинаетсяС|BeginsWith", "НеНачинаетсяС|NotBeginsWith", "Заполнено|Filled", "НеЗаполнено|NotFilled", "ВИерархии|InHierarchy", "НеВИерархии|NotInHierarchy", "ВСпискеПоИерархии|InListByHierarchy", "НеВСпискеПоИерархии|NotInListByHierarchy"]),
+    ("НаправлениеСортировки|SortDirection", &["Возр|Asc", "Убыв|Desc"]),
     ("НаправлениеСортировкиКомпоновкиДанных|DataCompositionSortDirection", &["Возр|Asc", "Убыв|Desc"]),
     ("ТипГруппыЭлементовОтбораКомпоновкиДанных|DataCompositionFilterItemsGroupType", &["ГруппаИ|AndGroup", "ГруппаИли|OrGroup", "ГруппаНе|NotGroup"]),
     ("ТипГруппировкиКомпоновкиДанных|DataCompositionGroupType", &["Элементы|Items", "Иерархия|Hierarchy", "ТолькоИерархия|HierarchyOnly"]),
@@ -50,7 +80,11 @@ const ENUMS: &[(&str, &[&str])] = &[
     ("ТекстКлавишиВводаЭкраннойКлавиатуры|OnScreenKeyboardReturnKeyText", &["Авто|Auto", "Ввод|Return", "Готово|Done", "Далее|Next", "Найти|Search", "Перейти|Go", "Отправить|Send"]),
     ("КодировкаТекста|TextEncoding", &["ANSI|ANSI", "OEM|OEM", "UTF16|UTF16", "UTF8|UTF8", "UTF8БезBOM|UTF8NoBOM", "Системная|System"]),
     ("ОриентацияСтраницы|PageOrientation", &["Портрет|Portrait", "Ландшафт|Landscape"]),
-    ("ТипФайлаТабличногоДокумента|SpreadsheetDocumentFileType", &["MXL|MXL", "XLS|XLS", "XLSX|XLSX", "ODS|ODS", "PDF|PDF", "PNG|PNG", "HTML|HTML", "HTML5|HTML5", "TXT|TXT", "ANSITXT|ANSITXT", "DOCX|DOCX"]),
+    ("РежимИспользованияДиалогаПечати|PrintDialogUseMode", &["Использовать|Use", "НеИспользовать|DontUse"]),
+    ("ИсторияВыбораПриВводе|ChoiceHistoryOnInput", &["Авто|Auto", "НеИспользовать|DontUse"]),
+    ("ОтображениеКнопки|ButtonRepresentation", &["Авто|Auto", "Картинка|Picture", "КартинкаИТекст|PictureAndText", "Текст|Text"]),
+    ("Клавиша|Key", &["Нет|None", "A|A", "B|B", "C|C", "D|D", "E|E", "F|F", "G|G", "H|H", "I|I", "J|J", "K|K", "L|L", "M|M", "N|N", "O|O", "P|P", "Q|Q", "R|R", "S|S", "T|T", "U|U", "V|V", "W|W", "X|X", "Y|Y", "Z|Z", "_0|_0", "_1|_1", "_2|_2", "_3|_3", "_4|_4", "_5|_5", "_6|_6", "_7|_7", "_8|_8", "_9|_9", "F1|F1", "F2|F2", "F3|F3", "F4|F4", "F5|F5", "F6|F6", "F7|F7", "F8|F8", "F9|F9", "F10|F10", "F11|F11", "F12|F12", "Enter|Enter", "Esc|Esc", "Tab|Tab", "Space|Space", "Del|Del", "Ins|Ins", "BackSpace|BackSpace", "Left|Left", "Right|Right", "Up|Up", "Down|Down", "Home|Home", "End|End", "PageUp|PageUp", "PageDown|PageDown"]),
+    ("ТипФайлаТабличногоДокумента|SpreadsheetDocumentFileType", &["MXL|MXL", "MXL7|MXL7", "XLS95|XLS95", "XLS97|XLS97", "HTML3|HTML3", "HTML4|HTML4", "PDF_A_1|PDF_A_1", "PDF_A_2|PDF_A_2", "PDF_A_3|PDF_A_3", "XLS|XLS", "XLSX|XLSX", "ODS|ODS", "PDF|PDF", "PNG|PNG", "HTML|HTML", "HTML5|HTML5", "TXT|TXT", "ANSITXT|ANSITXT", "DOCX|DOCX"]),
     ("ТипЛинииЯчейкиТабличногоДокумента|SpreadsheetDocumentCellLineType", &["НетЛинии|None", "Сплошная|Solid", "Точечная|Dotted", "РедкийПунктир|ThinDashed", "ЧастыйПунктир|ThickDashed", "БольшойПунктир|LargeDashed", "Двойная|Double"]),
     ("ТипЗаполненияОбластиТабличногоДокумента|SpreadsheetDocumentAreaFillType", &["Текст|Text", "Параметр|Parameter", "Шаблон|Template"]),
     ("ТипРазмещенияТекстаТабличногоДокумента|SpreadsheetDocumentTextPlacementType", &["Авто|Auto", "Переносить|Wrap", "Обрезать|Cut", "Забивать|Block"]),
@@ -63,48 +97,83 @@ const ENUMS: &[(&str, &[&str])] = &[
     ("ВертикальноеПоложение|VerticalAlign", &["Верх|Top", "Центр|Center", "Низ|Bottom"]),
     ("СостояниеФоновогоЗадания|BackgroundJobState", &["Активно|Active", "Завершено|Completed", "ЗавершеноАварийно|Failed", "Отменено|Canceled"]),
     ("ПоложениеЗаголовкаЭлементаФормы|FormItemTitleLocation", &["Авто|Auto", "Нет|None", "Лево|Left", "Право|Right", "Верх|Top", "Низ|Bottom"]),
-    ("ТипУзлаXML|XMLNodeType", &["НачалоЭлемента|StartElement", "КонецЭлемента|EndElement", "Текст|Text", "ПробельныеСимволы|Whitespace", "Комментарий|Comment", "ОбъявлениеXML|XMLDeclaration", "Ничего|None"]),
+    // no values: a thing with methods
+    ("ОбработкаОшибок|ErrorProcessing", &[]),
+    ("КатегорияОшибки|ErrorCategory", &["ВсеОшибки|AllErrors", "ИсключениеВызванноеИзВстроенногоЯзыка|ExceptionRaisedFromScript", "КонфликтБлокировок|LockConflict", "НарушениеПравДоступа|AccessViolation", "ОшибкаВнешнегоИсточникаДанных|ExternalDataSourceError", "ОшибкаВоВремяВыполненияВстроенногоЯзыка|ScriptRuntimeError", "ОшибкаКомпиляцииВстроенногоЯзыка|ScriptCompileError", "ОшибкаКонфигурации|ConfigurationError", "ОшибкаПринтера|PrinterError", "ОшибкаСети|NetworkError", "ОшибкаХранимыхДанных|StoredDataError", "ПрочаяОшибка|OtherError", "СеансЗавершен|SessionTerminated", "ОшибкаСеанса|SessionError", "ОшибкаРаботыСПринтером|PrinterOperationError", "ОшибкаПереходаПоНавигационнойСсылке|URLNavigationError", "ОшибкаДоступаКЛокальномуФайлу|LocalFileAccessError"]),
+    ("ТипУзлаXML|XMLNodeType", &["НачалоЭлемента|StartElement", "КонецЭлемента|EndElement", "Текст|Text", "ПробельныеСимволы|Whitespace", "Комментарий|Comment", "ОбъявлениеXML|XMLDeclaration", "Атрибут|Attribute", "СекцияCDATA|CDATASection", "ИнструкцияОбработки|ProcessingInstruction", "ОпределениеТипаДокумента|DocumentTypeDefinition", "Ничего|None"]),
+    ("НазначениеТипаXML|XMLTypeAssignment", &["Явное|Explicit", "Неявное|Implicit"]),
+    ("СериализаторXDTO|XDTOSerializer", &[]),
+    ("ТипЗначенияJSON|JSONValueType", &["Null|Null", "Булево|Boolean", "ИмяСвойства|PropertyName", "Комментарий|Comment", "КонецМассива|ArrayEnd", "КонецОбъекта|ObjectEnd", "НачалоМассива|ArrayStart", "НачалоОбъекта|ObjectStart", "Ничего|None", "Строка|String", "Число|Number"]),
+    ("ФорматДатыJSON|JSONDateFormat", &["ISO|ISO", "JavaScript|JavaScript", "Microsoft|Microsoft"]),
+    ("ВариантЗаписиДатыJSON|JSONDateWritingVariant", &["ЛокальнаяДата|LocalDate", "ЛокальнаяДатаСоСмещением|LocalDateWithOffset", "УниверсальнаяДата|UniversalDate"]),
+    ("ПереносСтрокJSON|JSONLineBreak", &["Авто|Auto", "Нет|None", "Unix|Unix", "Windows|Windows"]),
+    ("ЭкранированиеСимволовJSON|JSONCharactersEscapeMode", &["Нет|None", "СимволыВнеASCII|NotASCIISymbols", "СимволыВнеBMP|SymbolsNotInBMP"]),
 ];
 /// The English names of a system enumeration and of its value, for XML; `t` and `v` are the Russian names.
-pub fn enum_english(t: &str, v: &str) -> Option<(&'static str, &'static str)> { let e = ENUMS.iter().find(|e| ru_en(e.0).0 == t)?; Some((ru_en(e.0).1, e.1.iter().find(|x| ru_en(x).0 == v).map(|x| ru_en(x).1)?)) }
+pub fn enum_english(t: &str, v: &str) -> Option<(&'static str, &'static str)> { let e = ENUMS.iter().chain(crate::enums::MORE).find(|e| ru_en(e.0).0 == t)?; Some((ru_en(e.0).1, e.1.iter().find(|x| ru_en(x).0 == v).map(|x| ru_en(x).1)?)) }
 /// Whether either name in lower case is that of a system enumeration.
-pub fn enum_known(low: &str) -> bool { ENUMS.iter().any(|e| is(e.0, low)) }
+pub fn enum_known(low: &str) -> bool { enum_of(low).is_some() }
+/// An enumeration: its Russian name and those of its values by either in lower case.
+struct Found { name: &'static str, values: HashMap<String, &'static str> }
+/// `name`: the Russian one, or either in lower case.
+fn enum_of(name: &str) -> Option<&'static Found> {
+    static ALL: std::sync::OnceLock<HashMap<String, &'static Found>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut all = HashMap::new();
+        for (e, v) in ENUMS.iter().chain(crate::enums::MORE) {
+            let ((ru, en), mut values) = (ru_en(e), HashMap::new());
+            for x in *v { let (r, e) = ru_en(x); for n in [r, e] { if !n.is_empty() { values.entry(n.to_lowercase()).or_insert(r); } } }
+            let f: &Found = Box::leak(Box::new(Found { name: ru, values }));
+            for n in [ru.to_string(), ru.to_lowercase(), en.to_lowercase()] { if !n.is_empty() { all.entry(n).or_insert(f); } }
+        }
+        all
+    }).get(name).copied()
+}
 fn ru_en(s: &'static str) -> (&'static str, &'static str) { s.split_once('|').unwrap_or((s, "")) }
-/// `low` is either name in lower case.
-fn is(s: &'static str, low: &str) -> bool { let (r, e) = ru_en(s); r.to_lowercase() == low || e.to_lowercase() == low }
 fn values(t: &str) -> Option<&'static [&'static str]> { ENUMS.iter().find(|x| ru_en(x.0).0 == t).map(|x| x.1) }
 /// Collections of looks: any name of the configuration is good.
 const LOOKS: [(&str, &str, &str); 4] = [("WebЦвета", "webцвета", "webcolors"), ("ЦветаСтиля", "цветастиля", "stylecolors"), ("ШрифтыСтиля", "шрифтыстиля", "stylefonts"), ("БиблиотекаКартинок", "библиотекакартинок", "picturelib")];
 pub fn enum_free(t: &str) -> bool { LOOKS.iter().any(|x| x.0 == t) }
 pub fn global(low: &str) -> Option<Value> {
     if let Some(x) = LOOKS.iter().find(|x| x.1 == low || x.2 == low) { return Some(Value::obj(Obj::SysEnum(x.0.into()))); }
-    if let Some(e) = ENUMS.iter().find(|x| is(x.0, low)) { return Some(Value::obj(Obj::SysEnum(ru_en(e.0).0.into()))); }
+    if let Some(e) = enum_of(low) { return Some(Value::obj(Obj::SysEnum(e.name.into()))); }
     match low {
         "метаданные" | "metadata" => Some(crate::metadata::value("")),
+        "файловыепотоки" | "filestreams" => Some(Value::obj(Obj::Wire(Box::new(crate::wire::Thing::Files)))),
         "фоновыезадания" | "backgroundjobs" => Some(Value::obj(Obj::Job(crate::jobs::Thing::Jobs))),
         "регламентныезадания" | "scheduledjobs" => Some(Value::obj(Obj::Job(crate::jobs::Thing::Regulars))),
         "символы" | "chars" => {
             let s = RefCell::new(vec![]);
-            for (n, c) in [("ПС", "\n"), ("LF", "\n"), ("ВК", "\r"), ("CR", "\r"), ("Таб", "\t"), ("Tab", "\t"), ("НПП", "\u{a0}"), ("NBSp", "\u{a0}")] { let _ = struct_put(&s, n, Value::str(c)); }
+            for (n, c) in [("ПС", "\n"), ("LF", "\n"), ("ВК", "\r"), ("CR", "\r"), ("Таб", "\t"), ("Tab", "\t"), ("ВТаб", "\u{b}"), ("VTab", "\u{b}"), ("ПФ", "\u{c}"), ("FF", "\u{c}"), ("НПП", "\u{a0}"), ("NBSp", "\u{a0}")] { let _ = struct_put(&s, n, Value::str(c)); }
             Some(Value::obj(Obj::Struct(s)))
         }
         _ => None,
     }
 }
 /// The Russian name of a value.
-pub fn enum_value(t: &str, low: &str) -> Option<&'static str> { values(t)?.iter().find(|v| is(v, low)).map(|v| ru_en(v).0) }
+pub fn enum_value(t: &str, low: &str) -> Option<&'static str> { enum_of(t)?.values.get(low).copied() }
+/// A value of a system enumeration by its place, for `Для Каждого`; `t` is the Russian name.
+pub fn enum_nth(t: &str, i: usize) -> Option<&'static str> { ENUMS.iter().chain(crate::enums::MORE).find(|e| ru_en(e.0).0 == t)?.1.get(i).map(|x| ru_en(x).0) }
 
 /// The Russian names of an enumeration and its value by either names in lower case.
-pub fn enum_en(t: &str, v: &str) -> Option<(&'static str, &'static str)> { let e = ENUMS.iter().find(|e| is(e.0, t))?; Some((ru_en(e.0).0, e.1.iter().find(|x| is(x, v)).map(|x| ru_en(x).0)?)) }
+pub fn enum_en(t: &str, v: &str) -> Option<(&'static str, &'static str)> { let e = enum_of(t)?; Some((e.name, e.values.get(v)?)) }
 
 /// Enumerations the database keeps, as the number of the value.
 const KEPT: [&str; 3] = ["ВидДвиженияНакопления", "ВидДвиженияБухгалтерии", "ВидСчета"];
 pub fn enum_index(t: &str, v: &str) -> Option<usize> { if !KEPT.contains(&t) { return None; } values(t)?.iter().position(|x| ru_en(x).0 == v) }
 pub fn enum_at(t: &str, n: rust_decimal::Decimal) -> Option<&'static str> { values(t)?.get(usize::try_from(n).ok()?).map(|v| ru_en(v).0) }
-pub fn kept(low: &str) -> Option<&'static str> { let e = ENUMS.iter().find(|x| is(x.0, low))?; KEPT.into_iter().find(|k| *k == ru_en(e.0).0) }
+pub fn kept(low: &str) -> Option<&'static str> { let e = enum_of(low)?; KEPT.into_iter().find(|k| *k == e.name) }
 
 /// What the first parameter of a constructor holds, fixed or not.
 fn inner(a: &[Value]) -> Option<&Obj> { match a.first()? { Value::Obj(o) => Some(match &**o { Obj::Fixed(x) => x, x => x }), _ => None } }
+/// A thing that is only its properties: `ПараметрыЗаписиJSON`.
+pub(crate) fn props(kind: &'static str, v: Vec<(&str, Value)>) -> Res<Value> { let s = RefCell::new(vec![]); for (n, v) in v { struct_put(&s, n, v)? } Ok(Value::obj(Obj::Props(kind, Rc::new(Obj::Struct(s))))) }
+/// English names of such properties.
+const PROPS: &[(&str, &str)] = &[("osversion", "версияос"), ("appversion", "версияприложения"), ("clientid", "идентификаторклиента"), ("useragentinformation", "информацияпрограммыпросмотра"), ("ram", "оперативнаяпамять"), ("processor", "процессор"), ("platformtype", "типплатформы"), ("applicationvariant", "вариантприложения"),
+    ("use", "использование"), ("usedescription", "описаниеиспользования"), ("object", "объект"), ("logfields", "полярегистрации"), ("accessfields", "полядоступа"),
+    ("newlines", "переносстрок"), ("paddingsymbols", "символыотступа"), ("usedoublequotes", "использоватьдвойныекавычки"), ("escapecharacters", "экранированиесимволов"), ("escapeanglebrackets", "экранироватьугловыескобки"), ("escapelineterminators", "экранироватьразделителистрок"), ("escapeampersand", "экранироватьамперсанд"),
+    ("escapesinglequotes", "экранироватьодинарныекавычки"), ("escapeslash", "экранироватьслеш"), ("dateserializationformat", "форматсериализациидаты"), ("datewritingvariant", "вариантзаписидаты"), ("serializearraysasobjects", "сериализовыватьмассивыкакобъекты"), ("encoding", "кодировка"), ("version", "версия"), ("indent", "отступ")];
+pub(crate) fn prop_ru(low: &str) -> &str { PROPS.iter().chain(&crate::modes::NAMES).find(|p| p.0 == low).map_or(low, |p| p.1) }
 /// The names a property of `СообщениеПользователю` has.
 pub(crate) fn say_ru(low: &str) -> &str { match low { "text" => "текст", "field" => "поле", "datakey" => "ключданных", "datapath" => "путькданным", "targetid" => "идентификаторназначения", x => x } }
 impl Interp {
@@ -115,9 +184,28 @@ impl Interp {
         if let Some(j) = &self.jobs.me { j.tell(&self.messages) } else if let Some(m) = mark { self.marks.borrow_mut().push(m) }
     }
     pub(crate) fn create(&self, low: &str, a: &[Value]) -> Res {
+        self.guard(low, a)?;
+        if matches!(low, "блокировкасеансов" | "sessionslock") { return crate::modes::new_block() }
+        // what is made most often
+        match (low, a) {
+            ("массив" | "array", []) => return Ok(Value::obj(Obj::Array(Default::default()))),
+            ("структура" | "structure", []) => return Ok(Value::obj(Obj::Struct(Default::default()))),
+            ("структура" | "structure", [Value::Str(k), rest @ ..]) => if let Some(names) = crate::quick::shape(k) {
+                let v = names.iter().enumerate().map(|(i, n)| Named { name: n.name.clone(), low: n.low.clone(), value: crate::jobs::given(rest, i).cloned().unwrap_or(Value::Undefined) }).collect();
+                return Ok(Value::obj(Obj::Struct(RefCell::new(v))))
+            },
+            ("соответствие" | "map", []) => return Ok(Value::obj(Obj::Map(Default::default()))),
+            _ => {}
+        }
         if let Some(v) = crate::sheet::new_look(self, low, a)? { return Ok(v); }
         if let Some(v) = self.new_part(low, a)? { return Ok(v); }
+        if let Some(v) = self.json_new(low, a)? { return Ok(v); }
+        if let Some(v) = self.wire_new(low, a)? { return Ok(v) }
+        if let Some(v) = crate::typing::new_qualifiers(low, a)? { return Ok(v); }
+        if let Some(v) = crate::plain::new(low, a)? { return Ok(v); }
+        if matches!(low, "генераторслучайныхпаролей" | "randompasswordgenerator") { return Ok(Value::obj(Obj::Own(crate::own::Own::Passwords))) }
         Ok(Value::obj(match low {
+            "типданныхxml" | "xmldatatype" => return crate::pieces::new_type(&self.text(a.first().ok_or("Недостаточно фактических параметров")?)?, &self.text(a.get(1).ok_or("Недостаточно фактических параметров")?)?),
             "фиксированныймассив" | "fixedarray" | "фиксированнаяструктура" | "fixedstructure" | "фиксированноесоответствие" | "fixedmap" => {
                 let v = self.create(match low { "фиксированныймассив" | "fixedarray" => "массив", "фиксированнаяструктура" | "fixedstructure" => "структура", _ => "соответствие" }, a)?;
                 let Value::Obj(v) = v else { return Err("Неверные параметры".into()) };
@@ -133,14 +221,21 @@ impl Interp {
                 for n in ["КлючДанных", "ИдентификаторНазначения"] { struct_put(&s, n, Value::Undefined)?; }
                 Obj::Say(Rc::new(Obj::Struct(s)))
             }
+            "информацияобошибке" | "errorinfo" => self.error_new(a)?,
             "массив" | "array" => Obj::Array(RefCell::new(match a.first() { Some(n) => vec![Value::Undefined; idx(n)?], None => vec![] })),
             "структура" | "structure" => {
                 let s = RefCell::new(vec![]);
                 if let Some(k) = a.first() {
                     let k = self.text(k)?;
-                    for (i, n) in k.split(',').map(str::trim).filter(|n| !n.is_empty()).enumerate() { struct_put(&s, n, a.get(i + 1).cloned().unwrap_or(Value::Undefined))?; }
+                    for (i, n) in k.split(',').map(str::trim).filter(|n| !n.is_empty()).enumerate() { struct_put(&s, n, crate::jobs::given(a, i + 1).cloned().unwrap_or(Value::Undefined))?; }
                 }
                 Obj::Struct(s)
+            }
+            // a text with marks of links, as a form keeps it in its title
+            "форматированнаястрока" | "formattedstring" => {
+                let mut t = String::new();
+                match a.first() { Some(Value::Obj(x)) if matches!(&**x, Obj::Array(_)) => { let mut n = 0; while let Some(v) = self.nth(&a[0], n)? { t += &self.text(&v)?; n += 1 } } _ if matches!(a.get(1), Some(Value::Str(_))) => for v in a { t += &self.text(v)? }, Some(v) => t = self.text(v)?, None => {} }
+                return Ok(Value::str(&match a.get(4) { Some(Value::Str(u)) if !u.trim().is_empty() && !matches!(a.get(1), Some(Value::Str(_))) => format!("<link {u}>{t}</>"), _ => t }))
             }
             "таблицазначений" | "valuetable" => Obj::Table(Table::default()),
             "деревозначений" | "valuetree" => crate::tree::new_tree(vec![]),
@@ -148,21 +243,23 @@ impl Interp {
             "уникальныйидентификатор" | "uuid" => return Ok(value::uuid(&match a.first() { None => crate::db::new_id(), Some(v) => crate::meta::uuid(self.text(v)?.trim()).ok_or("Неверный формат уникального идентификатора")? })),
             "диапазон" | "range" => { let v = |i: usize| a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")).cloned().unwrap_or(Value::Undefined); Obj::Range(v(0), v(1)) }
             "описаниетипов" | "typedescription" => Obj::Types(self.types(a)?),
-            "квалификаторычисла" | "numberqualifiers" => Obj::NumQual(a.get(1).map_or(Ok(0), secs)? as u32),
-            "квалификаторыстроки" | "stringqualifiers" => Obj::StrQual(a.first().map_or(Ok(0), secs)? as u32),
+            "описаниенастроек" | "settingsdescription" => crate::settings::description(),
             "списокзначений" | "valuelist" => Obj::Choice(crate::form::choice_table()),
             "полекомпоновкиданных" | "datacompositionfield" => return Ok(Value::Sys("ПолеКомпоновкиДанных".into(), self.text(a.first().unwrap_or(&Value::Undefined))?.into())),
-            "описаниеоповещения" | "notifydescription" | "callbackdescription" => Obj::Notify { method: self.text(a.first().unwrap_or(&Value::Undefined))?.to_lowercase(), target: a.get(1).cloned().unwrap_or(Value::Undefined), extra: a.get(2).cloned().unwrap_or(Value::Undefined) },
-            "реквизитформы" | "formattribute" => { let s = |i: usize| a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")).map_or(Ok(String::new()), |v| self.text(v)); Obj::NewAttr { name: s(0)?, ty: match a.get(1) { Some(Value::Obj(o)) => match &**o { Obj::Types(t) => t.clone(), _ => return Err("РеквизитФормы: нужно ОписаниеТипов".into()) }, _ => return Err("РеквизитФормы: нужно ОписаниеТипов".into()) }, path: s(2)?, title: s(3)? } }
+            "описаниеоповещения" | "notifydescription" | "callbackdescription" => Obj::Notify { method: self.text(a.first().unwrap_or(&Value::Undefined))?.to_lowercase().into(), target: a.get(1).cloned().unwrap_or(Value::Undefined), extra: a.get(2).cloned().unwrap_or(Value::Undefined), fault: Box::new((a.get(3).map_or(Ok(String::new()), |v| self.text(v))?.to_lowercase(), a.get(4).cloned().unwrap_or(Value::Undefined))) },
+            "реквизитформы" | "formattribute" => { let s = |i: usize| a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")).map_or(Ok(String::new()), |v| self.text(v)); Obj::NewAttr { name: s(0)?, ty: match a.get(1) { Some(Value::Obj(o)) => match &**o { Obj::Types(t) => Box::new(t.clone()), _ => return Err("РеквизитФормы: нужно ОписаниеТипов".into()) }, _ => return Err("РеквизитФормы: нужно ОписаниеТипов".into()) }, path: s(2)?, title: s(3)? } }
             "табличныйдокумент" | "spreadsheetdocument" => Obj::Sheet(Default::default()),
             // a file, binary data, or nothing
             "картинка" | "picture" => Obj::Picture(match a.first() { None | Some(Value::Undefined) => None, Some(Value::Obj(o)) => match &**o { Obj::Bytes(b) => Some(Rc::new(crate::picture::Image::new((**b).clone())?)), Obj::Picture(p) => p.clone(), _ => return Err("Картинка: нужно имя файла или двоичные данные".into()) }, Some(v) => Some(Rc::new(crate::picture::Image::read(std::path::Path::new(&self.text(v)?))?)) }),
-            "двоичныеданные" | "binarydata" => { let p = self.text(a.first().ok_or("ДвоичныеДанные: нужно имя файла")?)?; Obj::Bytes(Rc::new(std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?)) }
+            "двоичныеданные" | "binarydata" => { let p = self.text(a.first().ok_or("ДвоичныеДанные: нужно имя файла")?)?; crate::allow::read(&p)?; Obj::Bytes(Rc::new(std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?)) }
             "текстовыйдокумент" | "textdocument" => Obj::Text(Default::default()),
             // how much to pack: our packing has one degree
             "сжатиеданных" | "deflation" => return Ok(Value::Sys("СжатиеДанных".into(), "Сжатие".into())),
             "хранилищезначения" | "valuestorage" => { let given = |i: usize| a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")); Obj::Store(Rc::new(self.store_new(given(0).unwrap_or(&Value::Undefined), given(1).is_some())?)) }
             "файл" | "file" => self.file_new(a)?, "чтениетекста" | "textreader" => self.reader_new(a)?, "записьтекста" | "textwriter" => self.writer_new(a)?, "последовательныйпорт" | "serialport" => self.port_new(a)?,
+            "системнаяинформация" | "systeminfo" => return crate::system::info(),
+            "описаниеиспользованиясобытиядоступжурналарегистрации" | "eventlogaccesseventusedescription" => return self.event_use_new(a),
+            "принтерчеков" | "receiptprinter" => self.receipt_new(a)?,
             "соответствие" | "map" => Obj::Map(Default::default()),
             "моментвремени" | "pointintime" => { let Some(Value::Date(d)) = a.first() else { return Err("МоментВремени: нужна дата".into()) }; Obj::Moment(*d, a.get(1).cloned().unwrap_or(Value::Undefined)) }
             "граница" | "boundary" => Obj::Bound(a.first().cloned().ok_or("Граница: нужно значение")?, !matches!(a.get(1), Some(Value::Sys(_, v)) if &**v == "Исключая")),
@@ -171,6 +268,7 @@ impl Interp {
             "менеджервременныхтаблиц" | "temptablesmanager" => Obj::Temps(crate::query::TempSet::new(&self.temps.gone)),
             "генераторслучайныхчисел" | "randomnumbergenerator" => Obj::Random(Cell::new(match a.first() { Some(n) => secs(n)? as u64, None => value::now() as u64 })),
             "удалениеобъекта" | "objectdeletion" => match a.first() { Some(r @ Value::Ref(..)) => Obj::Deletion(r.clone()), _ => return Err("УдалениеОбъекта: нужна ссылка".into()) },
+            "параметрызаписиxml" | "xmlwritersettings" => { let or = |i: usize, d: Value| a.get(i).filter(|v| !matches!(v, Value::Undefined) && !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")).cloned().unwrap_or(d); return props("ПараметрыЗаписиXML", vec![("Кодировка", or(0, Value::str("UTF-8"))), ("Версия", or(1, Value::str("1.0"))), ("Отступ", or(2, Value::Bool(true)))]) }
             "записьxml" | "xmlwriter" => Obj::XmlWriter(Default::default()),
             "чтениеxml" | "xmlreader" => Obj::XmlReader(Default::default()),
             "записьсообщенияобмена" | "exchangemessagewriter" => Obj::MsgWriter(RefCell::new(crate::exchange::MsgWriter::new())),
@@ -178,49 +276,29 @@ impl Interp {
             _ => return Err("Тип не определен или пока не поддерживается".into()),
         }))
     }
-    /// `ОписаниеТипов(Типы, квалификаторы…)`. A type that is not kept in the database makes the description `any`.
-    fn types(&self, a: &[Value]) -> Res<Ty> {
-        let (mut names, mut t, mut frac, mut len) = (vec![], Ty::default(), 28, 0);
-        for (i, v) in a.iter().enumerate() {
-            match v {
-                Value::Str(s) if i == 0 => names.extend(s.split(',').map(|s| s.trim().to_lowercase())),
-                Value::Type(s) if i == 0 => names.push(s.to_string()),
-                Value::Undefined => {}
-                Value::Sys(x, _) if &**x == "\0omitted" => {}
-                Value::Obj(o) => match &**o {
-                    Obj::Array(x) if i == 0 => for v in x.borrow().iter() { match v { Value::Type(s) => names.push(s.to_string()), _ => return Err("Нужен массив типов".into()) } },
-                    Obj::Types(x) if i == 0 => t = x.clone(),
-                    Obj::NumQual(n) => frac = *n,
-                    Obj::StrQual(n) => len = *n,
-                    _ => return Err("ОписаниеТипов: такой параметр пока не поддерживается".into()),
-                },
-                _ => return Err("ОписаниеТипов: такой параметр пока не поддерживается".into()),
-            }
-        }
-        for n in names.iter().filter(|n| !n.is_empty()) {
-            match n.as_str() {
-                "число" | "number" => t.num = Some(frac), "строка" | "string" => t.str = Some(len),
-                "дата" | "date" => t.date = true, "булево" | "boolean" => t.boolean = true, "хранилищезначения" | "valuestorage" => (t.any, t.store) = (true, true),
-                n => match self.cfg.objects.iter().position(|o| format!("{}ссылка.{}", o.kind.ru().to_lowercase(), o.low) == n) { Some(m) => t.refs.push(m), None => t.any = true },
-            }
-        }
-        if t.count() == 0 { t.any = true; }
-        Ok(t)
+    /// `ТипЗнч`
+    pub(crate) fn type_of(&self, v: &Value) -> Value {
+        Value::Type(match v {
+            Value::Undefined => "неопределено".into(), Value::Null => "null".into(), Value::Bool(_) => "булево".into(), Value::Num(_) => "число".into(), Value::Str(_) => "строка".into(),
+            Value::Date(_) => "дата".into(), Value::Type(_) => "тип".into(), Value::Sys(t, p) if &**t == crate::metadata::META && p.is_empty() => "объектметаданныхконфигурация".into(), Value::Sys(t, _) => t.to_lowercase(),
+            Value::Ref(m, _) => self.of_object(*m, "ссылка"),
+            Value::Obj(o) => match &**o { Obj::Data(d) => self.of_object(d.meta, if self.cfg.objects[d.meta].kind == Kind::Constant { "менеджерзначения" } else { "объект" }), Obj::RecordSet(s) if s.tab.is_none() => self.of_object(s.meta, "наборзаписей"), Obj::Manager(m) => self.of_object(*m, "менеджер"), Obj::Own(crate::own::Own::RecordKey(m, _)) => self.of_object(*m, "ключзаписи"), o => o.type_name().to_lowercase() },
+        }.into())
     }
     /// The types of a description as `Тип()` names them.
     pub(crate) fn type_names(&self, t: &Ty) -> Vec<String> {
         let simple = [(t.num.is_some(), "число"), (t.str.is_some(), "строка"), (t.date, "дата"), (t.boolean, "булево"), (t.store, "хранилищезначения")];
-        simple.into_iter().filter(|x| x.0).map(|x| x.1.to_string()).chain(t.refs.iter().map(|m| self.of_object(*m, "ссылка"))).collect()
+        simple.into_iter().filter(|x| x.0).map(|x| x.1.to_string()).chain(t.refs.iter().map(|m| self.of_object(*m, "ссылка"))).chain(t.fine.others().iter().cloned()).collect()
     }
     /// `СправочникОбъект.Товары` in lower case.
-    fn of_object(&self, m: usize, what: &str) -> String { let o = &self.cfg.objects[m]; format!("{}{what}.{}", o.kind.ru().to_lowercase(), o.low.rsplit('.').next().unwrap_or("")) }
+    fn of_object(&self, m: usize, what: &str) -> String { let o = &self.cfg.objects[m]; format!("{}{what}.{}", crate::fast::low(o.word()), o.low.rsplit('.').next().unwrap_or("")) }
     pub(crate) fn builtin(&self, low: &str, a: &mut [Value]) -> Option<Res> {
         let omitted = |v: &Value| matches!(v, Value::Sys(x, _) if &**x == "\0omitted");
         let arg = |i: usize| a.get(i).filter(|v| !omitted(v));
         let need = |i: usize| arg(i).cloned().ok_or_else(|| Exc::from("Недостаточно фактических параметров"));
         let s = |i: usize| need(i).and_then(|v| self.text(&v));
         let n = |i: usize| need(i).and_then(|v| num(&v));
-        let d = |i: usize| match need(i)? { Value::Date(d) => Ok(d), _ => Err(Exc::from("Неверный тип параметра: нужна дата")) };
+        let d = |i: usize| match need(i)? { Value::Date(d) => Ok(d), v => match crate::dcs::start_date(&v) { Some(d) => Ok(d), None => Err(Exc::from("Неверный тип параметра: нужна дата")) } };
         let int = |i: usize, z: i64| arg(i).map_or(Ok(z), secs);
         let date = |x: Option<i64>| x.map(Value::Date).ok_or_else(|| Exc::from("Преобразование значения к типу Дата не может быть выполнено"));
         let start = |p: &str| -> Res { date(value::trunc(d(0)?, p)) };
@@ -237,22 +315,16 @@ impl Interp {
                 } else { need(0).and_then(|v| match v { Value::Date(d) => Ok(Value::Date(d)), v => date(value::parse_date(&self.text(&v)?)) }) },
                 "тип" | "type" => s(0).map(|t| Value::Type(crate::metadata::type_name(&t).into())),
                 "получитьнавигационнуюссылку" | "geturl" => match need(0) {
-                    Ok(Value::Ref(m, id)) => { let o = &self.cfg.objects[m]; let field = arg(1).map_or(Ok(String::new()), |v| self.text(v)); field.map(|f| Value::str(&format!("e1cib/data/{}.{}{}?ref={}", o.kind.ru(), o.name, if f.is_empty() { f } else { format!(".{f}") }, value::hex(&id)))) }
-                    Ok(v) => self.text(&v).map(|t| Value::str(&t)), Err(x) => Err(x),
+                    Ok(v) => arg(1).map_or(Ok(String::new()), |x| self.text(x)).and_then(|f| self.link_of(&v, &f)).map(|t| Value::str(&t)), Err(x) => Err(x),
                 },
-                "записатьxml" | "writexml" => (|| { let Value::Obj(w) = need(0)? else { return Err(Exc::from("ЗаписатьXML: нужна ЗаписьXML")) }; self.write_xml(&w, &need(1)?)?; Ok(Value::Undefined) })(),
-                "прочитатьxml" | "readxml" => (|| { let Value::Obj(r) = need(0)? else { return Err(Exc::from("ПрочитатьXML: нужно ЧтениеXML")) }; self.read_xml(&r) })(),
-                "возможностьчтенияxml" | "canreadxml" => (|| { let Value::Obj(r) = need(0)? else { return Err(Exc::from("ВозможностьЧтенияXML: нужно ЧтениеXML")) }; Ok(Value::Bool(self.can_read_xml(&r)?)) })(),
+                "xmlтип" | "xmltype" | "xmlтипзнч" | "xmltypeof" | "изxmlтипа" | "fromxmltype" | "разделитьфайл" | "splitfile" | "объединитьфайлы" | "mergefiles" | "показатьвыборизменю" | "showchoosefrommenu" | "показатьвыборизсписка" | "showchoosefromlist" => self.pieces(low, a),
+                "записатьxml" | "writexml" | "прочитатьxml" | "readxml" | "возможностьчтенияxml" | "canreadxml" | "xmlстрока" | "xmlstring" | "xmlзначение" | "xmlvalue" => return self.xdto_call(low, a).transpose(),
+                "создатьфабрикуxdto" | "createxdtofactory" => self.xdto_made(a),
                 "получитьобщиймакет" | "getcommontemplate" => match need(0) { Ok(Value::Sys(k, p)) if &*k == crate::metadata::META => self.template(None, p.rsplit('.').next().unwrap_or("")), Ok(v) => self.text(&v).and_then(|t| self.template(None, &t)), Err(x) => Err(x) },
-                "типзнч" | "typeof" => need(0).map(|v| Value::Type(match &v {
-                    Value::Undefined => "неопределено".into(), Value::Null => "null".into(), Value::Bool(_) => "булево".into(), Value::Num(_) => "число".into(), Value::Str(_) => "строка".into(),
-                    Value::Date(_) => "дата".into(), Value::Type(_) => "тип".into(), Value::Sys(t, _) => t.to_lowercase(),
-                    Value::Ref(m, _) => self.of_object(*m, "ссылка"),
-                    Value::Obj(o) => match &**o { Obj::Data(d) => self.of_object(d.meta, if self.cfg.objects[d.meta].kind == Kind::Constant { "менеджерзначения" } else { "объект" }), Obj::RecordSet(s) if s.tab.is_none() => self.of_object(s.meta, "наборзаписей"), o => o.type_name().to_lowercase() },
-                }.into())),
+                "типзнч" | "typeof" => need(0).map(|v| self.type_of(&v)),
                 "значениезаполнено" | "valueisfilled" => need(0).map(|v| Value::Bool(match &v {
-                    Value::Undefined | Value::Null => false, Value::Str(s) => !s.trim().is_empty(), Value::Num(n) => !n.is_zero(), Value::Date(d) => *d != 0, Value::Ref(_, i) => *i != [0; 16],
-                    Value::Obj(o) => match match &**o { Obj::Fixed(x) => x, x => x } { Obj::Array(a) => !a.borrow().is_empty(), Obj::Struct(s) => !s.borrow().is_empty(), Obj::Map(m) => !m.borrow().index.is_empty(), _ => true }, _ => true })),
+                    Value::Undefined | Value::Null => false, Value::Str(s) => !s.trim().is_empty(), Value::Num(n) => !n.is_zero(), Value::Date(d) => *d != 0, Value::Ref(_, i) => *i != [0; 16], Value::Sys(k, x) if &**k == "УникальныйИдентификатор" => x.chars().any(|c| !matches!(c, '0' | '-')),
+                    Value::Obj(o) => match match &**o { Obj::Fixed(x) => x, x => x } { Obj::Array(a) => !a.borrow().is_empty(), Obj::Struct(s) => !s.borrow().is_empty(), Obj::Map(m) => !m.borrow().index.is_empty(), Obj::Table(_) | Obj::Choice(_) | Obj::Branch(_) | Obj::RecordSet(_) => matches!(self.call_method(&v, "Количество", vec![]), Ok(Value::Num(n)) if !n.is_zero()), _ => true }, _ => true })),
                 "окр" | "round" => (|| Ok(Value::Num(value::round(n(0)?, int(1, 0)? as i32))))(),
                 "цел" | "int" => n(0).map(|x| Value::Num(x.trunc())),
                 "макс" | "max" | "мин" | "min" => (|| {
@@ -306,18 +378,6 @@ impl Interp {
                 "имяпользователя" | "username" => Ok(Value::str(&self.user_name())),
                 "полноеимяпользователя" | "userfullname" => Ok(Value::str(&self.access.user.borrow().as_ref().map(|u| u.full.clone()).unwrap_or_default())),
                 "имякомпьютера" | "computername" => Ok(Value::str(&crate::sessions::computer())),
-                "номерсеансаинформационнойбазы" | "infobasesessionnumber" | "номерсоединенияинформационнойбазы" | "infobaseconnectionnumber" => Ok(Value::int(self.seat_number())),
-                "получитьсеансыинформационнойбазы" | "getinfobasesessions" => (|| {
-                    let rows = self.sessions()?.into_iter().map(|s| {
-                        let v = RefCell::new(vec![]);
-                        for (n, x) in [("НомерСеанса", Value::int(s.number)), ("ИмяКомпьютера", Value::str(&s.computer)), ("ИмяПриложения", Value::str("1CV8C")), ("НачалоСеанса", Value::Date(s.start))] { struct_put(&v, n, x)? }
-                        let u = Value::obj(Obj::Users);
-                        let Value::Obj(u) = &u else { unreachable!("a value of an object") };
-                        struct_put(&v, "Пользователь", if s.user.is_empty() { Value::Undefined } else { self.users_call(u, "найтипоимени", &[Value::str(&s.user)])?.unwrap_or(Value::Undefined) })?;
-                        Ok(Value::obj(Obj::Struct(v)))
-                    }).collect::<Res<Vec<_>>>()?;
-                    Ok(Value::obj(Obj::Array(RefCell::new(rows))))
-                })(),
                 "текущаядата" | "currentdate" => Ok(Value::Date(value::now())),
                 "год" | "year" => part(|x| x.0), "месяц" | "month" => part(|x| x.1), "день" | "day" => part(|x| x.2),
                 "час" | "hour" => part(|x| x.3), "минута" | "minute" => part(|x| x.4), "секунда" | "second" => part(|x| x.5),
@@ -340,8 +400,8 @@ impl Interp {
                     1 => { self.db.rollback()?; self.trans.set((0, false)); Ok(Value::Undefined) }
                     k => { self.trans.set((k - 1, true)); Ok(Value::Undefined) }
                 })(),
-                "текущийязык" | "currentlanguage" => (|| { let s = RefCell::new(vec![]); for n in ["Имя", "Name", "КодЯзыка", "LanguageCode"] { struct_put(&s, n, Value::str(&self.cfg.lang))?; } Ok(Value::obj(Obj::Struct(s))) })(),
-                "текущийкодлокализации" | "currentlocalecode" => Ok(Value::str(&self.cfg.lang)),
+                "текущийязык" | "currentlanguage" => (|| { let l = self.lang(); Ok(match crate::metadata::language(&self.cfg.root, &l) { Some(n) => crate::metadata::value(&format!("Язык.{n}")), None => { let s = RefCell::new(vec![]); for n in ["Имя", "Name", "КодЯзыка", "LanguageCode"] { struct_put(&s, n, Value::str(&l))?; } Value::obj(Obj::Struct(s)) } }) })(),
+                "текущийкодлокализации" | "currentlocalecode" => Ok(Value::str(&self.lang())),
                 "текущаяуниверсальнаядата" | "currentuniversaldate" => Ok(Value::Date(crate::zones::now_universal())),
                 "транзакцияактивна" | "transactionactive" => Ok(Value::Bool(self.trans.get().0 > 0)),
                 "получитьфункциональнуюопцию" | "getfunctionaloption" => (|| {
@@ -349,12 +409,11 @@ impl Interp {
                     match self.cfg.options.get(&n.to_lowercase()) {
                         None => Err(format!("Функциональная опция «{n}» не найдена").into()),
                         Some(Some(c)) => self.option(&n.to_lowercase(), *c),
-                        Some(None) => Err(format!("Функциональная опция «{n}» хранится не в константе, это пока не поддерживается").into()),
+                        Some(None) => self.option_of(&n, arg(1)),
                     }
                 })(),
                 "заполнитьзначениясвойств" | "fillpropertyvalues" => (|| { self.fill(&need(0)?, &need(1)?, arg(2).map(|v| self.text(v)).transpose()?, arg(3).map(|v| self.text(v)).transpose()?)?; Ok(Value::Undefined) })(),
-                "подробноепредставлениеошибки" | "краткоепредставлениеошибки" => need(0).map(|v| match &v { Value::Obj(o) => match &**o { Obj::Error { text, place } => Value::str(&if low.starts_with("подробное") { format!("{{{place}}}: {text}") } else { text.clone() }), _ => Value::Undefined }, _ => Value::Undefined }),
-                _ => return self.word_call(low, a).or_else(|| self.regex_call(low, a)).or_else(|| self.uses_call(low, a)).or_else(|| self.holds_call(low, a)).or_else(|| self.storage_call(low, a)),
+                _ => return self.word_call(low, a).or_else(|| self.error_text(low, a)).or_else(|| self.json_call(low, a)).or_else(|| self.regex_call(low, a)).or_else(|| self.uses_call(low, a)).or_else(|| self.holds_call(low, a)).or_else(|| self.storage_call(low, a)).or_else(|| self.journal_call(low, a)).or_else(|| self.system_call(low, a)).or_else(|| self.modes_call(low, a)).or_else(|| self.launch_call(low, a)).or_else(|| self.inner_call(low, a)).or_else(|| self.plural_call(low, a)),
             })
         })();
         r
@@ -366,14 +425,16 @@ impl Interp {
         // a key nobody knows changes nothing, as on the platform
         let opts: Vec<(String, String)> = parts.filter_map(|p| p.split_once('=')).map(|(k, v)| (k.trim().to_lowercase(), { let v = v.trim(); ['\'', '"'].iter().find_map(|q| v.strip_prefix(*q)?.strip_suffix(*q).filter(|v| !v.contains(*q))).unwrap_or(v).to_string() })).collect();
         let o = |k: &[&str]| opts.iter().find(|x| k.contains(&x.0.as_str())).map(|x| x.1.as_str());
+        let lang = o(&["л", "l"]);
+        let l = crate::langs::of(lang.unwrap_or(&self.lang()));
         Ok(Value::str(&match v {
             Value::Num(n) => {
                 // thousands or millions instead of units; a minus the other way
                 let n = &match o(&["чс", "ns"]).map(|x| x.parse::<i32>().ok().filter(|k| k.abs() <= 12).ok_or("Формат: неверный сдвиг разрядов")).transpose()? { None => *n, Some(k) if k >= 0 => *n / rust_decimal::Decimal::from(10u64.pow(k as u32)), Some(k) => *n * rust_decimal::Decimal::from(10u64.pow(-k as u32)) };
                 if n.is_zero() { match o(&["чн", "nz"]) { None => return Ok(Value::str("")), Some("") => {} , Some(z) => return Ok(Value::str(z)) } }
-                let group = if o(&["чг", "ng"]) == Some("0") || o(&["чг", "ng"]) == Some("") { "" } else { o(&["чрг", "ngs"]).unwrap_or("\u{a0}") };
+                let group = if o(&["чг", "ng"]) == Some("0") || o(&["чг", "ng"]) == Some("") { "" } else { o(&["чрг", "ngs"]).unwrap_or(if lang.is_some() { l.group } else { "\u{a0}" }) };
                 let digits = o(&["чдц", "nfd"]).and_then(|x| x.parse().ok());
-                let point = o(&["чрд", "nds"]).unwrap_or(",");
+                let point = o(&["чрд", "nds"]).unwrap_or(if lang.is_some() { l.point } else { "," });
                 // `ЧВН`: zeros in front up to the whole length
                 let zeros = o(&["чвн", "nlz"]).and(o(&["чц", "nd"])).and_then(|x| x.parse::<usize>().ok()).map_or(0, |x| x.min(38).saturating_sub(digits.unwrap_or(0) as usize));
                 let show = |n: rust_decimal::Decimal| {
@@ -404,14 +465,20 @@ impl Interp {
                 }
             }
             Value::Date(0) => String::new(),
-            Value::Date(d) => match o(&["дф", "df"]) { Some(p) => value::date_text(*d, p), None => match o(&["длф", "dlf"]) {
-                Some("D" | "Д") => value::date_text(*d, "dd.MM.yyyy"),
-                Some("DD" | "ДД") => value::date_text(*d, "d MMMM yyyy 'г.'"),
-                Some("T" | "В") => value::date_text(*d, "HH:mm:ss"),
-                Some("DDT" | "ДДВ") => value::date_text(*d, "d MMMM yyyy 'г.' HH:mm:ss"),
-                _ => v.text(),
+            Value::Date(d) => match o(&["дф", "df"]) { Some(p) => value::date_text_in(*d, p, l), None => {
+                // in British English and the others a day goes first
+                let short = if l.code == "en" && lang.is_some_and(|x| x.len() > 2 && !x.to_uppercase().ends_with("US")) { "dd/MM/yyyy" } else { l.date };
+                match o(&["длф", "dlf"]) {
+                    Some("D" | "Д") => value::date_text_in(*d, short, l),
+                    Some("DD" | "ДД") => value::date_text_in(*d, l.long, l),
+                    Some("T" | "В") => value::date_text_in(*d, l.time, l),
+                    Some("DT" | "ДВ") => value::date_text_in(*d, &format!("{short} {}", l.time), l),
+                    Some("DDT" | "ДДВ") => value::date_text_in(*d, &format!("{} {}", l.long, l.time), l),
+                    _ if lang.is_some() => value::date_text_in(*d, &format!("{short} {}", l.time), l),
+                    _ => v.text(),
+                }
             } },
-            Value::Bool(b) => o(if *b { &["би", "bt"] } else { &["бл", "bf"] }).map_or(v.text(), str::to_string),
+            Value::Bool(b) => match o(if *b { &["би", "bt"] } else { &["бл", "bf"] }) { Some(t) => t.into(), None if lang.is_some() => if *b { l.yes } else { l.no }.into(), None => v.text() },
             v => self.text(v)?,
         }))
     }

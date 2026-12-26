@@ -189,6 +189,8 @@ fn rule(m: &MetaObj, toks: Vec<Token>) -> R<Sel> {
     let joins = ["левое", "правое", "полное", "внутреннее", "соединение"];
     let (head, skip) = if word(0) == "где" { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК ЗащищаемаяТаблица"), 0) }
         else if word(1) == "где" || joins.contains(&word(1)) { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК {}", name(0)), 1) }
+        // `Т ИЗ Т …`: the restricted table by the name that the restriction gives it
+        else if word(1) == "из" && name(2).to_lowercase() == name(0).to_lowercase() && !matches!(toks.get(3).map(|t| &t.tok), Some(Tok::P("."))) { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК {}", name(0)), 3) }
         else if word(1) == "из" { ("ВЫБРАТЬ 1".into(), 1) }
         else { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК ЗащищаемаяТаблица ГДЕ"), 0) };
     let mut t = lex(&head, true)?;

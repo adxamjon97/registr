@@ -58,7 +58,7 @@ fn base(query: &str, schema: &str, set: &str) -> (Interp, usize) {
     (i, report)
 }
 fn made(i: &Interp, meta: usize, set: &Value) -> Result<Data, String> {
-    let v = i.compose_variant(meta, set).map_err(|x| x.text)?;
+    let v = i.compose_variant(meta, set).map_err(|x| x.text.clone())?;
     let Value::Obj(o) = &v else { panic!("a document") };
     let d = sheet(o).unwrap().data.borrow().clone();
     Ok(d)

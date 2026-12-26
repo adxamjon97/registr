@@ -1,0 +1,24 @@
+# The short way instead of nginx: Caddy gets the certificate and renews it by itself. sudo cp Caddyfile /etc/caddy/ && sudo systemctl reload caddy
+# Caddy has no limit of requests of its own; against guessing there is the pause of Registr after wrong passwords.
+example.ru {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	header X-Content-Type-Options nosniff
+	request_body {
+		max_size 64MB
+	}
+	@services path_regexp ^(/[^/]+)?/hs/
+	handle @services {
+		reverse_proxy 127.0.0.1:8080 {
+			# X-Forwarded-For and X-Forwarded-Proto are set by Caddy; REGISTR_HTTP_PROXY=127.0.0.1 makes Registr believe them
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 310s
+				keepalive 5s
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

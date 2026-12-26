@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExchangePlanContent xmlns="http://v8.1c.ru/8.3/xcf/extrnprops">
+<Item><Metadata>Catalog.Клиенты</Metadata><AutoRecord>Allow</AutoRecord></Item>
+<Item><Metadata>Document.Заказ</Metadata><AutoRecord>Allow</AutoRecord></Item>
+<Item><Metadata>InformationRegister.СостоянияЗаказов</Metadata><AutoRecord>Allow</AutoRecord></Item>
+<Item><Metadata>InformationRegister.Настройки</Metadata><AutoRecord>Allow</AutoRecord></Item>
+<Item><Metadata>Constant.Валюта</Metadata><AutoRecord>Deny</AutoRecord></Item>
+</ExchangePlanContent>

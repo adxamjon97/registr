@@ -5,7 +5,7 @@ use std::time::Duration;
 
 const SALE: &str = "Документ.Продажа.ObjectModule";
 struct Run { s: Studio, p: Child, base: std::path::PathBuf, said: std::cell::RefCell<Vec<String>> }
-impl Drop for Run { fn drop(&mut self) { let _ = self.p.kill(); let _ = self.p.wait(); for e in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{}{e}", self.base.display())); } } }
+impl Drop for Run { fn drop(&mut self) { let _ = self.p.kill(); let _ = self.p.wait(); for e in ["", "-wal", "-shm", ".events", ".events-wal", ".events-shm"] { let _ = std::fs::remove_file(format!("{}{e}", self.base.display())); } } }
 fn cli(base: &std::path::Path, what: &str) -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_registr"));
     c.args(["call", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/cfg")]).arg(base).arg(what).stdout(Stdio::piped()).stderr(Stdio::piped());

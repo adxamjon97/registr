@@ -11,7 +11,8 @@ use crate::value::{self, Value};
 use rust_decimal::Decimal;
 use std::cell::RefCell;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use crate::fast::Map as HashMap;
+use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 #[path = "drill.rs"]
 pub(crate) mod drill;
@@ -51,7 +52,7 @@ struct Raw { cols: Vec<(String, Ty)>, rows: Vec<Vec<Value>> }
 const FROM: &str = " набор";
 struct Run<'a> {
     i: &'a Interp, cols: HashMap<String, usize>, raw: Raw, calc: HashMap<String, Q>, totals: HashMap<String, Vec<(Vec<String>, Q)>>,
-    params: HashMap<String, Value>, info: HashMap<String, Info>,
+    params: HashMap<String, Value>, info: HashMap<String, Info>, /** Titles of the parameters of the schema. */ named: HashMap<String, String>,
     /// Sets that are not linked to each other: the fields of each.
     parts: Vec<HashSet<String>>,
     /// Counted fields that are being evaluated.
@@ -65,6 +66,7 @@ struct Run<'a> {
     cases: HashMap<String, Vec<Value>>, mine: HashSet<String>,
     /// Classes and places of groups that are already counted.
     places: RefCell<Places>,
+    styles: RefCell<Vec<Rc<Style>>>, /** Rows of the columns of a cross table, to look into. */ members: RefCell<HashMap<usize, (Rc<Vec<usize>>, Rc<HashSet<usize>>)>>,
     /// Numbers of the whole report that its groups are compared with: each is counted once.
     whole: RefCell<HashMap<(String, usize), Counted>>,
     /// The chart of a plain report, made of its rows while they are put out.
@@ -93,14 +95,14 @@ const HEAD: [u8; 3] = [0xDF, 0xF1, 0xEC];
 const GROUP: [u8; 3] = [0xF3, 0xF3, 0xF3];
 
 fn array(v: Vec<Value>) -> Value { Value::obj(Obj::Array(RefCell::new(v))) }
-fn empty(v: &Value) -> bool { match v { Value::Undefined | Value::Null => true, Value::Str(s) => s.trim().is_empty(), Value::Num(n) => n.is_zero(), Value::Date(d) => *d == 0, Value::Ref(_, id) => *id == [0; 16], _ => false } }
+pub(crate) fn empty(v: &Value) -> bool { match v { Value::Undefined | Value::Null => true, Value::Str(s) => s.trim().is_empty(), Value::Num(n) => n.is_zero(), Value::Date(d) => *d == 0, Value::Ref(_, id) => *id == [0; 16], _ => false } }
 /// The elements of an array or of a list of values.
-fn elements(v: &Value) -> Option<Vec<Value>> {
+pub(crate) fn elements(v: &Value) -> Option<Vec<Value>> {
     let Value::Obj(o) = v else { return None };
     match &**o { Obj::Array(a) => Some(a.borrow().clone()), Obj::Choice(t) => Some(t.rows.borrow().iter().filter_map(|r| if let Obj::Row(_, r) = &**r { r.borrow().first().cloned() } else { None }).collect()), _ => None }
 }
 /// The path of a field: the text of `ПолеКомпоновкиДанных`.
-fn path_of(v: &Value) -> Option<String> { match v { Value::Sys(k, t) if &**k == "ПолеКомпоновкиДанных" => Some(t.to_string()), _ => None } }
+pub(crate) fn path_of(v: &Value) -> Option<String> { match v { Value::Sys(k, t) if &**k == "ПолеКомпоновкиДанных" => Some(t.to_string()), _ => None } }
 /// A field of the settings, not of the schema: no query knows it.
 fn is_user(low: &str) -> bool { low.starts_with("пользовательскиеполя.") || low.starts_with("userfields.") }
 fn has_text(q: Option<&Q>) -> bool { !matches!(q, None | Some(Q::Const(Value::Undefined))) }
@@ -384,9 +386,11 @@ impl Loader<'_> {
                 let v = self.i.get(self.external, &name.to_lowercase()).map_err(|_| format!("Не передан внешний набор данных «{name}»"))?;
                 let mut out = Raw { cols: need.iter().map(|n| (n.0.clone(), Ty { any: true, ..Default::default() })).collect(), rows: vec![] };
                 let v = match &v { Value::Obj(o) if matches!(&**o, Obj::Result(_)) => self.i.call_method(&v, "Выгрузить", vec![])?, _ => v };
+                // a field that the collection does not have is empty
+                let lacks: Vec<bool> = match self.i.nth(&v, 0)? { Some(r) => need.iter().map(|(_, f)| f.split('.').next().is_some_and(|p| self.i.get(&r, &p.to_lowercase()).is_err())).collect(), None => vec![] };
                 let mut k = 0;
                 while let Some(r) = self.i.nth(&v, k)? {
-                    out.rows.push(need.iter().map(|(_, f)| f.split('.').try_fold(r.clone(), |v, p| if matches!(v, Value::Null | Value::Undefined) { Ok(Value::Null) } else { self.i.get(&v, &p.to_lowercase()) })).collect::<Res<_>>()?);
+                    out.rows.push(need.iter().enumerate().map(|(n, (_, f))| if lacks[n] { Ok(Value::Null) } else { f.split('.').try_fold(r.clone(), |v, p| if matches!(v, Value::Null | Value::Undefined) { Ok(Value::Null) } else { self.i.get(&v, &p.to_lowercase()) }) }).collect::<Res<_>>()?);
                     k += 1;
                 }
                 Ok(out)
@@ -481,7 +485,7 @@ fn asked(set: &Part) -> (BTreeMap<String, String>, Vec<Value>) {
 }
 /// What a window wants of the next composing besides the document. `auto`: a chart for each document that is made; `ask`: only the documents behind a number.
 #[derive(Default)]
-pub(crate) struct Extra { pub auto: Option<Vec<Option<crate::chart::Chart>>>, pub ask: Option<(Vec<Chain>, String)>, pub drill: Option<Res<crate::report::Drill>> }
+pub(crate) struct Extra { pub auto: Option<Vec<Option<crate::chart::Chart>>>, pub ask: Option<(Vec<Chain>, String)>, pub drill: Option<Res<crate::report::Drill>>, /** Rows the data sets of the last composing gave. */ pub rows: usize }
 
 impl Interp {
     /// The type a field has in the data set that gives it; nothing is read from the database.
@@ -502,7 +506,7 @@ impl Interp {
         }
         None
     }
-    fn run_of(&self, set: &Part) -> Run<'_> { Run { i: self, cols: HashMap::new(), raw: Raw::default(), calc: HashMap::new(), totals: HashMap::new(), params: HashMap::new(), info: HashMap::new(), parts: vec![], inside: Default::default(), parsed: Default::default(), texts: Default::default(), looks: vec![set.at("условноеоформление")], order: set.inside("порядок"), chosen: set.at("выбор"), busy: Default::default(), cases: HashMap::new(), mine: HashSet::new(), places: Default::default(), whole: Default::default(), auto: Default::default(), flat: false } }
+    fn run_of(&self, set: &Part) -> Run<'_> { Run { i: self, cols: HashMap::default(), raw: Raw::default(), calc: HashMap::default(), totals: HashMap::default(), params: HashMap::default(), info: HashMap::default(), named: HashMap::default(), parts: vec![], inside: Default::default(), parsed: Default::default(), texts: Default::default(), looks: vec![set.at("условноеоформление")], order: set.inside("порядок"), chosen: set.at("выбор"), busy: Default::default(), cases: HashMap::default(), mine: HashSet::new(), places: Default::default(), styles: Default::default(), members: Default::default(), whole: Default::default(), auto: Default::default(), flat: false } }
     /// `to`: a spreadsheet document or a value table.
     pub(crate) fn compose(&self, schema: &Value, settings: &Value, external: &Value, to: &Value) -> Res<()> {
         let s = part_of(schema).ok_or("Нужна СхемаКомпоновкиДанных")?;
@@ -521,6 +525,7 @@ impl Interp {
         let (need, filter) = asked(set);
         let fold = run.fold(set, &need);
         run.read_data(s, need, filter, external, used, false, fold)?;
+        self.extra.borrow_mut().rows = run.raw.rows.len();
         match &**o {
             Obj::Sheet(x) => {
                 let auto = self.extra.borrow().auto.is_some();
@@ -530,8 +535,9 @@ impl Interp {
                 if auto { let c = run.auto_chart(set); if let Some(v) = &mut self.extra.borrow_mut().auto { v.push(c) } }
                 Ok(())
             }
-            Obj::Table(t) => run.table_of_values(set, t),
-            _ => Err("Вывод СКД возможен в табличный документ или в таблицу значений".into()),
+            Obj::Table(t) => run.table_of_values(set, t, o),
+            Obj::Tree(t) => run.table_of_values(set, &t.flat(), &t.rows),
+            _ => Err("Вывод СКД возможен в табличный документ, в таблицу значений или в дерево значений".into()),
         }
     }
 }
@@ -550,6 +556,8 @@ impl Run<'_> {
         for p in s.inside("параметры") {
             let Some(p) = part_of(&p) else { continue };
             let low = p.str("имя").to_lowercase();
+            let t = self.i.text(&p.at("заголовок"))?;
+            self.named.insert(low.clone(), if t.is_empty() { crate::ui::label(&p.str("имя")) } else { t });
             let own = given.and_then(|g| g.param(&low));
             let own = own.as_ref().and_then(part_of);
             let always = p.str("использование") == "Всегда";
@@ -995,7 +1003,7 @@ impl Run<'_> {
         // dates first: a document has no order of its own
         times.sort_by_key(|c| !self.raw.cols[*c].1.date);
         let dims: Vec<usize> = { let d: Vec<usize> = self.raw.cols.iter().enumerate().filter(|x| role(&x.1 .0) == "dimension").map(|x| x.0).collect(); if d.is_empty() { self.raw.cols.iter().enumerate().filter(|x| x.1 .1.num.is_none() && role(&x.1 .0).is_empty()).map(|x| x.0).collect() } else { d } };
-        let mut best: HashMap<Vec<Key>, usize> = HashMap::new();
+        let mut best: HashMap<Vec<Key>, usize> = HashMap::default();
         let mut order = vec![];
         let rows = &self.raw.rows;
         for r in s.rows.iter() {
@@ -1176,7 +1184,7 @@ impl Run<'_> {
                 let (of_rows, of_groups) = (given(2)?, given(3)?);
                 let by = self.i.text(&e(1)?)?;
                 let by: Vec<Rc<Q>> = commas(&by).iter().map(|t| self.parse(t)).collect::<Res<_>>()?;
-                let (mut order, mut groups) = (vec![], HashMap::<Vec<Key>, Vec<usize>>::new());
+                let (mut order, mut groups) = (vec![], HashMap::<Vec<Key>, Vec<usize>>::default());
                 for r in records() { if let Some(q) = &of_rows { if !self.yes(q, sc, Some(*r))? { continue } } let k: Vec<Key> = by.iter().map(|q| self.ev(q, sc, Some(*r)).map(|v| Key::of(&v))).collect::<Res<_>>()?; groups.entry(k.clone()).or_insert_with(|| { order.push(k); vec![] }).push(*r) }
                 let fields = Rc::new(by.iter().filter_map(|q| if let Q::Path(p) = &**q { Some(p.iter().map(|s| &*s.low).collect::<Vec<_>>().join(".")) } else { None }).collect::<Vec<_>>());
                 let mut out = vec![];
@@ -1255,8 +1263,8 @@ impl Run<'_> {
     /// Reads the texts of many references at once.
     fn learn<'v>(&self, v: impl Iterator<Item = &'v Value>) -> Res<()> {
         let mut of: BTreeMap<usize, Vec<[u8; 16]>> = BTreeMap::new();
-        { let have = self.texts.borrow(); for v in v { if let Value::Ref(m, id) = v { if *id != [0; 16] && self.i.meta(*m).kind != crate::meta::Kind::Enum && !have.contains_key(&Key::of(v)) { of.entry(*m).or_default().push(*id) } } } }
-        for (m, ids) in of.into_iter().filter(|x| x.1.len() > 20) { for (id, t) in self.i.texts(m, &ids)? { self.texts.borrow_mut().insert(Key::of(&Value::Ref(m, id)), t); } }
+        { let have = self.texts.borrow(); for v in v { if let Value::Ref(m, id) = v { if *id != [0; 16] && (self.i.meta(*m).kind != crate::meta::Kind::Enum || self.i.has_own_text(*m)) && !have.contains_key(&Key::of(v)) { of.entry(*m).or_default().push(*id) } } } }
+        for (m, ids) in of.into_iter().filter(|x| x.1.len() > 1) { for (id, t) in self.i.texts(m, &ids)? { self.texts.borrow_mut().insert(Key::of(&Value::Ref(m, id)), t); } }
         Ok(())
     }
     /// Fields of a group with the kinds of grouping.
@@ -1276,7 +1284,7 @@ impl Run<'_> {
         let rows = sc.last().map(|s| s.rows.clone()).unwrap_or_default();
         let mut out: Vec<Inst> = vec![];
         if fields.is_empty() { out = rows.iter().map(|r| Inst { rows: Rc::new(vec![*r]), value: None, kids: vec![], folder: false }).collect() } else {
-            let mut at = HashMap::new();
+            let mut at = HashMap::default();
             let mut made: Vec<(Value, Vec<usize>)> = vec![];
             let from = self.cols.get(FROM);
             for r in rows.iter() {
@@ -1340,10 +1348,11 @@ impl Run<'_> {
     fn sort(&self, v: &mut Vec<Inst>, by: &[(String, bool)], names: &Rc<Vec<String>>, sc: &[Scope]) -> Res<()> {
         if by.is_empty() || v.is_empty() { return Ok(()) }
         self.learn(v.iter().filter_map(|x| x.value.as_ref()))?;
-        let mut keyed = vec![];
+        let mut keyed = Vec::with_capacity(v.len());
+        let mut s = sc.to_vec();
         for mut x in std::mem::take(v) {
             self.sort(&mut x.kids, by, names, sc)?;
-            let mut s = sc.to_vec();
+            s.truncate(sc.len());
             s.push(Scope { fields: names.clone(), rows: x.rows.clone(), own: x.value.clone().filter(|_| x.rows.is_empty()), record: names.is_empty(), ..Default::default() });
             let mut k = vec![];
             for (f, down) in by {
@@ -1351,7 +1360,7 @@ impl Run<'_> {
                 k.push((self.sortable(val)?, *down != d));
             }
             // letters are compared without their case: it is taken away once, not in every comparison
-            keyed.push((k.into_iter().map(|(v, down)| (if let Value::Str(t) = &v { t.to_lowercase() } else { String::new() }, v, down)).collect::<Vec<_>>(), x));
+            keyed.push((k.into_iter().map(|(v, down)| (if let Value::Str(t) = &v { crate::fast::low(t) } else { String::new() }, v, down)).collect::<Vec<_>>(), x));
         }
         // folders go first
         keyed.sort_by(|a, b| b.1.folder.cmp(&a.1.folder).then_with(|| a.0.iter().zip(&b.0).map(|(x, y)| { let o = x.0.cmp(&y.0); let o = if o != Ordering::Equal && !x.0.is_empty() && !y.0.is_empty() { o } else { x.1.order(&y.1) }; if x.2 { o.reverse() } else { o } }).find(|o| *o != Ordering::Equal).unwrap_or(Ordering::Equal)));
@@ -1366,6 +1375,12 @@ impl Run<'_> {
     fn title(&self, low: &str, name: &str) -> String {
         if let (Some((f, whole)), Some((n, _))) = (share(low), name.rsplit_once('.')) { return format!("{}, {}", self.title(f, n), if whole { "% от общего итога" } else { "% в группе" }) }
         if let Some(t) = self.info.get(low).map(|i| &i.title).filter(|t| !t.is_empty()) { return t.clone() }
+        // fields that every report has
+        match low.split_once('.') {
+            Some(("системныеполя" | "systemfields", n)) => return match n { "номерпопорядку" | "serialnumber" => "№ п/п", "номерпопорядкувгруппировке" | "groupserialnumber" => "№ п/п в группировке", "уровень" | "level" => "Уровень", "уровеньвгруппировке" | "grouplevel" => "Уровень в группировке", _ => return crate::ui::label(name.rsplit('.').next().unwrap_or(name)) }.into(),
+            Some(("параметрыданных" | "dataparameters", n)) => if let Some(t) = self.named.get(n) { return t.clone() },
+            _ => {}
+        }
         if let Some((h, t)) = name.rsplit_once('.') { return format!("{}.{}", self.title(&h.to_lowercase(), h), crate::ui::label(t)) }
         crate::ui::label(name)
     }
@@ -1466,11 +1481,19 @@ impl Run<'_> {
         let fore = l.fore.or_else(|| (l.red && matches!(&v, Value::Num(n) if n.is_sign_negative() && !n.is_zero())).then_some([200, 0, 0]));
         let style = Style { font: Some(font), border: [Some(1); 4], across: Some(l.across.unwrap_or(if number { Align::Right } else { Align::Left })), down: Some(Align::Middle), back: l.back.or(back), fore, wrap: true, indent, ..Default::default() };
         let details = matches!(v, Value::Ref(..)).then(|| v.clone());
-        Ok((Cell { text, style: Rc::new(style), value: Some(v), details, ..Default::default() }, l))
+        Ok((Cell { text, style: self.styled(style), value: Some(v), details, ..Default::default() }, l))
     }
 
     // ---- output
 
+    /// The cells of a report have a few looks between them: each is kept once.
+    fn styled(&self, s: Style) -> Rc<Style> {
+        let mut all = self.styles.borrow_mut();
+        if let Some(k) = all.iter().position(|x| **x == s) { if k > 0 { all.swap(k, k - 1); return all[k - 1].clone() } return all[0].clone() }
+        let s = Rc::new(s);
+        if all.len() < 32 { all.push(s.clone()) }
+        s
+    }
     /// The document and how many rows stay at the top when it is scrolled.
     fn report(&self, s: &Part, set: &Part) -> Res<(Data, usize)> {
         let mut d = Data::default();
@@ -1479,15 +1502,15 @@ impl Run<'_> {
         let mode = |low: &str| self.output(set, low).map(|v| v.text()).unwrap_or_else(|| "Авто".into());
         if !title.is_empty() && mode("выводитьзаголовок") != "НеВыводить" { line(&mut d, title, 14.0, true) }
         if mode("выводитьпараметрыданных") != "НеВыводить" {
-            for (k, t) in self.shown_params(s, set)?.into_iter().enumerate() { line(&mut d, if k == 0 { format!("Параметры: {t}") } else { format!("                    {t}") }, 9.0, false) }
+            for (k, t) in self.shown_params(s, set)?.into_iter().enumerate() { line(&mut d, if k == 0 { t!("Параметры: {t}", t) } else { format!("                    {t}") }, 9.0, false) }
         }
         if mode("выводитьотбор") != "НеВыводить" {
             let f: Vec<String> = set.inside("отбор").iter().filter_map(part_of).filter(|f| f.used()).map(|f| self.filter_words(f)).collect::<Res<_>>()?;
-            if !f.is_empty() { line(&mut d, format!("Отбор: {}", f.join(" И ")), 9.0, false) }
+            if !f.is_empty() { line(&mut d, t!("Отбор: {t}", t = f.join(t!(" И "))), 9.0, false) }
         }
         if !d.rows.is_empty() { d.rows.push(Row::default()) }
         let all = [Scope { rows: Rc::new((0..self.raw.rows.len()).collect()), key: Some(Default::default()), ..Default::default() }];
-        let items: Vec<Value> = set.inside("структура").into_iter().filter(|i| part_of(i).is_some_and(Part::used)).collect();
+        let items: Vec<Value> = set.inside("структура").into_iter().filter(|i| part_of(i).is_some_and(|p| p.used() && !(p.kind == "ГруппировкаКомпоновкиДанных" && part_of(&self.chosen).is_some_and(|c| !c.items.borrow().is_empty()) && ["полягруппировки", "выбор", "структура"].iter().all(|n| p.inside(n).is_empty())))).collect(); // rows with no field chosen show nothing
         let mut fixed = 0;
         for (k, i) in items.iter().enumerate() {
             if k > 0 { d.rows.push(Row::default()) }
@@ -1660,7 +1683,9 @@ impl Run<'_> {
             let low = p.str("имя").to_lowercase();
             if part_of(&given).and_then(|g| g.param(&low)).as_ref().and_then(part_of).is_some_and(|g| !g.used()) { continue }
             let v = self.params.get(&low).cloned().unwrap_or(Value::Undefined);
-            let t = self.value_words(&v)?;
+            // a value of the list of the parameter is said by its words there
+            let named = if let Value::Obj(o) = p.at("доступныезначения") { if let Obj::Array(a) = &*o { a.borrow().iter().find_map(|x| if let Value::Obj(x) = x { if let Obj::KeyValue(k, t) = &**x { return (k.eq(&v) && !t.text().is_empty()).then(|| t.text().to_string()) } None } else { None }) } else { None } } else { None };
+            let t = match named { Some(t) => t, None => self.value_words(&v)? };
             if t.is_empty() || empty(&v) { continue }
             let title = p.str("заголовок");
             out.push(format!("{}: {t}", if title.is_empty() { crate::ui::label(&p.str("имя")) } else { title }));
@@ -1704,7 +1729,7 @@ impl Run<'_> {
         let mut cols: Vec<Across> = vec![];
         if over.is_empty() { cols.extend((0..res.len()).map(|res| Across { scope: None, heads: vec![], res })) } else {
             self.columns(over, sc, &[], res.len(), &mut cols)?;
-            if place("горизонтальноерасположениеобщихитогов") != "Нет" { cols.extend((0..res.len()).map(|res| Across { scope: None, heads: vec!["Итого".into()], res })) }
+            if place("горизонтальноерасположениеобщихитогов") != "Нет" { cols.extend((0..res.len()).map(|res| Across { scope: None, heads: vec![t!("Итого").into()], res })) }
         }
         let dims = levels.iter().map(|l| l.dims.len()).max().unwrap_or(0).max(!down.is_empty() as usize).max(1);
         // the header: names of fields at the left, groups across, names of resources
@@ -1777,7 +1802,7 @@ impl Run<'_> {
                 for q in &l.dims { let v = self.field(&q.low, &s, None)?; t.push(self.cell(&q.low, v, &s, &self.looks, 0, false, None)?.0.text) }
                 let mut h = heads.to_vec();
                 h.push(t.join(", "));
-                if !kids.is_empty() { self.columns(&kids, &s, &h, res, out)?; h.push("Итого".into()) }
+                if !kids.is_empty() { self.columns(&kids, &s, &h, res, out)?; h.push(t!("Итого").into()) }
                 out.extend((0..res).map(|res| Across { scope: s.last().cloned(), heads: h.clone(), res }));
             }
         }
@@ -1798,7 +1823,7 @@ impl Run<'_> {
             x.key = key.cloned();
             r.cells.insert(c, x);
         }
-        if picks.is_empty() { let mut x = blank(back); if level.is_none() { x.text = "Итого".into() } x.span.0 = b.dims - 1; x.key = key.cloned(); r.cells.insert(0, x); }
+        if picks.is_empty() { let mut x = blank(back); if level.is_none() { x.text = t!("Итого").into() } x.span.0 = b.dims - 1; x.key = key.cloned(); r.cells.insert(0, x); }
         // the resources of one column have one key
         let mut last: Option<(*const Chain, Rc<Chain>)> = None;
         for (c, a) in b.cols.iter().enumerate() {
@@ -1807,7 +1832,7 @@ impl Run<'_> {
             let s = match &a.scope {
                 None => sc,
                 Some(over) => {
-                    let mine: HashSet<usize> = over.rows.iter().copied().collect();
+                    let mine = self.members.borrow_mut().entry(Rc::as_ptr(&over.rows) as usize).or_insert_with(|| (over.rows.clone(), Rc::new(over.rows.iter().copied().collect()))).1.clone();
                     let mut s = sc.to_vec();
                     s.push(Scope { rows: Rc::new(sc.last().map_or(vec![], |x| x.rows.iter().copied().filter(|r| mine.contains(r)).collect())), own: None, over: Some(over.rows.clone()), ..over.clone() });
                     own = s;
@@ -1852,9 +1877,10 @@ impl Run<'_> {
     fn instances(&self, b: &mut Body, l: &Level, p: &Part, names: &Rc<Vec<String>>, inst: Vec<Inst>, table: Option<&Value>, sc: &[Scope], depth: u8, up: &mut Vec<String>) -> Res<()> {
         let kids = p.inside("структура");
         let near = neighbours(&inst);
+        let mut s = sc.to_vec();
         for (k, x) in inst.into_iter().enumerate() {
             b.no += 1;
-            let mut s = sc.to_vec();
+            s.truncate(sc.len());
             s.push(self.scope(p, names, &x, (b.no, k + 1), &near, k, sc));
             if x.folder {
                 // a folder is not in the rows: its text stands in the first cell
@@ -1871,7 +1897,8 @@ impl Run<'_> {
         Ok(())
     }
     /// The rows of all groups in a value table: a column for each field.
-    fn table_of_values(&self, set: &Part, t: &crate::objects::Table) -> Res<()> {
+    /// `t`: the columns and all the rows there are; `to`: the table, or `Строки` of a tree, where a group of settings is a row with its inner groups under it.
+    fn table_of_values(&self, set: &Part, t: &crate::objects::Table, to: &Rc<Obj>) -> Res<()> {
         let items = set.inside("структура");
         let (mut levels, mut res) = (vec![], vec![]);
         self.levels(&items, None, &mut vec![], &mut levels, &mut res)?;
@@ -1880,11 +1907,12 @@ impl Run<'_> {
         let mut need = BTreeMap::new();
         for n in set.props.borrow().iter() { fields_in(&n.value, &mut need) }
         let column = |l: &str| need.get(l).map_or(l, |n| n.as_str()).replace('.', "");
-        for l in &lows { let s = Sym::new(&column(l)); if t.col(&s.low).is_none() { t.cols.borrow_mut().push(Col { name: s.name, low: s.low, ty: Ty { any: true, ..Default::default() } }); for r in t.rows.borrow().iter() { if let Obj::Row(_, r) = &**r { r.borrow_mut().push(Value::Undefined) } } } }
+        for l in &lows { let s = Sym::new(&column(l)); if t.col(&s.low).is_none() { t.cols.borrow_mut().push(Col { name: s.name, low: s.low, ty: Ty { any: true, ..Default::default() } }); for r in t.rows.borrow().iter() { match &**r { Obj::Row(h, r) => r.change(h).push(Value::Undefined), Obj::Leaf(l) => l.cells.change(&l.cols).push(Value::Undefined), _ => {} } } } }
         let all = Scope { fields: Default::default(), rows: Rc::new((0..self.raw.rows.len()).collect()), at: (0, 0), ..Default::default() };
-        self.collect(&items, &[all], &lows, &column, t, &mut vec![])
+        self.collect(&items, &[all], &lows, &column, to, &mut vec![])
     }
-    fn collect(&self, items: &[Value], sc: &[Scope], lows: &[String], column: &dyn Fn(&str) -> String, t: &crate::objects::Table, up: &mut Vec<String>) -> Res<()> {
+    fn collect(&self, items: &[Value], sc: &[Scope], lows: &[String], column: &dyn Fn(&str) -> String, to: &Rc<Obj>, up: &mut Vec<String>) -> Res<()> {
+        let t = match &**to { Obj::Table(t) => t, Obj::Branch(b) => &b.rows, _ => return Ok(()) };
         for g in items {
             let Some(p) = part_of(g).filter(|p| p.used() && p.kind.starts_with("Группировка")) else { continue };
             let (l, _) = self.level(g, None, up)?;
@@ -1896,8 +1924,8 @@ impl Run<'_> {
                 s.push(self.scope(p, &names, x, (k + 1, k + 1), &near, k, sc));
                 let mut row = vec![Value::Undefined; t.cols.borrow().len()];
                 for low in lows { if self.is_sum(low) || l.dims.iter().any(|d| d.low == *low) || up.contains(low) { let v = self.field(low, &s, None)?; if let Some(c) = t.col(&column(low).to_lowercase()) { row[c] = v } } }
-                t.push(row);
-                self.collect(&p.inside("структура"), &s, lows, column, t, up)?;
+                let under = match &**to { Obj::Branch(b) => match &*b.add(row) { Obj::Leaf(l) => l.rows.clone(), _ => to.clone() }, _ => { t.push(row); to.clone() } };
+                self.collect(&p.inside("структура"), &s, lows, column, &under, up)?;
             }
             up.truncate(up.len() - names.len());
         }
@@ -1933,7 +1961,7 @@ fn join(a: Raw, b: Raw, on: &[(String, String)], more: &[usize]) -> Res<Raw> {
     let place = |r: &Raw, n: &str| r.cols.iter().position(|c| c.0 == n).ok_or_else(|| format!("Связь наборов данных: поле «{n}» не найдено"));
     let left: Vec<usize> = on.iter().map(|o| place(&a, &o.0)).collect::<Result<_, _>>()?;
     let right: Vec<usize> = on.iter().map(|o| place(&b, &o.1)).collect::<Result<_, _>>()?;
-    let mut at: HashMap<Vec<Key>, Vec<usize>> = HashMap::new();
+    let mut at: HashMap<Vec<Key>, Vec<usize>> = HashMap::default();
     for (i, r) in b.rows.iter().enumerate() { at.entry(right.iter().map(|c| Key::of(&r[*c])).collect()).or_default().push(i) }
     let mut rows = vec![];
     for r in a.rows {

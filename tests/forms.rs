@@ -165,7 +165,8 @@ fn pictures_groups_and_column_breaks_of_a_sheet() {
         let (a, b) = (&d.pictures[0], &d.pictures[1]);
         assert_eq!((a.name.as_str(), a.rows, a.cols, a.fit, a.image.as_ref().map(|i| i.width)), ("Лого", (0, 2), (1, 2), registr::picture::Fit::Keep, Some(2)));
         let lay = registr::pages::Lay::of(&d, &Default::default());
-        assert_eq!((b.name.as_str(), lay.frame(b), b.image.as_ref().map(|i| (i.width, i.height))), ("Р1", [10.0, 100.0, 42.0, 132.0], Some((32, 32))));
+        // millimetres, as in 1C: an inch is 96 dots
+        assert_eq!((b.name.as_str(), lay.frame(b).map(|x| x.round()), b.image.as_ref().map(|i| (i.width, i.height))), ("Р1", [48.0, 96.0, 96.0, 144.0], Some((32, 32))));
     }
     // folded rows are hidden in files; groups are an outline for Excel; the break makes two strips of pages
     let h = String::from_utf8(registr::sheet_out::save_sheet(sheet, "HTML", "").unwrap()).unwrap();
@@ -173,9 +174,9 @@ fn pictures_groups_and_column_breaks_of_a_sheet() {
     let x = registr::sheet_out::save_sheet(sheet, "XLSX", "").unwrap();
     let x = String::from_utf8_lossy(&x);
     assert!(x.contains("summaryBelow=\"0\"") && x.contains("outlineLevelRow=\"1\"") && x.contains("<row r=\"3\" hidden=\"1\" outlineLevel=\"1\">"), "{x}");
-    // the pictures of Excel hang on cells, too: the logo keeps its proportions in the middle of the second column, the other is 10 pixels from the left edge
+    // the pictures of Excel hang on cells, too: the logo keeps its proportions in the middle of the second column, the other is 48 pixels from the left edge
     assert!(x.contains("xl/media/image1.png") && x.contains("xl/media/image2.png") && x.contains("<drawing r:id=\"rId1\"/>"), "{x}");
-    assert!(x.contains("<xdr:from><xdr:col>1</xdr:col><xdr:colOff>139382</xdr:colOff><xdr:row>0</xdr:row>") && x.contains("<xdr:from><xdr:col>0</xdr:col><xdr:colOff>95250</xdr:colOff>"), "{x}");
+    assert!(x.contains("<xdr:from><xdr:col>1</xdr:col><xdr:colOff>139382</xdr:colOff><xdr:row>0</xdr:row>") && x.contains("<xdr:from><xdr:col>0</xdr:col><xdr:colOff>457200</xdr:colOff>"), "{x}");
     let p = registr::pages::Paged::of(sheet, false);
     // only the rows that are seen are printed: the header and the two groups
     assert_eq!((p.across, p.pages.len(), p.pages[1].0.rows.len(), p.pages[1].0.rows[0].cells[&0].text.as_str(), p.pages[0].0.pictures.len(), p.pages[1].0.pictures.len()), (2, 2, 3, "Колонка 3", 2, 0));
@@ -240,4 +241,23 @@ fn data_sets_without_a_link_go_to_groups_of_their_own() {
     let i = base();
     let v = i.call_export("Начало.СобратьНаборыБезСвязи", vec![]).unwrap_or_else(|e| panic!("{}", e.text));
     assert_eq!(v.text().replace('\u{a0}', ""), "Город0 200/; Город1 400/; Статья0 /2; Статья1 /4");
+}
+/// A dynamic list has no last row: what is far down is read when it is seen.
+#[test]
+fn a_long_list_is_read_by_parts() {
+    let i = base();
+    let mark: String = i.cfg.objects[meta(&i, "Заказ")].uuid.iter().map(|b| format!("{b:02x}")).collect();
+    i.db.batch(&format!("WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < 3000) INSERT INTO \"Документ_Заказ\"(\"Ссылка\", \"Номер\", \"Дата\", \"Проведен\", \"ПометкаУдаления\") SELECT CAST(x'{mark}' || printf('%016d', k) AS BLOB), printf('Я%05d', k), 63000000000 + k / 50, 0, 0 FROM n")).unwrap();
+    let f = i.open_named("Документ.Заказ.ФормаСписка", &Value::Undefined).unwrap().unwrap();
+    assert!(i.show_form(&f).unwrap());
+    let t = item(&f, "Список");
+    assert_eq!((i.count_rows(&f, t).unwrap(), i.list_cut(&f, t)), (3003, true));
+    // the last page first, then all of them: no row is lost and none comes twice
+    assert_eq!(text(&i, &f, "СписокНомер", Some(3002)), "Я00001");
+    let all: std::collections::HashSet<String> = (0..3003).map(|k| text(&i, &f, "СписокНомер", Some(k))).collect();
+    assert_eq!(all.len(), 3003);
+    i.stand(&f, t, Some(2500)).unwrap();
+    assert!(matches!(i.current_ref(&f, t).unwrap(), Value::Ref(..)));
+    i.find_in(&f, t, "я0277");
+    assert_eq!((i.count_rows(&f, t).unwrap(), text(&i, &f, "СписокНомер", Some(9))), (10, "Я02770".into()));
 }

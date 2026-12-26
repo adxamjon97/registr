@@ -10,7 +10,7 @@
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
 </p>
 
-<p align="center"><b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.uz.md">Oʻzbekcha</a></p>
+<p align="center"><b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.uz.md">Özbekça</a></p>
 
 > **Prototype.** Do not keep real accounting in it yet. Results have not been compared with the real 1C platform.
 
@@ -39,6 +39,7 @@ Ready programs are on the [releases page](https://github.com/adxamjon97/registr/
 | Windows 10/11, x64 and ARM64 | `registr-<version>-windows-<arch>.zip` |
 | macOS 11+, Apple silicon and Intel | `registr-<version>-macos-<arch>.dmg` |
 | Debian, Ubuntu | `registr_<version>_<arch>.deb` |
+| Fedora, openSUSE | `registr-<version>.<arch>.rpm` |
 | Other Linux | `registr-<version>-linux-<arch>.tar.gz` |
 | Command line only, any Linux | `registr-cli-<version>-linux-<arch>-musl.tar.gz` |
 

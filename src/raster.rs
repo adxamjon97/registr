@@ -30,6 +30,15 @@ pub(crate) fn paint(g: &Drawing, [x0, y0, x1, y1]: [f32; 4], unit: f32, edge: f3
     Ok(c)
 }
 
+/// A whole page as a printer wants it: `wide` points across and `g.high` down, with this many dots in an inch.
+pub(crate) fn page(g: &Drawing, wide: f32, dots: f32) -> Canvas {
+    let k = dots / 72.0;
+    let (width, height) = (((wide * k).round() as usize).max(1), ((g.high * k).round() as usize).max(1));
+    let mut c = Canvas { width, height, pixels: vec![255; width * height * 3] };
+    c.draw(g, &|x, y| (x * k, (g.high - y) * k), k, [0, 0, width, height]);
+    c
+}
+
 #[derive(Clone)]
 struct State { fill: [u8; 3], ink: [u8; 3], width: f32, square: bool, round: bool, alpha: f32, clip: [usize; 4], place: [f32; 6] }
 type Path = Vec<Vec<(f32, f32)>>;

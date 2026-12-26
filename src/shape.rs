@@ -96,7 +96,7 @@ fn wanted(cfg: &Config) -> Vec<Place> {
             // a number written by hand may be there twice: then the name tells
             let key = if seen.insert(key.clone()) { key } else { format!("{own}.{prefix}") };
             for f in fields {
-                let n = m.ids.get(&format!("{prefix}{}", f.base().to_lowercase())).map_or_else(|| format!("{key}.{}", f.low), |u| format!("{}{}", value::hex(u), f.side));
+                let n = m.ids.get(&format!("{prefix}{}", crate::fast::low(f.base()))).map_or_else(|| format!("{key}.{}", f.low), |u| format!("{}{}", value::hex(u), f.side));
                 let n = if seen.insert(n.clone()) { n } else { format!("{key}.{}", f.low) };
                 out.push(Place { key: n, table: table.clone(), field: f.name.clone(), ty: code(cfg, &f.ty), object });
             }
@@ -113,7 +113,12 @@ pub fn plan(c: &Db, cfg: &Config) -> R<Plan> {
     let want = wanted(cfg);
     let mut h = Sha256::new();
     for p in &want { for s in [&p.key, &p.table, &p.field, &p.ty] { h.update(s.as_bytes()); h.update([0]) } }
-    let mut o = Plan { seal: value::hex(&h.finalize()), want, ..Default::default() };
+    plan_of(c, cfg, value::hex(&h.finalize()), want)
+}
+/// Looks at the tables again; what the configuration wants is the same.
+pub(crate) fn plan_again(c: &Db, cfg: &Config, p: Plan) -> R<Plan> { plan_of(c, cfg, p.seal, p.want) }
+fn plan_of(c: &Db, cfg: &Config, seal: String, want: Vec<Place>) -> R<Plan> {
+    let mut o = Plan { seal, want, ..Default::default() };
     if db::columns(c, TABLE)?.is_empty() { o.first = true; return Ok(o) }
     let t = |s: Sql| if let Sql::Text(s) = s { s } else { String::new() };
     if c.rows(&format!("SELECT \"Вид\" FROM \"{TABLE}\" WHERE \"Ключ\" = ?1"), &[Sql::Text(ALL.into())])?.into_iter().flatten().next().map(t).as_ref() == Some(&o.seal) { o.same = true; return Ok(o) }
@@ -218,6 +223,7 @@ pub fn apply(c: &Db, cfg: &Config, p: &Plan) -> R<()> {
     touched.extend(p.columns.iter().map(|x| new_to_old(&x.0)).chain(p.types.iter().map(|x| new_to_old(&x.table))));
     // indexes and totals are made anew by `migrate`
     for t in &touched {
+        crate::find::forget(c, t)?;
         let mut all = vec![t.clone()];
         all.extend(with(t)?.iter().map(|s| format!("{t}_{s}")));
         for t in all {

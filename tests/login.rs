@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 fn root() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rights") }
 struct Base(String);
-impl Drop for Base { fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); } }
+impl Drop for Base { fn drop(&mut self) { for e in ["", ".events"] { let _ = std::fs::remove_file(format!("{}{e}", self.0)); } } }
 fn empty(tag: &str) -> Base { Base(std::env::temp_dir().join(format!("registr-login-{tag}-{}.db", std::process::id())).to_string_lossy().into()) }
 /// Six users; only `Администратор` has a password, «Пароль1».
 fn base(tag: &str) -> Base {

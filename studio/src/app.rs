@@ -1,4 +1,6 @@
 //! State of the studio: open pages, search, checks, a program under the debugger. Nothing here draws.
+use registr::tr::tr;
+use crate::crash::{self, Draft, Drafts};
 use crate::bsl::{self, Exports, Method, Problem};
 use crate::git;
 use crate::icons;
@@ -51,7 +53,7 @@ pub enum Side { Tree, Find, Git }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Bottom { Problems, Output, Debug, Usages }
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Ask { No, Close(usize), Quit, Overwrite(usize) }
+pub enum Ask { No, Close(usize), Quit, Overwrite(usize), /** Texts of a program that fell. */ Left }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Cmd {
     Save, SaveAll, CloseTab, Reload, Undo, Redo, Comment, FindHere, FindAll, Line, Definition, Usages, Palette, Commands, Complete,
@@ -61,7 +63,7 @@ type Row = (Cmd, &'static str, &'static str, Option<(Modifiers, Key)>);
 const CTRL: Modifiers = Modifiers::COMMAND;
 const CTRL_SHIFT: Modifiers = Modifiers { shift: true, ..Modifiers::COMMAND };
 /// Commands: the same table serves keys, the menu and the palette. A command with Shift stands before the one without.
-pub const COMMANDS: &[Row] = &[
+pub const COMMANDS: &[Row] = words!(&[
     (Cmd::SaveAll, icons::SAVE, "Сохранить всё", Some((CTRL_SHIFT, Key::S))), (Cmd::Save, icons::SAVE, "Сохранить", Some((CTRL, Key::S))),
     (Cmd::CloseTab, icons::X, "Закрыть вкладку", Some((CTRL, Key::W))), (Cmd::Reload, icons::REFRESH_CW, "Перечитать конфигурацию", None),
     (Cmd::Undo, icons::UNDO_2, "Отменить", None), (Cmd::Redo, icons::REDO_2, "Повторить", None), (Cmd::Comment, icons::MESSAGE_SQUARE_CODE, "Закомментировать строки", None),
@@ -72,7 +74,7 @@ pub const COMMANDS: &[Row] = &[
     (Cmd::Stop, icons::SQUARE, "Остановить", Some((Modifiers::SHIFT, Key::F5))), (Cmd::Run, icons::PLAY, "Запустить или продолжить", Some((Modifiers::NONE, Key::F5))), (Cmd::Point, icons::CROSSHAIR, "Точка останова", Some((Modifiers::NONE, Key::F9))),
     (Cmd::Over, icons::REDO_DOT, "Шаг через", Some((Modifiers::NONE, Key::F10))), (Cmd::Out, icons::ARROW_UP_FROM_DOT, "Выйти из метода", Some((Modifiers::SHIFT, Key::F11))), (Cmd::Into, icons::ARROW_DOWN_TO_DOT, "Шаг внутрь", Some((Modifiers::NONE, Key::F11))), (Cmd::Pause, icons::PAUSE, "Пауза", None),
     (Cmd::Quit, icons::LOG_OUT, "Выход", None),
-];
+]);
 pub fn row(c: Cmd) -> &'static Row { COMMANDS.iter().find(|x| x.0 == c).unwrap_or(&COMMANDS[0]) }
 pub fn keys(r: &Row) -> String { r.3.map_or(String::new(), |(m, k)| KeyboardShortcut::new(m, k).format(&eframe::egui::ModifierNames::NAMES, cfg!(target_os = "macos"))) }
 
@@ -87,7 +89,7 @@ pub struct Complete { pub rows: Vec<(String, String)>, pub at: usize, back: usiz
 
 pub struct App {
     pub ctx: Context,
-    pub dark: bool,
+    pub dark: bool, /** The language that was chosen for the window. */ pub lang: &'static str,
     run: Option<PathBuf>,
     pub cfg_path: String, pub base: String, pub failure: String,
     pub project: Option<Arc<Project>>,
@@ -119,8 +121,11 @@ pub struct App {
     /// Fields that got other names, with the configuration as it was: their old names are looked for. `starts`: the program waits for the answer.
     renamed: Option<(Arc<Project>, Vec<names::Moved>)>,
     starts: bool,
+    drafts: Drafts,
+    /// Unsaved texts of this configuration from a program that fell, with their files.
+    left: Vec<(PathBuf, Draft)>,
 }
-impl Drop for App { fn drop(&mut self) { self.end() } }
+impl Drop for App { fn drop(&mut self) { if std::thread::panicking() { self.put_aside(); } self.end() } }
 
 /// `Продажа: Модуль объекта` → `Продажа`.
 pub fn short(t: &str) -> &str { t.split(':').next().unwrap_or(t) }
@@ -137,9 +142,9 @@ impl Page { pub fn dirty(&self) -> bool { match self { Page::Module(_, d) => d.d
 impl App {
     pub fn new(ctx: Context, run: Option<PathBuf>) -> App {
         App {
-            ctx, dark: true, run, cfg_path: String::new(), base: String::new(), failure: String::new(), project: None, tree: vec![], unfolded: HashSet::from(["Документы".to_string()]), pages: vec![], cur: 0,
+            ctx, dark: true, lang: "", run, cfg_path: String::new(), base: String::new(), failure: String::new(), project: None, tree: vec![], unfolded: HashSet::from(["Документы".to_string()]), pages: vec![], cur: 0,
             methods: vec![], problems: vec![], exports: Exports::new(), points: BTreeMap::new(), query: String::new(), found: vec![], usages: vec![], usages_of: String::new(), asked: 0, indexed: 0, side: Some(Side::Tree), bottom: None,
-            palette: Palette::default(), complete: Complete::default(), ask: Ask::No, git: None, message: String::new(), session: None, vars: vec![], output: vec![], eval: String::new(), status: String::new(), news: channel(), focus: None, reveal: false, leave: false, object: None, later: None, reads: 0, reading: false, checking: false, said: String::new(), moved: None, renamed: None, starts: false,
+            palette: Palette::default(), complete: Complete::default(), ask: Ask::No, git: None, message: String::new(), session: None, vars: vec![], output: vec![], eval: String::new(), status: String::new(), news: channel(), focus: None, reveal: false, leave: false, object: None, later: None, reads: 0, reading: false, checking: false, said: String::new(), moved: None, renamed: None, starts: false, drafts: Drafts::new(crate::bases::drafts()), left: vec![],
         }
     }
     pub fn open(&mut self, cfg: &str, base: &str) { (self.cfg_path, self.base) = (cfg.into(), base.into()); self.load() }
@@ -148,10 +153,12 @@ impl App {
         let s = match Source::find(Path::new(self.cfg_path.trim())) { Ok(s) => s, Err(x) => return self.fail(x) };
         if s.form == Form::Xml { return self.loaded(s) }
         // what others have changed in the project comes through the converter
-        self.status = "Чтение конфигурации…".into();
+        self.status = t!("Чтение конфигурации…").into();
         let (tx, wake) = (self.news.0.clone(), self.wake());
         std::thread::spawn(move || { let r = s.prepare(&AtomicBool::new(false)); let _ = tx.send(News::Ready(s, r)); wake() });
     }
+    /// What the status says when the configuration is read.
+    pub fn tell(&mut self, t: String) { self.said = t }
     fn fail(&mut self, x: String) { self.failure = x.clone(); self.status = x }
     fn loaded(&mut self, s: Source) {
         self.reads += 1;
@@ -167,7 +174,7 @@ impl App {
         std::thread::spawn(move || { let _ = tx.send(News::Read { of, project: Project::load(s), show }); wake() });
     }
     fn placed(&mut self, p: Project) {
-        let old = self.project.clone();
+        let (old, first) = (self.project.clone(), self.project.is_none());
         let base = default_base(&p.source);
         let p = Arc::new(p);
         if self.base.trim().is_empty() { self.base = base }
@@ -190,6 +197,7 @@ impl App {
             self.cur = self.cur.min(self.pages.len().saturating_sub(1));
         }
         self.project = Some(p);
+        if first { self.look_for_left() }
         self.show_tree();
         self.index();
         self.look_at_git(None);
@@ -202,7 +210,7 @@ impl App {
         self.indexed = self.asked;
         self.checking = true;
         let (of, tx, open, wake) = (self.asked, self.news.0.clone(), self.texts(), self.wake());
-        self.status = "Проверка конфигурации…".into();
+        self.status = t!("Проверка конфигурации…").into();
         std::thread::spawn(move || {
             let t = Instant::now();
             let text = |f: usize| open.get(&f).cloned().unwrap_or_else(|| Disk::read(&p.files[f].path).map(|t| t.text).unwrap_or_default());
@@ -212,6 +220,54 @@ impl App {
             let _ = tx.send(News::Index { of, methods, problems, ms: t.elapsed().as_millis() });
             wake();
         });
+    }
+    /// Texts that a fall has left without saving.
+    fn look_for_left(&mut self) {
+        let Some(p) = &self.project else { return };
+        self.left = self.drafts.left();
+        self.left.retain(|(f, d)| p.files.iter().any(|x| x.path == d.path) && {
+            // the very text of the module is of no use
+            let same = Disk::read(&d.path).is_ok_and(|t| t.text == d.text);
+            if same { let _ = std::fs::remove_file(f); }
+            !same
+        });
+        if !self.left.is_empty() { self.ask = Ask::Left }
+    }
+    /// Puts them back into the editor, unsaved; `Undo` gives the text of the disk.
+    fn take_left(&mut self) {
+        let Some(p) = self.project.clone() else { return };
+        for (file, d) in std::mem::take(&mut self.left) {
+            let Some(f) = p.files.iter().position(|x| x.path == d.path) else { continue };
+            self.go(f, 0, 0);
+            if self.doc().is_none_or(|x| x.0 != f) { continue }
+            if let Some(x) = self.doc_mut() { x.text.act(Do::All, false); x.text.insert(&d.text); x.text.go(d.caret.0, d.caret.1) }
+            self.edited();
+            self.complete.rows.clear();
+            self.reveal = true;
+            if self.put_aside() { let _ = std::fs::remove_file(file); }
+        }
+        self.status = t!("Текст возвращён, но ещё не сохранён").into();
+    }
+    /// Unsaved modules go to files of their own. False: some did not.
+    fn put_aside(&mut self) -> bool {
+        let Some(p) = &self.project else { return true };
+        self.drafts.at = Instant::now();
+        let mut ok = true;
+        for x in &self.pages {
+            let Page::Module(f, d) = x else { continue };
+            let path = &p.files[*f].path;
+            if d.dirty && self.drafts.late(path, d.text.edits) { ok &= self.drafts.keep(&Draft { path: path.clone(), was: crash::sum(&d.disk.text), caret: d.text.place(), text: d.text.text() }, d.text.edits).is_ok() }
+        }
+        ok
+    }
+    /// Called before each drawing: about every ten seconds while something is not saved.
+    fn guard(&mut self) {
+        let Some(p) = &self.project else { return };
+        let dirty = || self.pages.iter().filter_map(|x| if let Page::Module(f, d) = x { d.dirty.then(|| (&p.files[*f].path, d.text.edits)) } else { None });
+        self.drafts.only(|p| dirty().any(|x| x.0 == p));
+        if !dirty().any(|x| self.drafts.late(x.0, x.1)) { return }
+        let wait = crash::EVERY.saturating_sub(self.drafts.at.elapsed());
+        if wait.is_zero() { self.put_aside(); } else { self.ctx.request_repaint_after(wait) }
     }
     /// Texts of open modules: they may differ from the disk.
     fn texts(&self) -> HashMap<usize, String> { self.pages.iter().filter_map(|p| if let Page::Module(f, d) = p { Some((*f, d.text.text())) } else { None }).collect() }
@@ -227,12 +283,20 @@ impl App {
     }
     pub fn commit(&mut self) {
         let m = self.message.trim().to_string();
-        if m.is_empty() { self.focus = Some("message"); self.status = "Напишите, что изменено".into(); return }
+        if m.is_empty() { self.focus = Some("message"); self.status = t!("Напишите, что изменено").into(); return }
         if self.save_all() { self.look_at_git(Some(m)) }
     }
 
     /// What other threads have brought. Called before each drawing.
     pub fn receive(&mut self) {
+        self.guard();
+        // a thread that fell brings nothing: what waited for it goes on
+        if let Some(x) = crash::fault() {
+            (self.reading, self.checking) = (false, false);
+            if let Some(a) = self.object.as_mut().filter(|a| a.busy || a.uses.is_none()) { (a.busy, a.bad) = (false, t!("Внутренняя ошибка: {x}", x)) }
+            self.status = t!("Внутренняя ошибка в фоновой работе: {x}", x);
+            self.print(self.status.clone());
+        }
         while let Ok(n) = self.news.1.try_recv() {
             match n {
                 News::Ready(s, r) => match r { Ok(note) => { self.loaded(s); if let Some(n) = note { self.print(format!("edtconv: {n}")) } } Err(x) => self.fail(x) },
@@ -256,7 +320,7 @@ impl App {
                     self.renamed = None;
                     match r {
                         Ok(places) if !places.is_empty() => self.ask_object(Asked::Names { moved, places }),
-                        r => { if let Err(x) = r { self.status = format!("Старое имя не найдено в модулях: {x}") } if std::mem::take(&mut self.starts) { self.look_at_base() } }
+                        r => { if let Err(x) = r { self.status = t!("Старое имя не найдено в модулях: {x}", x) } if std::mem::take(&mut self.starts) { self.look_at_base() } }
                     }
                 }
                 News::Base(changes, size) => { self.status.clear(); if changes.iter().any(|c| c.serious()) { self.ask_object(Asked::Base { changes, size }) } else if let Err(x) = self.launch() { self.status = x } }
@@ -265,18 +329,18 @@ impl App {
                     let Some(p) = &self.project else { continue };
                     self.exports = p.exports(&methods);
                     (self.methods, self.problems) = (methods, problems);
-                    self.status = format!("Проверено модулей: {}, {ms} мс", p.files.iter().filter(|f| f.path.exists()).count());
+                    self.status = t!("Проверено модулей: {n}, {ms} мс", n = p.files.iter().filter(|f| f.path.exists()).count(), ms);
                     // a check of what was there before the reading must not take the message
                     if !self.reading && !self.said.is_empty() { self.status = std::mem::take(&mut self.said) }
                     for i in 0..self.pages.len() { self.check(i) }
                 }
                 News::Found { of, hits, usages } if of == self.asked => {
-                    self.status = if hits.len() == LIMIT { format!("Показаны первые {LIMIT} строк") } else { format!("Найдено строк: {}", hits.len()) };
+                    self.status = if hits.len() == LIMIT { t!("Показаны первые {n} {n|строка|строки|строк}", n = LIMIT) } else { t!("Найдено строк: {n}", n = hits.len()) };
                     if usages { self.usages = hits; self.bottom = Some(Bottom::Usages) } else { self.found = hits }
                 }
                 News::Git(s, done) => {
                     self.git = s;
-                    match done { Some(e) if e.is_empty() => { self.message.clear(); self.status = "Изменения зафиксированы".into() } Some(e) => self.status = format!("Не зафиксировано: {e}"), None => {} }
+                    match done { Some(e) if e.is_empty() => { self.message.clear(); self.status = t!("Изменения зафиксированы").into() } Some(e) => self.status = t!("Не зафиксировано: {e}", e), None => {} }
                 }
                 News::Line(l) => self.print(l),
                 News::Ended(id) => self.ended(id),
@@ -297,6 +361,15 @@ impl App {
 
     pub fn doc(&self) -> Option<(usize, &Doc)> { if let Page::Module(f, d) = self.pages.get(self.cur)? { Some((*f, d)) } else { None } }
     pub fn doc_mut(&mut self) -> Option<&mut Doc> { if let Page::Module(_, d) = self.pages.get_mut(self.cur)? { Some(d) } else { None } }
+    /// Another language of the window, at once and the next time.
+    pub fn speak(&mut self, lang: &'static str) {
+        self.lang = lang;
+        crate::bases::speak(lang, "");
+        if cfg!(test) { return }
+        let mut b = crate::bases::Bases::load();
+        b.taste.lang = lang;
+        if let Err(x) = b.save() { self.status = x }
+    }
     fn show_tree(&mut self) { if let Some(p) = &self.project { self.tree = p.tree(&self.unfolded) } }
     pub fn unfold(&mut self, id: &str) { if !self.unfolded.remove(id) { self.unfolded.insert(id.into()); } self.show_tree() }
     pub fn click(&mut self, n: &Node) { match n.what { What::Folder => self.unfold(&n.id), What::Object(o) => self.go_object(o), What::Module(f) => self.go(f, 0, 0) } }
@@ -330,7 +403,7 @@ impl App {
         self.ask_object(Asked::New { kind, title: change::title_of(&name), from, name, own: false });
     }
     fn ask_rename(&mut self, kind: Kind, old: String, new: String) {
-        let free = change::good_name(&new).and_then(|_| if new.to_lowercase() != old.to_lowercase() && self.project.as_ref().is_some_and(|p| p.cfg.find(kind, &new.to_lowercase()).is_some()) { Err(format!("Имя «{new}» уже есть")) } else { Ok(()) });
+        let free = change::good_name(&new).and_then(|_| if new.to_lowercase() != old.to_lowercase() && self.project.as_ref().is_some_and(|p| p.cfg.find(kind, &new.to_lowercase()).is_some()) { Err(t!("Имя «{new}» уже есть", new)) } else { Ok(()) });
         if let Err(x) = free { if let Some(s) = self.sheet() { s.bad = Some(("Name".into(), x, new)) } return }
         if let Some(s) = self.sheet() { s.bad = None }
         self.look_for_uses(kind, old.clone(), |p| p.extension().is_some_and(|e| e == "bsl"), true);
@@ -357,7 +430,7 @@ impl App {
         // what is typed but not on the disk counts, too; other objects may add names of their own
         self.save_all();
         let Some((p, moved)) = self.renamed.clone() else { return };
-        self.status = "Ищу старое имя в формах и модулях…".into();
+        self.status = t!("Ищу старое имя в формах и модулях…").into();
         let (tx, wake) = (self.news.0.clone(), self.wake());
         std::thread::spawn(move || {
             let r = names::places(&p.source.xml, &p.cfg, &moved).map(|v| {
@@ -387,7 +460,7 @@ impl App {
         match a {
             object::Answer::Cancel => {
                 if let Some(object::Ask { form: Asked::Names { places, .. }, .. }) = self.object.take() { 
-                    self.status = format!("Старое имя осталось, мест: {}", places.len());
+                    self.status = t!("Старое имя осталось, мест: {n}", n = places.len());
                     // the check that still goes after the saving says this at its end, not what it was to say
                     if std::mem::take(&mut self.starts) { self.look_at_base() } else if self.reading || self.checking { self.said = self.status.clone() }
                 }
@@ -403,21 +476,21 @@ impl App {
                         if let Err(x) = change::good_name(&n) { q.bad = x; return }
                         Box::new(move || {
                             match &from { Some(f) => change::copy(&root, k, f, &n)?, None => { change::create(&root, k, &n, &t, &lang)?; } }
-                            Ok(Done { say: format!("Создано: {} «{n}»", k.ru()), show: Some((k, n)), moved: None })
+                            Ok(Done { say: t!("Создано: {kind} «{name}»", kind = tr(k.ru()), name = n), show: Some((k, n)), moved: None })
                         })
                     }
                     Asked::Rename { kind, old, new } => {
                         let (k, a, b) = (*kind, old.clone(), new.clone());
-                        Box::new(move || { change::rename(&root, k, &a, &b)?; Ok(Done { say: format!("«{a}» теперь «{b}»"), show: Some((k, b.clone())), moved: Some((k, a, b)) }) })
+                        Box::new(move || { change::rename(&root, k, &a, &b)?; Ok(Done { say: t!("«{a}» теперь «{b}»", a, b), show: Some((k, b.clone())), moved: Some((k, a, b)) }) })
                     }
                     Asked::Base { .. } => return,
                     Asked::Names { places, .. } => {
                         let v: Vec<names::Place> = places.iter().filter(|s| s.on).map(|s| s.place.clone()).collect();
-                        Box::new(move || { names::put(&v.iter().collect::<Vec<_>>())?; Ok(Done { say: format!("Заменено мест: {}", v.len()), show: None, moved: None }) })
+                        Box::new(move || { names::put(&v.iter().collect::<Vec<_>>())?; Ok(Done { say: t!("Заменено мест: {n}", n = v.len()), show: None, moved: None }) })
                     }
                     Asked::Uses { kind, name, .. } => {
                         let (k, n) = (*kind, name.clone());
-                        Box::new(move || { change::delete(&root, k, &n)?; Ok(Done { say: format!("Удалено: {} «{n}»", k.ru()), show: None, moved: None }) })
+                        Box::new(move || { change::delete(&root, k, &n)?; Ok(Done { say: t!("Удалено: {kind} «{name}»", kind = tr(k.ru()), name = n), show: None, moved: None }) })
                     }
                 };
                 q.busy = true;
@@ -446,7 +519,7 @@ impl App {
     }
     pub fn title(&self, i: usize) -> (&'static str, String, bool) {
         match (&self.project, self.pages.get(i)) {
-            (Some(p), Some(Page::Module(f, d))) => { let x = &p.files[*f]; (icons::BRACES, match x.object { Some(o) => format!("{}: {}", p.cfg.objects[o].name, x.part().to_lowercase()), None => x.title.clone() }, d.dirty) }
+            (Some(p), Some(Page::Module(f, d))) => { let x = &p.files[*f]; (icons::BRACES, match x.object { Some(o) => format!("{}: {}", p.cfg.objects[o].name, tr(x.part()).to_lowercase()), None => x.title.clone() }, d.dirty) }
             (Some(p), Some(Page::Object(o, s))) => (project::icon(p.cfg.objects[*o].kind), p.cfg.objects[*o].name.clone(), s.as_ref().is_some_and(|s| s.dirty())),
             _ => ("", String::new(), false),
         }
@@ -465,9 +538,14 @@ impl App {
     pub fn question(&self) -> Option<(String, &'static str, &'static str)> {
         Some(match self.ask {
             Ask::No => return None,
-            Ask::Close(i) => (format!("Сохранить изменения в «{}»?", self.title(i).1), "Сохранить", "Не сохранять"),
-            Ask::Quit => (format!("Не сохранено страниц: {}. Сохранить их перед выходом?", self.dirty()), "Сохранить и выйти", "Выйти без сохранения"),
-            Ask::Overwrite(i) => (format!("Модуль «{}» изменён на диске другой программой. Записать ваш текст поверх?", self.title(i).1), "Записать мой", "Взять с диска"),
+            Ask::Close(i) => (t!("Сохранить изменения в «{title}»?", title = self.title(i).1), t!("Сохранить"), t!("Не сохранять")),
+            Ask::Left => {
+                let names: Vec<String> = self.project.iter().flat_map(|p| self.left.iter().filter_map(|(_, d)| Some(p.files.iter().find(|f| f.path == d.path)?.shown()))).take(3).collect();
+                let other = self.left.iter().filter(|(_, d)| Disk::read(&d.path).is_ok_and(|t| crash::sum(&t.text) != d.was)).count();
+                (t!("В прошлый раз программа закрылась, не сохранив текст модулей: {names}{more}. Вернуть его в редактор?{changed}", names = names.join(", "), more = if self.left.len() > names.len() { t!(" и ещё {n}", n = self.left.len() - names.len()) } else { String::new() }, changed = if other > 0 { t!(" После этого на диске изменено модулей: {n}, их новый текст будет заменён только при сохранении.", n = other) } else { String::new() }), t!("Вернуть"), t!("Удалить его"))
+            }
+            Ask::Quit => (t!("Не сохранено страниц: {n}. Сохранить их перед выходом?", n = self.dirty()), t!("Сохранить и выйти"), t!("Выйти без сохранения")),
+            Ask::Overwrite(i) => (t!("Модуль «{title}» изменён на диске другой программой. Записать ваш текст поверх?", title = self.title(i).1), t!("Записать мой"), t!("Взять с диска")),
         })
     }
     /// None: cancel.
@@ -481,6 +559,8 @@ impl App {
                 let (Some(p), Some(Page::Module(f, d))) = (self.project.clone(), self.pages.get_mut(i)) else { return };
                 match Disk::read(&p.files[*f].path) { Ok(t) => { (d.text, d.lines, d.disk, d.dirty) = (Text::new(&t.text), t.text.matches('\n').count(), t, false); self.check(i) } Err(x) => self.status = x }
             }
+            (Ask::Left, Some(true)) => self.take_left(),
+            (Ask::Left, Some(false)) => for (f, _) in self.left.drain(..) { let _ = std::fs::remove_file(f); },
             (Ask::Quit, Some(true)) => self.leave = self.save_all() && self.renamed.is_none(),
             (Ask::Quit, Some(false)) => self.leave = true,
             _ => {}
@@ -495,9 +575,9 @@ impl App {
         if let Some(Page::Object(o, Some(s))) = self.pages.get_mut(i) {
             if !s.dirty() { return true }
             let was = s.draft.was().to_string();
-            if let Err(x) = s.draft.save() { self.status = format!("Не сохранено: {x}"); return false }
+            if let Err(x) = s.draft.save() { self.status = t!("Не сохранено: {x}", x); return false }
             let moved = names::moved(s.kind, &p.cfg.objects[*o].name, &was, s.draft.text()).unwrap_or_default();
-            self.said = format!("Сохранено: {}", p.cfg.objects[*o].name);
+            self.said = t!("Сохранено: {name}", name = p.cfg.objects[*o].name);
             if !moved.is_empty() {
                 let first = self.renamed.is_none();
                 self.renamed.get_or_insert_with(|| (p, vec![])).1.extend(moved);
@@ -513,10 +593,10 @@ impl App {
         if !sure && Disk::read(&f.path).is_ok_and(|n| n.text != d.disk.text) { self.ask = Ask::Overwrite(i); return false }
         let new = !f.path.exists();
         let t = Disk { text: d.text.text(), ..d.disk.clone() };
-        if let Err(x) = t.write(&f.path).and_then(|_| f.dump.as_ref().map_or(Ok(()), |d| t.write(d))) { self.status = format!("Не сохранено: {x}"); return false }
+        if let Err(x) = t.write(&f.path).and_then(|_| f.dump.as_ref().map_or(Ok(()), |d| t.write(d))) { self.status = t!("Не сохранено: {x}", x); return false }
         (d.disk, d.dirty) = (t, false);
         self.check(i);
-        self.status = format!("Сохранено: {}", f.title);
+        self.status = t!("Сохранено: {title}", title = f.shown());
         // other modules call the methods of a common one
         if f.object.is_none() { self.index() }
         if new { self.show_tree() }
@@ -624,18 +704,18 @@ impl App {
         let mut add = |icon, label: &str, note: &str, pick| rows.push(Choice { icon, label: label.into(), note: note.into(), pick });
         let q: Vec<String> = t.trim_start_matches(['>', '@']).to_lowercase().split_whitespace().map(String::from).collect();
         let fits = |s: &str| { let s = s.to_lowercase(); q.iter().all(|w| s.contains(w)) };
-        let commands = |add: &mut dyn FnMut(&'static str, &str, &str, Pick)| for c in COMMANDS.iter().filter(|c| fits(c.2) && self.can(c.0)) { add(c.1, c.2, &keys(c), Pick::Do(c.0)) };
+        let commands = |add: &mut dyn FnMut(&'static str, &str, &str, Pick)| for c in COMMANDS.iter().filter(|c| fits(tr(c.2)) && self.can(c.0)) { add(c.1, tr(c.2), &keys(c), Pick::Do(c.0)) };
         if t.starts_with('>') { commands(&mut add) }
-        else if let (Some(q), Some(f)) = (t.strip_prefix(':'), cur) { if let Ok(n) = q.trim().parse::<usize>() { add(icons::ARROW_RIGHT_TO_LINE, &format!("Перейти к строке {n}"), "", Pick::Go(f, n.max(1))) } }
-        else if let (true, Some(f)) = (t.starts_with('@'), cur) { for m in self.methods[f].iter().filter(|m| fits(&m.name)) { add(icons::BRACES, &m.name, &format!("{}{}", if m.export { "экспорт, " } else { "" }, m.line), Pick::Go(f, m.line)) } }
+        else if let (Some(q), Some(f)) = (t.strip_prefix(':'), cur) { if let Ok(n) = q.trim().parse::<usize>() { add(icons::ARROW_RIGHT_TO_LINE, &t!("Перейти к строке {n}", n), "", Pick::Go(f, n.max(1))) } }
+        else if let (true, Some(f)) = (t.starts_with('@'), cur) { for m in self.methods[f].iter().filter(|m| fits(&m.name)) { add(icons::BRACES, &m.name, &format!("{}{}", if m.export { t!("экспорт, ") } else { "" }, m.line), Pick::Go(f, m.line)) } }
         else if let (Some(q), Some((f, d))) = (t.strip_prefix('/'), self.doc()) {
             let q = q.to_lowercase();
             if !q.is_empty() { for (n, l) in d.text.lines().iter().enumerate().filter(|(_, l)| l.to_lowercase().contains(&q)).take(300) { add("", l.trim(), &(n + 1).to_string(), Pick::Go(f, n + 1)) } }
         } else {
             let starts = |s: &str| q.first().is_none_or(|w| s.to_lowercase().starts_with(w));
-            for (i, o) in p.cfg.objects.iter().enumerate().filter(|(_, o)| fits(&format!("{} {}", o.kind.ru(), o.name))) { add(project::icon(o.kind), &o.name, o.kind.ru(), Pick::Object(i)) }
-            for (i, f) in p.files.iter().enumerate().filter(|(_, f)| fits(&f.crumb)) {
-                if f.object.is_none() || !q.is_empty() && f.path.exists() { add(icons::BRACES, &f.title, if f.object.is_none() { "общий модуль" } else { "модуль" }, Pick::Go(i, 0)) }
+            for (i, o) in p.cfg.objects.iter().enumerate().filter(|(_, o)| fits(&format!("{} {} {}", o.kind.ru(), tr(o.kind.ru()), o.name))) { add(project::icon(o.kind), &o.name, tr(o.kind.ru()), Pick::Object(i)) }
+            for (i, f) in p.files.iter().enumerate().filter(|(_, f)| fits(&f.found_by())) {
+                if f.object.is_none() || !q.is_empty() && f.path.exists() { add(icons::BRACES, &f.shown(), if f.object.is_none() { t!("общий модуль") } else { t!("модуль") }, Pick::Go(i, 0)) }
             }
             if !q.is_empty() {
                 for (i, m) in self.methods.iter().enumerate() { for m in m.iter().filter(|m| fits(&format!("{} {}", p.files[i].title, m.name))).take(50) { add(icons::BRACES, &m.name, short(&p.files[i].title), Pick::Go(i, m.line)) } }
@@ -678,11 +758,11 @@ impl App {
             if let Some(i) = registr::meta::Kind::ALL.iter().find(|k| k.plural() == o || k.ru().to_lowercase() == o).and_then(|k| p.cfg.find(*k, &low)) { return self.go_object(i) }
         }
         if let Some(f) = owner.is_none().then(|| self.common(&w)).flatten() { return self.go(f, 0, 0) }
-        self.status = if w.is_empty() { "Поставьте курсор на имя метода".into() } else { format!("Определение «{w}» не найдено") };
+        self.status = if w.is_empty() { t!("Поставьте курсор на имя метода").into() } else { t!("Определение «{w}» не найдено", w) };
     }
     fn find_usages(&mut self) {
         let (w, owner) = self.word();
-        if w.is_empty() { self.status = "Поставьте курсор на имя".into(); return }
+        if w.is_empty() { self.status = t!("Поставьте курсор на имя").into(); return }
         let here = self.doc().map(|d| d.0).filter(|_| owner.is_none());
         // an exported method of a common module is called through its name
         let own = here.filter(|f| self.project.as_ref().is_some_and(|p| p.files[*f].object.is_none()) && self.methods[*f].iter().any(|m| m.name.to_lowercase() == w.to_lowercase()));
@@ -719,26 +799,26 @@ impl App {
         use registr::meta::Kind;
         if let Some(b) = before.strip_suffix('.') {
             let (owner, up) = bsl::word_at(b, b.chars().count() + 1);
-            if let Some(f) = up.is_none().then(|| self.common(&owner)).flatten() { return self.methods[f].iter().filter(|m| m.export).map(|m| (m.name.clone(), if m.func { "функция" } else { "процедура" }.into())).collect() }
+            if let Some(f) = up.is_none().then(|| self.common(&owner)).flatten() { return self.methods[f].iter().filter(|m| m.export).map(|m| (m.name.clone(), if m.func { t!("функция") } else { t!("процедура") }.into())).collect() }
             let kind = |w: &str| { let w = w.to_lowercase(); Kind::ALL.into_iter().find(|k| k.plural() == w || k.ru().to_lowercase() == w) };
             if let Some(k) = kind(&owner) { return p.cfg.objects.iter().filter(|o| o.kind == k).map(|o| (o.name.clone(), k.ru().into())).collect() }
             if let Some(o) = up.and_then(|u| kind(&u)).and_then(|k| p.cfg.find(k, &owner.to_lowercase())).map(|i| &p.cfg.objects[i]) {
-                let mut v: Vec<(String, String)> = o.values.iter().map(|v| (v.0.clone(), if o.kind == Kind::Enum { "значение" } else { "предопределённый" }.into())).collect();
-                v.extend(own(manager_methods(o), "метод"));
+                let mut v: Vec<(String, String)> = o.values.iter().map(|v| (v.0.clone(), if o.kind == Kind::Enum { t!("значение") } else { t!("предопределённый") }.into())).collect();
+                v.extend(own(manager_methods(o), t!("метод")));
                 return v;
             }
-            if let (Some(o), "движения") = (object, owner.to_lowercase().as_str()) { return o.registers.iter().map(|r| (p.cfg.objects[*r].name.clone(), "регистр".into())).collect() }
+            if let (Some(o), "движения") = (object, owner.to_lowercase().as_str()) { return o.registers.iter().map(|r| (p.cfg.objects[*r].name.clone(), t!("регистр").into())).collect() }
             // what this module already uses after a dot, by the alphabet
             let after: BTreeSet<&str> = d.text.lines().iter().flat_map(|l| l.split('.').skip(1)).map(|s| &s[..s.find(|c| !bsl::is_word(c)).unwrap_or(s.len())]).filter(long).collect();
             return after.into_iter().map(|s| (s.to_string(), String::new())).collect();
         }
-        if before.to_lowercase().ends_with("новый") { return own(bsl::TYPES, "тип") }
-        let mut v: Vec<(String, String)> = self.methods[file].iter().map(|m| (m.name.clone(), "метод модуля".into())).collect();
-        if let Some(o) = object.filter(|o| !o.kind.register()) { v.extend(o.fields.iter().map(|f| (f.name.clone(), "реквизит".into())).chain(o.tabs.iter().map(|t| (t.name.clone(), "табличная часть".into())))) }
+        if before.to_lowercase().ends_with("новый") { return own(bsl::TYPES, t!("тип")) }
+        let mut v: Vec<(String, String)> = self.methods[file].iter().map(|m| (m.name.clone(), t!("метод модуля").into())).collect();
+        if let Some(o) = object.filter(|o| !o.kind.register()) { v.extend(o.fields.iter().map(|f| (f.name.clone(), t!("реквизит").into())).chain(o.tabs.iter().map(|t| (t.name.clone(), t!("табличная часть").into())))) }
         v.extend(own(bsl::KEYWORDS, ""));
-        v.extend(own(bsl::FUNCTIONS, "функция"));
-        v.extend(p.files.iter().filter(|f| f.object.is_none()).map(|f| (f.title.clone(), "общий модуль".into())));
-        v.extend(own(&["Справочники", "Документы", "Перечисления", "РегистрыНакопления", "РегистрыСведений", "Константы", "ПланыВидовХарактеристик", "ПланыОбмена", "БизнесПроцессы", "Задачи", "Отчеты", "Обработки", "ЖурналыДокументов", "ПараметрыСеанса"], "коллекция"));
+        v.extend(own(bsl::FUNCTIONS, t!("функция")));
+        v.extend(p.files.iter().filter(|f| f.object.is_none()).map(|f| (f.title.clone(), t!("общий модуль").into())));
+        v.extend(own(&["Справочники", "Документы", "Перечисления", "РегистрыНакопления", "РегистрыСведений", "Константы", "ПланыВидовХарактеристик", "ПланыОбмена", "БизнесПроцессы", "Задачи", "Отчеты", "Обработки", "ЖурналыДокументов", "ПараметрыСеанса"], t!("коллекция")));
         let words: BTreeSet<&str> = d.text.lines().iter().flat_map(|l| l.split(|c| !bsl::is_word(c))).filter(long).collect();
         v.extend(words.into_iter().map(|w| (w.to_string(), String::new())));
         v
@@ -770,7 +850,7 @@ impl App {
             match registr::parser::parse_module("", &d.text.text(), &p.context(f)) { Ok(m) => registr::parser::stop_lines(&m).range(l as u32..).next().map(|x| *x as usize), Err(_) => Some(l) }
         };
         let points = self.points.entry(name).or_default();
-        match near { _ if set => { points.remove(&l); } Some(l) => { points.insert(l); } None => self.status = "Ниже этой строки нет операторов".into() }
+        match near { _ if set => { points.remove(&l); } Some(l) => { points.insert(l); } None => self.status = t!("Ниже этой строки нет операторов").into() }
         self.send_points();
     }
     fn places(&self) -> Vec<(String, u32)> { self.points.iter().flat_map(|(m, l)| l.iter().map(|l| (m.clone(), *l as u32))).collect() }
@@ -785,10 +865,10 @@ impl App {
     /// Before the start: what a changed configuration does to the data.
     fn look_at_base(&mut self) {
         let Some(p) = self.project.clone() else { return };
-        if !self.save_all() { self.status = format!("Не запущено. {}", self.status); return }
+        if !self.save_all() { self.status = t!("Не запущено. {status}", status = self.status); return }
         // the question about old names goes first
         if self.renamed.is_some() || self.object.is_some() { self.starts = true; return }
-        self.status = "Сверяю базу с конфигурацией…".into();
+        self.status = t!("Сверяю базу с конфигурацией…").into();
         let (base, xml, tx, wake) = (self.base.trim().to_string(), p.source.xml.clone(), self.news.0.clone(), self.wake());
         std::thread::spawn(move || {
             let far = base.contains("://");
@@ -806,7 +886,7 @@ impl App {
     }
     fn launch(&mut self) -> Result<(), String> {
         let Some(p) = self.project.clone() else { return Ok(()) };
-        if !self.save_all() { return Err(format!("Не запущено. {}", self.status)) }
+        if !self.save_all() { return Err(t!("Не запущено. {status}", status = self.status)) }
         let mut c = self.program()?;
         let link = Debugger::listen(self.places(), self.wake())?;
         let exe = c.get_program().to_string_lossy().into_owned();
@@ -821,9 +901,9 @@ impl App {
             std::thread::spawn(move || { for l in std::io::BufReader::new(r).lines().map_while(Result::ok) { if tx.send(News::Line(l)).is_err() { break } wake() } let _ = tx.send(News::Ended(id)); wake(); });
         }
         self.output.clear();
-        self.print(format!("Запущено: {exe} {}", p.source.xml.display()));
+        self.print(t!("Запущено: {exe} {file}", exe, file = p.source.xml.display()));
         self.session = Some(Session { link, child, levels: vec![], level: 0, asked: HashSet::new() });
-        self.status = "Программа работает".into();
+        self.status = t!("Программа работает").into();
         Ok(())
     }
     /// A program that fails before it connects says nothing on the link: its end is seen by its output.
@@ -842,7 +922,7 @@ impl App {
         s.link.go(g);
         s.levels.clear();
         self.vars.clear();
-        self.status = "Программа работает".into();
+        self.status = t!("Программа работает").into();
     }
     fn event(&mut self, e: Event) {
         let Some(s) = &mut self.session else { return };
@@ -850,7 +930,7 @@ impl App {
             Event::Stopped(l) => { s.levels = l; self.bottom = Some(Bottom::Debug); self.level(0); }
             Event::Vars(l, v) if l == s.level => self.vars = v,
             Event::Vars(..) => {}
-            Event::Value(n, r) => { s.asked.remove(&n); self.print(r.unwrap_or_else(|x| format!("Ошибка: {x}"))) }
+            Event::Value(n, r) => { s.asked.remove(&n); self.print(r.unwrap_or_else(|x| t!("Ошибка: {x}", x))) }
             Event::Message(t) => self.print(t),
             Event::Closed => {
                 let code = s.child.wait().ok().and_then(|c| c.code());
@@ -858,7 +938,7 @@ impl App {
                 self.vars.clear();
                 // a program that failed says why in its output
                 self.bottom = match (self.bottom, code) { (_, Some(c)) if c != 0 => Some(Bottom::Output), (Some(Bottom::Debug), _) => None, (b, _) => b };
-                self.status = match code { Some(0) => "Программа завершена".into(), Some(c) => format!("Программа завершена с кодом {c}"), None => "Программа остановлена".into() };
+                self.status = match code { Some(0) => t!("Программа завершена").into(), Some(c) => t!("Программа завершена с кодом {c}", c), None => t!("Программа остановлена").into() };
             }
         }
     }
@@ -868,7 +948,7 @@ impl App {
         let Some(l) = s.levels.get(i).cloned() else { return };
         s.level = i;
         s.link.vars(i);
-        self.status = format!("Остановлено: {}, строка {}", l.method, l.line);
+        self.status = t!("Остановлено: {method}, строка {line}", method = l.method, line = l.line);
         if let Some(f) = self.project.as_ref().and_then(|p| p.file(&l.module)) { self.go(f, l.line as usize, 1) }
     }
     /// The line of the current module where the program stands, or 0.
@@ -881,7 +961,7 @@ impl App {
         if t.is_empty() { return }
         self.focus = Some("eval");
         self.print(format!("› {t}"));
-        match &mut self.session { Some(s) if !s.levels.is_empty() => { let n = s.link.eval(s.level, &t); s.asked.insert(n); } _ => self.print("Выражение считается, когда программа стоит на точке останова".into()) }
+        match &mut self.session { Some(s) if !s.levels.is_empty() => { let n = s.link.eval(s.level, &t); s.asked.insert(n); } _ => self.print(t!("Выражение считается, когда программа стоит на точке останова").into()) }
     }
     fn print(&mut self, l: String) {
         self.output.extend(l.split('\n').map(String::from));
@@ -926,6 +1006,7 @@ mod tests {
         copy(Path::new(cfg), &dir.join("cfg"));
         let ctx = Context::default();
         let mut app = App::new(ctx.clone(), None);
+        app.drafts = Drafts::new(dir.join("drafts"));
         app.open(dir.join("cfg").to_str().unwrap(), "");
         let mut s = Stand { app, ctx, dir };
         s.until(|a| a.status.starts_with("Проверено"));
@@ -959,6 +1040,45 @@ mod tests {
         fn points(&self) -> Vec<usize> { self.app.points.values().flatten().copied().collect() }
     }
 
+    #[test]
+    fn typed_text_comes_back_after_a_fall() {
+        let mut s = stand("draft");
+        let f = s.app.project.as_ref().unwrap().files.iter().position(|f| f.object.is_none() && f.path.exists()).unwrap();
+        s.app.go(f, 1, 1);
+        s.app.doc_mut().unwrap().text.insert("// новое\n");
+        s.app.edited();
+        // before the time comes nothing is written, then it is
+        s.turn();
+        assert!(!s.dir.join("drafts").exists());
+        s.app.drafts.at = Instant::now() - crash::EVERY;
+        s.turn();
+        assert!(s.dir.join("drafts").exists());
+        // the program falls: another one is opened
+        let again = |s: &mut Stand| {
+            let mut b = App::new(s.ctx.clone(), None);
+            b.drafts = Drafts::new(s.dir.join("drafts"));
+            b.open(s.dir.join("cfg").to_str().unwrap(), "");
+            std::mem::swap(&mut s.app, &mut b);
+            b
+        };
+        let first = again(&mut s);
+        assert_eq!(s.app.ask, Ask::No, "the first one still works");
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || { let _a = first; panic!("a fall for the test") }));
+        assert!(r.is_err());
+        drop(again(&mut s));
+        assert_eq!(s.app.ask, Ask::Left);
+        assert!(s.app.question().unwrap().0.contains("не сохранив текст"));
+        s.turn();
+        s.press(Key::Enter);
+        let d = s.app.doc().unwrap();
+        assert!(d.0 == f && d.1.dirty && d.1.text.lines()[0] == "// новое" && d.1.text.place() == (2, 1), "{:?}", d.1.text.place());
+        // saved: nothing is left to offer
+        assert!(s.app.save_all());
+        s.turn();
+        assert!(s.app.drafts.left().is_empty());
+        assert_eq!(walk(&s.dir.join("drafts")), 0);
+    }
+    fn walk(d: &Path) -> usize { std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| if e.path().is_dir() { walk(&e.path()) } else { (e.path().extension().is_some_and(|x| x == "txt")) as usize }).sum() }
     #[test]
     fn opens_edits_checks_and_saves() {
         let mut s = stand("edit");
@@ -1089,7 +1209,8 @@ mod tests {
         // the keyboard waits in the row of a new field, one field after another
         s.turn();
         for n in ["Цена", "Товар", "Код"] { s.write(n); s.press(Key::Enter); s.turn() }
-        assert!(s.app.sheet().unwrap().bad.as_ref().is_some_and(|b| b.1.contains("стандартный")), "{:?}", s.app.sheet().unwrap().bad);
+        let state = format!("{}, reading: {}, focus: {:?}, changed: {}", s.app.status, s.app.reading, s.ctx.memory(|m| m.focused()), s.app.pages[s.app.cur].dirty());
+        assert!(s.app.sheet().unwrap().bad.as_ref().is_some_and(|b| b.1.contains("стандартный")), "{:?}; {state}", s.app.sheet().unwrap().bad);
         s.press(Key::Escape);
         let file = change::file(&cfg, Kind::Catalog, "ЗаказыЛюдей");
         let fields = || change::Draft::open(&file).unwrap().items(&[], "ru").unwrap().into_iter().map(|i| object::part_name(&i.types[0])).collect::<Vec<_>>();

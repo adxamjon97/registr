@@ -90,8 +90,72 @@ fn apply(ctx: &egui::Context, l: &Look) {
 
 /// The font keeps a place for tails of letters: the icon is moved down by it to stand on the line of the text.
 pub fn icon(ui: &Ui, at: egui::Pos2, i: &str, size: f32, color: Color32) { ui.painter().text(at + vec2(0.0, size * 0.07), Align2::CENTER_CENTER, i, icons(size), color); }
-fn focus(ui: &Ui, r: &Response, l: &Look) { if r.has_focus() { ui.painter().rect_stroke(r.rect, 6.0, Stroke::new(2.0, l.acc), egui::StrokeKind::Inside); } }
-fn named(r: Response, kind: egui::Role, name: &str) -> Response { let n = name.to_string(); r.widget_info(move || egui::WidgetInfo::labeled(kind, true, &n)); r }
+/// The square of a flag. The mark is drawn by lines: a letter of a font never stands exactly in the middle.
+pub fn flag(ui: &Ui, l: &Look, at: egui::Pos2, on: bool, hot: bool, live: bool) {
+    let p = ui.painter();
+    // whole points keep the edges sharp
+    let b = egui::emath::GuiRounding::round_ui(egui::Rect::from_center_size(at, Vec2::splat(18.0)));
+    let (fill, line) = match (on, live) { (true, true) => (l.main, l.main), (true, false) => (l.muted, l.muted), (false, _) => (if hot && live { l.hover } else { l.bg }, if hot && live { l.text } else { l.ctl }) };
+    p.rect(b, 4.0, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
+    if !on { return }
+    let c = b.center();
+    let v = [c + vec2(-4.5, 0.25), c + vec2(-1.5, 3.25), c + vec2(4.5, -3.25)];
+    let ink = if live { Color32::WHITE } else { l.bg };
+    p.line(v.to_vec(), Stroke::new(2.0, ink));
+    for e in v { p.circle_filled(e, 1.0, ink); }
+}
+/// A flag with its words, or alone in the middle of the width when there are none.
+pub fn check(ui: &mut Ui, l: &Look, on: &mut bool, label: &str, ink: Color32) -> Response {
+    let wide = ui.available_width();
+    let g = (!label.is_empty()).then(|| ui.painter().layout(label.into(), sans(TEXT), ink, (wide - 26.0).max(40.0)));
+    let size = g.as_ref().map_or(vec2(wide, 32.0), |g| vec2(26.0 + g.size().x, g.size().y.max(32.0)));
+    let (r, mut e) = ui.allocate_exact_size(size, Sense::click());
+    if e.clicked() { *on = !*on; e.mark_changed() }
+    let at = egui::pos2(if g.is_some() { r.left() + 9.0 } else { r.center().x }, r.center().y);
+    flag(ui, l, at, *on, e.hovered(), ui.is_enabled());
+    if e.has_focus() { ui.painter().rect_stroke(egui::Rect::from_center_size(at, Vec2::splat(24.0)), 6.0, Stroke::new(2.0, l.acc), egui::StrokeKind::Inside); }
+    if let Some(g) = g { ui.painter().galley(egui::pos2(r.left() + 26.0, r.center().y - g.size().y / 2.0), g, ink); }
+    let (n, y, live) = (label.to_string(), *on, ui.is_enabled());
+    e.widget_info(move || egui::WidgetInfo::selected(egui::Role::CheckBox, live, y, &n));
+    e
+}
+pub fn focus(ui: &Ui, r: &Response, l: &Look) { if r.has_focus() { ui.painter().rect_stroke(r.rect, 6.0, Stroke::new(2.0, l.acc), egui::StrokeKind::Inside); } }
+pub fn named(r: Response, kind: egui::Role, name: &str) -> Response { let n = name.to_string(); r.widget_info(move || egui::WidgetInfo::labeled(kind, true, &n)); r }
+/// A flag of a card: what it is about, its words and a switch.
+pub fn switch(ui: &mut Ui, l: &Look, on: &mut bool, pic: &str, label: &str) -> Response {
+    let left = if pic.is_empty() { 0.0 } else { 27.0 };
+    let room = (ui.available_width() - left - 46.0).max(20.0);
+    let g = ui.painter().layout_no_wrap(label.into(), sans(TEXT), l.text);
+    let wide = g.size().x.min(room);
+    let (r, mut e) = ui.allocate_exact_size(vec2(left + wide + 46.0, 36.0), Sense::click());
+    if e.clicked() { *on = !*on; e.mark_changed() }
+    let live = ui.is_enabled();
+    if !pic.is_empty() { icon(ui, pos2(r.left() + 9.0, r.center().y), pic, 17.0, l.muted) }
+    text(ui, pos2(r.left() + left, r.center().y), label, sans(TEXT), l.text, room);
+    let b = Rect::from_min_size(pos2(r.left() + left + wide + 10.0, r.center().y - 10.0), vec2(36.0, 20.0));
+    let k = ui.ctx().animate_bool_with_time(e.id, *on, 0.12);
+    ui.painter().rect_filled(b, 10.0, if !live { l.line } else { l.ctl.lerp_to_gamma(l.main, k) });
+    ui.painter().circle_filled(pos2(b.left() + 10.0 + 16.0 * k, b.center().y), 8.0, Color32::WHITE);
+    if e.has_focus() { ui.painter().rect_stroke(b.expand(3.0), 13.0, Stroke::new(2.0, l.acc), egui::StrokeKind::Inside); }
+    let (n, y) = (label.to_string(), *on);
+    e.widget_info(move || egui::WidgetInfo::selected(egui::Role::CheckBox, live, y, &n));
+    e
+}
+/// The state of a thing beside its title. In a narrow window only the icon is seen.
+pub fn badge(ui: &mut Ui, l: &Look, pic: &str, t: &str, ink: Color32, words: bool) -> Response {
+    let g = ui.painter().layout_no_wrap(t.into(), bold(13.0), ink);
+    let (r, e) = ui.allocate_exact_size(vec2(if words { g.size().x + 42.0 } else { 26.0 }, 32.0), Sense::hover());
+    let r = Rect::from_center_size(r.center(), vec2(r.width(), 26.0));
+    ui.painter().rect_filled(r, 13.0, l.sel);
+    icon(ui, pos2(if words { r.left() + 16.0 } else { r.center().x }, r.center().y), pic, 16.0, ink);
+    if words { ui.painter().galley(pos2(r.left() + 30.0, r.center().y - g.size().y / 2.0), g, ink); }
+    let e = named(e, egui::Role::Label, t);
+    if words { e } else { e.on_hover_text(t) }
+}
+/// Whether a document is posted.
+pub fn posted(ui: &mut Ui, l: &Look, yes: bool, words: bool) { badge(ui, l, if yes { crate::icons::CIRCLE_CHECK } else { crate::icons::CIRCLE_DASHED }, if yes { t!("Проведён") } else { t!("Не проведён") }, if yes { l.acc } else { l.warn }, words); }
+/// How wide a button with these words is.
+pub fn button_width(ui: &Ui, t: &str) -> f32 { ui.painter().layout_no_wrap(t.into(), bold(TEXT), Color32::WHITE).size().x + 28.0 }
 
 /// A button of one icon; its name is seen on hover.
 pub fn icon_button(ui: &mut Ui, l: &Look, i: &str, name: &str, on: bool) -> Response {
@@ -124,6 +188,21 @@ pub fn plain_button(ui: &mut Ui, l: &Look, i: &str, label: &str, hint: &str) -> 
     let resp = named(resp, egui::Role::Button, label);
     if hint.is_empty() { resp } else { resp.on_hover_text(hint) }
 }
+/// A small thing to press with an icon: a filter, a command that is often needed. `on`: it is chosen.
+pub fn chip(ui: &mut Ui, l: &Look, i: &str, label: &str, on: bool) -> Response { tile(ui, l, i, label, on, 32.0) }
+pub fn tile(ui: &mut Ui, l: &Look, i: &str, label: &str, on: bool, high: f32) -> Response {
+    let mut j = egui::text::LayoutJob::single_section(label.into(), egui::TextFormat { font_id: sans(TEXT), color: l.text, ..Default::default() });
+    j.wrap = egui::text::TextWrapping::truncate_at_width(260.0);
+    let g = ui.painter().layout_job(j);
+    let (left, size) = (high + 2.0, high / 2.0);
+    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + left + high * 0.35, high), Sense::click());
+    let edge = if on { l.sel } else if resp.hovered() { l.ctl } else { l.line };
+    ui.painter().rect(r, 6.0, if on { l.sel } else { Color32::TRANSPARENT }, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+    icon(ui, pos2(r.left() + high * 0.56, r.center().y), i, size, if on || high > 32.0 { l.acc } else { l.muted });
+    ui.painter().galley(pos2(r.left() + left, r.center().y - g.size().y / 2.0), g, l.text);
+    focus(ui, &resp, l);
+    named(resp, egui::Role::Button, label)
+}
 /// An action in the text: an icon and a word.
 pub fn link(ui: &mut Ui, l: &Look, i: &str, label: &str) -> Response {
     let g = ui.painter().layout_no_wrap(label.into(), sans(TEXT), l.acc);
@@ -134,6 +213,8 @@ pub fn link(ui: &mut Ui, l: &Look, i: &str, label: &str) -> Response {
     focus(ui, &resp, l);
     named(resp, egui::Role::Button, label)
 }
+/// A day as the language of the window writes it.
+pub fn day(t: i64) -> String { registr::tr::lang().day(t) }
 pub fn caption(ui: &mut Ui, l: &Look, t: &str) { ui.label(egui::RichText::new(t).size(SMALL).color(l.muted)); }
 /// Text in one line, cut with «…» when it is longer than `width`. Returns its width.
 pub fn text(ui: &Ui, at: egui::Pos2, t: &str, font: FontId, color: Color32, width: f32) -> f32 {
@@ -174,5 +255,41 @@ pub fn heading(ui: &mut Ui, l: &Look, t: &str) {
 /// A field for one line of text with a hint inside.
 pub fn field(ui: &mut Ui, l: &Look, id: &str, hint: &str, t: &mut String) -> Response {
     ui.add(egui::TextEdit::singleline(t).id(egui::Id::unique(id)).hint_text(egui::RichText::new(hint).color(l.muted)).desired_width(f32::INFINITY).margin(egui::Margin::symmetric(10, 7)))
+}
+/// The way to a page: names of what lies under it. `to`: the one that was pressed.
+#[derive(Default)]
+pub struct Trail { pub names: Vec<String>, pub to: Option<usize> }
+/// The names stand before the title in a heading; of a long way the last two are seen, others are in a menu.
+pub fn trail(ui: &mut Ui, l: &Look, x: &mut Trail) {
+    const SEEN: usize = 2;
+    // a narrow window has place only for the menu
+    let from = if ui.available_width() < 560.0 { x.names.len() } else if x.names.len() > SEEN + 1 { x.names.len() - SEEN } else { 0 };
+    let next = |ui: &mut Ui| { let (r, _) = ui.allocate_exact_size(vec2(8.0, 32.0), Sense::hover()); icon(ui, r.center(), crate::icons::CHEVRON_RIGHT, 14.0, l.muted); };
+    if from > 0 {
+        let m = icon_button(ui, l, crate::icons::ELLIPSIS, t!("Весь путь"), false);
+        egui::Popup::menu(&m).width(260.0).show(|ui| for (n, t) in x.names[..from].iter().enumerate() { if line(ui, l, Line { label: t, ..Default::default() }).clicked() { x.to = Some(n); ui.close() } });
+        next(ui);
+    }
+    let most = (ui.available_width() * 0.2).clamp(60.0, 240.0);
+    for n in from..x.names.len() { if step(ui, l, &x.names[n], most).clicked() { x.to = Some(n) } next(ui) }
+}
+/// One name of a way: pressed, it goes there.
+pub fn step(ui: &mut Ui, l: &Look, t: &str, most: f32) -> Response {
+    let mut j = egui::text::LayoutJob::single_section(t.into(), egui::TextFormat { font_id: sans(TEXT + 1.0), color: l.muted, ..Default::default() });
+    j.wrap = egui::text::TextWrapping::truncate_at_width(most);
+    let g = ui.painter().layout_job(j);
+    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 8.0, 28.0), Sense::click());
+    if resp.hovered() { ui.painter().rect_filled(r, 6.0, l.hover); }
+    ui.painter().galley(pos2(r.left() + 4.0, r.center().y - g.size().y / 2.0), g, l.muted);
+    focus(ui, &resp, l);
+    named(resp, egui::Role::Link, t).on_hover_text(t)
+}
+/// The title of a page after its way; `right`: the place of the buttons.
+pub fn title(ui: &mut Ui, t: &str, right: f32) { let w = (ui.available_width() - right).max(80.0); ui.allocate_ui(vec2(w, 32.0), |ui| ui.add(egui::Label::new(egui::RichText::new(t).font(bold(20.0))).truncate())); }
+/// The search in a heading: as wide as the place allows. Nothing is drawn where there is no place.
+pub fn search(ui: &mut Ui, l: &Look, t: &mut String) {
+    let w = (ui.available_width() - 220.0).min(260.0);
+    if w < 100.0 { return }
+    ui.allocate_ui(vec2(w, 32.0), |ui| field(ui, l, "find", t!("Найти, Ctrl+F"), t));
 }
 pub fn rule(ui: &Ui, r: Rect, l: &Look) { ui.painter().hline(r.x_range(), r.top(), Stroke::new(1.0, l.line)); }

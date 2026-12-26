@@ -34,7 +34,7 @@ impl SignIn {
     pub fn start(root: &Path, base: &str) -> Result<Start, String> {
         let i = Interp::prepare(root, base)?;
         match i.sign_in(Login::Env) {
-            Ok(()) => Ok(Start::Open(i)),
+            Ok(()) => Ok(Start::Open(i.speak()?)),
             Err(Refusal::Other(x)) => Err(x),
             Err(refused) => {
                 let named = std::env::var("REGISTR_USER").unwrap_or_default();
@@ -60,7 +60,7 @@ impl SignIn {
         let i = self.base.take()?;
         let r = if self.name.trim().is_empty() { Err(Refusal::Nameless) } else { i.sign_in(Login::Name { name: self.name.clone(), password }) };
         match r {
-            Ok(()) => { self.error.clear(); Some(i) }
+            Ok(()) => match i.speak() { Ok(i) => { self.error.clear(); Some(i) } Err(x) => { self.error = x; None } },
             Err(x) => { self.error = x.to_string(); self.failed += 1; self.base = Some(i); None }
         }
     }

@@ -1,6 +1,6 @@
 //! What the studio knows about the text of a module, also when it has errors: colours, methods, completion, checks.
+use registr::text::Text;
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
 
 /// Numbers of colours, in the order of `colors` in the window.
 pub const KW: u8 = 0;
@@ -176,7 +176,7 @@ pub struct Problem { pub line: usize, /** Letters from 1; 0, 0: the whole line. 
 pub type Exports = HashMap<String, HashSet<String>>;
 
 /// Errors of a module. `context`: names that the module of an object sees.
-pub fn check(text: &str, context: &HashSet<Rc<str>>, exports: &Exports) -> Vec<Problem> {
+pub fn check(text: &str, context: &HashSet<Text>, exports: &Exports) -> Vec<Problem> {
     let mut out = vec![];
     if let Err(x) = registr::parser::parse_module("", text, context) {
         let (line, t) = x.strip_prefix("строка ").and_then(|r| r.split_once(": ")).and_then(|(n, t)| Some((n.parse().ok()?, t.to_string()))).unwrap_or((1, x));

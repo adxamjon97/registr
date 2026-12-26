@@ -1,0 +1,32 @@
+# One copy of the base; registr-backup.timer starts it every night. By hand: sudo systemctl start registr-backup
+[Unit]
+Description=Registr, a copy of the base
+
+[Service]
+Type=oneshot
+User=registr
+Group=registr
+EnvironmentFile=/etc/registr/registr.env
+LoadCredential=pg-password:/etc/registr/pg-password
+ExecStart=/usr/local/bin/registr-backup
+StateDirectory=registr
+StateDirectoryMode=0750
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+# another place of the copies must be named here, too
+ReadWritePaths=/var/lib/registr
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

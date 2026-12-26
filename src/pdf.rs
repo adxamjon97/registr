@@ -9,8 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::rc::Rc;
 
-/// A4 and points in a pixel.
-const A4: (f32, f32) = (595.28, 841.89);
+/// Points in a pixel.
 const PT: f32 = 0.75;
 /// How far the top of a slanted letter goes to the right.
 const SLANT: f32 = 0.2;
@@ -33,7 +32,7 @@ impl Used {
 #[derive(Clone, Copy)]
 struct Place { at: (f32, f32), size: f32, bold: bool, italic: bool, turned: bool, fore: [u8; 3], /** Added to each space. */ gap: f32 }
 /// `images`: pictures of the whole file, each once; `/Im1` is the first.
-struct Page<'a> { out: String, high: f32, scale: f32, fonts: &'a mut [Used; 2], images: &'a mut Vec<Rc<Image>>, /** Hundredths of colour in what paper is seen through. */ thin: &'a mut BTreeSet<u8> }
+struct Page<'a> { out: String, high: f32, /** The left and the top margin, in pixels. */ edge: (f32, f32), scale: f32, fonts: &'a mut [Used; 2], images: &'a mut Vec<Rc<Image>>, /** Hundredths of colour in what paper is seen through. */ thin: &'a mut BTreeSet<u8> }
 fn color(o: &mut String, c: [u8; 3]) { for x in c { let _ = write!(o, "{} ", N(x as f32 / 255.0)); } o.push_str("rg\n") }
 /// The same for lines.
 fn ink(o: &mut String, c: [u8; 3]) { for x in c { let _ = write!(o, "{} ", N(x as f32 / 255.0)); } o.push_str("RG\n") }
@@ -50,8 +49,8 @@ fn arc(o: &mut String, c: (f32, f32), r: f32, from: f32, to: f32) {
 fn circle(o: &mut String, c: (f32, f32), r: f32) { let _ = writeln!(o, "{} {} m", N(c.0), N(c.1 + r)); arc(o, c, r, 0.0, std::f32::consts::TAU); o.push_str("h f\n") }
 impl Page<'_> {
     /// Points from pixels of the document.
-    fn x(&self, x: f32) -> f32 { (EDGE + x * self.scale) * PT }
-    fn y(&self, y: f32) -> f32 { self.high - (EDGE + y * self.scale) * PT }
+    fn x(&self, x: f32) -> f32 { (self.edge.0 + x * self.scale) * PT }
+    fn y(&self, y: f32) -> f32 { self.high - (self.edge.1 + y * self.scale) * PT }
     fn rect(&self, [a, b, c, d]: [f32; 4]) -> String { let (x, y) = (self.x(a), self.y(d)); format!("{} {} {} {} re", N(x), N(y), N(self.x(c) - x), N(self.y(b) - y)) }
     fn text(&mut self, t: &str, p: Place) {
         let f = &mut self.fonts[p.bold as usize];
@@ -65,6 +64,15 @@ impl Page<'_> {
             if c == ' ' && p.gap > 0.0 { let _ = write!(self.out, ">{}<", N(-p.gap * 1000.0 / p.size.max(0.01))); }
         }
         self.out.push_str(">] TJ ET\n");
+    }
+    /// A line above or under the table of a page.
+    fn mark(&mut self, m: &crate::pages::Mark) {
+        let (f, size) = (face(m.font.bold), m.font.size);
+        let w = f.width(&m.text) * size;
+        let at = (m.x * PT - w * [0.0, 0.5, 1.0][m.side], self.high - m.y * PT - f.up * size);
+        let p = Place { at, size, bold: m.font.bold, italic: m.font.italic, turned: false, fore: [0; 3], gap: 0.0 };
+        self.text(&m.text, p);
+        if m.font.under { self.bar(p, f.under.0, f.under.1, w) }
     }
     /// A line under or through a text.
     fn bar(&mut self, p: Place, up: f32, thick: f32, width: f32) {
@@ -96,7 +104,7 @@ impl Page<'_> {
             if w != wide { wide = w; let _ = writeln!(self.out, "{} w", N(w as f32 * PT * self.scale)); }
             v.sort_by(|a, b| a.0.total_cmp(&b.0));
             let mut one = v[0];
-            let mut put = |(a, b): (f32, f32)| { let at = at as f32 / 100.0; let ((x, y), (x2, y2)) = if down { ((at, a), (at, b)) } else { ((a, at), (b, at)) }; let _ = writeln!(self.out, "{} {} m {} {} l S", N((EDGE + x * self.scale) * PT), N(self.high - (EDGE + y * self.scale) * PT), N((EDGE + x2 * self.scale) * PT), N(self.high - (EDGE + y2 * self.scale) * PT)); };
+            let mut put = |(a, b): (f32, f32)| { let at = at as f32 / 100.0; let ((x, y), (x2, y2)) = if down { ((at, a), (at, b)) } else { ((a, at), (b, at)) }; let _ = writeln!(self.out, "{} {} m {} {} l S", N(self.x(x)), N(self.y(y)), N(self.x(x2)), N(self.y(y2))); };
             for x in v { if x.0 <= one.1 + 0.01 { one.1 = one.1.max(x.1) } else { put(one); one = x } }
             put(one);
         }
@@ -106,9 +114,27 @@ impl Page<'_> {
         for p in &d.pictures {
             let (Some(i), Some(q)) = (&p.image, p.frame(lay.frame(p))) else { continue };
             if q[2] - q[0] < 0.01 || q[3] - q[1] < 0.01 { continue }
-            let k = match self.images.iter().position(|x| Rc::ptr_eq(x, i)) { Some(k) => k, None => { self.images.push(i.clone()); self.images.len() - 1 } };
-            let (x, y) = (self.x(q[0]), self.y(q[3]));
-            let _ = writeln!(self.out, "q {} 0 0 {} {} {} cm /Im{} Do Q", N(self.x(q[2]) - x), N(self.y(q[1]) - y), N(x), N(y), k + 1);
+            self.picture(i, q);
+        }
+    }
+    fn picture(&mut self, i: &Rc<Image>, q: [f32; 4]) {
+        if let Some(b) = i.bars() { return self.bars(b, q) }
+        let k = match self.images.iter().position(|x| Rc::ptr_eq(x, i)) { Some(k) => k, None => { self.images.push(i.clone()); self.images.len() - 1 } };
+        let (x, y) = (self.x(q[0]), self.y(q[3]));
+        let _ = writeln!(self.out, "q {} 0 0 {} {} {} cm /Im{} Do Q", N(self.x(q[2]) - x), N(self.y(q[1]) - y), N(x), N(y), k + 1);
+    }
+    /// A bar code in its place. All boxes are one outline, so no light lines are seen between them.
+    fn bars(&mut self, d: &crate::barcode::Drawing, q: [f32; 4]) {
+        let (kx, ky) = ((q[2] - q[0]) / d.wide, (q[3] - q[1]) / d.high);
+        color(&mut self.out, [255; 3]);
+        let _ = writeln!(self.out, "{} f", self.rect(q));
+        color(&mut self.out, [0; 3]);
+        for b in &d.boxes { let r = self.rect([q[0] + b[0] * kx, q[1] + b[1] * ky, q[0] + (b[0] + b[2]) * kx, q[1] + (b[1] + b[3]) * ky]); self.out.push_str(&r); self.out.push('\n') }
+        self.out.push_str("f\n");
+        for (x, y, size, t) in &d.texts {
+            let size = size * kx.min(ky);
+            let at = (self.x(q[0] + x * kx - face(false).width(t) * size / 2.0), self.y(q[1] + y * ky));
+            self.text(t, Place { at, size: size * PT * self.scale, bold: false, italic: false, turned: false, fore: [0; 3], gap: 0.0 });
         }
     }
     /// Shapes of a chart whose top left corner is at `at`. `k`: points in their pixel.
@@ -228,32 +254,84 @@ pub fn canvas(s: &crate::sheet::Sheet, only: Option<[usize; 4]>) -> Result<crate
     }
     let mut fonts = [false, true].map(|b| Used { face: face(b), chars: vec![], codes: BTreeMap::new() });
     let (high, mut images, mut thin) = ((lay.tops[lay.rows()] + 2.0 * EDGE) * PT, vec![], BTreeSet::new());
-    let mut page = Page { out: String::new(), high, scale: 1.0, fonts: &mut fonts, images: &mut images, thin: &mut thin };
+    let mut page = Page { out: String::new(), high, edge: (EDGE, EDGE), scale: 1.0, fonts: &mut fonts, images: &mut images, thin: &mut thin };
     page.draw(&d, &lay);
     let words = page.out;
     crate::raster::paint(&crate::raster::Drawing { words: &words, high, fonts: [(fonts[0].face, &fonts[0].chars), (fonts[1].face, &fonts[1].chars)], images: &images }, q, PT, EDGE)
 }
+/// What `draw` puts on paper `wide` and `high` pixels big, as a picture with `k` dots in each of them. No margins.
+fn bare(wide: f32, high: f32, k: f32, draw: impl FnOnce(&mut Page)) -> crate::raster::Canvas {
+    let mut fonts = [false, true].map(|b| Used { face: face(b), chars: vec![], codes: BTreeMap::new() });
+    let (mut images, mut thin) = (vec![], BTreeSet::new());
+    let mut page = Page { out: String::new(), high: high * PT, edge: (0.0, 0.0), scale: 1.0, fonts: &mut fonts, images: &mut images, thin: &mut thin };
+    draw(&mut page);
+    let words = page.out;
+    crate::raster::page(&crate::raster::Drawing { words: &words, high: high * PT, fonts: [(fonts[0].face, &fonts[0].chars), (fonts[1].face, &fonts[1].chars)], images: &images }, wide * PT, k * 72.0 / PT)
+}
+/// A bar code with `k` dots in a module.
+pub(crate) fn code(d: &crate::barcode::Drawing, k: f32) -> crate::raster::Canvas { bare(d.wide, d.high, k, |p| p.bars(d, [0.0, 0.0, d.wide, d.high])) }
+/// A picture of this size.
+pub(crate) fn picture(i: &Rc<Image>, wide: f32, high: f32) -> crate::raster::Canvas { bare(wide, high, 1.0, |p| p.picture(i, [0.0, 0.0, wide, high])) }
+/// Texts on white paper: where each begins, its line, all of one size.
+pub(crate) fn texts(wide: f32, high: f32, all: &[(f32, f32, &str)], size: f32, bold: bool) -> crate::raster::Canvas {
+    bare(wide, high, 1.0, |p| for (x, y, t) in all { let at = (p.x(*x), p.y(*y)); p.text(t, Place { at, size: size * PT, bold, italic: false, turned: false, fore: [0; 3], gap: 0.0 }) })
+}
+/// A document on the paper of a receipt `dots` wide, 203 of them in an inch: a wide one is made smaller, a narrow one is not made bigger.
+pub(crate) fn tape(s: &crate::sheet::Sheet, dots: f32, most: f32) -> Result<crate::raster::Canvas, String> {
+    let d = s.data.borrow();
+    let lay = crate::pages::Lay::with_charts(&d, &s.folded.borrow());
+    // pictures may stand beside the cells
+    let (wide, high) = d.pictures.iter().filter(|p| p.image.is_some()).map(|p| lay.frame(p)).fold((lay.wide.max(1.0), lay.tops[lay.rows()].max(1.0)), |m, f| (m.0.max(f[2]), m.1.max(f[3])));
+    // a line at the edge is seen whole
+    let (wide, high) = (wide + 1.0, high + 1.0);
+    let k = (dots / wide).min(203.0 / 96.0);
+    if high * k > most { return Err("Документ слишком длинный для чека".into()) }
+    Ok(bare(wide, high, k, |p| { p.edge = (0.5, 0.5); p.draw(&d, &lay) }))
+}
+/// Words of one page.
+fn page(p: &Paged, k: usize, fonts: &mut [Used; 2], images: &mut Vec<Rc<Image>>, thin: &mut BTreeSet<u8>) -> String {
+    let ((d, lay), (w, h)) = (&p.pages[k], points_of(p));
+    // nothing goes beyond the margins of a page
+    let e = p.paper.edge.map(|e| e * PT);
+    let mut page = Page { out: format!("q {} {} {} {} re W n\n", N(e[0]), N(e[3]), N(w - e[0] - e[2]), N(h - e[1] - e[3])), high: h, edge: (p.paper.edge[0], p.paper.edge[1]), scale: p.scale, fonts, images, thin };
+    page.draw(d, lay);
+    page.out.push_str("Q\n");
+    for m in p.marks(k) { page.mark(&m) }
+    page.out
+}
+fn points_of(p: &Paged) -> (f32, f32) { (p.paper.mm.0 * 72.0 / 25.4, p.paper.mm.1 * 72.0 / 25.4) }
+/// Pages for a printer that takes only pixels. They may go to another thread.
+pub struct Plates { pages: Vec<String>, chars: [Vec<char>; 2], images: Vec<Vec<u8>>, size: (f32, f32) }
+impl Plates {
+    pub fn of(p: &Paged) -> Plates {
+        let mut fonts = [false, true].map(|b| Used { face: face(b), chars: vec![], codes: BTreeMap::new() });
+        let (mut images, mut thin) = (vec![], BTreeSet::new());
+        let pages = p.given().into_iter().map(|k| page(p, k, &mut fonts, &mut images, &mut thin)).collect();
+        Plates { pages, chars: fonts.map(|f| f.chars), images: images.iter().map(|i| i.bytes.clone()).collect(), size: points_of(p) }
+    }
+    pub fn len(&self) -> usize { self.pages.len() }
+    pub fn is_empty(&self) -> bool { self.pages.is_empty() }
+    /// A page with this many dots in an inch.
+    pub fn draw(&self, page: usize, dots: f32) -> crate::raster::Canvas {
+        let images: Vec<Rc<Image>> = self.images.iter().filter_map(|b| Image::new(b.clone()).ok()).map(Rc::new).collect();
+        crate::raster::page(&crate::raster::Drawing { words: &self.pages[page], high: self.size.1, fonts: [(face(false), &self.chars[0]), (face(true), &self.chars[1])], images: &images }, self.size.0, dots)
+    }
+}
 pub fn write(p: &Paged, title: &str) -> Vec<u8> {
     let mut fonts = [false, true].map(|b| Used { face: face(b), chars: vec![], codes: BTreeMap::new() });
-    let (w, h) = if p.wide { (A4.1, A4.0) } else { A4 };
+    let (w, h) = points_of(p);
     // objects by their numbers from 1: the catalog, the list of pages, what is known of the file, fonts of pages
     let mut all: Vec<Vec<u8>> = vec![format!("<</Type/Catalog/Pages 2 0 R{}>>", if title.is_empty() { "" } else { "/ViewerPreferences<</DisplayDocTitle true>>" }).into_bytes(), vec![], format!("<<{}/Producer(Registr)>>", if title.is_empty() { String::new() } else { format!("/Title{}", words(title)) }).into_bytes(), vec![]];
     let (mut kids, mut thin) = (String::new(), BTreeSet::new());
     let mut images: Vec<Rc<Image>> = vec![];
-    for (k, (d, lay)) in p.pages.iter().enumerate() {
-        // nothing goes beyond the margins of a page
-        let mut page = Page { out: format!("q {} {} {} {} re W n\n", N(EDGE * PT), N(EDGE * PT), N(w - 2.0 * EDGE * PT), N(h - 2.0 * EDGE * PT)), high: h, scale: p.scale, fonts: &mut fonts, images: &mut images, thin: &mut thin };
-        page.draw(d, lay);
-        page.out.push_str("Q\n");
-        let no = format!("{} из {}", k + 1, p.pages.len());
-        let f = face(false);
-        let at = (w - EDGE * PT - f.width(&no) * 8.0, EDGE / 2.0 * PT - 8.0 * (f.up - f.down) / 2.0);
-        page.text(&no, Place { at, size: 8.0, bold: false, italic: false, turned: false, fore: [0; 3], gap: 0.0 });
-        all.push(stream("", page.out.as_bytes()));
+    let given = p.given();
+    for k in given.iter().copied() {
+        let page = page(p, k, &mut fonts, &mut images, &mut thin);
+        all.push(stream("", page.as_bytes()));
         all.push(format!("<</Type/Page/Parent 2 0 R/MediaBox[0 0 {} {}]/Resources 4 0 R/Contents {} 0 R>>", N(w), N(h), all.len()).into_bytes());
         let _ = write!(kids, "{} 0 R ", all.len());
     }
-    all[1] = format!("<</Type/Pages/Count {}/Kids[{}]>>", p.pages.len(), kids.trim_end()).into_bytes();
+    all[1] = format!("<</Type/Pages/Count {}/Kids[{}]>>", given.len(), kids.trim_end()).into_bytes();
     let mut list = String::new();
     for (k, u) in fonts.iter().enumerate().filter(|f| !f.1.chars.is_empty()) {
         let (f, n) = (u.face, all.len());
@@ -384,6 +462,20 @@ pub(crate) mod tests {
         s.props.borrow_mut().insert("ориентациястраницы", Value::Sys("ОриентацияСтраницы".into(), "Ландшафт".into()));
         let f = file(&s);
         assert!(texts(&f).len() == 4 && String::from_utf8_lossy(&f).contains("/MediaBox[0 0 841.89 595.28]"));
+    }
+    #[test]
+    fn texts_above_and_under_the_table_are_in_the_file() {
+        let s = sheet(vec![row(vec![(0, cell("Şölgem Çeğara", framed()))])]);
+        let band = |t: &str| Value::obj(crate::objects::Obj::Band(Rc::new(crate::objects::Obj::Struct(std::cell::RefCell::new(vec![crate::objects::Named { name: "Выводить".into(), low: "выводить".into(), value: Value::Bool(true) }, crate::objects::Named { name: "ТекстВЦентре".into(), low: "текствцентре".into(), value: Value::str(t) }])))));
+        { let mut p = s.props.borrow_mut(); p.insert("верхнийколонтитул", band("Юқори ғ")); p.insert("нижнийколонтитул", band("Лист [&НомерСтраницы] / [&СтраницВсего]")); p.insert("размерстраницы", Value::str("Letter")); }
+        let f = file(&s);
+        assert_eq!(texts(&f), [["Şölgem Çeğara", "Юқори ғ", "Лист 1 / 1"]]);
+        assert!(String::from_utf8_lossy(&f).contains("/MediaBox[0 0 612 792]"));
+        // the same page as pixels, for a printer that knows no PDF
+        let p = Plates::of(&crate::pages::Paged::of(&s, false));
+        let c = p.draw(0, 100.0);
+        assert_eq!((p.len(), c.width, c.height), (1, 850, 1100));
+        assert!(c.pixels.iter().any(|x| *x < 100) && c.pixels[..850 * 3 * 30].iter().all(|x| *x == 255));
     }
     #[test]
     fn a_page_ends_where_the_document_says_and_a_wide_one_is_made_smaller() {

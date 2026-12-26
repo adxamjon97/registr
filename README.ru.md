@@ -10,7 +10,7 @@
 <a href="#лицензия"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>Русский</b> · <a href="README.uz.md">Oʻzbekcha</a></p>
+<p align="center"><a href="README.md">English</a> · <b>Русский</b> · <a href="README.uz.md">Özbekça</a></p>
 
 > **Прототип.** Настоящий учёт в нём пока не вести. С настоящей платформой 1С результаты не сверялись.
 

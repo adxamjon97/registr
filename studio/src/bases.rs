@@ -1,6 +1,6 @@
 //! The list of bases a person works with: one text file, a line for a base.
 use crate::app::default_base;
-use registr::source::Source;
+use registr::{source::Source, tr};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -11,10 +11,27 @@ impl Base {
     pub fn server(&self) -> bool { self.data.contains("://") }
 }
 #[derive(Default)]
-pub struct Bases { file: PathBuf, pub list: Vec<Base>, pub light: bool }
+pub struct Bases { file: PathBuf, pub list: Vec<Base>, pub light: bool, /** What the window of a user looks like. */ pub taste: crate::work::Taste }
 
-/// Where the window keeps what a person chose in reports.
+/// The language of the whole window: what the person chose, else that of the user of the base, else that of the system. Tests stay with Russian.
+pub fn speak(chosen: &str, user: &str) {
+    static SYSTEM: std::sync::LazyLock<String> = std::sync::LazyLock::new(tr::system);
+    if !cfg!(test) { tr::set(tr::choose(&[chosen, user, &SYSTEM])) }
+}
+/// Lines of a menu with the languages, each in its own name; what was chosen.
+pub fn languages(ui: &mut eframe::egui::Ui, l: &crate::look::Look, now: &str) -> Option<&'static str> {
+    use crate::look::{Line, line};
+    ui.separator();
+    ui.horizontal(|ui| { ui.add_space(8.0); crate::look::caption(ui, l, t!("Язык окна")) });
+    let mut hit = None;
+    for (c, t) in std::iter::once(("", t!("Как в системе"))).chain(tr::LANGS) { if line(ui, l, Line { icon: if c == now { crate::icons::CHECK } else { " " }, label: t, on: c == now, ..Default::default() }).clicked() { hit = Some(c) } }
+    hit
+}
+/// Where earlier versions of the window kept what a person chose in reports: it goes to the base when the report is opened. Lists of what was opened are beside it.
 pub fn reports() -> PathBuf { place().with_file_name("reports") }
+/// The report of the last fall, and texts that were not saved.
+pub fn crash() -> PathBuf { place().with_file_name("crash.txt") }
+pub fn drafts() -> PathBuf { place().with_file_name("drafts") }
 /// Who entered which base the last time: only names.
 pub fn users() -> PathBuf { place().with_file_name("users.txt") }
 /// `base`: an address without its password. Empty: nobody has entered it from here.
@@ -24,6 +41,15 @@ pub fn keep_user(file: &Path, base: &str, name: &str) -> std::io::Result<()> {
     let base = bare(base);
     let old = std::fs::read_to_string(file).unwrap_or_default();
     let t = old.lines().filter(|l| l.split_once('\t').is_some_and(|x| x.0 != base)).take(200).fold(format!("{base}\t{}\n", name.replace(['\t', '\n', '\r'], " ")), |t, l| t + l + "\n");
+    keep(file, &t)
+}
+/// Which printer took a document of this kind the last time.
+pub fn printers() -> PathBuf { place().with_file_name("printers.txt") }
+pub fn last_printer(file: &Path, key: &str) -> String { std::fs::read_to_string(file).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).find(|x| x.0 == key).map(|x| x.1.into()).unwrap_or_default() }
+pub fn keep_printer(file: &Path, key: &str, name: &str) -> std::io::Result<()> {
+    if last_printer(file, key) == name { return Ok(()) }
+    let old = std::fs::read_to_string(file).unwrap_or_default();
+    let t = old.lines().filter(|l| l.split_once('\t').is_some_and(|x| x.0 != key)).take(500).fold(format!("{key}\t{}\n", name.replace(['\t', '\n', '\r'], " ")), |t, l| t + l + "\n");
     keep(file, &t)
 }
 /// What is after «?» in an address may be a password, too.
@@ -38,14 +64,22 @@ impl Bases {
     pub fn read(file: &Path) -> Bases {
         let t = std::fs::read_to_string(file).unwrap_or_default();
         let list = t.lines().filter_map(|l| { let mut c = l.split('\t'); Some(Base { name: c.next()?.into(), path: c.next()?.into(), data: c.next()?.into(), used: c.next()?.parse().ok()? }) }).collect();
-        Bases { file: file.into(), list, light: t.lines().any(|l| l == "light") }
+        let has = |w: &str| t.lines().any(|l| l == w);
+        let taste = crate::work::Taste { auto: has("auto"), names: has("names"), lang: t.lines().find_map(|l| l.strip_prefix("lang ")).and_then(|c| tr::LANGS.iter().find(|x| x.0 == c)).map_or("", |x| x.0), zoom: t.lines().find_map(|l| l.strip_prefix("zoom ")?.parse().ok()).filter(|z| (0.5..=3.0).contains(z)).unwrap_or(1.0) };
+        Bases { file: file.into(), list, light: has("light"), taste }
     }
+    /// Dark or light, as the person or the system says.
+    pub fn dark(&self, ctx: &eframe::egui::Context) -> bool { match ctx.system_theme() { Some(t) if self.taste.auto => t == eframe::egui::Theme::Dark, _ => !self.light } }
     /// An address may hold a password: only the person can read the file.
     pub fn save(&self) -> Result<(), String> {
         let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
         let mut t: String = self.list.iter().map(|b| format!("{}\t{}\t{}\t{}\n", clean(&b.name), clean(&b.path), clean(&b.data), b.used)).collect();
         if self.light { t.push_str("light\n") }
-        keep(&self.file, &t).map_err(|e| format!("Список баз не сохранён: {e}"))
+        if self.taste.auto { t.push_str("auto\n") }
+        if self.taste.names { t.push_str("names\n") }
+        if !self.taste.lang.is_empty() { t.push_str(&format!("lang {}\n", self.taste.lang)) }
+        if self.taste.zoom != 1.0 { t.push_str(&format!("zoom {}\n", self.taste.zoom)) }
+        keep(&self.file, &t).map_err(|e| t!("Список баз не сохранён: {e}", e))
     }
 }
 /// Writes a file only this person can read; the old one stays when something goes wrong.
@@ -79,10 +113,14 @@ mod tests {
         let mut b = Bases::read(&d.join("a/bases.txt"));
         assert!(b.list.is_empty() && !b.light);
         b.list = vec![Base { name: "Склад\tи касса".into(), path: "/т/у".into(), data: "postgres://u:p@h/b".into(), used: 5 }, Base::default()];
-        b.light = true;
+        (b.light, b.taste.lang) = (true, "uz");
         b.save().unwrap();
         let r = Bases::read(&d.join("a/bases.txt"));
         assert_eq!((r.list[0].name.as_str(), r.list[0].used, r.list[0].server(), r.list.len(), r.light), ("Склад и касса", 5, true, 2, true));
+        assert_eq!(r.taste.lang, "uz");
+        // a language this version does not have is none
+        std::fs::write(d.join("b.txt"), "lang xx\n").unwrap();
+        assert_eq!(Bases::read(&d.join("b.txt")).taste.lang, "");
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(d.join("a/bases.txt")).unwrap().permissions()) & 0o777, 0o600);
         std::fs::remove_dir_all(d).unwrap();

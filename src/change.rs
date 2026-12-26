@@ -56,9 +56,9 @@ pub fn title_of(name: &str) -> String {
 }
 pub fn good_name(n: &str) -> R<()> {
     let mut c = n.chars();
-    if n.is_empty() { return Err("Введите имя".into()) }
-    if !c.next().is_some_and(|c| c.is_alphabetic() || c == '_') || !c.all(|c| c.is_alphanumeric() || c == '_') { return Err(format!("Имя «{n}»: нужны буквы, цифры и «_», без пробелов, первой не цифра")) }
-    if n.chars().count() > 80 { return Err("Имя длиннее 80 букв".into()) }
+    if n.is_empty() { return Err(t!("Введите имя").into()) }
+    if !c.next().is_some_and(|c| c.is_alphabetic() || c == '_') || !c.all(|c| c.is_alphanumeric() || c == '_') { return Err(t!("Имя «{n}»: нужны буквы, цифры и «_», без пробелов, первой не цифра", n)) }
+    if n.chars().count() > 80 { return Err(t!("Имя длиннее 80 букв").into()) }
     Ok(())
 }
 /// Names of standard fields: an own one would hide them.
@@ -130,7 +130,7 @@ impl Draft {
     fn see<T>(&self, way: Way, f: impl FnOnce(N) -> T) -> R<T> {
         let body = self.text.trim_start_matches('\u{feff}');
         let d = parse(&self.path, body)?;
-        Ok(f(walk(&d, way).ok_or_else(|| way.last().map_or(format!("{}: нет объекта", self.path.display()), |w| format!("Нет «{}»", w.1)))?))
+        Ok(f(walk(&d, way).ok_or_else(|| way.last().map_or(t!("{path}: нет объекта", path = self.path.display()), |w| t!("Нет «{w}»", w = w.1)))?))
     }
     /// Ranges of a tree are in the text without its mark; a change that breaks the file is not made.
     fn put(&mut self, at: Range<usize>, new: &str) -> R<()> {
@@ -192,10 +192,10 @@ impl Draft {
         self.set_xml(way, prop, &(old + &synonym(lang, value)))
     }
     pub fn set_types(&mut self, way: Way, t: &[Part]) -> R<()> {
-        if t.is_empty() { return Err("Выберите тип".into()) }
+        if t.is_empty() { return Err(t!("Выберите тип").into()) }
         for x in t { match x {
-            Part::Num { digits, frac, .. } if *digits == 0 || *digits > 38 || frac > digits => return Err("Число: всего от 1 до 38 цифр, после запятой не больше, чем всего".into()),
-            Part::Text { len, .. } if *len > 1024 => return Err("Строка: длина до 1024, 0 без ограничения".into()),
+            Part::Num { digits, frac, .. } if *digits == 0 || *digits > 38 || frac > digits => return Err(t!("Число: всего от 1 до 38 цифр, после запятой не больше, чем всего").into()),
+            Part::Text { len, .. } if *len > 1024 => return Err(t!("Строка: длина до 1024, 0 без ограничения").into()),
             _ => {}
         } }
         self.set_xml(way, "Type", &kinds(t))
@@ -205,8 +205,8 @@ impl Draft {
     pub fn free(&self, way: Way, name: &str, but: Option<&str>) -> R<()> {
         good_name(name)?;
         let low = name.to_lowercase();
-        if taken(&self.see(way, |n| n.tag_name().name().to_string())?, &low) { return Err(format!("«{name}» есть у объекта и так: это стандартный реквизит")) }
-        if self.items(way, "")?.iter().any(|i| i.name.to_lowercase() == low && but.is_none_or(|b| b.to_lowercase() != i.name.to_lowercase())) { return Err(format!("Имя «{name}» уже есть")) }
+        if taken(&self.see(way, |n| n.tag_name().name().to_string())?, &low) { return Err(t!("«{name}» есть у объекта и так: это стандартный реквизит", name)) }
+        if self.items(way, "")?.iter().any(|i| i.name.to_lowercase() == low && but.is_none_or(|b| b.to_lowercase() != i.name.to_lowercase())) { return Err(t!("Имя «{name}» уже есть", name)) }
         Ok(())
     }
     /// A new field, value or table at the end of its kind.
@@ -249,7 +249,7 @@ impl Draft {
         self.put(from..r.end, "")
     }
     pub fn remove(&mut self, way: Way) -> R<()> {
-        if way.is_empty() { return Err("Объект удаляется из конфигурации целиком".into()) }
+        if way.is_empty() { return Err(t!("Объект удаляется из конфигурации целиком").into()) }
         let r = self.see(way, |n| n.range())?;
         self.cut(r)
     }
@@ -283,7 +283,7 @@ impl Draft {
         if !self.changed() { return Ok(()) }
         let fail = |e: std::io::Error| format!("{}: {e}", self.path.display());
         let now = match fs::read_to_string(&self.path) { Ok(t) => Some(t), Err(e) if e.kind() == std::io::ErrorKind::NotFound => None, Err(e) => return Err(fail(e)) };
-        if now != self.was { return Err(format!("{}: файл изменён другой программой. Откройте объект заново", self.path.display())) }
+        if now != self.was { return Err(t!("{path}: файл изменён другой программой. Откройте объект заново", path = self.path.display())) }
         if let Some(d) = self.path.parent() { fs::create_dir_all(d).map_err(fail)? }
         let t = self.path.with_extension("xml.new");
         fs::write(&t, &self.text).and_then(|_| fs::rename(&t, &self.path)).map_err(fail)?;
@@ -311,7 +311,7 @@ pub const NEW: [Kind; 6] = [Kind::Catalog, Kind::Document, Kind::Enum, Kind::Acc
 pub fn create(root: &Path, k: Kind, name: &str, title: &str, lang: &str) -> R<PathBuf> {
     good_name(name)?;
     let p = file(root, k, name);
-    if exists(root, k, name)? { return Err(format!("{} «{name}» уже есть", k.ru())) }
+    if exists(root, k, name)? { return Err(t!("{kind} «{name}» уже есть", kind = crate::tr::tr(k.ru()), name)) }
     let five = |w: &'static str| (w, w);
     let (types, props): (&[(&str, &str)], &str) = match k {
         Kind::Catalog => (&[five("Object"), five("Ref"), five("Selection"), five("List"), five("Manager")], "<Hierarchical>false</Hierarchical><HierarchyType>HierarchyFoldersAndItems</HierarchyType><CodeLength>9</CodeLength><DescriptionLength>100</DescriptionLength><CodeType>String</CodeType><CodeAllowedLength>Variable</CodeAllowedLength><CodeSeries>WholeCatalog</CodeSeries><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultPresentation>AsDescription</DefaultPresentation>"),
@@ -320,7 +320,7 @@ pub fn create(root: &Path, k: Kind, name: &str, title: &str, lang: &str) -> R<Pa
         Kind::Accum => (&[five("Record"), five("Manager"), five("Selection"), five("List"), five("RecordSet"), five("RecordKey")], "<RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode>"),
         Kind::Info => (&[five("Record"), five("Manager"), five("Selection"), five("List"), five("RecordSet"), five("RecordKey"), five("RecordManager")], "<InformationRegisterPeriodicity>Nonperiodical</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode><DataLockControlMode>Managed</DataLockControlMode>"),
         Kind::Constant => (&[five("Manager"), five("ValueManager"), five("ValueKey")], ""),
-        _ => return Err(format!("{}: создание пока не поддерживается", k.title())),
+        _ => return Err(t!("{kind}: создание пока не поддерживается", kind = crate::tr::tr(k.title()))),
     };
     let tag = k.tag();
     let ty = if k == Kind::Constant { format!("<Type>{}</Type>", kinds(&[Part::Text { len: 100, fixed: false }])) } else { String::new() };
@@ -415,7 +415,7 @@ fn forget(d: &mut Draft, k: Kind, name: &str) -> R<()> {
 /// An object goes out of the configuration with its folder, and out of roles and subsystems. `Err` names the files that need it.
 pub fn delete(root: &Path, k: Kind, name: &str) -> R<()> {
     let used = needs(root, k, name)?;
-    if !used.is_empty() { return Err(format!("«{name}» используется: {}", used.keys().map(|p| p.strip_prefix(root).unwrap_or(p).display().to_string()).collect::<Vec<_>>().join(", "))) }
+    if !used.is_empty() { return Err(t!("«{name}» используется: {x}", name, x = used.keys().map(|p| p.strip_prefix(root).unwrap_or(p).display().to_string()).collect::<Vec<_>>().join(", "))) }
     let mut c = Draft::open(&root.join("Configuration.xml"))?;
     c.strike(k, name)?;
     let mut free = vec![];
@@ -435,7 +435,7 @@ impl Draft {
 pub fn rename(root: &Path, k: Kind, old: &str, new: &str) -> R<Vec<PathBuf>> {
     good_name(new)?;
     if old == new { return Ok(vec![]) }
-    if old.to_lowercase() != new.to_lowercase() && exists(root, k, new)? { return Err(format!("{} «{new}» уже есть", k.ru())) }
+    if old.to_lowercase() != new.to_lowercase() && exists(root, k, new)? { return Err(t!("{kind} «{name}» уже есть", kind = crate::tr::tr(k.ru()), name = new)) }
     // everything is made ready first, so an error leaves the files as they were
     let (mut drafts, mut code) = (vec![], vec![]);
     each(root, &mut |p| {
@@ -469,7 +469,7 @@ pub fn id(d: &Draft) -> R<Option<[u8; 16]>> { d.see(&[], |n| n.attribute("uuid")
 /// The same object under another name, with its modules, forms and templates. Everything in it has new numbers.
 pub fn copy(root: &Path, k: Kind, old: &str, new: &str) -> R<()> {
     good_name(new)?;
-    if exists(root, k, new)? { return Err(format!("{} «{new}» уже есть", k.ru())) }
+    if exists(root, k, new)? { return Err(t!("{kind} «{name}» уже есть", kind = crate::tr::tr(k.ru()), name = new)) }
     let other = |p: &Path| -> R<String> {
         let mut t = read_raw(p)?;
         for r in spots(&t, k, old).into_iter().rev() { t.replace_range(r, new) }
@@ -505,7 +505,7 @@ pub fn name_of(title: &str) -> String { title.split(|c| !letter(c)).filter(|w| !
 pub fn empty(root: &Path, title: &str) -> R<()> {
     let name = name_of(title);
     good_name(&name)?;
-    if fs::read_dir(root).is_ok_and(|mut d| d.next().is_some()) { return Err(format!("{}: папка не пустая", root.display())) }
+    if fs::read_dir(root).is_ok_and(|mut d| d.next().is_some()) { return Err(t!("{path}: папка не пустая", path = root.display())) }
     let mut parts = String::new();
     // parts of the platform a configuration is made of
     for c in ["9cd510cd-abfc-11d4-9434-004095e12fc7", "9fcd25a0-4822-11d4-9414-008048da11f9", "e3687481-0a87-462c-a166-9f34594f9bba", "9de14907-ec23-4a07-96f0-85521cb6b53b", "51f2d5d8-ea4d-4064-8892-82951750031e", "e68182ea-4237-4383-967f-90c1e3370bc7", "fb282519-d103-4dd3-bc12-cb271d631dfc"] {

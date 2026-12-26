@@ -1,4 +1,5 @@
 //! How the studio looks. One filled button in the window; other commands are in «…» and in the palette; a panel is seen only when it is needed.
+use registr::tr::tr;
 use crate::app::{App, Ask, Bottom, Cmd, Page, Side, hide_password, keys, row, short};
 use crate::edit;
 use crate::git::Mark;
@@ -36,7 +37,7 @@ pub fn logo(size: usize) -> egui::IconData {
     }
     egui::IconData { rgba, width: size as u32, height: size as u32 }
 }
-pub fn sign(ui: &mut Ui, dark: bool) {
+pub fn sign(ui: &mut Ui, dark: bool) -> egui::Response {
     let id = Id::unique(("logo", dark));
     let t = ui.data(|d| d.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
         let i = logo(48);
@@ -48,8 +49,9 @@ pub fn sign(ui: &mut Ui, dark: bool) {
         ui.data_mut(|d| d.insert_temp(id, t.clone()));
         t
     });
-    let (r, _) = ui.allocate_exact_size(vec2(48.0, 32.0), Sense::hover());
+    let (r, e) = ui.allocate_exact_size(vec2(48.0, 32.0), Sense::hover());
     ui.painter().image(t.id(), Rect::from_center_size(r.center(), vec2(22.0, 22.0)), Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
+    e
 }
 
 pub fn draw(app: &mut App, ui: &mut Ui) {
@@ -62,7 +64,7 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
     if app.project.is_none() { return start(app, l, ui) }
     if app.ask == Ask::No && app.object.is_none() && !app.palette.open { shortcuts(app, &ctx) }
     let plain = Frame::NONE.fill(l.side);
-    Panel::top("top").exact_size(48.0).show_separator_line(false).frame(plain.inner_margin(Margin { right: 12, ..Margin::ZERO })).show(ui, |ui| top(app, l, ui));
+    Panel::top("top").exact_size(crate::chrome::HEIGHT).show_separator_line(false).frame(plain.inner_margin(Margin { right: 4, ..Margin::ZERO })).show(ui, |ui| top(app, l, ui));
     Panel::bottom("status").exact_size(28.0).show_separator_line(false).frame(plain.inner_margin(Margin::symmetric(12, 0))).show(ui, |ui| status(app, l, ui));
     Panel::left("rail").exact_size(48.0).resizable(false).show_separator_line(false).frame(plain.inner_margin(Margin::symmetric(8, 4))).show(ui, |ui| rail(app, l, ui));
     if let Some(s) = app.side {
@@ -95,36 +97,39 @@ fn start(app: &mut App, l: &Look, ui: &mut Ui) {
             ui.add_space((ui.available_height() - 260.0).max(24.0) / 2.0);
             sign(ui, app.dark);
             ui.add_space(8.0);
-            ui.label(egui::RichText::new("Откройте конфигурацию").font(bold(20.0)));
+            ui.label(egui::RichText::new(t!("Откройте конфигурацию")).font(bold(20.0)));
             ui.add_space(16.0);
-            let a = look::field(ui, l, "cfg", "Папка выгрузки в XML", &mut app.cfg_path);
+            let a = look::field(ui, l, "cfg", t!("Папка выгрузки в XML"), &mut app.cfg_path);
             ui.add_space(8.0);
-            let b = look::field(ui, l, "base", "База: файл или postgres://… (можно не заполнять)", &mut app.base);
+            let b = look::field(ui, l, "base", t!("База: файл или postgres://… (можно не заполнять)"), &mut app.base);
             ui.add_space(12.0);
             let enter = (a.lost_focus() || b.lost_focus()) && ui.input(|i| i.key_pressed(Key::Enter));
-            if main_button(ui, l, icons::FOLDER_OPEN, "Открыть", "Enter").clicked() || enter { app.load() }
+            if main_button(ui, l, icons::FOLDER_OPEN, t!("Открыть"), "Enter").clicked() || enter { app.load() }
             if !app.failure.is_empty() { ui.add_space(12.0); ui.label(egui::RichText::new(&app.failure).color(l.err)); }
         });
     });
 }
 fn top(app: &mut App, l: &Look, ui: &mut Ui) {
     let full = ui.max_rect();
+    crate::chrome::bar(ui, full);
     ui.horizontal_centered(|ui| {
         sign(ui, app.dark);
-        if let Some(p) = &app.project { ui.label(egui::RichText::new(&p.name).font(bold(TEXT))).on_hover_text(format!("{}\nБаза: {}", p.root.display(), hide_password(&app.base))); }
+        if let Some(p) = &app.project { ui.label(egui::RichText::new(&p.name).font(bold(TEXT))).on_hover_text(t!("{root}\nБаза: {base}", root = p.root.display(), base = hide_password(&app.base))); }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let m = icon_button(ui, l, icons::ELLIPSIS, "Ещё", false);
+            ui.add_space(crate::chrome::width());
+            let m = icon_button(ui, l, icons::ELLIPSIS, t!("Ещё"), false);
             egui::Popup::menu(&m).width(280.0).show(|ui| {
                 for c in [Some(Cmd::Save), Some(Cmd::SaveAll), Some(Cmd::Reload), None, Some(Cmd::FindHere), Some(Cmd::FindAll), Some(Cmd::Definition), Some(Cmd::Usages), None, Some(Cmd::Panel), Some(Cmd::Theme), Some(Cmd::Commands), Some(Cmd::Quit)] {
                     let Some(c) = c else { ui.separator(); continue };
                     let r = row(c);
-                    ui.add_enabled_ui(app.can(c), |ui| if line(ui, l, Line { icon: r.1, label: r.2, note: &keys(r), ..Default::default() }).clicked() { app.command(c) });
+                    ui.add_enabled_ui(app.can(c), |ui| if line(ui, l, Line { icon: r.1, label: tr(r.2), note: &keys(r), ..Default::default() }).clicked() { app.command(c) });
                 }
+                if let Some(c) = crate::bases::languages(ui, l, app.lang) { app.speak(c) }
             });
             let on = app.session.is_some();
-            if main_button(ui, l, if on { icons::SQUARE } else { icons::PLAY }, if on { "Остановить" } else { "Запустить" }, if on { "Shift+F5" } else { "F5" }).clicked() { app.command(if on { Cmd::Stop } else { Cmd::Run }) }
+            if main_button(ui, l, if on { icons::SQUARE } else { icons::PLAY }, if on { t!("Остановить") } else { t!("Запустить") }, if on { "Shift+F5" } else { "F5" }).clicked() { app.command(if on { Cmd::Stop } else { Cmd::Run }) }
             if on {
-                for c in if app.stopped() { &[Cmd::Out, Cmd::Into, Cmd::Over, Cmd::Run][..] } else { &[Cmd::Pause] } { let r = row(*c); if icon_button(ui, l, r.1, &format!("{} {}", if *c == Cmd::Run { "Продолжить" } else { r.2 }, keys(r)), false).clicked() { app.command(*c) } }
+                for c in if app.stopped() { &[Cmd::Out, Cmd::Into, Cmd::Over, Cmd::Run][..] } else { &[Cmd::Pause] } { let r = row(*c); if icon_button(ui, l, r.1, &format!("{} {}", if *c == Cmd::Run { t!("Продолжить") } else { tr(r.2) }, keys(r)), false).clicked() { app.command(*c) } }
             }
             // the search stands in the middle of the window when there is room
             let room = ui.available_rect_before_wrap();
@@ -133,10 +138,10 @@ fn top(app: &mut App, l: &Look, ui: &mut Ui) {
                 let x = (full.center().x - w / 2.0).clamp(room.left() + 16.0, room.right() - w - 16.0);
                 let r = Rect::from_min_size(pos2(x, full.center().y - 16.0), vec2(w, 32.0));
                 let b = ui.interact(r, Id::unique("find-all"), Sense::click());
-                b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Найти объект, метод или команду"));
+                b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, t!("Найти объект, метод или команду")));
                 ui.painter().rect_filled(r, 6.0, if b.hovered() { l.sel } else { l.hover });
                 look::icon(ui, pos2(r.left() + 19.0, r.center().y), icons::SEARCH, 17.0, l.muted);
-                text(ui, pos2(r.left() + 38.0, r.center().y), "Найти объект, метод или команду", sans(TEXT), l.muted, w - 100.0);
+                text(ui, pos2(r.left() + 38.0, r.center().y), t!("Найти объект, метод или команду"), sans(TEXT), l.muted, w - 100.0);
                 ui.painter().text(pos2(r.right() - 10.0, r.center().y), egui::Align2::RIGHT_CENTER, "Ctrl+P", sans(SMALL), l.muted);
                 if b.clicked() { app.command(Cmd::Palette) }
             }
@@ -150,10 +155,10 @@ fn rail(app: &mut App, l: &Look, ui: &mut Ui) {
         app.side = if app.side == Some(s) { None } else { Some(s) };
         match app.side { Some(Side::Find) => app.focus = Some("search"), Some(Side::Git) => app.look_at_git(None), _ => {} }
     };
-    one(ui, icons::FILES, "Конфигурация", Side::Tree);
-    one(ui, icons::SEARCH, "Поиск Ctrl+Shift+F", Side::Find);
+    one(ui, icons::FILES, t!("Конфигурация"), Side::Tree);
+    one(ui, icons::SEARCH, t!("Поиск Ctrl+Shift+F"), Side::Find);
     if git {
-        one(ui, icons::GIT_BRANCH, "Изменения", Side::Git);
+        one(ui, icons::GIT_BRANCH, t!("Изменения"), Side::Git);
     }
 }
 fn status(app: &mut App, l: &Look, ui: &mut Ui) {
@@ -166,12 +171,12 @@ fn status(app: &mut App, l: &Look, ui: &mut Ui) {
         b.on_hover_text(hint)
     };
     ui.horizontal_centered(|ui| {
-        if let Some(g) = &app.git { if small(ui, icons::GIT_BRANCH, &g.branch.clone(), l.muted, "Ветка и изменения").clicked() { app.side = Some(Side::Git); app.look_at_git(None) } }
+        if let Some(g) = &app.git { if small(ui, icons::GIT_BRANCH, &g.branch.clone(), l.muted, t!("Ветка и изменения")).clicked() { app.side = Some(Side::Git); app.look_at_git(None) } }
         let all = app.problems.iter().flatten();
         let (warn, err) = all.fold((0, 0), |(w, e), p| if p.warn { (w + 1, e) } else { (w, e + 1) });
-        if warn + err > 0 && small(ui, icons::TRIANGLE_ALERT, &(warn + err).to_string(), if err > 0 { l.err } else { l.warn }, "Показать замечания").clicked() { app.bottom = if app.bottom == Some(Bottom::Problems) { None } else { Some(Bottom::Problems) } }
+        if warn + err > 0 && small(ui, icons::TRIANGLE_ALERT, &(warn + err).to_string(), if err > 0 { l.err } else { l.warn }, t!("Показать замечания")).clicked() { app.bottom = if app.bottom == Some(Bottom::Problems) { None } else { Some(Bottom::Problems) } }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if let Some((_, d)) = app.doc() { let (a, b) = d.text.place(); ui.label(egui::RichText::new(format!("Стр. {a}, кол. {b}")).size(SMALL).color(l.muted)); }
+            if let Some((_, d)) = app.doc() { let (a, b) = d.text.place(); ui.label(egui::RichText::new(t!("Стр. {a}, кол. {b}", a, b)).size(SMALL).color(l.muted)); }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(egui::RichText::new(&app.status).size(SMALL).color(l.muted)).truncate()));
         });
     });
@@ -194,20 +199,20 @@ fn tree(app: &mut App, l: &Look, ui: &mut Ui) {
             let menu = Id::unique(("tree", &n.id));
             let near = ui.rect_contains_pointer(row) || egui::Popup::is_id_open(ui.ctx(), menu.with("popup"));
             let button = near && (kind.is_some() || named.is_some()) || kind.is_some() && n.fold == Some(true);
-            let r = line(ui, l, Line { depth, fold: n.fold, icon: n.icon, label: &n.label, note: if button { "    " } else { &n.note }, on, tint: None });
+            let r = line(ui, l, Line { depth, fold: n.fold, icon: n.icon, label: if matches!(n.what, What::Object(_)) || n.depth == 1 { &n.label } else { tr(&n.label) }, note: if button { "    " } else { &n.note }, on, tint: None });
             if button {
                 let b = ui.interact(small, menu, Sense::click());
                 if b.hovered() { ui.painter().rect_filled(small, 5.0, l.sel); }
                 look::icon(ui, small.center(), if kind.is_some() { icons::PLUS } else { icons::ELLIPSIS }, 15.0, if b.hovered() { l.text } else { l.muted });
-                let name = kind.map_or("Действия", object::new_label);
+                let name = kind.map_or(t!("Действия"), object::new_label);
                 b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
                 let b = b.on_hover_text(name);
                 if let (Some(k), true) = (kind, b.clicked()) { make = Some((k, None)) }
                 if let Some((k, name)) = named {
                     egui::Popup::menu(&b).id(menu.with("popup")).width(220.0).show(|ui| {
-                        if registr::change::NEW.contains(&k) && line(ui, l, Line { icon: icons::COPY, label: "Скопировать", ..Default::default() }).clicked() { make = Some((k, Some(name.clone()))) }
-                        if line(ui, l, Line { icon: icons::TEXT_SEARCH, label: "Где используется", ..Default::default() }).clicked() { uses = Some((k, name.clone(), false)) }
-                        if line(ui, l, Line { icon: icons::TRASH_2, tint: Some(l.err), label: "Удалить", ..Default::default() }).clicked() { uses = Some((k, name.clone(), true)) }
+                        if registr::change::NEW.contains(&k) && line(ui, l, Line { icon: icons::COPY, label: t!("Скопировать"), ..Default::default() }).clicked() { make = Some((k, Some(name.clone()))) }
+                        if line(ui, l, Line { icon: icons::TEXT_SEARCH, label: t!("Где используется"), ..Default::default() }).clicked() { uses = Some((k, name.clone(), false)) }
+                        if line(ui, l, Line { icon: icons::TRASH_2, tint: Some(l.err), label: t!("Удалить"), ..Default::default() }).clicked() { uses = Some((k, name.clone(), true)) }
                     });
                 }
             } else if dirty { ui.painter().circle_filled(pos2(row.right() - 16.0, row.center().y), 3.5, l.warn); }
@@ -228,31 +233,31 @@ fn hits(app: &App, l: &Look, ui: &mut Ui, h: &[project::Hit]) -> Option<usize> {
     go
 }
 fn find(app: &mut App, l: &Look, ui: &mut Ui) {
-    if look::field(ui, l, "search", "Найти в модулях", &mut app.query).changed() { app.search() }
+    if look::field(ui, l, "search", t!("Найти в модулях"), &mut app.query).changed() { app.search() }
     ui.add_space(8.0);
-    if app.found.is_empty() && !app.query.trim().is_empty() { ui.label(egui::RichText::new("Ничего не найдено").color(l.muted)); }
+    if app.found.is_empty() && !app.query.trim().is_empty() { ui.label(egui::RichText::new(t!("Ничего не найдено")).color(l.muted)); }
     if let Some(i) = hits(app, l, ui, &app.found) { let h = app.found[i].clone(); app.go(h.file, h.line, h.col) }
 }
 fn changes(app: &mut App, l: &Look, ui: &mut Ui) {
     let (Some(g), Some(p)) = (app.git.clone(), app.project.clone()) else { return };
-    if g.files.is_empty() { ui.label(egui::RichText::new("Изменений нет").color(l.muted)); return }
-    let enter = look::field(ui, l, "message", "Что изменено", &mut app.message).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+    if g.files.is_empty() { ui.label(egui::RichText::new(t!("Изменений нет")).color(l.muted)); return }
+    let enter = look::field(ui, l, "message", t!("Что изменено"), &mut app.message).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
     ui.add_space(8.0);
-    if main_button(ui, l, icons::CHECK, "Зафиксировать", "Записать изменения в git").clicked() || enter { app.commit() }
+    if main_button(ui, l, icons::CHECK, t!("Зафиксировать"), t!("Записать изменения в git")).clicked() || enter { app.commit() }
     ui.add_space(8.0);
     let mut go = None;
     ScrollArea::vertical().id_salt("changes").auto_shrink(false).show_rows(ui, ROW, g.files.len(), |ui, rows| for i in rows {
         let (m, f) = &g.files[i];
         let module = p.files.iter().position(|x| x.path == *f);
-        let name = module.map_or_else(|| f.strip_prefix(&p.root).unwrap_or(f).display().to_string(), |i| p.files[i].title.clone());
-        let (icon, note, tint) = match m { Mark::New => (icons::PLUS, "новый", l.acc), Mark::Changed => (icons::PENCIL, "изменён", l.warn), Mark::Gone => (icons::TRASH_2, "удалён", l.err) };
+        let name = module.map_or_else(|| f.strip_prefix(&p.root).unwrap_or(f).display().to_string(), |i| p.files[i].shown());
+        let (icon, note, tint) = match m { Mark::New => (icons::PLUS, t!("новый"), l.acc), Mark::Changed => (icons::PENCIL, t!("изменён"), l.warn), Mark::Gone => (icons::TRASH_2, t!("удалён"), l.err) };
         if line(ui, l, Line { icon, tint: Some(tint), label: &name, note, ..Default::default() }).clicked() { go = module }
     });
     if let Some(f) = go { app.go(f, 0, 0) }
 }
 fn work(app: &mut App, l: &Look, ui: &mut Ui) {
     if app.pages.is_empty() {
-        ui.vertical_centered(|ui| { ui.add_space(ui.available_height() * 0.4); ui.label(egui::RichText::new("Выберите объект слева или нажмите Ctrl+P").color(l.muted)); });
+        ui.vertical_centered(|ui| { ui.add_space(ui.available_height() * 0.4); ui.label(egui::RichText::new(t!("Выберите объект слева или нажмите Ctrl+P")).color(l.muted)); });
         return;
     }
     let (mut pick, mut close) = (None, None);
@@ -269,9 +274,9 @@ fn work(app: &mut App, l: &Look, ui: &mut Ui) {
             // the dot of a changed module becomes a cross under the pointer
             let x = Rect::from_center_size(pos2(r.right() - 14.0, r.center().y), vec2(24.0, 24.0));
             let c = ui.interact(x, b.id.with("close"), Sense::click());
-            c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Закрыть {title}")));
+            c.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, t!("Закрыть {title}", title)));
             if dirty && !c.hovered() { ui.painter().circle_filled(x.center(), 4.0, l.warn); } else if on || b.hovered() || c.hovered() { look::icon(ui, x.center(), icons::X, 14.0, if c.hovered() { l.text } else { l.muted }) }
-            if c.on_hover_text("Закрыть Ctrl+W").clicked() || b.middle_clicked() { close = Some(i) } else if b.clicked() { pick = Some(i) }
+            if c.on_hover_text(t!("Закрыть Ctrl+W")).clicked() || b.middle_clicked() { close = Some(i) } else if b.clicked() { pick = Some(i) }
             if on && app.reveal { b.scroll_to_me(None) }
         }
     })));
@@ -326,12 +331,12 @@ fn object(app: &mut App, l: &Look, ui: &mut Ui, o: usize) {
                 for f in f { field(ui, l, project::type_icon(&f.ty), &f.name, &p.ty(&f.ty), f.required) }
             };
             let of = |role| m.fields.iter().filter(|f| f.role == role).collect::<Vec<_>>();
-            fields(ui, "Измерения", &of(Role::Dim));
-            fields(ui, if m.kind == registr::meta::Kind::Constant { "Тип" } else { "Ресурсы" }, &of(Role::Res));
-            fields(ui, "Реквизиты", &of(Role::Attr));
+            fields(ui, t!("Измерения"), &of(Role::Dim));
+            fields(ui, if m.kind == registr::meta::Kind::Constant { t!("Тип") } else { t!("Ресурсы") }, &of(Role::Res));
+            fields(ui, t!("Реквизиты"), &of(Role::Attr));
             for t in &m.tabs { fields(ui, &t.name, &t.fields.iter().filter(|f| f.role != Role::Std).collect::<Vec<_>>()) }
             if !m.values.is_empty() {
-                section(ui, if m.predefined.is_empty() { "Значения" } else { "Предопределённые" });
+                section(ui, if m.predefined.is_empty() { t!("Значения") } else { t!("Предопределённые") });
                 for v in &m.values { field(ui, l, icons::LIST, &v.0, &v.1, false) }
             }
             let mut links = |ui: &mut Ui, title: &str, v: &[usize]| {
@@ -339,10 +344,10 @@ fn object(app: &mut App, l: &Look, ui: &mut Ui, o: usize) {
                 section(ui, title);
                 for i in v { let x = &p.cfg.objects[*i]; if line(ui, l, Line { icon: project::icon(x.kind), label: &x.name, note: x.kind.ru(), ..Default::default() }).clicked() { act = Some(What::Object(*i)) } }
             };
-            links(ui, "Движения", &m.registers);
-            links(ui, "Документы", &m.documents);
-            section(ui, "Модули");
-            for f in p.modules(o) { if line(ui, l, Line { icon: icons::BRACES, label: p.files[f].part(), note: if p.files[f].path.exists() { "" } else { "создать" }, ..Default::default() }).clicked() { act = Some(What::Module(f)) } }
+            links(ui, t!("Движения"), &m.registers);
+            links(ui, t!("Документы"), &m.documents);
+            section(ui, t!("Модули"));
+            for f in p.modules(o) { if line(ui, l, Line { icon: icons::BRACES, label: p.files[f].part(), note: if p.files[f].path.exists() { "" } else { t!("создать") }, ..Default::default() }).clicked() { act = Some(What::Module(f)) } }
         });
     });
     match act { Some(What::Object(o)) => app.go_object(o), Some(What::Module(f)) => app.go(f, 0, 0), _ => {} }
@@ -357,16 +362,16 @@ fn field(ui: &mut Ui, l: &Look, ic: &str, name: &str, ty: &str, required: bool) 
     let half = r.width() * 0.42;
     text(ui, pos2(r.left() + 44.0, y), name, sans(TEXT), l.text, half - 56.0);
     text(ui, pos2(r.left() + half, y), ty, sans(TEXT), l.muted, r.width() - half - 44.0);
-    if required { look::icon(ui, pos2(r.right() - 20.0, y), icons::CHECK, 16.0, l.muted); ui.interact(Rect::from_center_size(pos2(r.right() - 20.0, y), vec2(32.0, 32.0)), ui.scope_id().with((name, ty)), Sense::hover()).on_hover_text("Обязательно для заполнения"); }
+    if required { look::icon(ui, pos2(r.right() - 20.0, y), icons::CHECK, 16.0, l.muted); ui.interact(Rect::from_center_size(pos2(r.right() - 20.0, y), vec2(32.0, 32.0)), ui.scope_id().with((name, ty)), Sense::hover()).on_hover_text(t!("Обязательно для заполнения")); }
 }
 fn bottom(app: &mut App, l: &Look, ui: &mut Ui, b: Bottom) {
     // the panel keeps its height when there is little in it
     ui.set_min_height(ui.available_height());
     let close = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        let mut all = vec![(Bottom::Problems, "Замечания"), (Bottom::Output, "Вывод")];
-        if app.session.is_some() { all.insert(0, (Bottom::Debug, "Отладка")) }
-        if !app.usages_of.is_empty() { all.push((Bottom::Usages, "Где используется")) }
+        let mut all = vec![(Bottom::Problems, t!("Замечания")), (Bottom::Output, t!("Вывод"))];
+        if app.session.is_some() { all.insert(0, (Bottom::Debug, t!("Отладка"))) }
+        if !app.usages_of.is_empty() { all.push((Bottom::Usages, t!("Где используется"))) }
         for (x, t) in all {
             let g = ui.painter().layout_no_wrap(t.into(), sans(13.0), if x == b { l.text } else { l.muted });
             let (r, resp) = ui.allocate_exact_size(g.size() + vec2(20.0, 10.0), Sense::click());
@@ -374,7 +379,7 @@ fn bottom(app: &mut App, l: &Look, ui: &mut Ui, b: Bottom) {
             ui.painter().galley(r.center() - g.size() / 2.0, g, l.text);
             if resp.clicked() { app.bottom = Some(x) }
         }
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| icon_button(ui, l, icons::X, "Скрыть Ctrl+J", false).clicked()).inner
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| icon_button(ui, l, icons::X, t!("Скрыть Ctrl+J"), false).clicked()).inner
     }).inner;
     if close { app.bottom = None; return }
     let mut go = None;
@@ -382,9 +387,9 @@ fn bottom(app: &mut App, l: &Look, ui: &mut Ui, b: Bottom) {
         Bottom::Problems => {
             let Some(p) = app.project.clone() else { return };
             let n = app.all_problems().count();
-            if n == 0 { ui.label(egui::RichText::new("Замечаний нет").color(l.muted)); }
+            if n == 0 { ui.label(egui::RichText::new(t!("Замечаний нет")).color(l.muted)); }
             ScrollArea::vertical().id_salt("problems").auto_shrink(false).show_rows(ui, ROW, n, |ui, rows| for (f, x) in app.all_problems().skip(rows.start).take(rows.len()) {
-                let r = line(ui, l, Line { icon: if x.warn { icons::TRIANGLE_ALERT } else { icons::CIRCLE_X }, tint: Some(if x.warn { l.warn } else { l.err }), label: &x.text, note: &format!("{}, строка {}", p.files[f].title, x.line), ..Default::default() });
+                let r = line(ui, l, Line { icon: if x.warn { icons::TRIANGLE_ALERT } else { icons::CIRCLE_X }, tint: Some(if x.warn { l.warn } else { l.err }), label: &x.text, note: &t!("{title}, строка {line}", title = p.files[f].title, line = x.line), ..Default::default() });
                 if r.clicked() { go = Some((f, x.line, x.from.max(1))) }
             });
         }
@@ -400,23 +405,23 @@ fn output(app: &mut App, l: &Look, ui: &mut Ui) {
     });
 }
 fn debug(app: &mut App, l: &Look, ui: &mut Ui) {
-    if !app.stopped() { ui.label(egui::RichText::new("Программа работает. Она остановится на точке останова или по кнопке «Пауза»").color(l.muted)); return }
+    if !app.stopped() { ui.label(egui::RichText::new(t!("Программа работает. Она остановится на точке останова или по кнопке «Пауза»")).color(l.muted)); return }
     let mut level = None;
     ui.columns(3, |c| {
-        look::heading(&mut c[0], l, "Переменные");
+        look::heading(&mut c[0], l, t!("Переменные"));
         ScrollArea::vertical().id_salt("vars").auto_shrink(false).show_rows(&mut c[0], ROW, app.vars.len(), |ui, rows| for i in rows {
             let v = &app.vars[i];
             line(ui, l, Line { depth: v.depth as usize, label: &v.name, note: &v.text.replace('\n', " "), ..Default::default() }).on_hover_text(format!("{}: {}", v.ty, v.text));
         });
-        look::heading(&mut c[1], l, "Стек");
+        look::heading(&mut c[1], l, t!("Стек"));
         let (p, s) = (app.project.clone(), app.session.as_ref());
         ScrollArea::vertical().id_salt("stack").auto_shrink(false).show(&mut c[1], |ui| for (i, x) in s.iter().flat_map(|s| s.levels.iter().enumerate()) {
-            let title = p.as_ref().and_then(|p| Some(p.files[p.file(&x.module)?].title.clone())).unwrap_or(x.module.clone());
+            let title = p.as_ref().and_then(|p| Some(p.files[p.file(&x.module)?].shown())).unwrap_or(x.module.clone());
             if line(ui, l, Line { icon: icons::BRACES, label: &x.method, note: &format!("{}, {}", short(&title), x.line), on: s.is_some_and(|s| s.level == i), ..Default::default() }).clicked() { level = Some(i) }
         });
-        look::heading(&mut c[2], l, "Вычислить");
+        look::heading(&mut c[2], l, t!("Вычислить"));
         let ui = &mut c[2];
-        if look::field(ui, l, "eval", "Выражение, Enter", &mut app.eval).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) { app.evaluate() }
+        if look::field(ui, l, "eval", t!("Выражение, Enter"), &mut app.eval).lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) { app.evaluate() }
         ui.add_space(4.0);
         output(app, l, ui);
     });
@@ -432,9 +437,9 @@ fn palette(app: &mut App, l: &Look, ctx: &egui::Context) {
     let mut pick = None;
     let area = egui::Area::new(Id::unique("palette-area")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_TOP, [0.0, 6.0]).show(ctx, |ui| Frame::popup(ui.style()).inner_margin(8).show(ui, |ui| {
         ui.set_width(w);
-        if look::field(ui, l, "palette", "Объект, метод или команда. Начало: > команда, : строка, @ метод, / текст", &mut app.palette.text).changed() { app.palette.at = 0; app.fill_palette() }
+        if look::field(ui, l, "palette", t!("Объект, метод или команда. Начало: > команда, : строка, @ метод, / текст"), &mut app.palette.text).changed() { app.palette.at = 0; app.fill_palette() }
         ui.add_space(6.0);
-        if app.palette.rows.is_empty() { ui.label(egui::RichText::new("Ничего не найдено").color(l.muted)); }
+        if app.palette.rows.is_empty() { ui.label(egui::RichText::new(t!("Ничего не найдено")).color(l.muted)); }
         let list = ScrollArea::vertical().max_height((ctx.content_rect().height() - 120.0).min(12.0 * ROW));
         list.show(ui, |ui| for (i, c) in app.palette.rows.iter().enumerate() {
             let r = line(ui, l, Line { icon: c.icon, label: &c.label, note: &c.note, on: i == app.palette.at, ..Default::default() });
@@ -453,11 +458,11 @@ fn question(app: &mut App, l: &Look, ctx: &egui::Context) {
         ui.label(egui::RichText::new(t).size(15.0));
         ui.add_space(20.0);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let y = main_button(ui, l, icons::SAVE, yes, "Enter");
+            let y = main_button(ui, l, if app.ask == Ask::Left { icons::UNDO_2 } else { icons::SAVE }, yes, "Enter");
             if ui.memory(|m| m.focused().is_none()) || app.focus.is_some() { app.focus = None; y.request_focus() }
             if y.clicked() { a = Some(Some(true)) }
             if ui.button(no).clicked() { a = Some(Some(false)) }
-            if ui.button("Отмена").clicked() { a = Some(None) }
+            if ui.button(t!("Отмена")).clicked() { a = Some(None) }
         });
     });
     if let Some(a) = a { app.answer(a) } else if m.should_close() { app.answer(None) }

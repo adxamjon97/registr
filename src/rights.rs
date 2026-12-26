@@ -19,14 +19,18 @@ const RIGHTS: &[(&str, &str)] = &[
     ("ИнтерактивноеПроведение", "InteractivePosting"), ("ИнтерактивноеПроведениеНеоперативное", "InteractivePostingRegular"), ("ИнтерактивнаяОтменаПроведения", "InteractiveUndoPosting"), ("ИнтерактивноеИзменениеПроведенных", "InteractiveChangeOfPosted"), ("ИнтерактивнаяАктивация", "InteractiveActivate"), ("ИнтерактивноеВыполнение", "InteractiveExecute"), ("ИнтерактивныйСтарт", "InteractiveStart"),
     ("ИнтерактивноеУдалениеПредопределенных", "InteractiveDeletePredefinedData"), ("ИнтерактивнаяПометкаУдаленияПредопределенных", "InteractiveSetDeletionMarkPredefinedData"), ("ИнтерактивноеСнятиеПометкиУдаленияПредопределенных", "InteractiveClearDeletionMarkPredefinedData"), ("ИнтерактивноеУдалениеПомеченныхПредопределенных", "InteractiveDeleteMarkedPredefinedData"),
     ("Администрирование", "Administration"), ("АдминистрированиеДанных", "DataAdministration"), ("ОбновлениеКонфигурацииБазыДанных", "UpdateDataBaseConfiguration"), ("МонопольныйРежим", "ExclusiveMode"), ("АктивныеПользователи", "ActiveUsers"), ("ЖурналРегистрации", "EventLog"), ("ТонкийКлиент", "ThinClient"), ("ВебКлиент", "WebClient"), ("ТолстыйКлиент", "ThickClient"), ("ВнешнееСоединение", "ExternalConnection"),
-    ("Вывод", "Output"), ("СохранениеДанныхПользователя", "SaveUserData"), ("РежимВсеФункции", "AllFunctionsMode"), ("ИнтерактивноеОткрытиеВнешнихОбработок", "InteractiveOpenExtDataProcessors"), ("ИнтерактивноеОткрытиеВнешнихОтчетов", "InteractiveOpenExtReports"),
+    ("Вывод", "Output"), ("АдминистрированиеРасширенийКонфигурации", "ConfigurationExtensionsAdministration"), ("РегистрацияИнформационнойБазыСистемыВзаимодействия", "CollaborationSystemInfoBaseRegistration"), ("СохранениеДанныхПользователя", "SaveUserData"), ("РежимВсеФункции", "AllFunctionsMode"), ("ИнтерактивноеОткрытиеВнешнихОбработок", "InteractiveOpenExtDataProcessors"), ("ИнтерактивноеОткрытиеВнешнихОтчетов", "InteractiveOpenExtReports"),
+    ("МобильныйКлиент", "MobileClient"), ("Automation", "Automation"), ("КлиентСистемыАналитики", "AnalyticsSystemClient"), ("РежимТехническогоСпециалиста", "TechnicalSpecialistMode"),
+    ("РежимОсновногоОкнаОбычный", "MainWindowModeNormal"), ("РежимОсновногоОкнаРабочееМесто", "MainWindowModeWorkplace"), ("РежимОсновногоОкнаВстроенноеРабочееМесто", "MainWindowModeEmbeddedWorkplace"), ("РежимОсновногоОкнаПолноэкранноеРабочееМесто", "MainWindowModeFullscreenWorkplace"), ("РежимОсновногоОкнаКиоск", "MainWindowModeKiosk"),
+    ("ЧтениеИсторииДанных", "ReadDataHistory"), ("ЧтениеИсторииДанныхОтсутствующихДанных", "ReadDataHistoryOfMissingData"), ("ИзменениеИсторииДанных", "UpdateDataHistory"), ("ИзменениеИсторииДанныхОтсутствующихДанных", "UpdateDataHistoryOfMissingData"), ("ИзменениеНастроекИсторииДанных", "UpdateDataHistorySettings"),
+    ("ИзменениеКомментарияВерсииИсторииДанных", "UpdateDataHistoryVersionComment"), ("ПросмотрИсторииДанных", "ViewDataHistory"), ("РедактированиеКомментарияВерсииИсторииДанных", "EditDataHistoryVersionComment"), ("ПереходНаВерсиюИсторииДанных", "SwitchToDataHistoryVersion"),
 ];
 /// A right by either of its names, as it is kept: in English, in lower case.
 pub(crate) fn right(name: &str) -> Res<String> {
-    let low = name.trim().to_lowercase();
-    RIGHTS.iter().find(|r| r.0.to_lowercase() == low || r.1.to_lowercase() == low).map(|r| r.1.to_lowercase()).ok_or_else(|| format!("Неизвестное право доступа «{name}»").into())
+    static ALL: crate::fast::Names<&str> = crate::fast::Names::new();
+    crate::fast::by_name(&ALL, RIGHTS.iter().flat_map(|r| [(r.0, r.1), (r.1, r.1)]), &crate::fast::low(name.trim())).map(crate::fast::low).ok_or_else(|| format!("Неизвестное право доступа «{name}»").into())
 }
-fn right_ru(low: &str) -> &str { RIGHTS.iter().find(|r| r.1.to_lowercase() == low).map_or(low, |r| r.0) }
+fn right_ru(low: &str) -> &str { RIGHTS.iter().find(|r| crate::fast::is(r.1, low)).map_or(low, |r| r.0) }
 
 /// `restrictionByCondition`. Without `fields` it is for all fields that no other restriction names.
 #[derive(Debug, Clone)]
@@ -49,12 +53,12 @@ impl Role {
         for x in r.children().filter(|x| x.is_element()) {
             match x.tag_name().name() {
                 "object" => {
-                    let rights = o.objects.entry(txt(x, "name").to_lowercase()).or_default();
+                    let rights = o.objects.entry(crate::fast::low(&txt(x, "name"))).or_default();
                     for y in x.children().filter(|y| y.tag_name().name() == "right") {
                         let rules = y.children().filter(|c| c.tag_name().name() == "restrictionByCondition").map(|c| Rule {
                             fields: c.children().filter(|f| f.tag_name().name() == "field").filter_map(|f| f.text()).map(|f| f.trim().to_lowercase()).filter(|f| !f.is_empty()).map(|f| crate::meta::std_ru(&f).map_or(f, Into::into)).collect(), text: all(c, "condition"),
                         }).filter(|r| !r.text.trim().is_empty()).collect();
-                        rights.insert(txt(y, "name").to_lowercase(), Allow { value: txt(y, "value") == "true", rules });
+                        rights.insert(crate::fast::low(&txt(y, "name")), Allow { value: txt(y, "value") == "true", rules });
                     }
                 }
                 "restrictionTemplate" => {
@@ -70,8 +74,8 @@ impl Role {
     /// What the role says about a right: `None` is a refusal, else its restrictions.
     fn allows(&self, right: &str, object: &str) -> Option<&[Rule]> {
         if let Some(a) = self.objects.get(object).and_then(|o| o.get(right)) { return a.value.then_some(&a.rules[..]); }
-        // a subsystem inside another one is not a part of it: it has rights of its own
-        if object.starts_with("subsystem.") { return self.new.then_some(&[]) }
+        // a subsystem inside another one is not a part of it: it has rights of its own. So has a method of an HTTP service: what nobody spoke of is shut
+        if object.starts_with("subsystem.") || object.starts_with("httpservice.") { return self.new.then_some(&[]) }
         let mut p = object.splitn(3, '.');
         let (Some(k), Some(n), Some(_)) = (p.next(), p.next(), p.next()) else {
             // the name of the configuration itself may differ in the file
@@ -102,25 +106,46 @@ pub struct Access {
     pub(crate) nest: Cell<usize>,
     grants: RefCell<HashMap<String, Rc<Grant>>>,
     known: RefCell<HashMap<String, Rc<Role>>>,
+    /// Names of all roles by those in lower case.
+    names: RefCell<HashMap<String, String>>,
     tables: RefCell<Option<Rc<HashMap<String, (usize, Part)>>>>,
     flags: RefCell<HashMap<String, bool>>,
+    /// Commands for things of a kind, see `commands.rs`.
+    pub(crate) fits: RefCell<HashMap<usize, Rc<Vec<usize>>>>,
+}
+impl Access {
+    /// The user has gone: only what the configuration says stays.
+    pub(crate) fn leave(&mut self) { *self = Access { known: std::mem::take(&mut self.known), tables: std::mem::take(&mut self.tables), ..Default::default() } }
 }
 
 impl Interp {
     /// Whether rights are looked at now.
     pub(crate) fn limited(&self) -> bool { self.access.free.get() == 0 && self.access.roles.borrow().is_some() }
     pub(crate) fn role(&self, name: &str) -> Result<Rc<Role>, String> {
-        let low = name.to_lowercase();
+        let low = crate::fast::low(name);
         if let Some(r) = self.access.known.borrow().get(&low) { return Ok(r.clone()); }
+        // who asks for one role after another wants them all: they are read together
+        let n = self.access.known.borrow().len();
+        if n == 8 {
+            let all: Vec<String> = self.role_files().into_iter().filter(|n| !self.access.known.borrow().contains_key(&crate::fast::low(n))).collect();
+            let cfg = &self.cfg;
+            // a role that cannot be read says so when it is asked for
+            for (n, r) in all.iter().zip(crate::fast::together(&all, |n| Role::load(&cfg.root, n).ok())) { if let Some(r) = r { self.access.known.borrow_mut().insert(crate::fast::low(n), Rc::new(r)); } }
+            if let Some(r) = self.access.known.borrow().get(&low) { return Ok(r.clone()); }
+        }
         let r = Rc::new(Role::load(&self.cfg.root, name)?);
         self.access.known.borrow_mut().insert(low, r.clone());
         Ok(r)
     }
     /// A role of the configuration by its name in any case.
     pub(crate) fn role_name(&self, name: &str) -> Option<String> {
-        let low = name.trim().to_lowercase();
-        std::fs::read_dir(self.cfg.root.join("Roles")).into_iter().flatten().flatten().filter_map(|e| { let p = e.path(); (p.extension()? == "xml").then(|| p.file_stem().map(|s| s.to_string_lossy().into_owned()))? }).find(|n| n.to_lowercase() == low)
+        let low = crate::fast::low(name.trim());
+        let known = |n: &String| self.cfg.root.join("Roles").join(format!("{n}.xml")).is_file();
+        if let Some(n) = self.access.names.borrow().get(&low).filter(|n| known(n)) { return Some(n.clone()) }
+        *self.access.names.borrow_mut() = self.role_files().into_iter().map(|n| (crate::fast::low(&n), n)).collect();
+        self.access.names.borrow().get(&low).cloned()
     }
+    fn role_files(&self) -> Vec<String> { std::fs::read_dir(self.cfg.root.join("Roles")).into_iter().flatten().flatten().filter_map(|e| { let p = e.path(); (p.extension()? == "xml").then(|| p.file_stem().map(|s| s.to_string_lossy().into_owned()))? }).collect() }
     /// Roles of the configuration as people know them: name, title, comment.
     pub fn roles(&self) -> Vec<(String, String, String)> {
         let mut v: Vec<_> = std::fs::read_dir(self.cfg.root.join("Roles")).into_iter().flatten().flatten().filter_map(|e| {
@@ -154,6 +179,7 @@ impl Interp {
         *self.access.roles.borrow_mut() = Some(roles);
         *self.access.user.borrow_mut() = Some(u);
         self.access.grants.borrow_mut().clear();
+        self.access.fits.borrow_mut().clear();
         self.access.free.set(0);
         Ok(())
     }
@@ -172,12 +198,6 @@ impl Interp {
         let r = f();
         self.access.lenient.set(old);
         r
-    }
-    /// The privileged mode of a method ends with it; a privileged module has it from the start.
-    pub(crate) fn begin_module(&self, module: &str) -> u32 {
-        let old = self.access.free.get();
-        if old == 0 && self.limited() { if let Some(n) = module.strip_prefix("ОбщийМодуль.") { if self.flag("CommonModules", n, "Privileged") { self.access.free.set(1); } } }
-        old
     }
     /// A yes-or-no property in the file of an object of the configuration.
     pub(crate) fn flag(&self, folder: &str, name: &str, tag: &str) -> bool {
@@ -204,13 +224,13 @@ impl Interp {
         self.access.grants.borrow_mut().insert(key, g.clone());
         g
     }
-    pub(crate) fn grant(&self, right: &str, meta: usize) -> Rc<Grant> { self.grant_named(right, &object_name(self.meta(meta))) }
+    pub(crate) fn grant(&self, right: &str, meta: usize) -> Rc<Grant> { if self.meta(meta).outer.is_some() { return Rc::new(Grant::All) } self.grant_named(right, &object_name(self.meta(meta))) }
     pub(crate) fn can(&self, right: &str, meta: usize) -> bool { !matches!(*self.grant(right, meta), Grant::No) }
     pub(crate) fn can_named(&self, right: &str, object: &str) -> bool { !matches!(*self.grant_named(right, object), Grant::No) }
     /// The refusal in the words of the platform, with what it is about.
     pub(crate) fn refusal(&self, right: &str, meta: usize) -> String { let m = self.meta(meta); format!("{DENIED} {}: {}.{}", right_ru(right), m.kind.ru(), m.name) }
     /// The right to the object as a whole; rows are looked at by `check_rows`.
-    pub(crate) fn need(&self, right: &str, meta: usize) -> Res<()> { if self.can(right, meta) { Ok(()) } else { Err(self.refusal(right, meta).into()) } }
+    pub(crate) fn need(&self, right: &str, meta: usize) -> Res<()> { if self.can(right, meta) { Ok(()) } else { self.journal_denied(right_ru(right), meta); Err(self.refusal(right, meta).into()) } }
     /// Whether a window may show an attribute, `edit`: let it be changed. `tab`: the tabular section it is in.
     pub(crate) fn may(&self, edit: bool, meta: usize, tab: Option<&str>, f: Option<&crate::meta::Field>) -> bool {
         use crate::meta::Role as R;
@@ -254,7 +274,8 @@ impl Interp {
         let m = self.meta(meta);
         let x = Expand { who: self, role, table: format!("{}.{}", m.kind.ru(), m.name), right: right_ru(right) };
         let t = x.text(text, None, 0)?;
-        if t.trim().is_empty() { return Err("шаблон дал пустое условие".into()); }
+        // templates turned off by a session parameter leave nothing: no restriction then
+        if t.trim().is_empty() { return Ok("ГДЕ ИСТИНА".into()); }
         Ok(t)
     }
 
@@ -269,6 +290,7 @@ impl Interp {
         Some((|| Ok(match low {
             "установитьпривилегированныйрежим" | "setprivilegedmode" => {
                 let n = self.access.free.get();
+                if self.safe() && !self.privileged_too() { truth(need(0)?)?; return Ok(Value::Undefined) }
                 self.access.free.set(if truth(need(0)?)? { n + 1 } else { n.saturating_sub(1) });
                 Value::Undefined
             }
@@ -278,7 +300,8 @@ impl Interp {
             "рольдоступна" | "isinrole" => {
                 let n = match need(0)? { Value::Sys(k, p) if &**k == crate::metadata::META => p.strip_prefix("Роль.").ok_or("РольДоступна: нужна роль")?.to_string(), v => self.text(v)? };
                 let n = self.role_name(&n).ok_or_else(|| format!("Роль «{n}» не найдена"))?;
-                Value::Bool(!self.limited() || self.access.user.borrow().as_ref().is_some_and(|u| u.roles.iter().any(|r| r.to_lowercase() == n.to_lowercase())))
+                // the privileged mode opens the data, it does not give a role
+                Value::Bool(self.access.roles.borrow().is_none() || self.access.user.borrow().as_ref().is_some_and(|u| u.roles.iter().any(|r| r.to_lowercase() == n.to_lowercase())))
             }
             "праводоступа" | "accessright" => Value::Bool(!matches!(self.asked(need(0)?, need(1)?, given(2))?, Grant::No)),
             "выполнитьпроверкуправдоступа" | "verifyaccessrights" => {

@@ -1,5 +1,6 @@
 //! `ФоновыеЗадания` and `ВременноеХранилище`. A job runs on its own thread as a session of its own: another `Interp` with its own
 //! connection and session parameters. Values of the language do not leave their thread: what goes over is a copy, a `Cargo`.
+use crate::text::Text;
 use crate::db::{Db, R, Stopper};
 use crate::interp::{Exc, Interp, Res, num, struct_put, truth};
 use crate::meta::{Config, Ty};
@@ -17,14 +18,14 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 /// Objects of this file and of `schedule.rs`.
-pub enum Thing { /** `ФоновыеЗадания`, `РегламентныеЗадания` */ Jobs, Regulars, Task(Arc<Task>), Regular(Box<Regular>), Schedule(RefCell<Schedule>) }
+pub enum Thing { /** `ФоновыеЗадания`, `РегламентныеЗадания` */ Jobs, Regulars, Task(Arc<Task>), Regular(Box<Regular>), Schedule(Box<RefCell<Schedule>>) }
 impl Thing {
     pub fn type_name(&self) -> &'static str { match self { Thing::Jobs => "МенеджерФоновыхЗаданий", Thing::Regulars => "МенеджерРегламентныхЗаданий", Thing::Task(_) => "ФоновоеЗадание", Thing::Regular(_) => "РегламентноеЗадание", Thing::Schedule(_) => "РасписаниеРегламентногоЗадания" } }
 }
 pub(crate) fn given(a: &[Value], i: usize) -> Option<&Value> { a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")) }
 pub(crate) fn need(a: &[Value], i: usize) -> Res<&Value> { given(a, i).ok_or_else(|| "Недостаточно фактических параметров".into()) }
 /// `Отбор` of the managers: names in lower case and values.
-pub(crate) fn filter(v: Option<&Value>) -> Res<Vec<(Rc<str>, Value)>> {
+pub(crate) fn filter(v: Option<&Value>) -> Res<Vec<(Text, Value)>> {
     match v { None | Some(Value::Undefined) => Ok(vec![]), Some(Value::Obj(o)) => match &**o { Obj::Struct(s) => Ok(s.borrow().iter().map(|n| (n.low.clone(), n.value.clone())).collect()), _ => Err("Отбор: нужна структура".into()) }, _ => Err("Отбор: нужна структура".into()) }
 }
 /// A panic of a job does not spoil what the others share.
@@ -36,19 +37,19 @@ pub(crate) type Heads = Vec<(String, Ty)>;
 #[derive(Clone, Debug)]
 pub struct Twig { pub(crate) cells: Vec<Cargo>, pub(crate) kids: Vec<Twig> }
 #[derive(Clone, Debug)]
-struct Spot { col: usize, text: String, param: String, detail: String, fill: sheet::Fill, style: usize, span: (usize, usize), value: Option<Cargo>, details: Option<Cargo> }
+pub(crate) struct Spot { pub(crate) col: usize, pub(crate) text: String, pub(crate) param: String, pub(crate) detail: String, pub(crate) fill: sheet::Fill, pub(crate) style: usize, pub(crate) span: (usize, usize), pub(crate) value: Option<Cargo>, pub(crate) details: Option<Cargo> }
 #[derive(Clone, Debug)]
-struct Lane { cells: Vec<Spot>, height: Option<f32>, cols: usize, page: bool, level: Option<u8>, chart: Option<crate::chart::Chart> }
+pub(crate) struct Lane { pub(crate) cells: Vec<Spot>, pub(crate) height: Option<f32>, pub(crate) cols: usize, pub(crate) page: bool, pub(crate) level: Option<u8>, pub(crate) chart: Option<crate::chart::Chart> }
 /// `ТабличныйДокумент`. Styles and widths that rows share stay shared.
 #[derive(Clone, Debug)]
-pub struct Paper { rows: Vec<Lane>, cols: Vec<Vec<f32>>, styles: Vec<sheet::Style>, names: Vec<(String, sheet::Area)>, width: f32, params: Vec<(String, Cargo)>, props: Vec<(&'static str, Cargo)>, pictures: Vec<crate::picture::Pack>, breaks: Vec<usize> }
+pub struct Paper { pub(crate) rows: Vec<Lane>, pub(crate) cols: Vec<Vec<f32>>, pub(crate) styles: Vec<sheet::Style>, pub(crate) names: Vec<(String, sheet::Area)>, pub(crate) width: f32, pub(crate) params: Vec<(String, Cargo)>, pub(crate) props: Vec<(&'static str, Cargo)>, pub(crate) pictures: Vec<crate::picture::Pack>, pub(crate) breaks: Vec<usize>, pub(crate) from: String }
 /// A copy of a value.
 #[derive(Clone, Debug)]
 pub enum Cargo {
     None, Null, Bool(bool), Num(Decimal), Text(String), Date(i64), Ref(usize, [u8; 16]), Sys(String, String), Type(String),
     Array(Vec<Cargo>), Struct(Vec<(String, Cargo)>), Map(Vec<(Cargo, Cargo)>), Pair(Box<(Cargo, Cargo)>), Table(Heads, Vec<Vec<Cargo>>), Tree(Heads, Vec<Twig>), Choice(Vec<Vec<Cargo>>),
-    Types(Ty), Doc(String), Moment(i64, Box<Cargo>), Bound(Box<Cargo>, bool), Error(String, String), Sheet(Box<Paper>),
-    Bytes(Vec<u8>), Picture(Option<Vec<u8>>), Fixed(Box<Cargo>), /** `ХранилищеЗначения` */ Store(Vec<u8>),
+    Types(Ty), /** Of a kind of objects, by its place in the configuration. */ Manager(usize), Doc(String), Moment(i64, Box<Cargo>), Bound(Box<Cargo>, bool), Error(crate::interp::Exc), Sheet(Box<Paper>),
+    Bytes(Vec<u8>), Picture(Option<Vec<u8>>), Fixed(Box<Cargo>), /** `ХранилищеЗначения` */ Store(Vec<u8>), /** An object of data composition: its kind, properties, elements. */ Part(String, Vec<(String, Cargo)>, Vec<Cargo>), /** `РасписаниеРегламентногоЗадания` */ Plan(Box<Schedule>), /** An object of `plain.rs`. */ Plain(String, Box<Cargo>), /** `КолонтитулТабличногоДокумента` */ Band(Box<Cargo>),
 }
 const DEPTH: usize = 64;
 /// The objects a value is inside of.
@@ -70,6 +71,11 @@ impl Cargo {
             Cargo::Ref(m, id) => return Value::Ref(*m, *id), Cargo::Sys(k, v) => return Value::Sys(k.as_str().into(), v.as_str().into()), Cargo::Type(t) => return Value::Type(t.as_str().into()),
             Cargo::Array(v) => Obj::Array(RefCell::new(list(v))),
             Cargo::Struct(v) => Obj::Struct(named(v)),
+            Cargo::Part(k, p, i) => return crate::dcs::Part::again(k, p.iter().map(|(n, v)| (n.clone(), v.value())).collect(), list(i)).unwrap_or(Value::Undefined),
+            Cargo::Plan(s) => return crate::schedule::schedule_value((**s).clone()),
+            Cargo::Plain(k, v) if k == "ФорматированныйДокумент" => return Value::Obj(crate::rich::unpack(&v.value().text())),
+            Cargo::Plain(k, v) if k == "СообщениеПользователю" => match v.value() { Value::Obj(x) => Obj::Say(x), v => return v },
+            Cargo::Plain(k, v) => match (crate::plain::known(k), v.value()) { (Some(k), Value::Obj(x)) => Obj::Props(k, x), (_, v) => return v },
             Cargo::Map(v) => { let mut m = MapObj::default(); for (k, v) in v { let k = k.value(); m.index.insert(Key::of(&k), m.items.len()); m.items.push(Some((k, v.value()))) } Obj::Map(RefCell::new(m)) }
             Cargo::Pair(p) => Obj::KeyValue(p.0.value(), p.1.value()),
             Cargo::Table(h, rows) => { let t = Table::default(); *t.cols.borrow_mut() = heads(h); for r in rows { t.push(list(r)); } Obj::Table(t) }
@@ -80,18 +86,19 @@ impl Cargo {
                 if let Obj::Tree(t) = &t { grow(&t.rows, rows) }
                 t
             }
-            Cargo::Types(t) => Obj::Types(t.clone()), Cargo::Doc(t) => Obj::Text(RefCell::new(t.clone())), Cargo::Moment(d, r) => Obj::Moment(*d, r.value()), Cargo::Bound(v, y) => Obj::Bound(v.value(), *y), Cargo::Error(t, p) => Obj::Error { text: t.clone(), place: p.clone() },
+            Cargo::Manager(m) => Obj::Manager(*m), Cargo::Types(t) => Obj::Types(t.clone()), Cargo::Doc(t) => Obj::Text(RefCell::new(t.clone())), Cargo::Moment(d, r) => Obj::Moment(*d, r.value()), Cargo::Bound(v, y) => Obj::Bound(v.value(), *y), Cargo::Error(x) => Obj::Error(x.clone()),
             Cargo::Bytes(b) => Obj::Bytes(Rc::new(b.clone())), Cargo::Store(b) => Obj::Store(Rc::new(b.clone())), Cargo::Picture(b) => Obj::Picture(b.as_ref().and_then(|b| crate::picture::Image::new(b.clone()).ok()).map(Rc::new)),
+            Cargo::Band(x) => match x.value() { Value::Obj(o) => Obj::Band(o), v => return v },
             Cargo::Fixed(x) => match x.value() { Value::Obj(o) => Obj::Fixed(o), v => return v },
             Cargo::Sheet(p) => {
                 let cols: Vec<Rc<Vec<f32>>> = p.cols.iter().cloned().map(Rc::new).collect();
                 let styles: Vec<Rc<sheet::Style>> = p.styles.iter().cloned().map(Rc::new).collect();
                 let rows = p.rows.iter().map(|r| sheet::Row { height: r.height, page: r.page, level: r.level, chart: r.chart.clone().map(Rc::new), cols: cols[r.cols].clone(),
                     cells: r.cells.iter().map(|c| (c.col, sheet::Cell { text: c.text.clone(), param: c.param.clone(), key: None, detail: c.detail.clone(), fill: c.fill, style: styles[c.style].clone(), span: c.span, value: c.value.as_ref().map(Cargo::value), details: c.details.as_ref().map(Cargo::value) })).collect() }).collect();
-                let mut s = sheet::Sheet::new(sheet::Data { rows, names: p.names.clone(), width: p.width, pictures: p.pictures.iter().map(|p| p.picture()).collect(), breaks: p.breaks.clone() });
+                let mut s = sheet::Sheet::new(sheet::Data { rows, names: p.names.clone(), width: p.width, pictures: p.pictures.iter().map(|p| p.picture()).collect(), breaks: p.breaks.clone(), setup: vec![], from: p.from.as_str().into() });
                 s.params = Rc::new(Obj::Struct(named(&p.params)));
                 *s.props.borrow_mut() = p.props.iter().map(|(k, v)| (*k, v.value())).collect();
-                Obj::Sheet(s)
+                Obj::Sheet(Box::new(s))
             }
         })
     }
@@ -113,6 +120,9 @@ fn copy(v: &Value, up: Option<&Way>) -> Result<Cargo, Bad> {
     Ok(match &**v {
         Obj::Array(a) => Cargo::Array(a.borrow().iter().enumerate().map(|(i, v)| go(v, &|| format!("[{i}]"))).collect::<Result<_, _>>()?),
         Obj::Struct(s) => Cargo::Struct(named(&s.borrow())?),
+        Obj::Part(p) => Cargo::Part(p.kind.to_string(), named(&p.props.borrow())?, p.items.borrow().iter().enumerate().map(|(i, v)| go(v, &|| format!("[{i}]"))).collect::<Result<_, _>>()?),
+        Obj::Say(x) => Cargo::Plain("СообщениеПользователю".into(), Box::new(go(&Value::Obj(x.clone()), &String::new)?)),
+        Obj::Props(k, x) if crate::plain::known(k).is_some() => Cargo::Plain(k.to_string(), Box::new(go(&Value::Obj(x.clone()), &String::new)?)),
         Obj::Map(m) => Cargo::Map(m.borrow().items.iter().flatten().map(|(k, v)| Ok((go(k, &|| "[ключ]".into())?, go(v, &|| format!("[{}]", k.text()))?))).collect::<Result<_, Bad>>()?),
         Obj::KeyValue(k, v) => Cargo::Pair(Box::new((go(k, &|| ".Ключ".into())?, go(v, &|| ".Значение".into())?))),
         Obj::Table(t) => Cargo::Table(heads(&t.cols), rows(t)?),
@@ -125,9 +135,11 @@ fn copy(v: &Value, up: Option<&Way>) -> Result<Cargo, Bad> {
             }
             Cargo::Tree(heads(&t.cols), cut(&t.rows, 0, &cells)?)
         }
-        Obj::Types(t) => Cargo::Types(t.clone()), Obj::Text(t) => Cargo::Doc(t.borrow().clone()), Obj::Moment(d, r) => Cargo::Moment(*d, Box::new(go(r, &|| ".Ссылка".into())?)), Obj::Bound(v, y) => Cargo::Bound(Box::new(go(v, &|| ".Значение".into())?), *y),
-        Obj::Bytes(b) => Cargo::Bytes(b.to_vec()), Obj::Store(b) => Cargo::Store(b.to_vec()), Obj::Picture(p) => Cargo::Picture(p.as_ref().map(|p| p.bytes.clone())), Obj::Fixed(x) => Cargo::Fixed(Box::new(go(&Value::Obj(x.clone()), &String::new)?)),
-        Obj::Error { text, place } => Cargo::Error(text.clone(), place.clone()),
+        Obj::Types(t) => Cargo::Types(t.clone()), Obj::Manager(m) => Cargo::Manager(*m), Obj::Text(t) => Cargo::Doc(t.borrow().clone()), Obj::Moment(d, r) => Cargo::Moment(*d, Box::new(go(r, &|| ".Ссылка".into())?)), Obj::Bound(v, y) => Cargo::Bound(Box::new(go(v, &|| ".Значение".into())?), *y),
+        Obj::Bytes(b) => Cargo::Bytes(b.to_vec()), Obj::Store(b) => Cargo::Store(b.to_vec()), Obj::Picture(p) => Cargo::Picture(p.as_ref().map(|p| p.bytes.clone())), Obj::Fixed(x) => Cargo::Fixed(Box::new(go(&Value::Obj(x.clone()), &String::new)?)), Obj::Band(x) => Cargo::Band(Box::new(go(&Value::Obj(x.clone()), &String::new)?)),
+        Obj::Error(x) => Cargo::Error(x.clone()),
+        Obj::Job(Thing::Schedule(s)) => Cargo::Plan(Box::new(s.borrow().clone())),
+        Obj::Wire(_) if crate::rich::pack(v).is_some() => Cargo::Plain("ФорматированныйДокумент".into(), Box::new(Cargo::Text(crate::rich::pack(v).unwrap_or_default()))),
         Obj::Sheet(s) => {
             let d = s.data.borrow();
             let (mut cols, mut styles, mut c, mut st) = (vec![], vec![], HashMap::new(), HashMap::new());
@@ -142,7 +154,7 @@ fn copy(v: &Value, up: Option<&Way>) -> Result<Cargo, Bad> {
             }
             let params = if let Obj::Struct(p) = &*s.params { named(&p.borrow())? } else { vec![] };
             let props = s.props.borrow().iter().map(|(k, v)| Ok((*k, go(v, &|| format!(".{k}"))?))).collect::<Result<_, Bad>>()?;
-            Cargo::Sheet(Box::new(Paper { rows: out, cols, styles, names: d.names.clone(), width: d.width, params, props, pictures: d.pictures.iter().map(|p| p.pack()).collect(), breaks: d.breaks.clone() }))
+            Cargo::Sheet(Box::new(Paper { rows: out, cols, styles, names: d.names.clone(), width: d.width, params, props, from: d.from.to_string(), pictures: d.pictures.iter().map(|p| p.pack()).collect(), breaks: d.breaks.clone() }))
         }
         o => return Err(Bad(vec![], format!("значение типа «{}» нельзя скопировать. Можно: простые значения, ссылки, массив, структура, соответствие, таблица, дерево, список значений, документы", o.type_name()))),
     })
@@ -206,14 +218,14 @@ impl Interp {
             "удалитьизвременногохранилища" | "deletefromtempstorage" => { let t = address()?; lock(&self.jobs.store.0).remove(&t); Value::Undefined }
             "этоадресвременногохранилища" | "istempstorageurl" => Value::Bool(matches!(need(a, 0)?, Value::Str(t) if is_address(t))),
             "получитьсообщенияпользователю" | "getusermessages" => { let drop = given(a, 0).map_or(Ok(false), truth)?; match &self.jobs.me { Some(t) => t.messages(drop), None => messages(&if drop { std::mem::take(&mut *self.messages.borrow_mut()) } else { self.messages.borrow().clone() }) } }
-            _ => return Err(Exc { text: String::new(), place: "\0".into() }),
+            _ => return Err(Exc::nothing()),
         }))()).filter(|r: &Res| !matches!(r, Err(x) if x.place == "\0"))
     }
     /// A form is closed: what was put for it goes away.
     pub(crate) fn drop_stored(&self, form: &str) { lock(&self.jobs.store.0).retain(|_, v| v.0 != form) }
 }
 fn messages(m: &[String]) -> Value {
-    Value::obj(Obj::Array(RefCell::new(m.iter().map(|t| { let s = RefCell::new(vec![]); let _ = struct_put(&s, "Текст", Value::str(t)); for n in ["Поле", "ПутьКДанным"] { let _ = struct_put(&s, n, Value::str("")); } let _ = struct_put(&s, "КлючДанных", Value::Undefined); Value::obj(Obj::Struct(s)) }).collect())))
+    Value::obj(Obj::Array(RefCell::new(m.iter().map(|t| { let s = RefCell::new(vec![]); let _ = struct_put(&s, "Текст", Value::str(t)); for n in ["Поле", "ПутьКДанным"] { let _ = struct_put(&s, n, Value::str("")); } for n in ["КлючДанных", "ИдентификаторНазначения"] { let _ = struct_put(&s, n, Value::Undefined); } Value::obj(Obj::Say(Rc::new(Obj::Struct(s)))) }).collect())))
 }
 
 // ---- jobs
@@ -311,16 +323,22 @@ impl Hub {
 /// What to run: `Модуль.Метод` and its parameters.
 pub(crate) struct Order { pub method: String, pub args: Vec<Cargo>, pub key: String, pub title: String, pub regular: String, /** Of the base; empty: who starts it. */ pub user: String }
 /// What a session has for its jobs.
-pub struct Here { base: String, /** `None`: a base in memory. */ file: Option<String>, pub(crate) hub: Arc<Hub>, store: Arc<Store>, /** The job this session is. */ pub(crate) me: Option<Arc<Task>> }
+pub struct Here { base: String, /** `None`: a base in memory. */ file: Option<String>, pub(crate) hub: Arc<Hub>, store: Arc<Store>, /** The job this session is. */ pub(crate) me: Option<Arc<Task>>, /** It answers requests of others: `me` is one of them. */ pub(crate) serves: bool }
 impl Here {
     /// The base is open already.
     pub(crate) fn new(base: &str) -> Here {
         let pg = base.starts_with("postgres://") || base.starts_with("postgresql://");
         let file = if pg { Some(base.to_string()) } else { std::fs::canonicalize(base).ok().filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()) };
-        Here { base: base.into(), hub: file.as_deref().map(Hub::of).unwrap_or_default(), file, store: Default::default(), me: None }
+        Here { base: base.into(), hub: file.as_deref().map(Hub::of).unwrap_or_default(), file, store: Default::default(), me: None, serves: false }
     }
+    /// What the journal calls this session.
+    pub(crate) fn app(&self) -> &'static str { if self.serves { "HTTPServiceConnection" } else if self.me.is_some() { "BackgroundJob" } else { "1CV8C" } }
     /// The file of the base, or its address.
     pub(crate) fn file(&self) -> Option<&str> { self.file.as_deref() }
+}
+/// A fault inside becomes an error with its text: whoever called goes on.
+pub(crate) fn unbroken<T, E: From<String>>(f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|p| Err(format!("Внутренняя ошибка: {}", p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()).into()))
 }
 /// Modules may go deep.
 const STACK: usize = 256 << 20;
@@ -347,20 +365,28 @@ impl Interp {
         // a scheduled job has nobody to hand things to
         let store = if o.regular.is_empty() { self.jobs.store.clone() } else { Default::default() };
         let (cfg, base, file, t) = (self.cfg.clone(), self.jobs.base.clone(), self.jobs.file.clone(), task.clone());
+        let safe = self.safe_profile();
         let run = move || {
-            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<(), Exc> {
-                let i = Interp::beside(cfg, &base, who, Here { base: base.clone(), file, hub: hub.clone(), store, me: Some(t.clone()) })?;
+            let r = unbroken(|| -> Result<(), Exc> {
+                if cfg!(test) && o.key == "паника" { panic!("проба") }
+                let i = Interp::beside(cfg, &base, who, Here { base: base.clone(), file, hub: hub.clone(), store, me: Some(t.clone()), serves: false })?;
                 *lock(&t.stop) = Some(i.db.stopper());
+                if let Some(p) = &safe { i.make_safe(p) }
                 t.alive()?;
+                i.journal_note("_$Job$_.Start", t.title().into(), o.method.clone());
                 let r = i.call_export(&o.method, o.args.iter().map(Cargo::value).collect());
                 t.tell(&i.messages);
-                r?;
-                if i.trans.get().0 > 0 { return Err("Транзакция осталась незавершённой, её изменения отменены".into()) }
-                Ok(())
-            }));
+                let r = r.and_then(|_| if i.trans.get().0 > 0 { Err("Транзакция осталась незавершённой, её изменения отменены".into()) } else { Ok(()) });
+                match &r {
+                    Ok(()) => i.journal_note("_$Job$_.Succeed", t.title().into(), o.method.clone()),
+                    Err(_) if t.cancelled.load(Ordering::SeqCst) => i.journal_note("_$Job$_.Cancel", t.title().into(), o.method.clone()),
+                    Err(x) => i.journal_say(crate::journal::Level::Error, crate::journal::Said { event: "_$Job$_.Fail".into(), text: t.title().into(), comment: x.full(), ..Default::default() }, false),
+                }
+                r
+            });
             // the session is closed by now: whoever waits finds the base free
             *lock(&t.stop) = None;
-            t.finish(r.unwrap_or_else(|p| Err(format!("Внутренняя ошибка: {}", p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()).into())));
+            t.finish(r);
             hub.wake();
         };
         if let Err(x) = std::thread::Builder::new().name("job".into()).stack_size(STACK).spawn(run) {
@@ -394,7 +420,7 @@ impl Interp {
             "ключ" | "key" => Value::str(&t.key), "наименование" | "description" => Value::str(&t.title), "имяметода" | "methodname" => Value::str(&t.method),
             "начало" | "begin" => Value::Date(t.start), "конец" | "end" => Value::Date(l.end),
             "уникальныйидентификатор" | "uuid" => Value::Sys("УникальныйИдентификатор".into(), t.id.as_str().into()),
-            "информацияобошибке" | "errorinfo" => l.error.as_ref().map_or(Value::Undefined, |x| Value::obj(Obj::Error { text: x.text.clone(), place: x.place.clone() })),
+            "информацияобошибке" | "errorinfo" => l.error.as_ref().map_or(Value::Undefined, |x| Value::obj(Obj::Error(x.clone()))),
             "регламентноезадание" | "scheduledjob" => { drop(l); if t.regular.is_empty() { Value::Undefined } else { self.regulars_call("findbyuuid", &[Value::str(&t.regular)])?.unwrap_or(Value::Undefined) } }
             _ => return Ok(None),
         }))
@@ -452,15 +478,67 @@ impl Interp {
         }))
     }
     /// `ОжидатьЗавершения`: time that is over and a job that failed are errors.
+    /// The job that this session is.
+    pub(crate) fn my_job(&self) -> Value { self.jobs.me.as_ref().map_or(Value::Undefined, |t| Value::obj(Obj::Job(Thing::Task(t.clone())))) }
     fn wait_all(&self, all: &[Arc<Task>], time: Option<&Value>) -> Res<()> {
         if !self.wait_jobs(all, time)? { return Err("Время ожидания завершения фоновых заданий истекло".into()) }
-        match all.iter().find(|t| t.state() != State::Done) { Some(t) => Err(format!("Фоновое задание «{}»: {}", t.title(), t.error().map_or("отменено".into(), |x| x.text)).into()), None => Ok(()) }
+        match all.iter().find(|t| t.state() != State::Done) { Some(t) => Err(format!("Фоновое задание «{}»: {}", t.title(), t.error().map_or("отменено".into(), |x| x.text.clone())).into()), None => Ok(()) }
     }
     /// Another session of the same base. The tables are there already.
     fn beside(cfg: Arc<Config>, base: &str, who: crate::users::Pass, here: Here) -> R<Interp> {
         let i = Interp::around(cfg, Db::open(base)?, here, None);
         i.patience()?;
         i.sign_in(crate::users::Login::Pass(who))?;
+        i.journal_opened();
         Ok(i)
+    }
+    /// A session of a server: it answers one request after another, each for its own user.
+    pub(crate) fn guest(cfg: Arc<Config>, base: &str) -> R<Interp> {
+        let i = Interp::around(cfg, Db::open(base)?, Here { serves: true, ..Here::new(base) }, None);
+        i.patience()?;
+        Ok(i)
+    }
+    /// The next request begins: `t` lets it be stopped.
+    pub(crate) fn welcome(&mut self, who: crate::users::Pass, t: Arc<Task>) -> R<()> {
+        *lock(&t.stop) = Some(self.db.stopper());
+        self.jobs.me = Some(t);
+        Ok(self.sign_in(crate::users::Login::Pass(who))?)
+    }
+    /// A request is over: nothing of it stays for the next one, and a transaction that was left open is cancelled.
+    pub(crate) fn farewell(&mut self) -> R<()> {
+        if let Some(t) = self.jobs.me.take() { *lock(&t.stop) = None; t.finish(Ok(())) }
+        let r = if self.db.in_tx() { self.db.rollback() } else { Ok(()) };
+        self.trans.set((0, false));
+        self.access.leave();
+        self.db.dry.set(false);
+        (self.extra, self.caption) = (Default::default(), Default::default());
+        self.window.set(None); self.parted.set(false); self.telling.borrow_mut().clear();
+        self.jobs.store = Default::default();
+        self.seat.borrow_mut().take();
+        self.holds = Default::default();
+        self.drafts = Default::default();
+        self.session.borrow_mut().clear(); self.messages.borrow_mut().clear(); self.marks.borrow_mut().clear(); self.opened.borrow_mut().clear(); self.asks.borrow_mut().clear(); self.zone.borrow_mut().clear();
+        r
+    }
+    /// Work that may be stopped as a job, though no list of jobs has it.
+    pub(crate) fn errand(title: &str) -> Arc<Task> { Arc::new(Task::new(&Order { method: title.into(), args: vec![], key: String::new(), title: String::new(), regular: String::new(), user: String::new() }, value::now(), Weak::new())) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_job_that_panics_says_so_and_the_session_goes_on() {
+        let dir = std::env::temp_dir().join(format!("registr-panic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let i = Interp::open(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/jobs"), &dir.join("b.db").to_string_lossy()).unwrap();
+        let run = |t: &str| i.call_export("Задания.Пуск", vec![Value::str(t)]).and_then(|v| i.text(&v)).unwrap_or_else(|x| panic!("{}", x.text));
+        let job = |key: &str| run(&format!("З = ФоновыеЗадания.Выполнить(\"Задания.Пуск\", Новый Массив, \"{key}\"); З = З.ОжидатьЗавершенияВыполнения(10); Р = \"\" + З.Состояние; Если З.ИнформацияОбОшибке <> Неопределено Тогда Р = Р + \": \" + З.ИнформацияОбОшибке.Описание КонецЕсли"));
+        assert_eq!(job("паника"), "ЗавершеноАварийно: Внутренняя ошибка: проба");
+        // the next one works on the same base
+        assert!(!job("другое").contains("Внутренняя ошибка"));
+        assert_eq!(unbroken(|| Ok::<_, String>(5)), Ok(5));
+        drop(i);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -92,6 +92,7 @@ impl Draw for Lay {
             let Some(q) = x.frame(f) else { continue };
             let r = Rect::from_min_max(at + vec2(q[0], q[1]) * z, at + vec2(q[2], q[3]) * z);
             if r.width() < 1.0 || r.height() < 1.0 { continue }
+            if let Some(b) = x.image.as_ref().and_then(|i| i.bars()) { bars(p, r, b); continue }
             match x.image.as_ref().and_then(|i| texture(p, i)) {
                 Some(t) => { p.image(t.id(), r, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE); }
                 // a picture that cannot be drawn: its frame and its name
@@ -100,8 +101,24 @@ impl Draw for Lay {
         }
     }
 }
+/// A bar code: its boxes stand on whole dots of the screen, so they are sharp at any size.
+fn bars(p: &Painter, r: Rect, d: &registr::barcode::Drawing) {
+    let (kx, ky) = (r.width() / d.wide, r.height() / d.high);
+    let dot = p.ctx().pixels_per_point();
+    let at = |x: f32, y: f32| pos2(((r.left() + x * kx) * dot).round() / dot, ((r.top() + y * ky) * dot).round() / dot);
+    let mut m = egui::Mesh::default();
+    m.add_colored_rect(r, Color32::WHITE);
+    for b in &d.boxes { m.add_colored_rect(Rect::from_min_max(at(b[0], b[1]), at(b[0] + b[2], b[1] + b[3])), Color32::BLACK) }
+    p.add(m);
+    for (x, y, size, t) in &d.texts {
+        let f = registr::face::face(false);
+        let size = size * kx.min(ky);
+        let g = p.layout_no_wrap(t.clone(), FontId::proportional(size), Color32::BLACK);
+        p.galley(r.min + vec2(x * kx - g.size().x / 2.0, y * ky - g.size().y / 2.0 - f.cap * size / 2.0), g, Color32::BLACK);
+    }
+}
 /// The pixels of a picture on the video card, made once. `None`: the file cannot be read.
-fn texture(p: &Painter, i: &Rc<registr::picture::Image>) -> Option<egui::TextureHandle> {
+pub fn texture(p: &Painter, i: &Rc<registr::picture::Image>) -> Option<egui::TextureHandle> {
     let id = egui::Id::unique(("picture", Rc::as_ptr(i) as *const u8 as usize, i.bytes.len()));
     if let Some(t) = p.ctx().data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)) { return t }
     let t = i.rgba().ok().map(|rgba| p.ctx().load_texture("picture", egui::ColorImage::from_rgba_unmultiplied([i.width as usize, i.height as usize], rgba), egui::TextureOptions::LINEAR));
@@ -121,21 +138,21 @@ pub struct Done {
 
 /// Buttons over a document: print, save. `make`: the document for a file.
 pub fn buttons(ui: &mut Ui, l: &Look, make: &dyn Fn() -> Option<Rc<Obj>>, title: &str, done: &mut Done) {
-    done.print |= icon_button(ui, l, icons::PRINTER, "Просмотр и печать", false).clicked();
+    done.print |= icon_button(ui, l, icons::PRINTER, t!("Просмотр и печать"), false).clicked();
     // the choice of a file waits for the person, so it has its own thread
     type Asked = Arc<Mutex<Receiver<Option<PathBuf>>>>;
     let id = egui::Id::unique(("save", title));
     let asked: Option<Asked> = ui.data(|d| d.get_temp(id));
-    if icon_button(ui, l, icons::FILE_DOWN, "Сохранить в файл: Excel, PDF, картинка, HTML, текст", false).clicked() && asked.is_none() {
+    if icon_button(ui, l, icons::FILE_DOWN, t!("Сохранить в файл: Excel, PDF, картинка, HTML, текст"), false).clicked() && asked.is_none() {
         let name = format!("{}.xlsx", title.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " "));
         let (tx, rx) = channel();
         let ctx = ui.ctx().clone();
-        std::thread::spawn(move || { let _ = tx.send(rfd::FileDialog::new().set_file_name(name).add_filter("Excel", &["xlsx"]).add_filter("PDF", &["pdf"]).add_filter("Картинка PNG", &["png"]).add_filter("HTML", &["html"]).add_filter("Текст", &["txt"]).save_file()); ctx.request_repaint() });
+        std::thread::spawn(move || { let _ = tx.send(rfd::FileDialog::new().set_file_name(name).add_filter("Excel", &["xlsx"]).add_filter("PDF", &["pdf"]).add_filter(t!("Картинка PNG"), &["png"]).add_filter("HTML", &["html"]).add_filter(t!("Текст"), &["txt"]).save_file()); ctx.request_repaint() });
         ui.data_mut(|d| d.insert_temp::<Asked>(id, Arc::new(Mutex::new(rx))));
     }
     if l.dark {
         let on = as_paper(ui);
-        if icon_button(ui, l, icons::SUN, if on { "Тёмный вид документа" } else { "Показать как на бумаге" }, on).clicked() { ui.data_mut(|d| { d.insert_temp(egui::Id::unique("as paper"), !on); }) }
+        if icon_button(ui, l, icons::SUN, if on { t!("Тёмный вид документа") } else { t!("Показать как на бумаге") }, on).clicked() { ui.data_mut(|d| { d.insert_temp(egui::Id::unique("as paper"), !on); }) }
     }
     let got = asked.and_then(|a| match a.lock().ok()?.try_recv() { Ok(p) => Some(p), Err(TryRecvError::Disconnected) => Some(None), Err(TryRecvError::Empty) => None });
     if let Some(p) = got {
@@ -146,7 +163,7 @@ pub fn buttons(ui: &mut Ui, l: &Look, make: &dyn Fn() -> Option<Rc<Obj>>, title:
         let Some(o) = make() else { return };
         let Some(s) = sheet(&o) else { return };
         let r = registr::sheet_out::save_sheet(s, &kind, title).and_then(|b| std::fs::write(&p, b).map_err(|e| format!("{}: {e}", p.display())));
-        done.said = Some(match r { Ok(()) => format!("Сохранено: {}", p.display()), Err(x) => x });
+        done.said = Some(match r { Ok(()) => t!("Сохранено: {file}", file = p.display()), Err(x) => x });
     }
 }
 /// Cells as a table: other programs put it into cells.
@@ -156,7 +173,7 @@ fn table(d: &Data, lay: &Lay, [t, a, b, r]: [usize; 4]) -> String {
 /// Some cells or the whole document as a picture for a letter or a chat.
 fn copy_picture(ui: &Ui, s: &Sheet, only: Option<[usize; 4]>, done: &mut Done) {
     done.said = Some(match registr::pdf::canvas(s, only) {
-        Ok(c) => { ui.ctx().copy_image(egui::ColorImage::from_rgb([c.width, c.height], &c.pixels)); "Картинка скопирована".into() }
+        Ok(c) => { ui.ctx().copy_image(egui::ColorImage::from_rgb([c.width, c.height], &c.pixels)); t!("Картинка скопирована").into() }
         Err(x) => x,
     });
 }
@@ -176,7 +193,7 @@ pub fn view(ui: &mut Ui, l: &Look, o: &Rc<Obj>, id: egui::Id, bottom: f32, still
     let (rows, cols) = d.size();
     let high = (bottom - ui.cursor().top() - 4.0).max(if still { 80.0 } else { 240.0 });
     if rows == 0 {
-        egui::Frame::NONE.stroke(Stroke::new(1.0, l.line)).corner_radius(6.0).inner_margin(12).show(ui, |ui| { ui.set_width(ui.available_width()); ui.label(RichText::new("Документ пуст").size(TEXT).color(l.muted)) });
+        egui::Frame::NONE.stroke(Stroke::new(1.0, l.line)).corner_radius(6.0).inner_margin(12).show(ui, |ui| { ui.set_width(ui.available_width()); ui.label(RichText::new(t!("Документ пуст")).size(TEXT).color(l.muted)) });
         return
     }
     let lay = if still {
@@ -323,9 +340,9 @@ pub fn view(ui: &mut Ui, l: &Look, o: &Rc<Obj>, id: egui::Id, bottom: f32, still
             }
             resp.context_menu(|ui| {
                 let last = s.chosen.borrow().last().copied();
-                if ui.add_enabled(last.is_some(), egui::Button::new("Копировать").shortcut_text("Ctrl+C")).clicked() && let Some(q) = last { ui.copy_text(table(&d, &lay, q)) }
-                if ui.add_enabled(last.is_some(), egui::Button::new("Копировать как картинку").shortcut_text("Ctrl+Shift+C")).clicked() { copy_picture(ui, s, last, done) }
-                if ui.button("Весь документ как картинку").clicked() { copy_picture(ui, s, None, done) }
+                if ui.add_enabled(last.is_some(), egui::Button::new(t!("Копировать")).shortcut_text("Ctrl+C")).clicked() && let Some(q) = last { ui.copy_text(table(&d, &lay, q)) }
+                if ui.add_enabled(last.is_some(), egui::Button::new(t!("Копировать как картинку")).shortcut_text("Ctrl+Shift+C")).clicked() { copy_picture(ui, s, last, done) }
+                if ui.button(t!("Весь документ как картинку")).clicked() { copy_picture(ui, s, None, done) }
             });
             if let Some(r) = done.show.take().filter(|r| *r < rows) {
                 let q = Rect::from_min_size(pos2(clip.left(), at.y + y_of(r) - if r >= fixed && strip > 0.0 { strip } else { 0.0 }), vec2(1.0, y_of(r + 1) - y_of(r) + if r >= fixed && strip > 0.0 { strip } else { 0.0 }));
@@ -387,7 +404,7 @@ mod tests {
         rows.extend((0..60).map(|k| row(k.to_string(), Some(k))));
         let s = Sheet::new(Data { rows, ..Default::default() });
         s.props.borrow_mut().insert("фиксациясверху", Value::int(3));
-        Rc::new(Obj::Sheet(s))
+        Rc::new(Obj::Sheet(Box::new(s)))
     }
     /// A frame of a window with a document in it.
     fn frame(c: &egui::Context, o: &Rc<Obj>, dark: bool, still: bool, events: Vec<egui::Event>) {
@@ -395,6 +412,19 @@ mod tests {
         let mut out = c.run_ui(input, |ui| { if crate::look::ready(ui.ctx(), dark) { view(ui, crate::look::of(dark), o, egui::Id::unique("doc"), 700.0, still, &mut Done::default()) } });
         // nobody shows them
         out.textures_delta.clear();
+    }
+    #[test]
+    fn a_bar_code_is_drawn_of_boxes_on_whole_dots() {
+        let i = registr::picture::Image::new(registr::barcode::Code::new(registr::barcode::Kind::Ean8, "9638507").png().unwrap()).unwrap();
+        let c = egui::Context::default();
+        c.set_pixels_per_point(1.5);
+        let mut out = c.run_ui(egui::RawInput::default(), |ui| bars(ui.painter(), Rect::from_min_size(pos2(3.3, 5.1), vec2(131.0, 70.0)), i.bars().unwrap()));
+        out.textures_delta.clear();
+        let mesh = out.shapes.iter().find_map(|s| if let egui::Shape::Mesh(m) = &s.shape { Some(m.clone()) } else { None }).unwrap();
+        // paper, then 22 bars of 4 corners
+        assert_eq!((mesh.vertices.len(), mesh.vertices[4..].iter().filter(|v| v.color == Color32::BLACK).count()), (23 * 4, 22 * 4));
+        assert!(mesh.vertices[4..].iter().all(|v| { let x = v.pos.x * 1.5; (x - x.round()).abs() < 0.001 }));
+        assert_eq!(out.shapes.iter().filter(|s| matches!(s.shape, egui::Shape::Text(_))).count(), 8);
     }
     #[test]
     fn cells_under_a_chart_are_chosen_where_they_are_seen() {

@@ -2,7 +2,11 @@
 Type=Application
 Name=Registr
 Comment=Business applications written in BSL
-Exec=registr-studio
+Comment[ru]=Прикладные решения на языке BSL
+Comment[uz]=BSL tilidagi amaliy dasturlar
+Exec=registr-studio %f
 Icon=registr
 Categories=Office;Finance;Development;
+MimeType=application/x-registr-configuration;inode/directory;
+StartupWMClass=registr-studio
 Terminal=false

@@ -125,7 +125,7 @@ impl Interp {
         let mut free: Vec<((Key, Key), Vec<(i64, i64)>)> = vec![];
         for r in s.rows.borrow().iter() {
             let Obj::Record(r) = &**r else { continue };
-            let r = Record { meta: r.meta, tab: None, fields: RefCell::new(r.fields.borrow().clone()) };
+            let r = Record { meta: r.meta, tab: None, fields: RefCell::new(r.fields.borrow().clone()), more: Default::default() };
             self.calculation(m, &r)?;
             let n = r.fields.borrow();
             if !on(&n[act]) || on(&n[back]) { continue; }

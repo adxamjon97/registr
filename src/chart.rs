@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 pub enum Form { /** Bars that stand. */ Column, /** Bars that lie. */ Bar, Line, Area, Pie }
 impl Form {
     pub const ALL: [Form; 5] = [Form::Column, Form::Bar, Form::Line, Form::Area, Form::Pie];
-    pub fn name(self) -> &'static str { ["Столбцы", "Полосы", "Линии", "Области", "Круг"][self as usize] }
+    pub fn name(self) -> &'static str { [t!("Столбцы"), t!("Полосы"), t!("Линии"), t!("Области"), t!("Круг")][self as usize] }
 }
 #[derive(Clone, PartialEq, Debug)]
 pub struct Series { pub name: String, /** One for each point; `None`: there is no data. */ pub values: Vec<Option<Decimal>>, /** Which of `Chart::sums` it shows. */ pub sum: usize, /** The name without that of the sum; empty: the chart has no groups of series. */ pub own: String, /** What its group is of. */ pub key: Key }
@@ -52,9 +52,10 @@ pub const PRINT: Paint = Paint { series: [[0x25, 0x7D, 0xE0], [0xF4, 0x72, 0x30]
 pub const NIGHT: Paint = Paint { series: [[0x33, 0x8C, 0xED], [0xE7, 0x66, 0x24], [0x00, 0xA8, 0x88], [0xD2, 0x8E, 0x05], [0xE2, 0x4D, 0x8B], [0x0A, 0xAC, 0x23], [0x98, 0x87, 0xEF], [0x8D, 0x91, 0x95]], ink: [0xDB; 3], soft: [0xA9, 0xAD, 0xB0], grid: [0x31, 0x33, 0x33], axis: [0x5A, 0x5D, 0x5F], paper: [0x1F; 3] };
 /// Series with colours of their own; more of them are the last ones, `OTHER` together.
 const OWN: usize = 7;
-const REST: &str = "Прочие";
+fn others() -> &'static str { t!("Прочие") }
 const SMALL: f32 = 12.0;
-const MONTHS: [&str; 12] = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
+/// `Янв`: three letters of the month.
+fn month_name(m: u32) -> String { crate::tr::lang().months[(m as usize).clamp(1, 12) - 1].chars().take(3).enumerate().map(|(k, c)| if k == 0 { c.to_uppercase().next().unwrap_or(c) } else { c }).collect() }
 
 fn wide(t: &str) -> f32 { face(false).width(t) * SMALL }
 /// Cut with «…» when it is longer than the room.
@@ -87,7 +88,7 @@ fn months(keys: &[Key]) -> Option<Vec<String>> {
     // quarters and years begin with a month, too
     if !v.windows(2).any(|w| (w[1].0 * 12 + w[1].1 - w[0].0 * 12 - w[0].1).abs() == 1) { return None }
     let many = v.iter().any(|x| x.0 != v[0].0);
-    Some(v.iter().map(|(y, m)| { let t = MONTHS[(*m as usize).clamp(1, 12) - 1]; if many { format!("{t} {:02}", y % 100) } else { t.into() } }).collect())
+    Some(v.iter().map(|(y, m)| { let t = month_name(*m as u32); if many { format!("{t} {:02}", y % 100) } else { t } }).collect())
 }
 
 /// A name in the legend with its numbers: a series, or a part of a circle (then `values` has one). `color`: its number in `Paint::series`.
@@ -135,7 +136,7 @@ impl Chart {
     /// The names of series get colours of their own. A name that had one keeps it, a new one takes that of a name which is gone.
     pub fn tint(&self, v: &mut View) {
         let s = self.show(Some(v));
-        let now: Vec<&String> = s.entries.iter().filter(|e| e.name != REST).map(|e| &e.name).take(OWN).collect();
+        let now: Vec<&String> = s.entries.iter().filter(|e| e.name != others()).map(|e| &e.name).take(OWN).collect();
         v.tints.truncate(OWN);
         for n in now.iter().filter(|n| !v.tints.contains(n)).map(|n| n.to_string()).collect::<Vec<_>>() {
             match v.tints.iter().position(|t| !now.contains(&t)) { Some(k) if v.tints.len() == OWN => v.tints[k] = n, _ => v.tints.push(n) }
@@ -169,7 +170,7 @@ impl Chart {
         let mut entries: Vec<Entry> = vec![];
         let mut rest: Option<Entry> = None;
         let mut put = |e: Entry, own: bool| if own { entries.push(e) } else {
-            let r = rest.get_or_insert_with(|| Entry { name: REST.into(), color: OWN, off: false, values: vec![None; e.values.len()], keys: vec![vec![]; e.values.len()] });
+            let r = rest.get_or_insert_with(|| Entry { name: others().into(), color: OWN, off: false, values: vec![None; e.values.len()], keys: vec![vec![]; e.values.len()] });
             for (a, b) in r.values.iter_mut().zip(&e.values) { if let Some(b) = b { *a = Some(a.unwrap_or_default() + b) } }
             for (a, b) in r.keys.iter_mut().zip(e.keys) { a.extend(b) }
         };
@@ -184,7 +185,7 @@ impl Chart {
         if form == Form::Pie && many { for e in &mut entries { (e.values, e.keys) = (vec![Some(e.total())], vec![std::mem::take(&mut e.keys).concat()]) } }
         let tints: &[String] = v.map_or(&[], |v| &v.tints);
         let mut free: Vec<usize> = (0..OWN).filter(|c| tints.get(*c).is_none_or(|t| !entries.iter().any(|e| e.name == *t))).rev().collect();
-        for e in entries.iter_mut().filter(|e| e.name != REST) { e.color = if !many && form != Form::Pie { 0 } else { tints.iter().position(|t| *t == e.name).or_else(|| free.pop()).unwrap_or(OWN) } }
+        for e in entries.iter_mut().filter(|e| e.name != others()) { e.color = if !many && form != Form::Pie { 0 } else { tints.iter().position(|t| *t == e.name).or_else(|| free.pop()).unwrap_or(OWN) } }
         if let Some(v) = v { if many || form == Form::Pie { for e in &mut entries { e.off = v.hidden.contains(&e.name) } } }
         let mut out = Shown { form, stacked: false, share: false, time: self.time, many, less, points, entries };
         out.stacked = stacked && out.no_stack().is_none();
@@ -219,7 +220,7 @@ impl Chart {
         if !self.caption().is_empty() { put(&mut out, self.caption(), None) }
         if s.many || s.form == Form::Pie { for e in s.entries.iter().filter(|e| !e.off) { put(&mut out, &e.name, Some(e.color)) } }
         let off: Vec<&str> = s.entries.iter().filter(|e| e.off).map(|e| e.name.as_str()).collect();
-        if !off.is_empty() { put(&mut out, &format!("Скрыто: {}", off.join(", ")), None) }
+        if !off.is_empty() { put(&mut out, &t!("Скрыто: {off}", off = off.join(", ")), None) }
         if any { top += 22.0 }
         (out, top)
     }
@@ -249,11 +250,11 @@ impl Shape {
 }
 impl Shown {
     /// Why a form does not suit the data; nothing when it does.
-    pub fn no_form(&self, f: Form) -> Option<&'static str> { (f == Form::Pie && self.less).then_some("Круг: не показывает отрицательные суммы") }
+    pub fn no_form(&self, f: Form) -> Option<&'static str> { (f == Form::Pie && self.less).then_some(t!("Круг: не показывает отрицательные суммы")) }
     pub fn no_stack(&self) -> Option<&'static str> {
-        if !self.many { Some("Накопление: нужен второй ряд") } else if matches!(self.form, Form::Line | Form::Pie) { Some("Накопление: только для столбцов, полос и областей") } else if self.form == Form::Area && self.less { Some("Накопление областей не показывает отрицательные суммы") } else { None }
+        if !self.many { Some(t!("Накопление: нужен второй ряд")) } else if matches!(self.form, Form::Line | Form::Pie) { Some(t!("Накопление: только для столбцов, полос и областей")) } else if self.form == Form::Area && self.less { Some(t!("Накопление областей не показывает отрицательные суммы")) } else { None }
     }
-    pub fn no_share(&self) -> Option<&'static str> { self.less.then_some("100 %: не показывает отрицательные суммы") }
+    pub fn no_share(&self) -> Option<&'static str> { self.less.then_some(t!("100 %: не показывает отрицательные суммы")) }
     /// Everything that could be seen is switched off.
     pub fn hidden(&self) -> bool { !self.entries.is_empty() && self.entries.iter().all(|e| e.off) }
     /// How high the lying bars want to be: they fill the room, but a row is not higher than `most` and not lower than it can be read.

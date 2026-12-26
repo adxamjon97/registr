@@ -1,0 +1,14 @@
+# /etc/logrotate.d/registr. Only for a server that writes into files: `registr http … >> /var/log/registr/http.log 2>&1`.
+# Under systemd the journal keeps the lines and limits them itself (SystemMaxUse= in journald.conf), docker does it by `logging` of compose.yaml,
+# and /var/log/nginx has a rule from the package of nginx. The event journal of the base is not a file of lines: the program itself shortens it.
+/var/log/registr/*.log {
+    weekly
+    maxsize 50M
+    rotate 8
+    missingok
+    notifempty
+    compress
+    delaycompress
+    # the program holds the file open and does not open it again
+    copytruncate
+}

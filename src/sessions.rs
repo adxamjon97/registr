@@ -46,7 +46,7 @@ impl Seat {
     /// `None`: a base in memory has nobody else. `wake`: called when an administrator ends the session.
     pub fn take(base: &str, user: Option<([u8; 16], String)>, wake: impl Fn() + Send + 'static) -> R<Option<Seat>> {
         if base == ":memory:" { return Ok(None) }
-        let c = Db::open(base)?;
+        let c = Db::open(&crate::keep::place(base))?;
         let id = new_id();
         let me = Sql::Blob(id.to_vec());
         let (who, name) = user.map_or((None, String::new()), |u| (Some(u.0), u.1));
@@ -99,6 +99,12 @@ impl Seat {
 }
 impl Drop for Seat { fn drop(&mut self) { self.stop.take(); if let Some(t) = self.thread.take() { let _ = t.join(); } } }
 
+/// Seats of others.
+pub(crate) fn others(c: &Db, me: Option<[u8; 16]>) -> R<Vec<[u8; 16]>> {
+    if !exists(c, TABLE)? { return Ok(vec![]) }
+    Ok(c.rows(&format!("SELECT \"Ид\" FROM \"{TABLE}\" WHERE \"Жив\" >= ?1"), &[Sql::Int(alive_since(c)?)])?.iter().filter_map(|r| if let Sql::Blob(b) = &r[0] { b[..].try_into().ok() } else { None }).filter(|x| Some(*x) != me).collect())
+}
+
 impl Interp {
     /// From now on others see who works here.
     pub fn sit(&self, base: &str, wake: impl Fn() + Send + 'static) -> R<()> {
@@ -106,6 +112,7 @@ impl Interp {
         self.seat.borrow_mut().take();
         let user = self.access.user.borrow().as_ref().map(|u| (u.id, u.name.clone()));
         *self.seat.borrow_mut() = Seat::take(base, user, wake)?;
+        self.journal_start();
         Ok(())
     }
     /// When users were here last, by their numbers.

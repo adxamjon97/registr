@@ -21,7 +21,7 @@ fn has(s: &Sel) -> bool { s.fields.iter().any(|f| f.1.as_ref().is_some_and(|n| &
 fn union(cfg: &Config, before: &mut [Item], u: &mut Union) -> bool {
     if u.parts.iter().any(|p| has(&p.1)) { return true }
     // the first ones would not be the same rows
-    let found: Vec<Option<Q>> = u.parts.iter_mut().map(|(_, s)| if s.top.is_some() { None } else { s.from.iter_mut().find_map(|f| source(cfg, before, f)) }).collect();
+    let found: Vec<Option<Q>> = u.parts.iter_mut().map(|(_, s)| if s.top.is_some() || super::grouping::split(s) { None } else { s.from.iter_mut().find_map(|f| source(cfg, before, f)) }).collect();
     if found.iter().all(Option::is_none) { return false }
     for ((_, s), q) in u.parts.iter_mut().zip(found) {
         if let Some(q) = &q { if !s.group.is_empty() || s.fields.iter().any(|f| f.0.sums()) { s.group.push(q.clone()) } }

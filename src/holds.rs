@@ -29,17 +29,17 @@ impl Interp {
         if !matches!(r[2], Sql::Int(n) if n >= sessions::alive_since(&self.db)?) { return Ok(None) }
         let text = |v: &Sql| if let Sql::Text(s) = v { s.clone() } else { String::new() };
         let (who, at) = (text(&r[0]), text(&r[1]));
-        Ok(Some(if who.is_empty() { format!("компьютер {at}") } else { format!("{who}, компьютер {at}") }))
+        Ok(Some(if who.is_empty() { t!("компьютер {at}", at) } else { t!("{who}, компьютер {at}", who, at) }))
     }
     /// Before a change: an object that somebody else holds is not written.
     pub(crate) fn not_held(&self, x: Id) -> Res<()> {
-        match self.holder(x)? { Some(who) => Err(format!("{}: объект заблокирован, с ним работает {who}", self.text(&Value::Ref(x.0, x.1))?).into()), None => Ok(()) }
+        match self.holder(x)? { Some(who) => Err(t!("{name}: объект заблокирован, с ним работает {who}", name = self.text(&Value::Ref(x.0, x.1))?, who).into()), None => Ok(()) }
     }
     fn hold(&self, x: Id, by: &str) -> Res<()> {
         self.let_go()?;
         match self.holds.list.borrow().get(&x) {
             Some(b) if b == by => return Ok(()),
-            Some(_) => return Err(format!("{}: объект уже заблокирован в этом сеансе", self.text(&Value::Ref(x.0, x.1))?).into()),
+            Some(_) => return Err(t!("{name}: объект уже заблокирован в этом сеансе", name = self.text(&Value::Ref(x.0, x.1))?).into()),
             None => {}
         }
         // a job or a command has no seat until it needs one. Inside a transaction it cannot take it, and does not have to: the transaction keeps others away
@@ -51,7 +51,7 @@ impl Interp {
             self.db.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Ключ\" = ?1 AND (\"Сеанс\" = ?2 OR \"Сеанс\" NOT IN (SELECT \"Ид\" FROM \"{}\" WHERE \"Жив\" >= ?3))", sessions::TABLE), &[key.clone(), me.clone(), Sql::Int(sessions::alive_since(&self.db)?)])?;
             if self.db.run(&format!("INSERT INTO \"{TABLE}\"(\"Ключ\", \"Сеанс\") VALUES(?1, ?2) ON CONFLICT(\"Ключ\") DO NOTHING"), &[key, me])? == 0 {
                 self.not_held(x)?;
-                return Err("Объект только что заблокировали".into())
+                return Err(t!("Объект только что заблокировали").into())
             }
         }
         self.holds.list.borrow_mut().insert(x, by.into());
@@ -101,7 +101,7 @@ impl Interp {
                     let v = self.text(v)?;
                     if !v.is_empty() && self.version(*m, id)?.is_none_or(|n| format!("{n:016x}") != *v) {
                         if !had { self.free((*m, *id), &by)? }
-                        return Err("Данные были изменены или удалены другим пользователем".into())
+                        return Err(t!("Данные были изменены или удалены другим пользователем").into())
                     }
                 }
                 Ok(Value::Undefined)

@@ -1,0 +1,17 @@
+# only what the server is built of
+*
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!src
+!packaging
+!studio/fonts
+!LICENSE-MIT
+!LICENSE-APACHE
+!ready
+# bases and secrets never get in, wherever they lie
+**/*.db
+**/*.db-*
+**/*.events
+**/.env
+**/secrets

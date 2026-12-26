@@ -2,19 +2,21 @@
 //! Over the document is its chart (`chart.rs`): what is chosen in one of them is seen in the other, a double click shows the documents behind a number.
 //! A report is composed as soon as it is opened, with what the person chose the last time.
 use crate::chart::{self, Sight, Did, Pane, Show, covers};
+use crate::fields::{self, Around};
 use crate::icons;
 use crate::look::{self, Look, SMALL, TEXT, bold, icon, icon_button, link, main_button, plain_button, sans};
 use crate::sheets;
-use crate::work::editor;
 use eframe::egui::{self, Align, Color32, Context, Frame, Id, Key, Layout, Margin, Modifiers, Panel, Pos2, Rect, Response, RichText, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
 use registr::Decimal;
+use registr::choice::{Folders, Wish};
 use registr::interp::Interp;
 use registr::meta::{Field, Role, Ty};
 use registr::objects::Obj;
 use registr::report::Key as Of;
+use registr::settings::Store;
 use registr::report::{Cond, Drill, HOW, Item, Made, Maker, Page, Plain, Report, Setup, Sort, Span, Unit, how_text, needs_value};
 use registr::sheet::{Row, Sheet, sheet};
-use registr::ui::{Cell, Choice, Edit};
+use registr::ui::{Cell, Edit};
 use registr::users::Login;
 use registr::value::{self, Value, date_text};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -28,31 +30,55 @@ impl Cook {
     pub fn new(root: &Path, base: &str, who: Login) -> Cook { Cook { root: root.into(), base: base.into(), who, maker: None } }
     pub fn base(&self) -> &str { &self.base }
     fn alone(&self) -> bool { self.base == ":memory:" || std::env::var_os("REGISTR_DEBUG").is_some() }
-    fn busy(&self) -> bool { self.maker.as_ref().is_some_and(Maker::busy) }
+    pub fn busy(&self) -> bool { self.maker.as_ref().is_some_and(Maker::busy) }
     pub fn cancel(&mut self) { if let Some(m) = &mut self.maker { m.cancel() } }
 }
 
 // ---- what is kept between visits
 
-/// The last choice and the variants of the person, one file for a report of a base.
-struct Book { file: PathBuf, last: String, own: Vec<(String, String)> }
+/// The last choice and the variants of the person: they are in the base, so any computer has them.
+struct Book { of: String, last: String, own: Vec<(String, String)>, /** What the base has: only what is new goes there. */ was: (String, Vec<(String, String)>) }
+/// The last choice has this key; texts begin with a mark, modules may keep here something of theirs.
+const LAST: &str = "Последний";
+const MARK: &str = "registr\n";
 impl Book {
-    fn open(dir: &Path, base: &str, report: &str) -> Book {
+    /// `dir`: where the program kept all this in files, before bases had a place for it. `base` with its user: a part of the name of a file.
+    fn open(i: &Interp, meta: usize, dir: &Path, base: &str) -> Book {
+        let of = format!("Отчет.{}", i.cfg.objects[meta].name);
+        let texts = |s: Store| i.settings(s, &of).unwrap_or_default().into_iter().filter_map(|(k, v)| if let Value::Str(t) = v { Some((k, t.strip_prefix(MARK)?.to_string())) } else { None }).collect::<Vec<_>>();
+        let mut b = Book { last: texts(Store::Reports).into_iter().find(|x| x.0 == LAST).map(|x| x.1).unwrap_or_default(), own: texts(Store::Variants), of, was: Default::default() };
+        b.was = (b.last.clone(), b.own.clone());
         // the same on every computer and with every version
-        let key = format!("{base}\n{report}").bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
-        let file = dir.join(format!("{key:016x}.txt"));
+        let key = format!("{base}\n{}", i.cfg.objects[meta].name).bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+        b.take(i, &dir.join(format!("{key:016x}.txt")), !base.starts_with(":memory:"));
+        b
+    }
+    /// What a file of an earlier version has goes to the base once; what the base has already is newer. The file stays under another name.
+    fn take(&mut self, i: &Interp, file: &Path, keep: bool) {
+        let Ok(t) = std::fs::read_to_string(file) else { return };
         let (mut last, mut own) = (String::new(), vec![]);
-        for l in std::fs::read_to_string(&file).unwrap_or_default().lines() {
+        for l in t.lines() {
             if let Some(n) = l.strip_prefix("save\t") { own.push((n.to_string(), String::new())); continue }
             let to = own.last_mut().map_or(&mut last, |o: &mut (String, String)| &mut o.1);
             to.push_str(l);
             to.push('\n');
         }
-        Book { file, last, own }
+        if self.last.is_empty() { self.last = last }
+        for o in own { if self.own.iter().all(|x| x.0 != o.0) { self.own.push(o) } }
+        if keep && self.write(i).is_ok() { let _ = std::fs::rename(file, file.with_extension("old")); }
     }
     /// The charts of the variants: name and choice.
     fn charts(&self) -> BTreeMap<String, Sight> { self.last.lines().filter_map(|l| { let (n, c) = l.strip_prefix("chart\t")?.split_once('\t')?; Some((n.to_string(), Sight::read(c)?)) }).collect() }
-    fn write(&self) -> Result<(), String> { let t = self.own.iter().fold(self.last.clone(), |t, (n, s)| t + &format!("save\t{n}\n{s}")); crate::bases::keep(&self.file, &t).map_err(|e| format!("Настройки отчёта не сохранены: {e}")) }
+    fn write(&mut self, i: &Interp) -> Result<(), String> {
+        let text = |t: &str| Some(Value::str(&format!("{MARK}{t}")));
+        let mut all = vec![];
+        if self.last != self.was.0 { all.push((Store::Reports, self.of.as_str(), LAST, text(&self.last))) }
+        for o in self.own.iter().filter(|o| !self.was.1.contains(o)) { all.push((Store::Variants, &self.of, &o.0, text(&o.1))) }
+        for o in self.was.1.iter().filter(|o| self.own.iter().all(|x| x.0 != o.0)) { all.push((Store::Variants, &self.of, &o.0, None)) }
+        i.keep_settings(&all).map_err(|x| t!("Настройки отчёта не сохранены: {x}", x = x.text))?;
+        self.was = (self.last.clone(), self.own.clone());
+        Ok(())
+    }
     /// The value of a line of the last choice.
     fn word(&self, k: &str) -> Option<&str> { self.last.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix('\t')) }
 }
@@ -68,7 +94,7 @@ pub struct Window {
     /// The chart of the document, its view for each variant, and what is chosen by both.
     pub pane: Option<Pane>, views: BTreeMap<String, Sight>, pub sel: HashSet<Of>, /** Chosen on the chart: the table marks it. */ pub picked: Vec<[usize; 4]>, show: Option<usize>, /** Rows of the document over its table. */ top: usize,
     pub dig: Option<Dig>,
-    cells: HashMap<String, Cell>, choices: HashMap<usize, Vec<Choice>>, name: String, dates: [String; 2], find: String,
+    cells: HashMap<String, Cell>, name: String, dates: [String; 2], find: String,
 }
 /// The documents behind a number: `found` is nothing while they are looked for.
 pub struct Dig { pub title: String, pub found: Option<Result<Drill, String>>, since: Instant, keys: Vec<Of>, pub sum: String, /** Just opened by the keyboard: the focus goes there. */ fresh: bool, /** Where it returns. */ back: Option<Id> }
@@ -79,7 +105,7 @@ enum At { Param(usize), Filter(usize) }
 enum Move { Up, Down, Off }
 
 fn same(a: &Setup, b: &Setup) -> bool { let mut a = a.clone(); a.auto = b.auto; a == *b }
-fn kind(title: String, ty: Ty) -> Field { Field { low: title.to_lowercase(), name: title.clone(), title, ty, role: Role::Attr, required: false, side: "", flag: String::new(), index: false } }
+fn kind(title: String, ty: Ty) -> Field { Field { low: title.to_lowercase(), name: title.clone(), title, ty, rule: None, role: Role::Attr, required: false, side: "", flag: String::new(), index: false } }
 /// A number as people read it: groups of three, no zeros at the end.
 fn number(n: Decimal) -> String {
     let t = n.round_dp(2).normalize().abs().to_string();
@@ -93,22 +119,15 @@ fn figure(ui: &mut Ui, l: &Look, t: &str, x: &str) {
     let mut j = egui::text::LayoutJob::default();
     j.append(&format!("{t}: "), 0.0, egui::TextFormat { font_id: sans(13.0), color: l.muted, ..Default::default() });
     j.append(x, 0.0, egui::TextFormat { font_id: bold(13.0), color: l.text, ..Default::default() });
-    if ui.add(egui::Label::new(j).sense(Sense::click())).on_hover_text("Копировать").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { ui.copy_text(x.replace('\u{a0}', "")) }
-}
-/// A date typed by a person.
-fn date(t: &str) -> Option<i64> {
-    let p: Vec<i64> = t.trim().split(['.', '/', '-']).map(|x| x.parse().ok()).collect::<Option<_>>()?;
-    let [d, m, y] = p[..] else { return None };
-    let y = if y < 100 { y + 2000 } else { y };
-    value::parse_date(&format!("{y:04}{m:02}{d:02}"))
+    if ui.add(egui::Label::new(j).sense(Sense::click())).on_hover_text(t!("Копировать")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { ui.copy_text(x.replace('\u{a0}', "")) }
 }
 
 impl Window {
-    /// `dir`: where choices are kept.
+    /// `dir`: where an earlier version kept choices.
     pub fn open(i: &Interp, meta: usize, dir: &Path, base: &str) -> Result<Option<Window>, String> {
         let e = |x: registr::interp::Exc| x.to_string();
         let Some(r) = Report::open(i, meta).map_err(e)? else { return Ok(None) };
-        let book = Book::open(dir, base, &i.cfg.objects[meta].name);
+        let book = Book::open(i, meta, dir, base);
         let now = value::now();
         let (s, own) = if book.last.is_empty() {
             let mut s = r.setup(i, "").map_err(e)?;
@@ -123,14 +142,14 @@ impl Window {
             (r.read(i, &book.last, now, was).map_err(e)?, book.word("own").map(String::from).filter(|n| book.own.iter().any(|o| o.0 == *n)))
         };
         let (panel, views) = (book.word("panel") == Some("1"), book.charts());
-        Ok(Some(Window { r, s, own, book, shown: None, doc: None, said: vec![], error: None, made: (0, 0), count: 0, numbers: vec![], panel, due: Some(Instant::now()), since: None, pane: None, views, sel: HashSet::new(), picked: vec![], show: None, top: 0, dig: None, cells: HashMap::new(), choices: HashMap::new(), name: String::new(), dates: Default::default(), find: String::new() }))
+        Ok(Some(Window { r, s, own, book, shown: None, doc: None, said: vec![], error: None, made: (0, 0), count: 0, numbers: vec![], panel, due: Some(Instant::now()), since: None, pane: None, views, sel: HashSet::new(), picked: vec![], show: None, top: 0, dig: None, cells: HashMap::new(), name: String::new(), dates: Default::default(), find: String::new() }))
     }
     pub fn meta(&self) -> usize { self.r.meta }
     pub fn title(&self) -> &str { &self.r.title }
     pub fn again(&mut self) { self.due = Some(Instant::now()) }
     fn keep(&mut self, i: &Interp) -> Option<String> {
         self.book.last = format!("at\t{}\npanel\t{}\n{}{}", value::now(), self.panel as u8, self.own.as_ref().map(|n| format!("own\t{n}\n")).unwrap_or_default(), self.views.iter().map(|(n, c)| format!("chart\t{n}\t{}\n", c.write())).collect::<String>() + &self.s.write(&i.cfg));
-        self.book.write().err()
+        self.book.write(i).err()
     }
     /// After a change of the person: kept, and composed when it goes by itself. `typed`: more letters may come.
     fn changed(&mut self, i: &Interp, typed: bool) -> Option<String> {
@@ -165,7 +184,7 @@ impl Window {
                 }
                 let x = Sheet::new(d);
                 x.props.borrow_mut().insert("фиксациясверху", Value::int(fixed as i64));
-                (self.doc, self.said, self.error) = (Some(Rc::new(Obj::Sheet(x))), said, None);
+                (self.doc, self.said, self.error) = (Some(Rc::new(Obj::Sheet(Box::new(x)))), said, None);
                 self.count += 1;
             }
             Err(x) => { self.error = Some(x); self.doc = None }
@@ -199,7 +218,7 @@ impl Window {
         *x.props.borrow_mut() = s.props.borrow().clone();
         x.props.borrow_mut().insert("фиксациясверху", Value::int(fixed as i64));
         *x.folded.borrow_mut() = folded;
-        Some(Rc::new(Obj::Sheet(x)))
+        Some(Rc::new(Obj::Sheet(Box::new(x))))
     }
 
     // ---- what is chosen
@@ -276,7 +295,7 @@ impl Window {
     /// Asks for the documents behind a number.
     fn dig(&mut self, ctx: &Context, i: &Interp, cook: &mut Cook, keys: Vec<Of>, title: String, sum: String) {
         let Some(setup) = self.shown.clone() else { return };
-        let found = if cook.alone() { Some(self.r.drill(i, &setup, &keys, &sum).map_err(|x| x.text)) } else { cook.maker.as_mut().map_or(Some(Err("Отчёт ещё не сформирован".into())), |m| { m.drill(self.r.meta, setup, keys.clone(), &sum); None }) };
+        let found = if cook.alone() { Some(self.r.drill(i, &setup, &keys, &sum).map_err(|x| x.text.clone())) } else { cook.maker.as_mut().map_or(Some(Err(t!("Отчёт ещё не сформирован").into())), |m| { m.drill(self.r.meta, setup, keys.clone(), &sum); None }) };
         self.dig = Some(Dig { title, found, since: Instant::now(), keys, sum, fresh: !ctx.input(|i| i.pointer.any_released()), back: ctx.memory(|m| m.focused()) });
     }
     fn shut(&mut self, ctx: &Context, cook: &mut Cook) { if let Some(b) = self.dig.take().and_then(|d| d.back) { ctx.memory_mut(|m| m.request_focus(b)) } if let Some(m) = &mut cook.maker { m.stop_drill() } }
@@ -288,12 +307,13 @@ impl Window {
                 self.due = None;
                 if cook.alone() {
                     i.messages.borrow_mut().clear();
-                    let page: Result<Page, String> = self.r.compose(i, &self.s).map_err(|x| x.text);
+                    let page: Result<Page, String> = self.r.compose(i, &self.s).map_err(|x| x.text.clone());
                     let said = i.messages.borrow_mut().drain(..).collect();
                     self.put(Made { meta: self.r.meta, setup: self.s.clone(), page: page.map(|p| (p, said)), took: now.elapsed().as_millis() });
                 } else {
                     let (root, base, who) = (&cook.root, &cook.base, &cook.who);
                     let m = cook.maker.get_or_insert_with(|| { let c = ctx.clone(); Maker::start_as(root, base, who.clone(), move || c.request_repaint()) });
+                    m.knows(i, self.r.meta);
                     m.order(self.r.meta, self.s.clone());
                     self.since = Some(now);
                 }
@@ -312,7 +332,7 @@ impl Window {
         if hit(Modifiers::ALT, Key::ArrowLeft) { a.said = self.step(i, -1) }
         if hit(Modifiers::ALT, Key::ArrowRight) { a.said = self.step(i, 1) }
         if hit(Modifiers::COMMAND, Key::P) { a.print = self.doc.is_some() }
-        if cook.busy() && hit(Modifiers::NONE, Key::Escape) { cook.cancel(); a.said = Some("Формирование прервано".into()) }
+        if cook.busy() && hit(Modifiers::NONE, Key::Escape) { cook.cancel(); a.said = Some(t!("Формирование прервано").into()) }
         if !egui::Popup::is_any_open(ctx) && (self.dig.is_some() || !self.sel.is_empty()) && hit(Modifiers::NONE, Key::Escape) {
             if self.dig.is_some() { self.shut(ctx, cook) } else { self.clear_picked(); self.numbers.clear(); if let Some(s) = self.doc.as_ref().and_then(sheet) { s.chosen.borrow_mut().clear() } }
         }
@@ -333,10 +353,10 @@ impl Window {
         else if self.panel { Panel::right("report set").resizable(true).default_size(304.0).size_range(260.0..=480.0).show_separator_line(false).frame(Frame::NONE.fill(l.side).inner_margin(Margin { left: 12, right: 12, top: 4, bottom: 8 })).show(ui, |ui| self.side(ui, l, i, &mut a)); }
         egui::CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
             let all = ui.max_rect();
-            if self.doc.is_some() && self.shown.as_ref().is_some_and(|s| !same(s, &self.s)) && !self.s.auto { self.warn(ui, l, "Настройки изменены, отчёт ещё старый. Нажмите «Сформировать».") }
-            if self.shown.as_ref().is_some_and(|s| s.groups.is_some()) && self.doc.as_ref().and_then(sheet).is_some_and(|s| s.data.borrow().rows.iter().all(|r| r.level.is_none())) { self.line(ui, l, icons::SEARCH, l.muted, "По этим условиям данных нет. Выберите другой период или уберите отбор.") }
+            if self.doc.is_some() && self.shown.as_ref().is_some_and(|s| !same(s, &self.s)) && !self.s.auto { self.warn(ui, l, t!("Настройки изменены, отчёт ещё старый. Нажмите «Сформировать».")) }
+            if self.shown.as_ref().is_some_and(|s| s.groups.is_some()) && self.doc.as_ref().and_then(sheet).is_some_and(|s| s.data.borrow().rows.iter().all(|r| r.level.is_none())) { self.line(ui, l, icons::SEARCH, l.muted, t!("По этим условиям данных нет. Выберите другой период или уберите отбор.")) }
             for t in self.said.iter().take(3) { self.warn(ui, l, t) }
-            if let Some(t) = &self.error { middle(ui, l, icons::CIRCLE_X, l.err, "Отчёт не сформирован", t) }
+            if let Some(t) = &self.error { middle(ui, l, icons::CIRCLE_X, l.err, t!("Отчёт не сформирован"), t) }
             else if let Some(o) = &self.doc {
                 let o = o.clone();
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -353,7 +373,7 @@ impl Window {
                     }
                 }
             }
-            else if !cook.busy() { middle(ui, l, icons::CHART_COLUMN, l.muted, "Отчёт не сформирован", if self.s.auto { "Выберите период или нажмите F5" } else { "Нажмите «Сформировать»" }) }
+            else if !cook.busy() { middle(ui, l, icons::CHART_COLUMN, l.muted, t!("Отчёт не сформирован"), if self.s.auto { t!("Выберите период или нажмите F5") } else { t!("Нажмите «Сформировать»") }) }
             ui.painter().hline(all.x_range(), all.top(), Stroke::new(1.0, l.line));
             ui.painter().hline(all.x_range(), all.bottom(), Stroke::new(1.0, l.line));
             if self.panel || self.dig.is_some() { ui.painter().vline(all.right(), all.y_range(), Stroke::new(1.0, l.line)); }
@@ -367,7 +387,7 @@ impl Window {
         let paper = sheets::paint(if l.dark { registr::chart::NIGHT.paper } else { [255; 3] });
         ui.painter().rect_filled(Rect::from_min_max(ui.cursor().min, all.max), 0.0, paper);
         // the lines over the table are the title of the chart
-        let mut lines: Vec<(f32, String)> = self.doc.as_ref().and_then(sheet).map(|s| s.data.borrow().rows.iter().take(self.top).filter_map(|r| r.cells.values().next().filter(|c| !c.text.trim().is_empty()).map(|c| (c.style.font.as_ref().map_or(8.0, |f| f.size), c.text.trim().trim_start_matches("Параметры: ").to_string()))).collect()).unwrap_or_default();
+        let mut lines: Vec<(f32, String)> = self.doc.as_ref().and_then(sheet).map(|s| s.data.borrow().rows.iter().take(self.top).filter_map(|r| r.cells.values().next().filter(|c| !c.text.trim().is_empty()).map(|c| (c.style.font.as_ref().map_or(8.0, |f| f.size), c.text.trim().trim_start_matches(t!("Параметры: {t}", t = "").trim_end()).trim_start().to_string()))).collect()).unwrap_or_default();
         let title = if lines.first().is_some_and(|x| x.0 >= 12.0) { lines.remove(0).1 } else { self.r.title.clone() };
         let note = lines.into_iter().map(|x| x.1).collect::<Vec<_>>().join(". ");
         let when = self.when();
@@ -391,10 +411,10 @@ impl Window {
         let mut y = r.top() + 25.0;
         for (t, f) in [(title, bold(19.0)), (note, sans(SMALL))] { look::text(ui, pos2(r.left() + 28.0, y), t, f, l.text, r.width() - 44.0); y += 23.0 }
         let on: Vec<usize> = (0..self.s.filter.len()).filter(|k| self.s.filter[*k].on).collect();
-        middle(ui, l, icons::CHART_COLUMN, l.muted, "Данных нет", &if on.is_empty() { self.when() } else { format!("{}, с отбором", self.when()) });
+        middle(ui, l, icons::CHART_COLUMN, l.muted, t!("Данных нет"), &if on.is_empty() { self.when() } else { t!("{when}, с отбором", when = self.when()) });
         let mut u = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.left(), r.top() + r.height() * 0.4 + 44.0), r.max)).layout(Layout::top_down(Align::Center)));
-        if !on.is_empty() { if link(&mut u, l, icons::X, "Снять отбор").clicked() { for k in on { self.clear(At::Filter(k)) } a.said = self.changed(i, false) } }
-        else if let Some(s) = self.s.span { if link(&mut u, l, icons::CHEVRON_LEFT, "Предыдущий период").clicked() { self.s.span = Some(s.step(-1)); a.said = self.changed(i, false) } }
+        if !on.is_empty() { if link(&mut u, l, icons::X, t!("Снять отбор")).clicked() { for k in on { self.clear(At::Filter(k)) } a.said = self.changed(i, false) } }
+        else if let Some(s) = self.s.span { if link(&mut u, l, icons::CHEVRON_LEFT, t!("Предыдущий период")).clicked() { self.s.span = Some(s.step(-1)); a.said = self.changed(i, false) } }
     }
     /// The panel with the documents behind a number.
     fn documents(&mut self, ui: &mut Ui, l: &Look, cook: &mut Cook, a: &mut Asks) {
@@ -404,26 +424,26 @@ impl Window {
         ui.horizontal_top(|ui| {
             let w = ui.available_width() - 40.0;
             ui.allocate_ui(vec2(w, 40.0), |ui| ui.vertical(|ui| {
-                look::caption(ui, l, "Расшифровка");
+                look::caption(ui, l, t!("Расшифровка"));
                 ui.add(egui::Label::new(RichText::new(&d.title).font(bold(15.0))).truncate()).on_hover_text(&d.title);
                 ui.set_min_width(w);
             }));
-            let b = icon_button(ui, l, icons::X, "Закрыть Esc", false);
+            let b = icon_button(ui, l, icons::X, t!("Закрыть Esc"), false);
             if std::mem::take(&mut d.fresh) { b.request_focus() }
             shut = b.clicked();
         });
         match &d.found {
-            None => if d.since.elapsed() > Duration::from_millis(200) { ui.add_space(12.0); ui.horizontal(|ui| { ui.add(egui::Spinner::new().size(14.0).color(l.acc)); ui.label(RichText::new("Ищу документы").color(l.muted)) }); },
+            None => if d.since.elapsed() > Duration::from_millis(200) { ui.add_space(12.0); ui.horizontal(|ui| { ui.add(egui::Spinner::new().size(14.0).color(l.acc)); ui.label(RichText::new(t!("Ищу документы")).color(l.muted)) }); },
             Some(Err(t)) => { ui.add_space(12.0); ui.add(egui::Label::new(RichText::new(t).color(l.err)).wrap()); }
             Some(Ok(x)) => {
-                let word = match (x.count % 10, x.count % 100) { (1, n) if n != 11 => "документ", (2..=4, n) if !(12..=14).contains(&n) => "документа", _ => "документов" };
-                // detail records are not documents
-                let word = if x.docs.iter().any(|d| d.link != Plain::None) || x.docs.is_empty() { word } else { match word { "документ" => "запись", "документа" => "записи", _ => "записей" } };
+                                // detail records are not documents
+                let n = number(x.count.into());
+                let count = if x.docs.iter().any(|d| d.link != Plain::None) || x.docs.is_empty() { t!("{n} {n|документ|документа|документов}", n) } else { t!("{n} {n|запись|записи|записей}", n) };
                 ui.add_space(6.0);
-                let more = if x.docs.len() < x.count { format!(", показано {}", number(x.docs.len().into())) } else { String::new() };
+                let more = if x.docs.len() < x.count { t!(", показано {n}", n = number(x.docs.len().into())) } else { String::new() };
                 let mut j = egui::text::LayoutJob::default();
                 j.append(&number(x.total), 0.0, egui::TextFormat { font_id: bold(20.0), color: l.text, ..Default::default() });
-                j.append(&format!("{}, {} {word}{more}", d.sum, number(x.count.into())), 8.0, egui::TextFormat { font_id: sans(SMALL), color: l.muted, valign: Align::Center, ..Default::default() });
+                j.append(&format!("{}, {count}{more}", d.sum), 8.0, egui::TextFormat { font_id: sans(SMALL), color: l.muted, valign: Align::Center, ..Default::default() });
                 ui.label(j);
                 ui.add_space(8.0);
                 ScrollArea::vertical().id_salt("report documents").auto_shrink(false).show_rows(ui, 46.0, x.docs.len(), |ui, seen| for k in seen {
@@ -437,7 +457,7 @@ impl Window {
                     let (one, two) = (r.top() + 14.0, r.top() + 33.0);
                     let w = right(&number(x.sum), one, sans(TEXT), l.text);
                     look::text(ui, pos2(r.left(), one), &x.title, sans(TEXT), l.text, r.width() - w - 8.0);
-                    let note = [x.date.map(|d| date_text(d, "dd.MM.yyyy")).unwrap_or_default(), x.note.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", ");
+                    let note = [x.date.map(look::day).unwrap_or_default(), x.note.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", ");
                     let g = ui.painter().layout_no_wrap(x.detail.clone(), sans(SMALL), l.muted);
                     let w = g.size().x.min(r.width() * 0.5);
                     look::text(ui, pos2(r.right() - w, two), &x.detail, sans(SMALL), l.muted, w + 1.0);
@@ -462,35 +482,35 @@ impl Window {
         ui.horizontal(|ui| {
             ui.label(RichText::new(&self.r.title).font(bold(20.0)));
             let name = self.own.clone().unwrap_or_else(|| self.r.variants.iter().find(|v| v.0 == self.s.variant).map(|v| v.1.clone()).unwrap_or_default());
-            let b = drop(ui, l, &name, "Вариант отчёта", ui.available_width() - if self.pane.is_some() { 396.0 } else { 284.0 } - if l.dark { 40.0 } else { 0.0 });
+            let b = drop(ui, l, &name, t!("Вариант отчёта"), ui.available_width() - if self.pane.is_some() { 396.0 } else { 284.0 } - if l.dark { 40.0 } else { 0.0 });
             let (mut to, mut mine, mut gone) = (None, None, None);
             egui::Popup::menu(&b).show(|ui| {
                 ui.set_min_width(260.0);
                 for (n, t) in &self.r.variants { if ui.selectable_label(self.own.is_none() && *n == self.s.variant, t).clicked() { to = Some(n.clone()) } }
                 if !self.book.own.is_empty() {
                     ui.separator();
-                    look::caption(ui, l, "Мои варианты");
+                    look::caption(ui, l, t!("Мои варианты"));
                     for (n, _) in &self.book.own {
                         ui.horizontal(|ui| {
                             let w = ui.available_width() - 40.0;
                             if ui.add_sized([w.max(180.0), 32.0], egui::Button::selectable(self.own.as_ref() == Some(n), n).truncate()).clicked() { mine = Some(n.clone()) }
-                            if icon_button(ui, l, icons::TRASH_2, "Удалить вариант", false).clicked() { gone = Some(n.clone()) }
+                            if icon_button(ui, l, icons::TRASH_2, t!("Удалить вариант"), false).clicked() { gone = Some(n.clone()) }
                         });
                     }
                 }
             });
             // the period, conditions and the way of composing stay when the variant is changed
-            if let Some(n) = to { match self.r.setup(i, &n) { Ok(mut s) => { s.auto = self.s.auto; s.span = self.s.span; s.params = self.s.params.clone(); for c in &self.s.filter { match s.filter.iter_mut().find(|x| x.path == c.path) { Some(x) => *x = c.clone(), None => s.filter.push(c.clone()) } } self.own = None; self.take(s); a.said = self.changed(i, false) } Err(x) => a.said = Some(x.text) } }
+            if let Some(n) = to { match self.r.setup(i, &n) { Ok(mut s) => { s.auto = self.s.auto; s.span = self.s.span; s.params = self.s.params.clone(); for c in &self.s.filter { match s.filter.iter_mut().find(|x| x.path == c.path) { Some(x) => *x = c.clone(), None => s.filter.push(c.clone()) } } self.own = None; self.take(s); a.said = self.changed(i, false) } Err(x) => a.said = Some(x.text.clone()) } }
             if let Some(n) = mine {
                 let (t, now) = (self.book.own.iter().find(|o| o.0 == n).map(|o| o.1.clone()).unwrap_or_default(), value::now());
-                match self.r.read(i, &t, now, 0) { Ok(mut s) => { s.auto = self.s.auto; s.span = self.s.span.map(|x| s.span.map_or(x, |own| if own.unit == Unit::Free { x } else { x.turn(own.unit, now) })); self.own = Some(n); self.take(s); a.said = self.changed(i, false) } Err(x) => a.said = Some(x.text) }
+                match self.r.read(i, &t, now, 0) { Ok(mut s) => { s.auto = self.s.auto; s.span = self.s.span.map(|x| s.span.map_or(x, |own| if own.unit == Unit::Free { x } else { x.turn(own.unit, now) })); self.own = Some(n); self.take(s); a.said = self.changed(i, false) } Err(x) => a.said = Some(x.text.clone()) }
             }
             if let Some(n) = gone { self.book.own.retain(|o| o.0 != n); if self.own.as_ref() == Some(&n) { self.own = None } a.said = self.keep(i) }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.s.auto { if icon_button(ui, l, icons::REFRESH_CW, "Обновить F5", false).clicked() { self.again() } } else if main_button(ui, l, icons::PLAY, "Сформировать", "F5").clicked() { self.again() }
-                if toggle(ui, l, icons::ZAP, "Авто", if self.s.auto { "Отчёт обновляется сам при каждом изменении" } else { "Отчёт обновляется по кнопке «Сформировать»" }, self.s.auto).clicked() { self.s.auto = !self.s.auto; if self.s.auto && self.shown.as_ref().is_none_or(|s| !same(s, &self.s)) { self.again() } a.said = self.keep(i) }
-                if icon_button(ui, l, icons::SLIDERS_HORIZONTAL, "Настройки отчёта", self.panel).clicked() { self.panel = !self.panel; a.said = self.keep(i) }
-                if self.doc.is_some() { let mut d = sheets::Done::default(); sheets::buttons(ui, l, &|| self.paper(), &self.r.title, &mut d); if d.print && self.bare() { a.said = Some("Печатать нечего: данных нет".into()) } else { a.print |= d.print } if d.said.is_some() { a.said = d.said } }
+                if self.s.auto { if icon_button(ui, l, icons::REFRESH_CW, t!("Обновить F5"), false).clicked() { self.again() } } else if main_button(ui, l, icons::PLAY, t!("Сформировать"), "F5").clicked() { self.again() }
+                if toggle(ui, l, icons::ZAP, t!("Авто"), if self.s.auto { t!("Отчёт обновляется сам при каждом изменении") } else { t!("Отчёт обновляется по кнопке «Сформировать»") }, self.s.auto).clicked() { self.s.auto = !self.s.auto; if self.s.auto && self.shown.as_ref().is_none_or(|s| !same(s, &self.s)) { self.again() } a.said = self.keep(i) }
+                if icon_button(ui, l, icons::SLIDERS_HORIZONTAL, t!("Настройки отчёта"), self.panel).clicked() { self.panel = !self.panel; a.said = self.keep(i) }
+                if self.doc.is_some() { let mut d = sheets::Done::default(); sheets::buttons(ui, l, &|| self.paper(), &self.r.title, &mut d); if d.print && self.bare() { a.said = Some(t!("Печатать нечего: данных нет").into()) } else { a.print |= d.print } if d.said.is_some() { a.said = d.said } }
                 if let Some(now) = self.pane.as_ref().map(|p| p.choice.show) {
                     ui.add_space(4.0);
                     let (r, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());
@@ -509,18 +529,17 @@ impl Window {
     fn take(&mut self, s: Setup) { self.s = s; self.cells.clear() }
     fn cond(&mut self, at: At) -> &mut Cond { match at { At::Param(k) => &mut self.s.params[k], At::Filter(k) => &mut self.s.filter[k] } }
     /// The control for the value of a condition; true: changed, and whether by typing.
-    fn value(&mut self, ui: &mut Ui, l: &Look, i: &Interp, at: At, place: &str, said: &mut Option<String>) -> Option<bool> {
+    fn value(&mut self, ui: &mut Ui, l: &Look, i: &Interp, at: At, place: &str) -> Option<bool> {
         let c = self.cond(at).clone();
         let ty = self.r.type_of(i, &c.path);
         let f = kind(self.r.title_of(&c.path), ty);
         let key = format!("{}{}", if matches!(at, At::Param(_)) { "&" } else { "" }, c.path);
         let shown = if c.on || matches!(at, At::Param(_)) { c.value.value() } else { Value::Undefined };
         let mut cell = self.cells.remove(&key).unwrap_or_else(|| if f.ty.boolean && matches!(shown, Value::Undefined) { Cell { edit: Edit::Flag(false), bad: false } } else { registr::ui::cell(i, &shown, &f) });
-        let mut options = vec![];
-        for m in &f.ty.refs { if !self.choices.contains_key(m) { match registr::ui::choices(i, *m) { Ok(v) => { self.choices.insert(*m, v); } Err(x) => { *said = Some(x); self.choices.insert(*m, vec![]); } } } options.extend(self.choices[m].iter().cloned()) }
         let typed = matches!(cell.edit, Edit::Text(_));
         let mut out = None;
-        if editor(ui, l, i, Id::unique(("condition", place, &key)), &f, &mut cell, &options, if typed && f.ty.date { "дд.мм.гггг" } else { "Все" }) {
+        let around = Around { hint: if typed && f.ty.date { t!("дд.мм.гггг") } else { t!("Все") }, note: None, wish: &|| Wish { metas: f.ty.refs.clone(), folders: Folders::Both, ..Wish::default() }, first: &|_| None, far: false, stand: crate::fields::Stand::Line, icon: "" };
+        if fields::editor(ui, l, i, Id::unique(("condition", place, &key)), &f, &mut cell, &around) == fields::Did::Changed && !matches!(cell.edit, Edit::Lost(_)) {
             match registr::ui::value(&cell.edit, &f) {
                 Some(v) => { let c = self.cond(at); c.value = Plain::of(&v); c.on = !c.value.empty() && !(typed && matches!(&cell.edit, Edit::Text(t) if t.trim().is_empty())); out = Some(typed) }
                 None => cell.bad = true,
@@ -556,8 +575,8 @@ impl Window {
                         ui.add(egui::Label::new(RichText::new(&t).size(SMALL).color(l.muted)).truncate());
                         ui.horizontal(|ui| {
                             let on = c.on && !c.value.empty();
-                            ui.allocate_ui(vec2(if on { W - 26.0 } else { W }, 32.0), |ui| if let Some(typed) = self.value(ui, l, i, at, "quick", &mut a.said) { a.said = self.changed(i, typed) });
-                            if on && small(ui, l, icons::X, &format!("Очистить: {t}")).clicked() { self.clear(at); a.said = self.changed(i, false) }
+                            ui.allocate_ui(vec2(if on { W - 26.0 } else { W }, 32.0), |ui| if let Some(typed) = self.value(ui, l, i, at, "quick") { a.said = self.changed(i, typed) });
+                            if on && small(ui, l, icons::X, &t!("Очистить: {t}", t)).clicked() { self.clear(at); a.said = self.changed(i, false) }
                         });
                     }));
                 }
@@ -568,33 +587,15 @@ impl Window {
         let mut new = None;
         ui.allocate_ui(vec2(254.0, 52.0), |ui| ui.vertical(|ui| {
             ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
-            look::caption(ui, l, "Период");
+            look::caption(ui, l, t!("Период"));
             ui.horizontal(|ui| {
-                if icon_button(ui, l, icons::CHEVRON_LEFT, "Предыдущий период Alt+←", false).clicked() { new = Some(s.step(-1)) }
+                if icon_button(ui, l, icons::CHEVRON_LEFT, t!("Предыдущий период Alt+←"), false).clicked() { new = Some(s.step(-1)) }
                 let b = frame(ui, l, 186.0, &s.text(), icons::CALENDAR);
                 if b.clicked() { self.dates = [date_text(s.from, "dd.MM.yyyy"), date_text(s.to, "dd.MM.yyyy")] }
-                let now = value::now();
                 egui::Popup::menu(&b).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-                    ui.set_min_width(248.0);
-                    for u in &Unit::ALL[..5] { if ui.selectable_label(s.unit == *u, u.name()).clicked() { new = Some(s.turn(*u, now)); ui.close() } }
-                    let today = Span::of(if s.unit == Unit::Free { Unit::Day } else { s.unit }, now);
-                    if today != s && ui.selectable_label(false, format!("Текущий: {}", today.text())).clicked() { new = Some(today); ui.close() }
-                    ui.separator();
-                    look::caption(ui, l, "Другие даты");
-                    ui.add_space(4.0);
-                    let mut enter = false;
-                    ui.horizontal(|ui| for (k, t) in self.dates.iter_mut().enumerate() {
-                        if k > 0 { ui.label("–"); }
-                        let bad = date(t).is_none();
-                        let r = ui.add(egui::TextEdit::singleline(t).id(Id::unique(("period", k))).desired_width(92.0).margin(Margin::symmetric(8, 7)).hint_text(RichText::new("дд.мм.гггг").color(l.muted)));
-                        if bad { ui.painter().rect_stroke(r.rect, 6.0, Stroke::new(1.0, l.err), egui::StrokeKind::Inside); }
-                        enter |= r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                    });
-                    ui.add_space(8.0);
-                    if plain_button(ui, l, icons::CHECK, "Применить", "Enter").clicked() || enter { if let (Some(x), Some(y)) = (date(&self.dates[0]), date(&self.dates[1])) { new = Some(Span::dates(x.min(y), x.max(y) + value::DAY - 1)); ui.close() } }
-                    ui.add_space(4.0);
+                    if let Some(Some(s)) = crate::roll::periods(ui, l, Some(s), &mut self.dates, false) { new = Some(s); ui.close() }
                 });
-                if icon_button(ui, l, icons::CHEVRON_RIGHT, "Следующий период Alt+→", false).clicked() { new = Some(s.step(1)) }
+                if icon_button(ui, l, icons::CHEVRON_RIGHT, t!("Следующий период Alt+→"), false).clicked() { new = Some(s.step(1)) }
             });
         }));
         if let Some(s) = new { self.s.span = Some(s); a.said = self.changed(i, false) }
@@ -604,30 +605,30 @@ impl Window {
             ui.spacing_mut().item_spacing.x = 20.0;
             if let Some(t) = self.since.filter(|t| t.elapsed() > Duration::from_millis(400)) {
                 ui.add(egui::Spinner::new().size(14.0).color(l.acc));
-                ui.label(RichText::new(format!("Формируется {} с", t.elapsed().as_secs())).size(13.0).color(l.muted));
-                if link(ui, l, icons::X, "Прервать").on_hover_text("Esc").clicked() { cook.cancel() }
+                ui.label(RichText::new(t!("Формируется {n} с", n = t.elapsed().as_secs())).size(13.0).color(l.muted));
+                if link(ui, l, icons::X, t!("Прервать")).on_hover_text("Esc").clicked() { cook.cancel() }
                 return
             }
             if !self.picked.is_empty() || self.numbers.is_empty() && !self.sel.is_empty() {
                 let rows = self.picked.iter().map(|m| m[0]).collect::<HashSet<_>>().len();
                 let all = self.pane.as_ref().map(|p| p.totals(&self.sel)).unwrap_or_default();
-                for (t, x) in (rows > 0).then(|| ("Строк".to_string(), Decimal::from(rows))).into_iter().chain(all) { figure(ui, l, &t, &number(x)) }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.available_width() > 240.0 { ui.label(RichText::new("Enter: расшифровка, Esc: снять").size(13.0).color(l.muted)); });
+                for (t, x) in (rows > 0).then(|| (t!("Строк").to_string(), Decimal::from(rows))).into_iter().chain(all) { figure(ui, l, &t, &number(x)) }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.available_width() > 240.0 { ui.label(RichText::new(t!("Enter: расшифровка, Esc: снять")).size(13.0).color(l.muted)); });
                 return
             }
             if !self.numbers.is_empty() {
                 let n = Decimal::from(self.numbers.len());
                 let sum: Decimal = self.numbers.iter().sum();
                 let (min, max) = (self.numbers.iter().min().copied().unwrap_or_default(), self.numbers.iter().max().copied().unwrap_or_default());
-                for (t, x) in [("Сумма", sum), ("Среднее", sum / n), ("Мин.", min), ("Макс.", max), ("Количество", n)] {
+                for (t, x) in [(t!("Сумма"), sum), (t!("Среднее"), sum / n), (t!("Мин."), min), (t!("Макс."), max), (t!("Количество"), n)] {
                     figure(ui, l, t, &number(x))
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.available_width() > 260.0 { ui.label(RichText::new(if self.numbers.len() > 1 { "Клик по числу копирует его" } else { "Shift: диапазон, Ctrl: по одной" }).size(13.0).color(l.muted)); });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.available_width() > 260.0 { ui.label(RichText::new(if self.numbers.len() > 1 { t!("Клик по числу копирует его") } else { t!("Shift: диапазон, Ctrl: по одной") }).size(13.0).color(l.muted)); });
                 return
             }
             if self.doc.is_some() {
-                ui.label(RichText::new(format!("Сформирован {} за {} с", date_text(self.made.0, "dd.MM.yyyy HH:mm"), number(Decimal::new(self.made.1.max(10) as i64, 3)))).size(13.0).color(l.muted));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.available_width() > 420.0 { ui.label(RichText::new(if self.pane.as_ref().is_some_and(|p| p.choice.show != Show::Table) { "Щелчок по диаграмме выделяет строки, двойной открывает расшифровку" } else { "Выделите ячейки, чтобы посчитать сумму" }).size(13.0).color(l.muted)); });
+                ui.label(RichText::new(t!("Сформирован {when} за {n} с", when = format!("{} {}", look::day(self.made.0), date_text(self.made.0, "HH:mm")), n = number(Decimal::new(self.made.1.max(10) as i64, 3)))).size(13.0).color(l.muted));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.available_width() > 420.0 { ui.label(RichText::new(if self.pane.as_ref().is_some_and(|p| p.choice.show != Show::Table) { t!("Щелчок по диаграмме выделяет строки, двойной открывает расшифровку") } else { t!("Выделите ячейки, чтобы посчитать сумму") }).size(13.0).color(l.muted)); });
             }
         });
     }
@@ -651,8 +652,8 @@ impl Window {
                         egui::Popup::menu(&b).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                             ui.set_width(260.0);
                             let free: Vec<(String, String)> = w.r.fields.iter().filter(|f| (sums || !f.sum) && !used.iter().any(|u| u.to_lowercase() == f.path.to_lowercase())).map(|f| (f.path.clone(), f.title.clone())).chain((details && !used.iter().any(String::is_empty)).then(|| (String::new(), w.r.title_of("")))).collect();
-                            if free.len() > 8 { let r = look::field(ui, l, "report find", "Найти поле", &mut w.find); if ui.memory(|m| m.focused().is_none()) { r.request_focus() } ui.add_space(4.0) }
-                            if free.is_empty() { ui.label(RichText::new("Все поля уже добавлены").color(l.muted)); }
+                            if free.len() > 8 { let r = look::field(ui, l, "report find", t!("Найти поле"), &mut w.find); if ui.memory(|m| m.focused().is_none()) { r.request_focus() } ui.add_space(4.0) }
+                            if free.is_empty() { ui.label(RichText::new(t!("Все поля уже добавлены")).color(l.muted)); }
                             let low = w.find.trim().to_lowercase();
                             ScrollArea::vertical().max_height(320.0).show(ui, |ui| for (p, t) in free.iter().filter(|f| f.1.to_lowercase().contains(&low)) { if ui.selectable_label(false, t).clicked() { got = Some(p.clone()); ui.close() } });
                         });
@@ -665,19 +666,19 @@ impl Window {
                 Some(g) => {
                     let used: Vec<String> = g.iter().map(|g| g.path.clone()).collect();
                     // the detail records may only be the last
-                    if let (Some(p), Some(v)) = (add(ui, self, "Группировки", "Добавить группировку", &used, false, true), &mut self.s.groups) { let at = if p.is_empty() { v.len() } else { v.iter().position(|x| x.path.is_empty()).unwrap_or(v.len()) }; v.insert(at, Item { path: p, on: true }); typed = Some(false) }
+                    if let (Some(p), Some(v)) = (add(ui, self, t!("Группировки"), t!("Добавить группировку"), &used, false, true), &mut self.s.groups) { let at = if p.is_empty() { v.len() } else { v.iter().position(|x| x.path.is_empty()).unwrap_or(v.len()) }; v.insert(at, Item { path: p, on: true }); typed = Some(false) }
                     let names: Vec<(String, bool)> = g.iter().map(|g| (self.r.title_of(&g.path), g.on)).collect();
                     if let Some(v) = &mut self.s.groups { if list(ui, l, "g", &names, true, v, |x| &mut x.on) { v.sort_by_key(|x| x.path.is_empty()); typed = Some(false) } }
                 }
-                None => { add(ui, self, "Группировки", "", &[], false, false); look::caption(ui, l, "Строки и колонки этого варианта заданы в конфигурации") }
+                None => { add(ui, self, t!("Группировки"), "", &[], false, false); look::caption(ui, l, t!("Строки и колонки этого варианта заданы в конфигурации")) }
             }
             // columns
             let used: Vec<String> = self.s.fields.iter().map(|g| g.path.clone()).collect();
-            if let Some(p) = add(ui, self, "Поля", "Добавить поле", &used, true, false) { self.s.fields.push(Item { path: p, on: true }); typed = Some(false) }
+            if let Some(p) = add(ui, self, t!("Поля"), t!("Добавить поле"), &used, true, false) { self.s.fields.push(Item { path: p, on: true }); typed = Some(false) }
             let names: Vec<(String, bool)> = self.s.fields.iter().map(|g| (self.r.title_of(&g.path), g.on)).collect();
             if list(ui, l, "f", &names, true, &mut self.s.fields, |x| &mut x.on) { typed = Some(false) }
             // conditions
-            if let Some(p) = add(ui, self, "Отбор", "Добавить условие", &[], true, false) {
+            if let Some(p) = add(ui, self, t!("Отбор"), t!("Добавить условие"), &[], true, false) {
                 let ty = self.r.type_of(i, &p);
                 let how = if ty.refs.is_empty() && !ty.date && !ty.boolean && ty.num.is_none() { "Содержит" } else { "Равно" };
                 self.s.filter.push(Cond { path: p, on: false, how: how.into(), value: Plain::None });
@@ -688,13 +689,13 @@ impl Window {
                 let t = self.r.title_of(&c.path);
                 ui.push_id(("filter", k), |ui| {
                     let mut on = c.on;
-                    let (y, m) = row(ui, l, &mut on, &t, None, &[(icons::X, "Убрать условие", Move::Off)]);
+                    let (y, m) = row(ui, l, &mut on, &t, None, &[(icons::X, t!("Убрать условие"), Move::Off)]);
                     if y { self.s.filter[k].on = on; self.cells.clear(); typed = Some(false) }
                     if m.is_some() { gone = Some(k) }
                     ui.horizontal(|ui| {
                         ui.add_space(24.0);
                         egui::ComboBox::from_id_salt("how").width(104.0).truncate().selected_text(how_text(&c.how)).show_ui(ui, |ui| for (n, t) in HOW { if ui.selectable_label(c.how == n, t).clicked() { let x = &mut self.s.filter[k]; x.how = n.into(); if !needs_value(n) { x.on = true } typed = Some(false) } });
-                        if needs_value(&c.how) { if let Some(t) = self.value(ui, l, i, At::Filter(k), "side", &mut a.said) { typed = Some(t) } }
+                        if needs_value(&c.how) { if let Some(t) = self.value(ui, l, i, At::Filter(k), "side") { typed = Some(t) } }
                     });
                     ui.add_space(4.0);
                 });
@@ -702,41 +703,41 @@ impl Window {
             if let Some(k) = gone { self.s.filter.remove(k); self.cells.clear(); typed = Some(false) }
             // the order
             let used: Vec<String> = self.s.order.iter().map(|g| g.path.clone()).collect();
-            if let Some(p) = add(ui, self, "Сортировка", "Добавить сортировку", &used, true, false) { let down = self.r.fields.iter().any(|f| f.path == p && f.sum); self.s.order.push(Sort { path: p, on: true, down }); typed = Some(false) }
+            if let Some(p) = add(ui, self, t!("Сортировка"), t!("Добавить сортировку"), &used, true, false) { let down = self.r.fields.iter().any(|f| f.path == p && f.sum); self.s.order.push(Sort { path: p, on: true, down }); typed = Some(false) }
             let names: Vec<(String, bool)> = self.s.order.iter().map(|g| (self.r.title_of(&g.path), g.on)).collect();
             let mut act = None;
             for (k, (t, on)) in names.iter().enumerate() {
                 let (mut y, down) = (*on, self.s.order[k].down);
-                let (c, m) = ui.push_id(("order", k), |ui| row(ui, l, &mut y, t, Some(if down { (icons::ARROW_DOWN_WIDE_NARROW, "По убыванию") } else { (icons::ARROW_UP_NARROW_WIDE, "По возрастанию") }), &[(icons::ARROW_UP, "Выше", Move::Up), (icons::X, "Убрать", Move::Off)])).inner;
+                let (c, m) = ui.push_id(("order", k), |ui| row(ui, l, &mut y, t, Some(if down { (icons::ARROW_DOWN_WIDE_NARROW, t!("По убыванию")) } else { (icons::ARROW_UP_NARROW_WIDE, t!("По возрастанию")) }), &[(icons::ARROW_UP, t!("Выше"), Move::Up), (icons::X, t!("Убрать"), Move::Off)])).inner;
                 if c { self.s.order[k].on = y; typed = Some(false) }
                 match m { Some(None) => { self.s.order[k].down = !down; typed = Some(false) } Some(Some(m)) => act = Some((k, m)), None => {} }
             }
             if let Some((k, m)) = act { shift(&mut self.s.order, k, m); typed = Some(false) }
-            if self.s.order.is_empty() { look::caption(ui, l, "Как в конфигурации") }
+            if self.s.order.is_empty() { look::caption(ui, l, t!("Как в конфигурации")) }
             ui.add_space(16.0);
             ui.horizontal(|ui| {
-                let b = link(ui, l, icons::SAVE, "Сохранить вариант");
+                let b = link(ui, l, icons::SAVE, t!("Сохранить вариант"));
                 if b.clicked() { self.name = self.own.clone().unwrap_or_default() }
                 egui::Popup::menu(&b).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                     ui.set_width(260.0);
-                    look::caption(ui, l, "Название варианта");
+                    look::caption(ui, l, t!("Название варианта"));
                     ui.add_space(4.0);
-                    let r = look::field(ui, l, "variant name", "Например: мои продажи за месяц", &mut self.name);
+                    let r = look::field(ui, l, "variant name", t!("Например: мои продажи за месяц"), &mut self.name);
                     if ui.memory(|m| m.focused().is_none()) { r.request_focus() }
                     let enter = ui.input(|i| i.key_pressed(Key::Enter));
                     ui.add_space(8.0);
                     let n = self.name.replace(['\t', '\n', '\r'], " ").trim().to_string();
-                    if (plain_button(ui, l, icons::SAVE, "Сохранить", "Enter").clicked() || enter) && !n.is_empty() {
+                    if (plain_button(ui, l, icons::SAVE, t!("Сохранить"), "Enter").clicked() || enter) && !n.is_empty() {
                         let t = self.s.write(&i.cfg);
                         match self.book.own.iter_mut().find(|o| o.0 == n) { Some(o) => o.1 = t, None => self.book.own.push((n.clone(), t)) }
                         self.own = Some(n.clone());
-                        a.said = self.keep(i).or(Some(format!("Вариант «{n}» сохранён")));
+                        a.said = self.keep(i).or(Some(t!("Вариант «{n}» сохранён", n)));
                         ui.close()
                     }
                     ui.add_space(4.0);
                 });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if link(ui, l, icons::ROTATE_CCW, "Сбросить").on_hover_text("Вернуть вариант, каким он задан в конфигурации. Период останется").clicked() {
-                    match self.r.setup(i, &self.s.variant) { Ok(mut s) => { s.auto = self.s.auto; s.span = self.s.span; self.own = None; self.take(s); typed = Some(false) } Err(x) => a.said = Some(x.text) }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if link(ui, l, icons::ROTATE_CCW, t!("Сбросить")).on_hover_text(t!("Вернуть вариант, каким он задан в конфигурации. Период останется")).clicked() {
+                    match self.r.setup(i, &self.s.variant) { Ok(mut s) => { s.auto = self.s.auto; s.span = self.s.span; self.own = None; self.take(s); typed = Some(false) } Err(x) => a.said = Some(x.text.clone()) }
                 });
             });
             if let Some(t) = typed { a.said = self.changed(i, t).or(a.said.take()) }
@@ -780,7 +781,7 @@ fn frame(ui: &mut Ui, l: &Look, w: f32, t: &str, i: &str) -> Response {
     look::text(ui, pos2(r.left() + 10.0, r.center().y), t, sans(TEXT), l.text, w - 44.0);
     icon(ui, pos2(r.right() - 18.0, r.center().y), i, 16.0, l.muted);
     press(ui, l, &resp);
-    named(resp, &format!("Период: {t}"))
+    named(resp, &t!("Период: {t}", t))
 }
 fn toggle(ui: &mut Ui, l: &Look, i: &str, t: &str, hint: &str, on: bool) -> Response {
     let ink = if on { l.acc } else { l.muted };
@@ -825,10 +826,8 @@ fn row(ui: &mut Ui, l: &Look, on: &mut bool, t: &str, switch: Option<(&str, &str
     }
     let q = Rect::from_min_max(pos2(r.left() + 6.0, r.top()), pos2(if over { right } else { r.right() - if switch.is_some() { 30.0 } else { 4.0 } }, r.bottom()));
     let c = ui.scope_builder(egui::UiBuilder::new().max_rect(q).layout(Layout::left_to_right(Align::Center)), |ui| {
-        let w = &mut ui.visuals_mut().widgets;
-        (w.inactive.bg_stroke, w.hovered.bg_stroke) = (Stroke::new(1.0, l.ctl), Stroke::new(1.0, l.text));
         let ink = if *on { l.text } else { l.muted };
-        ui.add(egui::Checkbox::new(on, RichText::new(t).color(ink))).changed()
+        crate::look::check(ui, l, on, t, ink).changed()
     }).inner;
     (c, act)
 }
@@ -837,7 +836,7 @@ fn list<T>(ui: &mut Ui, l: &Look, id: &str, names: &[(String, bool)], moves: boo
     let (mut act, mut changed) = (None, false);
     for (k, (t, was)) in names.iter().enumerate() {
         let mut y = *was;
-        let acts = [(icons::ARROW_UP, "Выше", Move::Up), (icons::ARROW_DOWN, "Ниже", Move::Down), (icons::X, "Убрать", Move::Off)];
+        let acts = [(icons::ARROW_UP, t!("Выше"), Move::Up), (icons::ARROW_DOWN, t!("Ниже"), Move::Down), (icons::X, t!("Убрать"), Move::Off)];
         let (c, m) = ui.push_id((id, k), |ui| row(ui, l, &mut y, t, None, if moves { &acts } else { &[] })).inner;
         if c { *on(&mut v[k]) = y; changed = true }
         if let Some(Some(m)) = m { act = Some((k, m)) }

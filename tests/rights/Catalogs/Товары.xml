@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 <Catalog uuid="d175cbfd-1251-5a0b-92a0-301aba6450d9">
-<Properties><Name>Товары</Name><CodeLength>9</CodeLength><CodeType>String</CodeType><DescriptionLength>50</DescriptionLength><Autonumbering>true</Autonumbering></Properties>
+<Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods</v8:content></v8:item></Synonym><CodeLength>9</CodeLength><CodeType>String</CodeType><DescriptionLength>50</DescriptionLength><Autonumbering>true</Autonumbering></Properties>
 <ChildObjects>
 <Attribute uuid="fc6faf7e-8063-5a75-87f0-d1e698e98242"><Properties><Name>Организация</Name><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Attribute>
-<Attribute uuid="1a99384a-1d88-5e3d-9f14-38bf9f6ed9f6"><Properties><Name>Цена</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+<Attribute uuid="1a99384a-1d88-5e3d-9f14-38bf9f6ed9f6"><Properties><Name>Цена</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Цена</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content></v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
 </ChildObjects>
 </Catalog>
 </MetaDataObject>

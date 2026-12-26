@@ -14,7 +14,9 @@ printer file-down sun
 zap sliders-horizontal arrow-up arrow-down chevron-left zoom-in zoom-out rectangle-vertical rectangle-horizontal arrow-down-wide-narrow arrow-up-narrow-wide rotate-ccw
 user eye eye-off
 chart-bar chart-line chart-area chart-pie chart-column-stacked chart-no-axes-column percent
-copy house shopping-cart package wallet truck factory users settings briefcase-business monitor key""".split()
+copy house shopping-cart package wallet truck factory users settings briefcase-business monitor key funnel folder-plus
+minus history circle-help share-2 clipboard-paste copy-plus list-checks
+ scroll-text log-in lock external-link circle-alert box clock warehouse banknote boxes tag phone mail map-pin message-square building-2 weight ruler barcode id-card sigma globe image receipt-text flag text""".split()
 font = sys.argv[1] + "/font/"
 codes = json.load(open(font + "codepoints.json"))
 with open(HERE + "/../src/icons.rs", "w") as f:

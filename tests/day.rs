@@ -27,7 +27,7 @@ fn card(i: &Interp, catalog: &str, fields: &[(&str, &str)]) {
     let mut f = Form::open(i, meta(i, "Справочник", catalog), None).unwrap();
     for (name, text) in fields {
         let k = f.fields.iter().position(|f| f.name == *name).unwrap_or_else(|| panic!("нет поля {name}"));
-        f.cells[k].edit = if f.fields[k].ty.refs.is_empty() { Edit::Text((*text).into()) } else { Edit::Pick(Some(f.options(&f.fields[k]).into_iter().find(|c| c.text == *text).unwrap())) };
+        f.cells[k].edit = if f.fields[k].ty.refs.is_empty() { Edit::Text((*text).into()) } else { { let w = f.wish(i, None, &f.fields[k]); Edit::Pick(Some(i.offer(&w, text, 20).unwrap().into_iter().find(|c| c.text == *text).unwrap())) } };
     }
     assert!(f.write(i, None), "{:?}", f.error);
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 <Document uuid="79cfc7a4-44ff-5540-b085-3252144a27ea">
-<Properties><Name>Накладная</Name><NumberType>String</NumberType><NumberLength>6</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><Autonumbering>true</Autonumbering><PostInPrivilegedMode>true</PostInPrivilegedMode><UnpostInPrivilegedMode>true</UnpostInPrivilegedMode><RegisterRecords><xr:Item>AccumulationRegister.Остатки</xr:Item></RegisterRecords></Properties>
+<Properties><Name>Накладная</Name><BasedOn><xr:Item>Catalog.Товары</xr:Item></BasedOn><NumberType>String</NumberType><NumberLength>6</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><Autonumbering>true</Autonumbering><PostInPrivilegedMode>true</PostInPrivilegedMode><UnpostInPrivilegedMode>true</UnpostInPrivilegedMode><RegisterRecords><xr:Item>AccumulationRegister.Остатки</xr:Item></RegisterRecords></Properties>
 <ChildObjects>
 <Attribute uuid="544e5672-60a4-5a79-aaf6-dc890f0c4fb1"><Properties><Name>Организация</Name><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Attribute>
 <TabularSection uuid="d8f18717-5fe0-5c2d-8aa8-419e95e62d8d"><Properties><Name>Строки</Name></Properties><ChildObjects><Attribute uuid="992d4cb9-92ea-5c5f-a1f4-9c3e2ac089d0"><Properties><Name>Товар</Name><Type><v8:Type>cfg:CatalogRef.Товары</v8:Type></Type></Properties></Attribute>

@@ -19,6 +19,7 @@
 			<Role>Администратор</Role>
 			<Role>Продавец</Role>
 			<CommonModule>Торговля</CommonModule>
+			<HTTPService>Остатки</HTTPService>
 			<Constant>Организация</Constant>
 			<Constant>РазрешитьМинус</Constant>
 			<Catalog>Единицы</Catalog>

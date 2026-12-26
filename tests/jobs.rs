@@ -27,7 +27,7 @@ impl Base {
     fn open(&self) -> Interp { Interp::open(&root(), &self.at).unwrap() }
 }
 impl Drop for Base { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.dir); } }
-fn run(i: &Interp, text: &str) -> Result<String, String> { i.call_export("Задания.Пуск", vec![Value::str(text)]).map_err(|x| x.text).map(|v| i.text(&v).unwrap().replace('\u{a0}', "")) }
+fn run(i: &Interp, text: &str) -> Result<String, String> { i.call_export("Задания.Пуск", vec![Value::str(text)]).map_err(|x| x.text.clone()).map(|v| i.text(&v).unwrap().replace('\u{a0}', "")) }
 fn ok(i: &Interp, text: &str) -> String { run(i, text).unwrap_or_else(|x| panic!("{text}: {x}")) }
 fn no(i: &Interp, text: &str) -> String { run(i, text).err().unwrap_or_else(|| panic!("no error: {text}")) }
 fn names(i: &Interp) -> String { ok(i, "Р = СтрСоединить(Новый Массив, \"\"); В = Справочники.Записи.Выбрать(); Пока В.Следующий() Цикл Р = Р + В.Наименование + \";\"; КонецЦикла") }

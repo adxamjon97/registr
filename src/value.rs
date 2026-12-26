@@ -1,23 +1,38 @@
 //! Values of the language, their text forms and dates (seconds from 01.01.0001).
+use crate::text::Text;
 use crate::objects::Obj;
 use rust_decimal::Decimal;
 use std::rc::Rc;
 
-#[derive(Clone)]
+/// `u64`: whatever a value is, it stands at the same place. Otherwise a value that has just been written is read back at shifted borders, and the processor waits for its own memory at every step.
+#[repr(u64)]
 pub enum Value {
     Undefined,
     Null,
     Bool(bool),
     Num(Decimal),
-    Str(Rc<str>),
+    Str(Text),
     Date(i64),
     /// A reference: index of the metadata object and the id.
     Ref(usize, [u8; 16]),
     /// A value of a system enumeration: `ВидДвиженияНакопления.Приход`.
-    Sys(Rc<str>, Rc<str>),
+    Sys(Text, Text),
     /// A type: `Тип("Строка")`, by its name in lower case.
-    Type(Rc<str>),
+    Type(Text),
     Obj(Rc<Obj>),
+}
+impl Clone for Value {
+    #[inline]
+    fn clone(&self) -> Value {
+        match self {
+            Value::Str(t) | Value::Type(t) => std::mem::forget(t.clone()),
+            Value::Obj(o) => std::mem::forget(o.clone()),
+            Value::Sys(a, b) => { std::mem::forget(a.clone()); std::mem::forget(b.clone()) }
+            Value::Undefined | Value::Null | Value::Bool(_) | Value::Num(_) | Value::Date(_) | Value::Ref(..) => {}
+        }
+        // SAFETY: everything that is counted has been counted once more above, and the rest are plain numbers; so the bytes are one more value. Copied as they are, whole, they need no look at each part
+        unsafe { std::ptr::read(self) }
+    }
 }
 impl std::fmt::Debug for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -46,7 +61,17 @@ impl Value {
             (Date(a), Date(b)) => a == b,
             (Ref(a, x), Ref(b, y)) => a == b && x == y,
             (Sys(a, x), Sys(b, y)) => a == b && x == y,
-            (Obj(a), Obj(b)) => Rc::ptr_eq(a, b),
+            (Obj(a), Obj(b)) => Rc::ptr_eq(a, b) || match (&**a, &**b) {
+                (crate::objects::Obj::Manager(a), crate::objects::Obj::Manager(b)) => a == b,
+                (crate::objects::Obj::MetaList(a), crate::objects::Obj::MetaList(b)) => a == b,
+                (crate::objects::Obj::Item(a, x), crate::objects::Obj::Item(b, y)) | (crate::objects::Obj::Command(a, x), crate::objects::Obj::Command(b, y)) | (crate::objects::Obj::Drawing(a, x), crate::objects::Obj::Drawing(b, y)) => x == y && Rc::ptr_eq(a, b),
+                // types in any order
+                (crate::objects::Obj::Types(a), crate::objects::Obj::Types(b)) => {
+                    let flat = |t: &crate::meta::Ty| { let mut t = t.clone(); t.refs.sort_unstable(); let mut o = t.fine.others().to_vec(); o.sort(); (t, o) };
+                    flat(a) == flat(b)
+                }
+                _ => false,
+            },
             _ => false,
         }
     }
@@ -57,7 +82,7 @@ impl Value {
             (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
             (Value::Num(a), Value::Num(b)) => a.cmp(b),
             (Value::Date(a), Value::Date(b)) => a.cmp(b),
-            (Value::Str(a), Value::Str(b)) => a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)),
+            (Value::Str(a), Value::Str(b)) => crate::fast::order(a, b).then_with(|| a.cmp(b)),
             (Value::Ref(a, x), Value::Ref(b, y)) => (a, x).cmp(&(b, y)),
             _ => kind(self).cmp(&kind(o)),
         }
@@ -67,13 +92,13 @@ impl Value {
         match self {
             Value::Undefined | Value::Null => String::new(),
             Value::Bool(b) => if *b { "Да" } else { "Нет" }.into(),
-            Value::Num(n) => num_text(*n, None, "\u{a0}", ","),
+            Value::Num(n) => crate::quick::whole_text(n).unwrap_or_else(|| num_text(*n, None, "\u{a0}", ",")),
             Value::Str(s) => s.to_string(),
             Value::Date(d) => date_text(*d, "dd.MM.yyyy H:mm:ss"),
             Value::Ref(_, id) => hex(id),
             Value::Sys(_, v) => v.to_string(),
             Value::Type(t) => t.to_string(),
-            Value::Obj(o) => o.type_name().to_string(),
+            Value::Obj(o) => match &**o { crate::objects::Obj::Bytes(b) => crate::raw::shown(b), o => o.type_name().to_string() },
         }
     }
 }
@@ -177,7 +202,8 @@ pub fn parse_date(d: &str) -> Option<i64> {
     if y < 1 || !(1..=12).contains(&m) || day < 1 || day > days_in_month(y, m) || h > 23 || mi > 59 || s > 59 { return None; }
     Some(make_date(y, m, day, h, mi, s))
 }
-pub fn date_text(t: i64, f: &str) -> String {
+pub fn date_text(t: i64, f: &str) -> String { date_text_in(t, f, crate::langs::russian()) }
+pub fn date_text_in(t: i64, f: &str, l: &crate::langs::Lang) -> String {
     let (y, m, d, h, mi, s) = split_date(t);
     let c: Vec<char> = f.chars().collect();
     let (mut i, mut o) = (0, String::new());
@@ -187,18 +213,13 @@ pub fn date_text(t: i64, f: &str) -> String {
         // a text in quotes goes as it is
         if matches!(c[i], '\'' | '"') { if let Some(e) = c[i + 1..].iter().position(|x| *x == c[i]) { o.extend(&c[i + 1..i + 1 + e]); i += e + 2; continue; } }
         if n >= 3 && matches!(c[i], 'M' | 'М' | 'd' | 'д') {
-            const MONTHS: [&str; 12] = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
-            const DAYS: [(&str, &str); 7] = [("Пн", "понедельник"), ("Вт", "вторник"), ("Ср", "среда"), ("Чт", "четверг"), ("Пт", "пятница"), ("Сб", "суббота"), ("Вс", "воскресенье")];
             if matches!(c[i], 'd' | 'д') {
-                let w = DAYS[(t.div_euclid(DAY) - days(1, 1, 1)).rem_euclid(7) as usize];
-                o.push_str(if n == 3 { w.0 } else { w.1 });
+                let w = (t.div_euclid(DAY) - days(1, 1, 1)).rem_euclid(7) as usize;
+                o.push_str(if n == 3 { l.short_days[w] } else { l.days[w] });
             } else {
-                let w = MONTHS[m as usize - 1];
                 // «24 декабря», but «декабрь 2026»
-                if n == 3 { o.extend(w.chars().take(3)) } else if c[..i].iter().any(|x| matches!(x, 'd' | 'д')) {
-                    o.push_str(w.trim_end_matches(['ь', 'й']));
-                    o.push_str(match w { "март" | "август" => "а", _ => "я" });
-                } else { o.push_str(w) }
+                let w = if n > 3 && c[..i].iter().any(|x| matches!(x, 'd' | 'д')) { l.of_month } else { l.months }[m as usize - 1];
+                if n == 3 { o.extend(w.chars().take(3)) } else { o.push_str(w) }
             }
             i += n;
             continue;

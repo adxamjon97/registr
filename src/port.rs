@@ -5,11 +5,14 @@ use crate::interp::{Interp, Res};
 use crate::jobs::{given, need};
 use crate::objects::Obj;
 use crate::value::Value;
+use crate::scan::{EVENT, Ears, Heard, SOURCE};
 use std::cell::RefCell;
 use std::fs::File;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 type R<T> = Result<T, String>;
@@ -20,7 +23,10 @@ const MOST: usize = 1 << 20;
 
 enum Link { Wire(File), Net(TcpStream) }
 /// `rest`: came, but is not a whole line yet; `half`: the last line ended with CR, so an LF may follow.
-pub struct Port { name: String, link: Option<Link>, code: Code, rest: Vec<u8>, half: bool }
+pub struct Port { name: String, link: Option<Link>, code: Code, rest: Vec<u8>, half: bool, ear: Option<Ear> }
+/// A thread that reads the port and tells the session what came. It ends with the port.
+struct Ear { stop: Arc<AtomicBool>, who: Option<std::thread::JoinHandle<()>> }
+impl Drop for Ear { fn drop(&mut self) { self.stop.store(true, Ordering::Relaxed); if let Some(w) = self.who.take() { let _ = w.join(); } } }
 
 /// Bits of a byte, parity (`N`, `E`, `O`), stop bits: «8N1».
 fn frame(t: &str) -> R<(u8, u8, u8)> {
@@ -36,16 +42,57 @@ impl Port {
         if name.is_empty() { return Err("Не указано имя порта".into()) }
         let (bits, fail) = (frame(mode)?, |e: std::io::Error| format!("{name}: {}", reason(&e)));
         let link = if network(name) {
+            if let Some((h, p)) = name.rsplit_once(':') { crate::allow::net(h, p.parse().unwrap_or(0))? }
             let mut last = std::io::Error::from(ErrorKind::NotFound);
             let found = name.to_socket_addrs().map_err(fail)?.find_map(|a| TcpStream::connect_timeout(&a, PATIENCE).map_err(|e| last = e).ok());
             let s = found.ok_or_else(|| fail(last))?;
             s.set_nodelay(true).and_then(|_| s.set_write_timeout(Some(PATIENCE))).map_err(fail)?;
             Link::Net(s)
-        } else { Link::Wire(system::open(name, speed, bits).map_err(fail)?) };
-        Ok(Port { name: name.into(), link: Some(link), code, rest: vec![], half: false })
+        } else { crate::allow::run(name)?; Link::Wire(system::open(name, speed, bits).map_err(fail)?) };
+        Ok(Port { name: name.into(), link: Some(link), code, rest: vec![], half: false, ear: None })
+    }
+    /// A printer: of the network, on a port, or a file of a device that is no port (`/dev/usb/lp0`, a shared printer of Windows).
+    pub(crate) fn printer(name: &str, speed: u32) -> R<Port> {
+        let share = name.starts_with(r"\\") && !name.starts_with(r"\\.\");
+        match if share { Err(String::new()) } else { Port::open(name, speed, "8N1", Code::Oem) } {
+            Err(x) if share || x.contains("не последовательный порт") => Ok(Port { name: name.into(), link: Some(Link::Wire(system::plain(name).map_err(|e| format!("{name}: {}", reason(&e)))?)), code: Code::Oem, rest: vec![], half: false, ear: None }),
+            r => r,
+        }
+    }
+    /// Lets the last bytes reach the device before it is closed. What it has said is read: a connection closed with it unread may lose what was sent.
+    pub(crate) fn finish(&mut self) {
+        match &mut self.link {
+            Some(Link::Net(s)) => {
+                let _ = s.shutdown(std::net::Shutdown::Write);
+                let (end, mut b) = (Instant::now() + Duration::from_millis(300), [0; 256]);
+                while let Some(left) = end.checked_duration_since(Instant::now()).filter(|l| l.as_millis() > 0) { if s.set_read_timeout(Some(left)).is_err() || !matches!(s.read(&mut b), Ok(1..)) { break } }
+            }
+            Some(Link::Wire(f)) => system::drain(f),
+            None => {}
+        }
+        self.link = None;
+    }
+    /// From now on each line that comes is an event.
+    fn listen(&mut self, ears: Ears, source: String, event: String, mark: Option<Vec<u8>>) -> R<()> {
+        self.ear = None;
+        let name = self.name.clone();
+        let link = match self.link()? { Link::Wire(f) => f.try_clone().map(Link::Wire), Link::Net(s) => s.try_clone().map(Link::Net) }.map_err(|e| format!("{name}: {}", reason(&e)))?;
+        let mut p = Port { name, link: Some(link), code: self.code, rest: std::mem::take(&mut self.rest), half: self.half, ear: None };
+        let stop = Arc::new(AtomicBool::new(false));
+        let seen = stop.clone();
+        let who = std::thread::spawn(move || while !seen.load(Ordering::Relaxed) {
+            match p.line(Duration::from_millis(100), mark.as_deref()) {
+                Ok(None) => {}
+                Ok(Some(data)) => ears.tell(Heard { source: source.clone(), event: event.clone(), data }),
+                // the cable is out: the form is told and may open the port again
+                Err(x) => { ears.tell(Heard { source: source.clone(), event: "Ошибка".into(), data: x }); break }
+            }
+        });
+        self.ear = Some(Ear { stop, who: Some(who) });
+        Ok(())
     }
     fn link(&mut self) -> R<&mut Link> { let n = &self.name; self.link.as_mut().ok_or_else(|| format!("Порт {n} закрыт")) }
-    fn write(&mut self, b: &[u8]) -> R<()> {
+    pub(crate) fn write(&mut self, b: &[u8]) -> R<()> {
         let r = match self.link()? { Link::Wire(f) => system::write(f, b), Link::Net(s) => s.write_all(b) };
         r.map_err(|e| format!("{}: {}", self.name, reason(&e)))
     }
@@ -153,6 +200,12 @@ mod system {
         }
         Ok(f)
     }
+    /// A device that only takes bytes.
+    pub fn plain(name: &str) -> Result<File> { std::fs::OpenOptions::new().write(true).custom_flags(libc::O_NOCTTY | libc::O_NONBLOCK).open(name) }
+    pub fn drain(f: &File) {
+        // SAFETY: `f` is open
+        unsafe { libc::tcdrain(f.as_raw_fd()); }
+    }
     /// Whether the port is ready before `end`.
     fn ready(f: &File, what: libc::c_short, end: Instant) -> Result<bool> {
         loop {
@@ -234,6 +287,8 @@ mod system {
         times(&f, 0)?;
         Ok(f)
     }
+    pub fn plain(name: &str) -> Result<File> { std::fs::OpenOptions::new().write(true).open(if name.starts_with('\\') { name.to_string() } else { format!(r"\\.\{name}") }) }
+    pub fn drain(f: &File) { let _ = f.sync_all(); }
     pub fn read(f: &mut File, b: &mut [u8], time: Duration) -> Result<usize> {
         times(f, time.as_micros().div_ceil(1000).min(u32::MAX as u128 - 1) as u32)?;
         f.read(b)
@@ -255,7 +310,7 @@ impl Interp {
         let some = |i: usize| given(a, i).filter(|v| !matches!(v, Value::Undefined));
         let speed = some(1).map_or(Ok(9600), crate::interp::idx)?;
         let mode = some(2).map_or(Ok("8N1".to_string()), |v| self.text(v))?;
-        Ok(Obj::Port(RefCell::new(Port::open(&self.text(need(a, 0)?)?, speed as u32, &mode, self.code(some(3))?)?)))
+        Ok(Obj::Port(Box::new(RefCell::new(Port::open(&self.text(need(a, 0)?)?, speed as u32, &mode, self.code(some(3))?)?))))
     }
     pub(crate) fn port_call(&self, p: &RefCell<Port>, low: &str, a: &[Value]) -> Res<Option<Value>> {
         let mut p = p.borrow_mut();
@@ -263,13 +318,23 @@ impl Interp {
         let bytes = |v: &Value, code: Code| -> Res<Vec<u8>> { if let Value::Obj(o) = v { if let Obj::Bytes(b) = &**o { return Ok(b.to_vec()) } } Ok(encode(&self.text(v)?, code)) };
         // milliseconds to wait: a second, if nothing is said, and no more than a day
         let time = || -> Res<Duration> { Ok(Duration::from_millis(some(0).map_or(Ok(1000), crate::interp::idx)?.min(86_400_000) as u64)) };
+        if p.ear.is_some() && matches!(low, "прочитать" | "read" | "прочитатьстроку" | "readline") { return Err("Порт отдаёт события: прочитать его можно после «ОтключитьСобытия»".into()) }
         Ok(Some(match low {
+            // lines go to `ВнешнееСобытие` of the active form: the source, the event, the end of a line
+            "подключитьсобытия" | "attachevents" => {
+                let name = |i: usize, usual: &str| some(i).map_or(Ok(usual.to_string()), |v| self.text(v));
+                let mark = some(2).map(|v| bytes(v, p.code)).transpose()?.filter(|m| !m.is_empty());
+                let (source, event) = (name(0, SOURCE)?, name(1, EVENT)?);
+                p.listen(self.ears.clone(), source, event, mark)?;
+                Value::Undefined
+            }
+            "отключитьсобытия" | "detachevents" => { p.ear = None; Value::Undefined }
             "записать" | "write" => { let b = bytes(need(a, 0)?, p.code)?; p.write(&b)?; Value::Undefined }
             "записатьстроку" | "writeline" => { let mut b = some(0).map_or(Ok(vec![]), |v| bytes(v, p.code))?; b.extend(some(1).map_or(Ok(b"\r\n".to_vec()), |v| bytes(v, p.code))?); p.write(&b)?; Value::Undefined }
             "прочитать" | "read" => { let n = some(1).map(crate::interp::idx).transpose()?; Value::obj(Obj::Bytes(Rc::new(p.read(time()?, n)?))) }
             "прочитатьстроку" | "readline" => { let m = some(1).map(|v| bytes(v, p.code)).transpose()?.filter(|m| !m.is_empty()); p.line(time()?, m.as_deref())?.map_or(Value::Undefined, |t| Value::str(&t)) }
             "открыт" | "isopen" => Value::Bool(p.link.is_some()),
-            "закрыть" | "close" => { p.link = None; p.rest.clear(); Value::Undefined }
+            "закрыть" | "close" => { p.ear = None; p.link = None; p.rest.clear(); Value::Undefined }
             _ => return Ok(None),
         }))
     }
@@ -321,6 +386,27 @@ mod tests {
         assert_eq!((p.read(ms(2000), Some(2)).unwrap(), p.read(ms(2000), None).unwrap(), p.read(ms(0), None).unwrap()), (vec![1, 2], vec![3, 4, 5], vec![]));
         drop(far);
         assert!(p.read(ms(2000), None).unwrap_err().contains("связь прервана"));
+    }
+    #[test]
+    fn a_scanner_on_a_port_makes_events() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut p = Port::open(&l.local_addr().unwrap().to_string(), 9600, "8N1", Code::Utf8).unwrap();
+        let mut far = l.accept().unwrap().0;
+        let (i, tx) = (crate::interp::Interp::open(std::path::Path::new("tests/cfg"), ":memory:").unwrap(), std::sync::mpsc::channel());
+        i.on_heard(move || { let _ = tx.0.send(()); });
+        p.listen(i.ears.clone(), "Весы".into(), "Вес".into(), None).unwrap();
+        far.write_all(b"46012\r\n0104\x1D21A\r").unwrap();
+        for _ in 0..2 { tx.1.recv_timeout(ms(5000)).unwrap() }
+        let h = |event: &str, data: &str| Heard { source: "Весы".into(), event: event.into(), data: data.into() };
+        assert_eq!((i.heard(), i.heard()), (vec![h("Вес", "46012"), h("Вес", "0104\x1D21A")], vec![]));
+        // it still takes bytes, and it says that the cable is out
+        p.write(b"ok").unwrap();
+        let mut b = [0; 2];
+        far.read_exact(&mut b).unwrap();
+        drop(far);
+        tx.1.recv_timeout(ms(5000)).unwrap();
+        assert_eq!(i.heard(), [h("Ошибка", &format!("{}: связь прервана", p.name))]);
+        p.ear = None;
     }
     /// A terminal pair of the system is a port with a device on its other end.
     #[cfg(unix)]

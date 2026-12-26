@@ -53,6 +53,23 @@ impl Schedule {
         }
         Ok(s)
     }
+    /// `JobSchedule` of the serializer: attributes and lists inside the element that is open.
+    pub(crate) fn to_xml(&self, w: &mut crate::xml::Writer) -> R<()> {
+        let mut c = self.clone();
+        for (i, f) in FIELDS.iter().enumerate() { let v = *c.slot(i); w.attr(f.2, &match i { 0 | 1 => value::date_text(v, "yyyy-MM-dd"), 2..=4 => value::date_text(v, "HH:mm:ss"), _ => v.to_string() })? }
+        for (n, v) in [("WeekDays", &self.week_days), ("Months", &self.months)] { w.simple(n, &v.iter().map(i64::to_string).collect::<Vec<_>>().join(" ")) }
+        for d in &self.daily { w.start("DetailedDailySchedules", None); d.to_xml(w)?; w.end()? }
+        Ok(())
+    }
+    /// The element is entered already.
+    pub(crate) fn from_xml(r: &mut crate::xml::Reader, attrs: &[(String, String)]) -> R<Schedule> {
+        let mut o = "<Schedule".to_string();
+        for (n, v) in attrs.iter().filter(|a| FIELDS.iter().any(|f| f.2 == a.0)) { o += &format!(" {n}=\"{}\"", v.replace(['<', '&', '"'], "")) }
+        let mut s = Schedule::read(&(o + "/>"))?;
+        let list = |t: String| t.split_whitespace().map(|x| x.parse::<i64>().map_err(|_| format!("расписание: неверное число «{x}»"))).collect::<R<Vec<_>>>();
+        while r.more()? { let (n, at) = r.enter()?; match n.as_str() { "WeekDays" => s.week_days.extend(list(r.text()?)?), "Months" => s.months.extend(list(r.text()?)?), "DetailedDailySchedules" => { if r.depth() > 50 { return Err("расписание: слишком глубокая вложенность".into()) } s.daily.push(Schedule::from_xml(r, &at)?) } _ => return Err(format!("расписание: лишний элемент «{n}»")) } }
+        Ok(s)
+    }
     /// The same XML, for the base.
     pub fn write(&self) -> String {
         fn go(s: &Schedule, tag: &str, o: &mut String) {
@@ -101,8 +118,10 @@ impl Schedule {
         [by_time(self.finish), (self.limit > 0).then_some(start + self.limit)].into_iter().flatten().min()
     }
 }
+/// Names of all properties, for `ЗаполнитьЗначенияСвойств`.
+pub(crate) fn fields() -> Vec<String> { FIELDS.iter().map(|f| f.0).chain(["днинедели", "месяцы", "детальныерасписаниядня"]).map(str::to_string).collect() }
 fn at(low: &str) -> Option<usize> { FIELDS.iter().position(|f| f.0 == low || f.1 == low) }
-fn schedule_value(s: Schedule) -> Value { Value::obj(Obj::Job(Thing::Schedule(RefCell::new(s)))) }
+pub(crate) fn schedule_value(s: Schedule) -> Value { Value::obj(Obj::Job(Thing::Schedule(Box::new(RefCell::new(s))))) }
 fn schedule_of(v: &Value) -> Option<Schedule> { match v { Value::Obj(o) => match &**o { Obj::Job(Thing::Schedule(s)) => Some(s.borrow().clone()), _ => None }, _ => None } }
 /// What `Новый РасписаниеРегламентногоЗадания` gives.
 pub(crate) fn new_schedule() -> Value { schedule_value(Schedule::default()) }
@@ -211,6 +230,7 @@ impl Interp {
                             "предопределенное" | "predefined" => truth(v)? == self.cfg.jobs[s.meta].predefined,
                             "уникальныйидентификатор" | "uuid" => self.text(v)?.to_lowercase() == s.id,
                             "ключ" | "key" => self.text(v)? == s.key, "наименование" | "description" => self.text(v)? == s.title,
+                            "имяметода" | "methodname" => self.cfg.jobs[s.meta].method.to_lowercase() == self.text(v)?.trim_start_matches("CommonModule.").to_lowercase(),
                             k => return Err(format!("ПолучитьРегламентныеЗадания: отбор «{k}» пока не поддерживается").into()),
                         };
                         if !ok { continue 'jobs }

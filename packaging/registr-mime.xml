@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-registr-configuration">
+    <comment>Configuration of a business application</comment>
+    <comment xml:lang="ru">Конфигурация прикладного решения</comment>
+    <comment xml:lang="uz">Amaliy dastur konfiguratsiyasi</comment>
+    <icon name="registr"/>
+    <!-- a low weight: .cf is also the ending of settings of other programs -->
+    <glob pattern="*.cf" weight="40"/>
+  </mime-type>
+</mime-info>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<HTTPService uuid="523037d7-9dcd-5457-864f-fee1a0e959b0">
+		<Properties><Name>Остатки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Остатки товаров</v8:content></v8:item></Synonym><RootURL>stock</RootURL><ReuseSessions>DontUse</ReuseSessions><SessionMaxAge>20</SessionMaxAge></Properties>
+		<ChildObjects>
+			<URLTemplate uuid="1563f2e3-0cc7-54a8-8f2b-188cf03a004d">
+				<Properties><Name>Версия</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Версия</v8:content></v8:item></Synonym><Template>/version</Template></Properties>
+				<ChildObjects>
+					<Method uuid="ba0dd93f-80a9-548a-865c-cd193fa2a55e">
+						<Properties><Name>Получить</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Получить</v8:content></v8:item></Synonym><HTTPMethod>GET</HTTPMethod><Handler>ВерсияПолучить</Handler></Properties>
+					</Method>
+				</ChildObjects>
+			</URLTemplate>
+			<URLTemplate uuid="c535f3c1-f669-54cf-ae31-00a69dddf720">
+				<Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item></Synonym><Template>/goods</Template></Properties>
+				<ChildObjects>
+					<Method uuid="3daa3905-daa8-5209-95b5-b2ae8644991c">
+						<Properties><Name>Получить</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Получить</v8:content></v8:item></Synonym><HTTPMethod>GET</HTTPMethod><Handler>ТоварыПолучить</Handler></Properties>
+					</Method>
+				</ChildObjects>
+			</URLTemplate>
+		</ChildObjects>
+	</HTTPService>
+</MetaDataObject>

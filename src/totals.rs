@@ -78,10 +78,16 @@ fn flow(m: &MetaObj, (t, pairs): &(String, bool), w: &str, away: bool) -> String
     set.push(format!("\"{COUNT}\" = \"{t}\".\"{COUNT}\" + excluded.\"{COUNT}\""));
     format!("INSERT INTO \"{t}\"({}) SELECT {} FROM ({}) AS x WHERE TRUE GROUP BY {} ON CONFLICT({}) DO UPDATE SET {}", into.join(","), from.join(","), arms.join(" UNION ALL "), names.join(","), unique(&keys), set.join(","))
 }
-/// Before records under a condition go away.
-pub fn take(c: &Db, m: &MetaObj, w: &str, p: &[Sql]) -> R<()> { for t in tables(m) { c.run(&flow(m, &t, w, true), p)?; } crate::columns::touch(c, m, w, p) }
-/// After records under a condition are written. Rows nobody has records for are left out.
-pub fn give(c: &Db, m: &MetaObj, w: &str, p: &[Sql]) -> R<()> { for t in tables(m) { c.run(&flow(m, &t, w, false), p)?; } crate::columns::touch(c, m, w, p)?; clean(c, m) }
+/// Before records under a condition go away. `false`: there are none, as when a new document is posted, and there is nothing to delete.
+pub fn take(c: &Db, m: &MetaObj, w: &str, p: &[Sql]) -> R<bool> {
+    let all = tables(m);
+    if !all.is_empty() && c.rows(&format!("SELECT 1 FROM \"{}\" WHERE {w} LIMIT 1", m.table()), p)?.is_empty() { return Ok(false) }
+    for t in all { c.run(&flow(m, &t, w, true), p)?; }
+    crate::columns::touch(c, m, w, p)?;
+    Ok(true)
+}
+/// After records under a condition are written. `old`: some were taken away before, and rows nobody has records for are left out.
+pub fn give(c: &Db, m: &MetaObj, w: &str, p: &[Sql], old: bool) -> R<()> { for t in tables(m) { c.run(&flow(m, &t, w, false), p)?; } crate::columns::touch(c, m, w, p)?; if old { clean(c, m)? } Ok(()) }
 pub fn clean(c: &Db, m: &MetaObj) -> R<()> { for (t, _) in tables(m) { c.run(&format!("DELETE FROM \"{t}\" WHERE \"{COUNT}\" = 0"), &[])?; } Ok(()) }
 
 /// Makes the table when it is not there or its register has other fields now. `again`: counts the totals anew in any case.

@@ -50,7 +50,7 @@ pub fn show(ui: &mut Ui, l: &Look, t: &mut Text, s: &Show) -> Did {
     let area = ui.available_rect_before_wrap();
     let bar = ui.spacing().scroll.allocated_width();
     let resp = ui.interact(Rect::from_min_max(area.min, area.max - vec2(bar + 4.0, 0.0)), id(), Sense::click_and_drag());
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Текст модуля"));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, t!("Текст модуля")));
     ui.memory_mut(|m| m.set_focus_lock_filter(id(), egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: s.popup }));
     let before = (t.caret, t.edits);
     if resp.has_focus() {

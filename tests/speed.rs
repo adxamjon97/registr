@@ -240,3 +240,41 @@ fn size_of_a_base() {
     println!("{}", mem.lines().find(|l| l.starts_with("VmHWM")).unwrap_or_default());
     if keep.is_none() { let _ = std::fs::remove_dir_all(d); }
 }
+
+/// A list of a million documents: `cargo test --release --test speed a_long_list -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn a_long_list() {
+    use registr::feed::{Feed, Only, Pick};
+    let f = std::env::temp_dir().join(format!("registr-million-{}.db", std::process::id()));
+    let i = Interp::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/savdo"), f.to_str().unwrap()).unwrap();
+    let mark = |n: &str| i.cfg.objects.iter().find(|o| o.name == n).unwrap().uuid.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    i.db.batch(&"BEGIN; WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < 2000) INSERT INTO \"Справочник_Контрагенты\"(\"Ссылка\", \"Код\", \"Наименование\", \"ПометкаУдаления\") SELECT CAST(x'WHO' || printf('%016d', k) AS BLOB), printf('%06d', k), 'Клиент ' || k, 0 FROM n;
+        WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < 1000000) INSERT INTO \"Документ_Оплата\"(\"Ссылка\", \"Номер\", \"Дата\", \"Проведен\", \"ПометкаУдаления\", \"Контрагент\", \"Сумма\") SELECT CAST(x'DOC' || randomblob(16) AS BLOB), printf('%09d', k), 63800000000 + k * 60, 1, 0, CAST(x'WHO' || printf('%016d', k * 7919 % 2000 + 1) AS BLOB), CAST(k * 37 % 100000 AS TEXT) FROM n; COMMIT;".replace("WHO", &mark("Контрагенты")).replace("DOC", &mark("Оплата"))).unwrap();
+    let m = i.cfg.objects.iter().position(|o| o.name == "Оплата").unwrap();
+    let time = |what: &str, w: &mut dyn FnMut() -> usize| { let t = std::time::Instant::now(); let n = w(); println!("{what:<44}{:>9.1} ms  {n}", t.elapsed().as_secs_f64() * 1000.0) };
+    let mut l = None;
+    time("open", &mut || { l = Some(Feed::open(&i, m).unwrap()); let f = l.as_ref().unwrap(); f.line(&i, 0).unwrap(); f.count });
+    let mut l = l.unwrap();
+    for k in [500_000, 999_950] { time(&format!("row {k}"), &mut || { l.line(&i, k).unwrap(); 1 }); }
+    let id = l.ids(&i, 700_000, 1).unwrap()[0];
+    time("the place of a row", &mut || l.place(&i, id).unwrap().unwrap());
+    for c in ["Номер", "Контрагент", "Сумма", "ВидОплаты", "Комментарий"] { let n = l.fields.iter().position(|f| f.name == c).unwrap(); l.ask.sort = (n, false); l.read(&i).unwrap(); for k in [0, 500_000] { time(&format!("by {c}, row {k}"), &mut || { l.line(&i, k).unwrap(); 1 }); } }
+    l.ask.sort = (0, true);
+    let who = l.fields.iter().position(|f| f.name == "Контрагент").unwrap();
+    let v = { l.read(&i).unwrap(); let (p, n) = l.line(&i, 0).unwrap().unwrap(); p[n].values[who].clone() };
+    l.ask.only.push(Only { field: who, value: v, text: String::new() });
+    time("of one client", &mut || { l.read(&i).unwrap(); l.line(&i, 0).unwrap(); l.count });
+    l.ask.only.clear();
+    l.ask.span = Some((63_830_000_000, 63_832_678_400));
+    time("of a month", &mut || { l.read(&i).unwrap(); l.line(&i, 0).unwrap(); l.count });
+    l.ask.span = None;
+    l.ask.find = "клиент 77".into();
+    time("a text", &mut || { l.read(&i).unwrap(); l.line(&i, 0).unwrap(); l.count });
+    l.ask.find.clear();
+    l.read(&i).unwrap();
+    time("the total of all", &mut || l.sums(&i, &Pick { all: true, ..Pick::default() }).unwrap().len());
+    drop((l, i));
+    if std::env::var_os("REGISTR_KEEP").is_some() { println!("{}", f.display()); return }
+    for x in ["", "-wal", "-shm", ".events", ".events-wal", ".events-shm"] { let _ = std::fs::remove_file(format!("{}{x}", f.display())); }
+}

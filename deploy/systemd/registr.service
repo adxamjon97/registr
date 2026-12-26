@@ -1,0 +1,57 @@
+# HTTP services of a configuration. Its settings: /etc/registr/registr.env, passwords: /etc/registr/password and /etc/registr/pg-password.
+#   sudo useradd --system --home-dir /var/lib/registr --shell /usr/sbin/nologin registr
+#   sudo cp registr.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now registr
+# A user of its own and not DynamicUser: an administrator works with the same base by hand, `sudo -u registr registr user …`.
+[Unit]
+Description=Registr, HTTP services
+Documentation=https://github.com/adxamjon97/registr
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+User=registr
+Group=registr
+EnvironmentFile=/etc/registr/registr.env
+# only root reads the files; the program gets copies that nobody else sees
+LoadCredential=password:/etc/registr/password
+LoadCredential=pg-password:/etc/registr/pg-password
+# %d in Environment= would need systemd 250, this way 247 is enough
+ExecStart=/usr/bin/env REGISTR_PASSWORD_FILE=${CREDENTIALS_DIRECTORY}/password REGISTR_PG_PASSWORD_FILE=${CREDENTIALS_DIRECTORY}/pg-password /usr/bin/registr http ${REGISTR_CONF} ${REGISTR_BASE} ${REGISTR_LISTEN}
+WorkingDirectory=/var/lib/registr
+StateDirectory=registr
+StateDirectoryMode=0750
+UMask=0027
+Restart=on-failure
+RestartSec=5
+# more than REGISTR_HTTP_STOP: requests that have come are finished
+TimeoutStopSec=40
+LimitNOFILE=8192
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

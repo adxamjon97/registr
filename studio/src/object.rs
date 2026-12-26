@@ -1,4 +1,5 @@
 //! The page of an object: its names, fields, tables and properties. Every change goes to the text of its file; the disk gets it on saving. The mockup is `docs/obyekt.html`.
+use registr::tr::tr;
 use crate::icons;
 use crate::look::{self, Line, Look, SMALL, TEXT, bold, icon_button, line, sans, text};
 use crate::project::{self, Project, What};
@@ -101,49 +102,49 @@ enum Shape {
 use Shape::*;
 type Prop = (&'static str, &'static str, Shape);
 const YES: Shape = Flag("false", "true", false);
-const AUTO: Shape = Pick(&[("Auto", "Как решит программа"), ("Use", "Да"), ("DontUse", "Нет")]);
-const SEARCH: Prop = ("FullTextSearch", "Полнотекстовый поиск", Flag("DontUse", "Use", true));
-const NOTE: Prop = ("Comment", "Комментарий разработчика", Text);
-const LOCKS: Prop = ("DataLockControlMode", "Блокировки", Pick(&[("Automatic", "Автоматические"), ("Managed", "Управляемые"), ("AutomaticAndManaged", "Те и другие")]));
-const MENU: Prop = ("UseStandardCommands", "Показывать в меню сам", Flag("false", "true", true));
+const AUTO: Shape = words!(Pick(&[("Auto", "Как решит программа"), ("Use", "Да"), ("DontUse", "Нет")]));
+const SEARCH: Prop = words!(("FullTextSearch", "Полнотекстовый поиск", Flag("DontUse", "Use", true)));
+const NOTE: Prop = words!(("Comment", "Комментарий разработчика", Text));
+const LOCKS: Prop = words!(("DataLockControlMode", "Блокировки", Pick(&[("Automatic", "Автоматические"), ("Managed", "Управляемые"), ("AutomaticAndManaged", "Те и другие")])));
+const MENU: Prop = words!(("UseStandardCommands", "Показывать в меню сам", Flag("false", "true", true)));
 /// Properties seen as soon as the row is open.
-const NEAR: &[Prop] = &[("Indexing", "Быстрый поиск (индекс)", Flag("DontIndex", "Index", false)), SEARCH, ("MultiLine", "Несколько строк", YES), ("ToolTip", "Подсказка", Words), ("Format", "Формат", Words), NOTE];
-const FAR: &[Prop] = &[
+const NEAR: &[Prop] = words!(&[("Indexing", "Быстрый поиск (индекс)", Flag("DontIndex", "Index", false)), SEARCH, ("MultiLine", "Несколько строк", YES), ("ToolTip", "Подсказка", Words), ("Format", "Формат", Words), NOTE]);
+const FAR: &[Prop] = words!(&[
     ("PasswordMode", "Скрывать, как пароль", YES), ("MarkNegatives", "Отрицательные красным", YES), ("FillFromFillingValue", "Заполнять при вводе на основании", YES),
     ("EditFormat", "Формат при вводе", Words), ("Mask", "Маска ввода", Text), ("QuickChoice", "Выбор из короткого списка", AUTO), ("CreateOnInput", "Создавать новое при вводе", AUTO),
     ("ChoiceHistoryOnInput", "Помнить, что выбирали", Pick(&[("Auto", "Да"), ("DontUse", "Нет")])), ("ChoiceFoldersAndItems", "Что можно выбрать", Pick(&[("Items", "Элементы"), ("Folders", "Группы"), ("FoldersAndItems", "Элементы и группы")])),
-];
-const FAR_CATALOG: &[Prop] = &[("Use", "Есть у", Pick(&[("ForItem", "Элементов"), ("ForFolder", "Групп"), ("ForFolderAndItem", "Элементов и групп")]))];
-const FAR_DIM: &[Prop] = &[("DenyIncompleteValues", "Не записывать пустое", YES)];
-const FAR_INFO: &[Prop] = &[("Master", "Ведущее: запись живёт вместе с ним", YES), ("MainFilter", "Основной отбор", YES)];
+]);
+const FAR_CATALOG: &[Prop] = words!(&[("Use", "Есть у", Pick(&[("ForItem", "Элементов"), ("ForFolder", "Групп"), ("ForFolderAndItem", "Элементов и групп")]))]);
+const FAR_DIM: &[Prop] = words!(&[("DenyIncompleteValues", "Не записывать пустое", YES)]);
+const FAR_INFO: &[Prop] = words!(&[("Master", "Ведущее: запись живёт вместе с ним", YES), ("MainFilter", "Основной отбор", YES)]);
 
-const CATALOG: &[Prop] = &[("CodeLength", "Длина кода", Size), ("DescriptionLength", "Длина наименования", Size), ("Autonumbering", "Код ставится сам", Flag("false", "true", true)), ("Hierarchical", "Группы (иерархия)", YES)];
-const CATALOG_MORE: &[Prop] = &[
+const CATALOG: &[Prop] = words!(&[("CodeLength", "Длина кода", Size), ("DescriptionLength", "Длина наименования", Size), ("Autonumbering", "Код ставится сам", Flag("false", "true", true)), ("Hierarchical", "Группы (иерархия)", YES)]);
+const CATALOG_MORE: &[Prop] = words!(&[
     ("HierarchyType", "Вид иерархии", Pick(&[("HierarchyFoldersAndItems", "Группы и элементы"), ("HierarchyItems", "Только элементы")])), ("LimitLevelCount", "Ограничить число уровней", YES), ("LevelCount", "Число уровней", Size),
     ("FoldersOnTop", "Группы сверху", Flag("false", "true", true)), ("CodeType", "Код", Pick(&[("String", "Строка"), ("Number", "Число")])), ("CheckUnique", "Код не повторяется", Flag("false", "true", true)),
     ("QuickChoice", "Выбор из короткого списка", YES), ("ObjectPresentation", "Один элемент называется", Words), ("ListPresentation", "Список называется", Words), MENU, SEARCH, LOCKS, NOTE,
-];
-const DOCUMENT: &[Prop] = &[("NumberLength", "Длина номера", Size), ("NumberPeriodicity", "Номера повторяются каждый", Pick(&[("Nonperiodical", "Никогда"), ("Day", "День"), ("Month", "Месяц"), ("Quarter", "Квартал"), ("Year", "Год")])), ("Autonumbering", "Номер ставится сам", Flag("false", "true", true))];
-const DOCUMENT_MORE: &[Prop] = &[
+]);
+const DOCUMENT: &[Prop] = words!(&[("NumberLength", "Длина номера", Size), ("NumberPeriodicity", "Номера повторяются каждый", Pick(&[("Nonperiodical", "Никогда"), ("Day", "День"), ("Month", "Месяц"), ("Quarter", "Квартал"), ("Year", "Год")])), ("Autonumbering", "Номер ставится сам", Flag("false", "true", true))]);
+const DOCUMENT_MORE: &[Prop] = words!(&[
     ("NumberType", "Номер", Pick(&[("String", "Строка"), ("Number", "Число")])), ("CheckUnique", "Номер не повторяется", Flag("false", "true", true)), ("RealTimePosting", "Оперативное проведение", Flag("Deny", "Allow", true)),
     ("RegisterRecordsDeletion", "Старые движения удаляются", Pick(&[("AutoDelete", "При перепроведении и отмене"), ("AutoDeleteOnUnpost", "Только при отмене"), ("AutoDeleteOff", "Никогда")])),
     ("ObjectPresentation", "Один документ называется", Words), ("ListPresentation", "Список называется", Words), MENU, SEARCH, LOCKS, NOTE,
-];
-const ACCUM: &[Prop] = &[("RegisterType", "Хранить остатки", Flag("Turnovers", "Balance", true))];
-const INFO: &[Prop] = &[
+]);
+const ACCUM: &[Prop] = words!(&[("RegisterType", "Хранить остатки", Flag("Turnovers", "Balance", true))]);
+const INFO: &[Prop] = words!(&[
     ("InformationRegisterPeriodicity", "История по датам", Pick(&[("Nonperiodical", "Не нужна"), ("Second", "До секунды"), ("Day", "По дням"), ("Month", "По месяцам"), ("Quarter", "По кварталам"), ("Year", "По годам"), ("RecorderPosition", "По документам")])),
     ("WriteMode", "Записи делают документы", Flag("Independent", "RecorderSubordinate", false)),
-];
-const INFO_MORE: &[Prop] = &[("MainFilterOnPeriod", "Отбор по периоду", YES), ("RecordPresentation", "Одна запись называется", Words), ("ListPresentation", "Список называется", Words), MENU, SEARCH, LOCKS, NOTE];
-const REGISTER_MORE: &[Prop] = &[("EnableTotalsSplitting", "Делить итоги для одновременной записи", Flag("false", "true", true)), ("ListPresentation", "Список называется", Words), MENU, SEARCH, LOCKS, NOTE];
-const VALUE: &[Prop] = &[("ToolTip", "Подсказка", Words), ("Format", "Формат", Words), ("MultiLine", "Несколько строк", YES), MENU, LOCKS, NOTE];
+]);
+const INFO_MORE: &[Prop] = words!(&[("MainFilterOnPeriod", "Отбор по периоду", YES), ("RecordPresentation", "Одна запись называется", Words), ("ListPresentation", "Список называется", Words), MENU, SEARCH, LOCKS, NOTE]);
+const REGISTER_MORE: &[Prop] = words!(&[("EnableTotalsSplitting", "Делить итоги для одновременной записи", Flag("false", "true", true)), ("ListPresentation", "Список называется", Words), MENU, SEARCH, LOCKS, NOTE]);
+const VALUE: &[Prop] = words!(&[("ToolTip", "Подсказка", Words), ("Format", "Формат", Words), ("MultiLine", "Несколько строк", YES), MENU, LOCKS, NOTE]);
 const OTHER: &[Prop] = &[MENU, NOTE];
 /// The main properties under their heading, and the rest.
 fn of_kind(k: Kind) -> (&'static str, &'static [Prop], &'static [Prop]) {
-    match k {
+    words!(match k {
         Kind::Catalog => ("Код и наименование", CATALOG, CATALOG_MORE), Kind::Document => ("Нумерация", DOCUMENT, DOCUMENT_MORE), Kind::Accum => ("Вид", ACCUM, REGISTER_MORE),
         Kind::Info => ("Вид", INFO, INFO_MORE), Kind::Constant => ("", &[], VALUE), _ => ("", &[], OTHER),
-    }
+    })
 }
 /// Kinds whose objects a field may refer to.
 pub const REFS: [Kind; 9] = [Kind::Catalog, Kind::Document, Kind::Enum, Kind::Chart, Kind::Accounts, Kind::CalcTypes, Kind::Exchange, Kind::Process, Kind::Task];
@@ -151,16 +152,16 @@ pub const REFS: [Kind; 9] = [Kind::Catalog, Kind::Document, Kind::Enum, Kind::Ch
 /// `Строка, 25`; `Товары`.
 pub fn part_name(x: &Part) -> String {
     match x {
-        Part::Text { len: 0, .. } => "Строка без ограничения".into(), Part::Text { len, .. } => format!("Строка, {len}"),
-        Part::Num { digits, frac: 0, .. } => format!("Число, {digits}"), Part::Num { digits, frac, .. } => format!("Число, {digits}.{frac}"),
-        Part::Date(d) => match d.as_str() { "Date" => "Дата", "Time" => "Время", _ => "Дата и время" }.into(), Part::Bool => "Да или нет".into(), Part::Ref(_, n) => n.clone(),
-        Part::Other(n, _) => { let n = n.rsplit(':').next().unwrap_or(n); match n { "ValueStorage" => "Хранилище значения".into(), "UUID" => "Уникальный идентификатор".into(), _ => match n.split_once('.') { Some((_, x)) => x.into(), None => match n.strip_suffix("Ref").and_then(Kind::by_tag) { Some(k) => format!("{}: любой", k.title()), None => n.into() } } } }
+        Part::Text { len: 0, .. } => t!("Строка без ограничения").into(), Part::Text { len, .. } => t!("Строка, {len}", len),
+        Part::Num { digits, frac: 0, .. } => t!("Число, {digits}", digits), Part::Num { digits, frac, .. } => t!("Число, {digits}.{frac}", digits, frac),
+        Part::Date(d) => match d.as_str() { "Date" => t!("Дата"), "Time" => t!("Время"), _ => t!("Дата и время") }.into(), Part::Bool => t!("Да или нет").into(), Part::Ref(_, n) => n.clone(),
+        Part::Other(n, _) => { let n = n.rsplit(':').next().unwrap_or(n); match n { "ValueStorage" => t!("Хранилище значения").into(), "UUID" => t!("Уникальный идентификатор").into(), _ => match n.split_once('.') { Some((_, x)) => x.into(), None => match n.strip_suffix("Ref").and_then(Kind::by_tag) { Some(k) => t!("{kind}: любой", kind = tr(k.title())), None => n.into() } } } }
     }
 }
 fn part_icon(v: &[Part]) -> &'static str {
     match v { [] => icons::SHAPES, [Part::Text { .. }] => icons::TYPE, [Part::Num { .. }] => icons::HASH, [Part::Date(_)] => icons::CALENDAR, [Part::Bool] => icons::TOGGLE_LEFT, _ if v.iter().all(|p| matches!(p, Part::Ref(..))) => icons::LINK, _ => icons::SHAPES }
 }
-fn type_name(v: &[Part]) -> String { let mut t: Vec<String> = v.iter().take(3).map(part_name).collect(); if v.len() > 3 { t.push(format!("ещё {}", v.len() - 3)) } t.join("; ") }
+fn type_name(v: &[Part]) -> String { let mut t: Vec<String> = v.iter().take(3).map(part_name).collect(); if v.len() > 3 { t.push(t!("ещё {n}", n = v.len() - 3)) } t.join("; ") }
 
 /// The likely type of a field by its name: `ЦенаПродажи` is a number, `Склад` refers to the catalog `Склады`.
 pub fn guess(name: &str, p: &Project) -> Part {
@@ -202,8 +203,7 @@ pub fn tick(ui: &mut Ui, l: &Look, r: Rect, id: Id, on: bool, label: &str, name:
     let r = Rect::from_min_size(r.min, vec2(w.min(r.width()), r.height()));
     let e = ui.interact(r, id, Sense::click());
     let b = Rect::from_center_size(pos2(r.left() + 9.0, r.center().y), vec2(18.0, 18.0));
-    ui.painter().rect(b, 4.0, if on { l.main } else if e.hovered() { l.hover } else { l.bg }, Stroke::new(1.0, if on { l.main } else { l.ctl }), StrokeKind::Inside);
-    if on { look::icon(ui, b.center(), icons::CHECK, 14.0, Color32::WHITE) }
+    look::flag(ui, l, b.center(), on, e.hovered(), true);
     if e.has_focus() { ui.painter().rect_stroke(b.expand(3.0), 6.0, Stroke::new(2.0, l.acc), StrokeKind::Inside); }
     text(ui, pos2(b.right() + 8.0, r.center().y), label, sans(TEXT), l.text, r.width() - 26.0);
     let n = name.to_string();
@@ -250,7 +250,7 @@ fn types(ui: &mut Ui, l: &Look, p: &Project, b: &Response, now: &[Part]) -> Opti
     let (id, many_id) = (b.id, b.id.with("many"));
     let mut out = None;
     let shown = Popup::menu(b).width(320.0).gap(4.0).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-        let q = sought(ui, l, id, "Найти тип");
+        let q = sought(ui, l, id, t!("Найти тип"));
         let mut many = now.len() > 1 || ui.data(|d| d.get_temp::<bool>(many_id)).unwrap_or(false);
         let same = |a: &Part, b: &Part| match (a, b) { (Part::Ref(..) | Part::Other(..), _) => a == b, _ => std::mem::discriminant(a) == std::mem::discriminant(b) };
         let mut take = |ui: &mut Ui, x: Part| {
@@ -261,21 +261,21 @@ fn types(ui: &mut Ui, l: &Look, p: &Project, b: &Response, now: &[Part]) -> Opti
             if !many && now.iter().all(|y| !matches!(y, Part::Text { .. } | Part::Num { .. } | Part::Date(_))) && had.is_some() { ui.close() }
         };
         ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-            for (x, t) in [(Part::Text { len: 50, fixed: false }, "Строка"), (Part::Num { digits: 15, frac: 2, plus: false }, "Число"), (Part::Date("Date".into()), "Дата"), (Part::Bool, "Да или нет"), (Part::Other("v8:ValueStorage".into(), false), "Хранилище значения")] {
+            for (x, t) in [(Part::Text { len: 50, fixed: false }, t!("Строка")), (Part::Num { digits: 15, frac: 2, plus: false }, t!("Число")), (Part::Date("Date".into()), t!("Дата")), (Part::Bool, t!("Да или нет")), (Part::Other("v8:ValueStorage".into(), false), t!("Хранилище значения"))] {
                 if !t.to_lowercase().contains(&q) { continue }
                 let on = now.iter().any(|y| same(y, &x));
                 if line(ui, l, Line { icon: part_icon(std::slice::from_ref(&x)), label: t, on, ..Default::default() }).clicked() { take(ui, x) }
             }
             ui.add_space(6.0);
-            look::heading(ui, l, "Ссылка на объект");
+            look::heading(ui, l, t!("Ссылка на объект"));
             let mut n = 0;
             for o in p.cfg.objects.iter().filter(|o| REFS.contains(&o.kind) && (o.low.contains(&q) || o.synonym.to_lowercase().contains(&q))).take(200) {
                 let x = Part::Ref(o.kind.tag().into(), o.name.clone());
                 let on = now.contains(&x);
-                if line(ui, l, Line { icon: project::icon(o.kind), label: &o.name, note: o.kind.ru(), on, ..Default::default() }).clicked() { take(ui, x) }
+                if line(ui, l, Line { icon: project::icon(o.kind), label: &o.name, note: tr(o.kind.ru()), on, ..Default::default() }).clicked() { take(ui, x) }
                 n += 1;
             }
-            if n == 0 { ui.label(egui::RichText::new("Ничего не найдено").color(l.muted)); }
+            if n == 0 { ui.label(egui::RichText::new(t!("Ничего не найдено")).color(l.muted)); }
         });
         ui.add_space(8.0);
         let size = |ui: &mut Ui, r: Rect, at: &str, name: &str, v: u32| -> Option<u32> {
@@ -287,21 +287,21 @@ fn types(ui: &mut Ui, l: &Look, p: &Project, b: &Response, now: &[Part]) -> Opti
             match x {
                 Part::Text { len, fixed } => {
                     let r = area(ui, 50.0);
-                    if let Some(n) = size(ui, half(r, 0), "len", "Длина, 0 без предела", *len) { out = Some(put(Part::Text { len: n, fixed: *fixed })) }
+                    if let Some(n) = size(ui, half(r, 0), "len", t!("Длина, 0 без предела"), *len) { out = Some(put(Part::Text { len: n, fixed: *fixed })) }
                 }
                 Part::Num { digits, frac, plus } => {
                     let r = area(ui, 50.0);
-                    if let Some(n) = size(ui, half(r, 0), "digits", "Всего цифр", *digits) { out = Some(put(Part::Num { digits: n, frac: (*frac).min(n), plus: *plus })) }
-                    if let Some(n) = size(ui, half(r, 1), "frac", "После запятой", *frac) { out = Some(put(Part::Num { digits: *digits, frac: n, plus: *plus })) }
+                    if let Some(n) = size(ui, half(r, 0), "digits", t!("Всего цифр"), *digits) { out = Some(put(Part::Num { digits: n, frac: (*frac).min(n), plus: *plus })) }
+                    if let Some(n) = size(ui, half(r, 1), "frac", t!("После запятой"), *frac) { out = Some(put(Part::Num { digits: *digits, frac: n, plus: *plus })) }
                     let r = area(ui, 36.0);
-                    if tick(ui, l, r, id.with("plus"), *plus, "Только от нуля", "Только от нуля") { out = Some(put(Part::Num { digits: *digits, frac: *frac, plus: !plus })) }
+                    if tick(ui, l, r, id.with("plus"), *plus, t!("Только от нуля"), t!("Только от нуля")) { out = Some(put(Part::Num { digits: *digits, frac: *frac, plus: !plus })) }
                 }
-                Part::Date(d) => { ui.horizontal(|ui| for (k, t) in [("Date", "Дата"), ("Time", "Время"), ("DateTime", "Дата и время")] { if ui.selectable_label(d == k, t).clicked() { out = Some(put(Part::Date(k.into()))) } }); }
+                Part::Date(d) => { ui.horizontal(|ui| for (k, t) in [("Date", t!("Дата")), ("Time", t!("Время")), ("DateTime", t!("Дата и время"))] { if ui.selectable_label(d == k, t).clicked() { out = Some(put(Part::Date(k.into()))) } }); }
                 _ => {}
             }
         }
         let r = area(ui, 32.0);
-        if tick(ui, l, r, many_id.with("tick"), many, "Несколько типов сразу", "Несколько типов сразу") && now.len() < 2 { many = !many; ui.data_mut(|d| d.insert_temp(many_id, many)); }
+        if tick(ui, l, r, many_id.with("tick"), many, t!("Несколько типов сразу"), t!("Несколько типов сразу")) && now.len() < 2 { many = !many; ui.data_mut(|d| d.insert_temp(many_id, many)); }
     });
     if shown.is_none() { forget(ui, id) }
     out
@@ -338,6 +338,7 @@ impl Pen<'_> {
         }
     }
     fn prop(&mut self, ui: &mut Ui, r: Rect, w: &Way, prop: &'static str, name: &'static str, shape: Shape) {
+        let name = tr(name);
         let (at, now, way, lang) = (format!("{} {prop}", key(w)), self.s.get(w, prop), w.clone(), self.s.lang.clone());
         match shape {
             Flag(no, yes, def) => {
@@ -347,12 +348,12 @@ impl Pen<'_> {
             Pick(v) => {
                 text(ui, pos2(r.left(), r.top() + 8.0), name, sans(SMALL), self.l.muted, r.width());
                 let is = v.iter().find(|x| x.0 == now).map_or(if now.is_empty() { v[0].1 } else { now.as_str() }, |x| x.1);
-                let b = drop(ui, self.l, Rect::from_min_size(pos2(r.left(), r.top() + 18.0), vec2(r.width(), 32.0)), self.s.id(&at), "", is, name, true);
-                Popup::menu(&b).width(r.width().max(200.0)).gap(4.0).show(|ui| for (x, t) in v { if line(ui, self.l, Line { label: t, on: *t == is, ..Default::default() }).clicked() { let way = way.clone(); self.edit(&at, "", move |d| d.set(&short(&way), prop, x)) } });
+                let b = drop(ui, self.l, Rect::from_min_size(pos2(r.left(), r.top() + 18.0), vec2(r.width(), 32.0)), self.s.id(&at), "", tr(is), name, true);
+                Popup::menu(&b).width(r.width().max(200.0)).gap(4.0).show(|ui| for (x, t) in v { if line(ui, self.l, Line { label: tr(t), on: *t == is, ..Default::default() }).clicked() { let way = way.clone(); self.edit(&at, "", move |d| d.set(&short(&way), prop, x)) } });
             }
-            Size => if let Some(t) = self.typed(ui, r, &at, name, if now.is_empty() { "0" } else { &now }, "") { self.edit(&at, &t.clone(), move |d| { t.parse::<u32>().ok().filter(|n| *n <= 1024).ok_or("Нужно целое число от 0 до 1024")?; d.set(&short(&way), prop, &t) }) },
+            Size => if let Some(t) = self.typed(ui, r, &at, name, if now.is_empty() { "0" } else { &now }, "") { self.edit(&at, &t.clone(), move |d| { t.parse::<u32>().ok().filter(|n| *n <= 1024).ok_or(t!("Нужно целое число от 0 до 1024"))?; d.set(&short(&way), prop, &t) }) },
             Text => if let Some(t) = self.typed(ui, r, &at, name, &now, "") { self.edit(&at, &t.clone(), move |d| d.set(&short(&way), prop, &t)) },
-            Words => if let Some(t) = self.typed(ui, r, &at, name, &now, if prop.ends_with("Format") { "Например: ЧДЦ=2" } else { "" }) { self.edit(&at, &t.clone(), move |d| d.set_words(&short(&way), prop, &lang, &t)) },
+            Words => if let Some(t) = self.typed(ui, r, &at, name, &now, if prop.ends_with("Format") { t!("Например: ЧДЦ=2") } else { "" }) { self.edit(&at, &t.clone(), move |d| d.set_words(&short(&way), prop, &lang, &t)) },
         }
     }
     /// Rows of one kind and an empty one for the next.
@@ -365,7 +366,7 @@ impl Pen<'_> {
         let (name, head, marks, acts) = (full * 0.3, full * 0.3, 104.0, 68.0);
         let col = |r: Rect, i: usize| { let x = [0.0, name, name + head, full - marks - acts, full - acts, full]; let x: [f32; 6] = if typed { x } else { [0.0, full * 0.45, full - acts, full - acts, full - acts, full] }; Rect::from_min_max(pos2(r.left() + x[i], r.top() + 2.0), pos2(r.left() + x[i + 1] - 4.0, r.bottom() - 2.0)) };
         let r = area(ui, 28.0);
-        for (i, t) in ["Имя", "Как видит пользователь", "Тип", "Обязательно"].iter().enumerate().take(if typed { 4 } else { 2 }) { let c = col(r, i); text(ui, pos2(c.left() + 8.0, c.center().y), t, sans(SMALL), l.muted, c.width()); }
+        for (i, t) in [t!("Имя"), t!("Как видит пользователь"), t!("Тип"), t!("Обязательно")].iter().enumerate().take(if typed { 4 } else { 2 }) { let c = col(r, i); text(ui, pos2(c.left() + 8.0, c.center().y), t, sans(SMALL), l.muted, c.width()); }
         for i in part.items.iter().filter(|i| i.tag == tag) {
             let way = under(w, tag, &i.name);
             let at = key(&way);
@@ -377,17 +378,17 @@ impl Pen<'_> {
             if let Some(t) = cell(ui, l, col(r, 0), s.id(&format!("{at} Name")), &i.name, "", self.bad(&format!("{at} Name")), false).0 { let way = way.clone(); self.edit(&format!("{at} Name"), &t.clone(), move |d| d.set(&short(&way), "Name", &t)) }
             if let Some(t) = cell(ui, l, col(r, 1), s.id(&format!("{at} Synonym")), &i.title, "", None, false).0 { let (way, lang) = (way.clone(), s.lang.clone()); self.edit(&at, "", move |d| d.set_title(&short(&way), &lang, &t)) }
             if typed {
-                let b = drop(ui, l, col(r, 2), s.id(&format!("{at} Type")), part_icon(&i.types), &type_name(&i.types), &format!("Тип поля {}", i.name), false);
+                let b = drop(ui, l, col(r, 2), s.id(&format!("{at} Type")), part_icon(&i.types), &type_name(&i.types), &t!("Тип поля {name}", name = i.name), false);
                 if let Some(t) = types(ui, l, self.p, &b, &i.types) { let way = way.clone(); self.edit(&at, "", move |d| d.set_types(&short(&way), &t)) }
                 let c = col(r, 3);
                 let on = i.required;
-                if tick(ui, l, Rect::from_min_max(pos2(c.left() + 8.0, c.top()), c.max), s.id(&format!("{at} must")), on, "", &format!("Обязательно: {}", i.name)) { let way = way.clone(); self.edit(&at, "", move |d| d.set(&short(&way), "FillChecking", if on { "DontCheck" } else { "ShowError" })) }
+                if tick(ui, l, Rect::from_min_max(pos2(c.left() + 8.0, c.top()), c.max), s.id(&format!("{at} must")), on, "", &t!("Обязательно: {name}", name = i.name)) { let way = way.clone(); self.edit(&at, "", move |d| d.set(&short(&way), "FillChecking", if on { "DontCheck" } else { "ShowError" })) }
             }
             if seen {
                 let mut kid = ui.new_child(UiBuilder::new().id_salt(&at).max_rect(col(r, 4)).layout(egui::Layout::left_to_right(egui::Align::Center)));
                 kid.spacing_mut().item_spacing.x = 0.0;
-                if icon_button(&mut kid, l, icons::SLIDERS_HORIZONTAL, "Все свойства", open).clicked() { self.out.push(Out::Edit("open".into(), at.clone(), Box::new(|_| Ok(())))) }
-                if icon_button(&mut kid, l, icons::TRASH_2, "Удалить", false).clicked() { let way = way.clone(); self.edit("said", &format!("Удалено «{}». Вернуть: Ctrl+Z", i.name), move |d| d.remove(&short(&way))) }
+                if icon_button(&mut kid, l, icons::SLIDERS_HORIZONTAL, t!("Все свойства"), open).clicked() { self.out.push(Out::Edit("open".into(), at.clone(), Box::new(|_| Ok(())))) }
+                if icon_button(&mut kid, l, icons::TRASH_2, t!("Удалить"), false).clicked() { let way = way.clone(); self.edit("said", &t!("Удалено «{name}». Вернуть: Ctrl+Z", name = i.name), move |d| d.remove(&short(&way))) }
             }
             self.why(ui, &format!("{at} Name"));
             self.why(ui, &at);
@@ -397,7 +398,7 @@ impl Pen<'_> {
         look::rule(ui, r, l);
         let at = format!("{} new {tag}", key(w));
         if s.start.take() || ui.interact(r, s.id(&at).with("row"), Sense::CLICK).clicked() { ui.memory_mut(|m| m.request_focus(s.id(&at))) }
-        let (t, enter) = cell(ui, l, col(r, 0), s.id(&at), "", "Новое имя, затем Enter", self.bad(&at), false);
+        let (t, enter) = cell(ui, l, col(r, 0), s.id(&at), "", t!("Новое имя, затем Enter"), self.bad(&at), false);
         if let Some(t) = t.filter(|t| !t.is_empty()) {
             let (way, lang, ty) = (w.clone(), s.lang.clone(), if typed { vec![guess(&t, self.p)] } else { vec![] });
             self.edit(&at, &t.clone(), move |d| d.add(&short(&way), tag, &t, &lang, &ty));
@@ -413,7 +414,7 @@ impl Pen<'_> {
                 self.props(ui, w, NEAR);
                 let id = self.s.id(&format!("{} far", key(w)));
                 let far = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
-                if look::link(ui, l, if far { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT }, "Ещё свойства").clicked() { ui.data_mut(|d| d.insert_temp(id, !far)); }
+                if look::link(ui, l, if far { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT }, t!("Ещё свойства")).clicked() { ui.data_mut(|d| d.insert_temp(id, !far)); }
                 if far {
                     let mut v = FAR.to_vec();
                     if self.s.kind == Kind::Catalog && w.len() == 1 && self.s.get(&vec![], "Hierarchical") == "true" { v.extend(FAR_CATALOG) }
@@ -421,7 +422,7 @@ impl Pen<'_> {
                     self.props(ui, w, &v)
                 }
             }
-            ui.horizontal(|ui| for (down, i, t) in [(false, icons::ARROW_UP, "Выше"), (true, icons::ARROW_DOWN, "Ниже")] { if look::link(ui, l, i, t).clicked() { let w = w.clone(); self.edit("", "", move |d| d.shift(&short(&w), down).map(|_| ())) } });
+            ui.horizontal(|ui| for (down, i, t) in [(false, icons::ARROW_UP, t!("Выше")), (true, icons::ARROW_DOWN, t!("Ниже"))] { if look::link(ui, l, i, t).clicked() { let w = w.clone(); self.edit("", "", move |d| d.shift(&short(&w), down).map(|_| ())) } });
         });
     }
     /// Objects in a list of the object: registers of a document, owners of a catalog.
@@ -430,7 +431,7 @@ impl Pen<'_> {
         let now = self.s.list(prop);
         let all: Vec<(String, &registr::meta::MetaObj)> = p.cfg.objects.iter().filter(|o| kinds.contains(&o.kind)).map(|o| (format!("{}.{}", o.kind.tag(), o.name), o)).collect();
         if !note.is_empty() { look::caption(ui, l, note); ui.add_space(4.0) }
-        if all.is_empty() { ui.label(egui::RichText::new("Пока выбрать не из чего").color(l.muted)); return }
+        if all.is_empty() { ui.label(egui::RichText::new(t!("Пока выбрать не из чего")).color(l.muted)); return }
         let put = |v: Vec<String>| move |d: &mut Draft| d.set_list(&[], prop, &v);
         let flip = |x: &String| { let mut v = now.clone(); match v.iter().position(|y| y == x) { Some(i) => { v.remove(i); } None => v.push(x.clone()) } v };
         // a few of them stand as they are, many are found by name
@@ -448,9 +449,9 @@ impl Pen<'_> {
         if few { return }
         let b = look::link(ui, l, icons::PLUS, add);
         let shown = Popup::menu(&b).width(320.0).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-            let q = sought(ui, l, b.id, "Найти");
+            let q = sought(ui, l, b.id, t!("Найти"));
             ScrollArea::vertical().max_height(300.0).show(ui, |ui| for (x, o) in all.iter().filter(|(_, o)| o.low.contains(&q) || o.synonym.to_lowercase().contains(&q)).take(200) {
-                if line(ui, l, Line { icon: project::icon(o.kind), label: &o.name, note: o.kind.ru(), on: now.contains(x), ..Default::default() }).clicked() { let v = flip(x); self.edit("", "", put(v)) }
+                if line(ui, l, Line { icon: project::icon(o.kind), label: &o.name, note: tr(o.kind.ru()), on: now.contains(x), ..Default::default() }).clicked() { let v = flip(x); self.edit("", "", put(v)) }
             });
         });
         if shown.is_none() { forget(ui, b.id) }
@@ -471,53 +472,53 @@ pub fn show(ui: &mut Ui, l: &Look, s: &Sheet, p: &Project, o: usize) -> Vec<Out>
                 ui.label(egui::RichText::new(&s.name).font(bold(20.0)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
-                    if ui.add_enabled_ui(s.dirty(), |ui| icon_button(ui, l, icons::SAVE, "Сохранить Ctrl+S", false)).inner.clicked() { a.out.push(Out::Save) }
-                    if ui.add_enabled_ui(!s.redo.is_empty(), |ui| icon_button(ui, l, icons::REDO_2, "Повторить Ctrl+Y", false)).inner.clicked() { a.out.push(Out::Redo) }
-                    if ui.add_enabled_ui(!s.undo.is_empty(), |ui| icon_button(ui, l, icons::UNDO_2, "Отменить Ctrl+Z", false)).inner.clicked() { a.out.push(Out::Undo) }
+                    if ui.add_enabled_ui(s.dirty(), |ui| icon_button(ui, l, icons::SAVE, t!("Сохранить Ctrl+S"), false)).inner.clicked() { a.out.push(Out::Save) }
+                    if ui.add_enabled_ui(!s.redo.is_empty(), |ui| icon_button(ui, l, icons::REDO_2, t!("Повторить Ctrl+Y"), false)).inner.clicked() { a.out.push(Out::Redo) }
+                    if ui.add_enabled_ui(!s.undo.is_empty(), |ui| icon_button(ui, l, icons::UNDO_2, t!("Отменить Ctrl+Z"), false)).inner.clicked() { a.out.push(Out::Undo) }
                 });
             });
             ui.add_space(8.0);
             let r = area(ui, 52.0);
-            if let Some(t) = a.typed(ui, half(r, 0), "Name", "Имя в коде", &s.name, "") { a.out.push(Out::Rename(t)) }
-            if let Some(t) = a.typed(ui, half(r, 1), "Synonym", "Как видит пользователь", &s.title, "") { let lang = s.lang.clone(); a.edit("Synonym", "", move |d| d.set_title(&[], &lang, &t)) }
+            if let Some(t) = a.typed(ui, half(r, 0), "Name", t!("Имя в коде"), &s.name, "") { a.out.push(Out::Rename(t)) }
+            if let Some(t) = a.typed(ui, half(r, 1), "Synonym", t!("Как видит пользователь"), &s.title, "") { let lang = s.lang.clone(); a.edit("Synonym", "", move |d| d.set_title(&[], &lang, &t)) }
             a.why(ui, "Name");
             let root: Way = vec![];
             match s.kind {
-                Kind::Enum => { section(ui, "Значения"); a.table(ui, &root, "EnumValue") }
+                Kind::Enum => { section(ui, t!("Значения")); a.table(ui, &root, "EnumValue") }
                 Kind::Constant => {
-                    section(ui, "Тип значения");
+                    section(ui, t!("Тип значения"));
                     let r = area(ui, 32.0);
-                    let b = drop(ui, l, Rect::from_min_size(r.min, vec2(320.0, 32.0)), s.id("Type"), part_icon(&s.types), &type_name(&s.types), "Тип значения", true);
+                    let b = drop(ui, l, Rect::from_min_size(r.min, vec2(320.0, 32.0)), s.id("Type"), part_icon(&s.types), &type_name(&s.types), t!("Тип значения"), true);
                     if let Some(t) = types(ui, l, p, &b, &s.types) { a.edit("Type", "", move |d| d.set_types(&[], &t)) }
                     a.why(ui, "Type");
                 }
-                k if k.register() => for (tag, t) in [("Dimension", "Измерения: по чему считаем"), ("Resource", "Ресурсы: что считаем"), ("Attribute", "Реквизиты")] { section(ui, t); a.table(ui, &root, tag) },
+                k if k.register() => for (tag, t) in [("Dimension", t!("Измерения: по чему считаем")), ("Resource", t!("Ресурсы: что считаем")), ("Attribute", t!("Реквизиты"))] { section(ui, t); a.table(ui, &root, tag) },
                 Kind::Journal | Kind::Sequence => {}
                 _ => {
-                    section(ui, "Реквизиты");
+                    section(ui, t!("Реквизиты"));
                     a.table(ui, &root, "Attribute");
                     for t in &s.parts[1..] {
                         ui.add_space(24.0);
                         let at = key(&t.way);
                         let open = s.open.as_ref() == Some(&at);
                         ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new(format!("Таблица «{}»", t.way[0].1)).font(bold(TEXT)));
-                            if icon_button(ui, l, icons::SLIDERS_HORIZONTAL, "Имя и свойства таблицы", open).clicked() { a.out.push(Out::Edit("open".into(), at.clone(), Box::new(|_| Ok(())))) }
-                            if icon_button(ui, l, icons::TRASH_2, "Удалить таблицу", false).clicked() { let w = t.way.clone(); a.edit("said", &format!("Удалена таблица «{}». Вернуть: Ctrl+Z", w[0].1), move |d| d.remove(&short(&w))) }
+                            ui.label(egui::RichText::new(t!("Таблица «{name}»", name = t.way[0].1)).font(bold(TEXT)));
+                            if icon_button(ui, l, icons::SLIDERS_HORIZONTAL, t!("Имя и свойства таблицы"), open).clicked() { a.out.push(Out::Edit("open".into(), at.clone(), Box::new(|_| Ok(())))) }
+                            if icon_button(ui, l, icons::TRASH_2, t!("Удалить таблицу"), false).clicked() { let w = t.way.clone(); a.edit("said", &t!("Удалена таблица «{name}». Вернуть: Ctrl+Z", name = w[0].1), move |d| d.remove(&short(&w))) }
                         });
                         if open {
                             Frame::NONE.fill(l.sel).inner_margin(8).show(ui, |ui| {
                                 let r = area(ui, 52.0);
-                                if let Some(x) = a.typed(ui, half(r, 0), &format!("{at} Name"), "Имя в коде", &t.way[0].1, "") { let w = t.way.clone(); a.edit(&format!("{at} Name"), &x.clone(), move |d| d.set(&short(&w), "Name", &x)) }
-                                if let Some(x) = a.typed(ui, half(r, 1), &format!("{at} Synonym"), "Как видит пользователь", &t.title, "") { let (w, lang) = (t.way.clone(), s.lang.clone()); a.edit("", "", move |d| d.set_title(&short(&w), &lang, &x)) }
+                                if let Some(x) = a.typed(ui, half(r, 0), &format!("{at} Name"), t!("Имя в коде"), &t.way[0].1, "") { let w = t.way.clone(); a.edit(&format!("{at} Name"), &x.clone(), move |d| d.set(&short(&w), "Name", &x)) }
+                                if let Some(x) = a.typed(ui, half(r, 1), &format!("{at} Synonym"), t!("Как видит пользователь"), &t.title, "") { let (w, lang) = (t.way.clone(), s.lang.clone()); a.edit("", "", move |d| d.set_title(&short(&w), &lang, &x)) }
                                 a.why(ui, &format!("{at} Name"));
-                                a.props(ui, &t.way, &[("FillChecking", "Нужна хотя бы одна строка", Flag("DontCheck", "ShowError", false)), ("ToolTip", "Подсказка", Words), NOTE]);
+                                a.props(ui, &t.way, &[("FillChecking", t!("Нужна хотя бы одна строка"), Flag("DontCheck", "ShowError", false)), ("ToolTip", t!("Подсказка"), Words), NOTE]);
                             });
                         }
                         a.table(ui, &t.way, "Attribute");
                     }
                     ui.add_space(8.0);
-                    if look::link(ui, l, icons::TABLE_2, "Добавить таблицу").clicked() {
+                    if look::link(ui, l, icons::TABLE_2, t!("Добавить таблицу")).clicked() {
                         let name = (1..).map(|n| format!("Таблица{n}")).find(|n| !s.parts[0].items.iter().any(|i| i.name.to_lowercase() == n.to_lowercase())).unwrap_or_default();
                         let (lang, at) = (s.lang.clone(), key(&vec![("TabularSection".into(), name.clone())]));
                         a.edit("table", &at, move |d| d.add(&[], "TabularSection", &name, &lang, &[]));
@@ -526,22 +527,22 @@ pub fn show(ui: &mut Ui, l: &Look, s: &Sheet, p: &Project, o: usize) -> Vec<Out>
             }
             let (title, main, more) = of_kind(s.kind);
             if s.kind == Kind::Document {
-                section(ui, "Проведение");
-                a.props(ui, &root, &[("Posting", "Документ проводится", Flag("Deny", "Allow", true))]);
-                if s.get(&root, "Posting") != "Deny" { a.refs(ui, "RegisterRecords", "В какие регистры документ пишет движения", &[Kind::Accum, Kind::Info, Kind::Ledger, Kind::Calc], "Добавить регистр") }
+                section(ui, t!("Проведение"));
+                a.props(ui, &root, words!(&[("Posting", "Документ проводится", Flag("Deny", "Allow", true))]));
+                if s.get(&root, "Posting") != "Deny" { a.refs(ui, "RegisterRecords", t!("В какие регистры документ пишет движения"), &[Kind::Accum, Kind::Info, Kind::Ledger, Kind::Calc], t!("Добавить регистр")) }
             }
-            if !main.is_empty() { section(ui, title); a.props(ui, &root, main) }
+            if !main.is_empty() { section(ui, tr(title)); a.props(ui, &root, main) }
             ui.add_space(16.0);
-            if look::link(ui, l, if s.all { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT }, "Все свойства объекта").clicked() { a.out.push(Out::Edit("all".into(), String::new(), Box::new(|_| Ok(())))) }
+            if look::link(ui, l, if s.all { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT }, t!("Все свойства объекта")).clicked() { a.out.push(Out::Edit("all".into(), String::new(), Box::new(|_| Ok(())))) }
             if s.all {
                 a.props(ui, &root, more);
-                if s.kind == Kind::Catalog { section(ui, "Владельцы"); a.refs(ui, "Owners", "Элементы этого справочника принадлежат элементам этих", &[Kind::Catalog, Kind::Chart, Kind::Accounts, Kind::Exchange], "Добавить владельца") }
-                if s.kind == Kind::Document { section(ui, "Ввод на основании"); a.refs(ui, "BasedOn", "Документ можно заполнить из этих", &[Kind::Catalog, Kind::Document, Kind::Task, Kind::Process], "Добавить основание") }
+                if s.kind == Kind::Catalog { section(ui, t!("Владельцы")); a.refs(ui, "Owners", t!("Элементы этого справочника принадлежат элементам этих"), &[Kind::Catalog, Kind::Chart, Kind::Accounts, Kind::Exchange], t!("Добавить владельца")) }
+                if s.kind == Kind::Document { section(ui, t!("Ввод на основании")); a.refs(ui, "BasedOn", t!("Документ можно заполнить из этих"), &[Kind::Catalog, Kind::Document, Kind::Task, Kind::Process], t!("Добавить основание")) }
             }
-            section(ui, "Модули");
-            for f in p.modules(o) { if line(ui, l, Line { icon: icons::BRACES, label: p.files[f].part(), note: if p.files[f].path.exists() { "" } else { "создать" }, ..Default::default() }).clicked() { a.out.push(Out::Go(What::Module(f))) } }
+            section(ui, t!("Модули"));
+            for f in p.modules(o) { if line(ui, l, Line { icon: icons::BRACES, label: p.files[f].part(), note: if p.files[f].path.exists() { "" } else { t!("создать") }, ..Default::default() }).clicked() { a.out.push(Out::Go(What::Module(f))) } }
             let users: Vec<usize> = p.cfg.objects[o].documents.clone();
-            if !users.is_empty() { section(ui, "Пишут документы"); for i in users { let x = &p.cfg.objects[i]; if line(ui, l, Line { icon: project::icon(x.kind), label: &x.name, note: x.kind.ru(), ..Default::default() }).clicked() { a.out.push(Out::Go(What::Object(i))) } } }
+            if !users.is_empty() { section(ui, t!("Пишут документы")); for i in users { let x = &p.cfg.objects[i]; if line(ui, l, Line { icon: project::icon(x.kind), label: &x.name, note: tr(x.kind.ru()), ..Default::default() }).clicked() { a.out.push(Out::Go(What::Object(i))) } } }
         });
     });
     a.out
@@ -564,7 +565,7 @@ impl Sheet {
                 // a refusal without a place of its own is said below
                 self.bad.as_ref().filter(|b| b.0.is_empty() || b.0 == "table" || b.0 == "said").map(|b| b.1.clone())
             }
-            Out::Undo | Out::Redo => { let f = matches!(x, Out::Redo); (!self.back(f)).then(|| "Больше нечего".into()) }
+            Out::Undo | Out::Redo => { let f = matches!(x, Out::Redo); (!self.back(f)).then(|| t!("Больше нечего").into()) }
             _ => None,
         }
     }
@@ -591,22 +592,22 @@ pub enum Form {
 /// A form on the screen, what it waits for, what went wrong.
 pub struct Ask { pub form: Form, pub uses: Option<Vec<Use>>, pub busy: bool, pub bad: String, pub fresh: bool }
 pub enum Answer { Cancel, Do, Go(What) }
-fn new_title(k: Kind) -> &'static str { match k { Kind::Catalog => "Новый справочник", Kind::Document => "Новый документ", Kind::Enum => "Новое перечисление", Kind::Accum => "Новый регистр накопления", Kind::Info => "Новый регистр сведений", Kind::Constant => "Новая константа", _ => "Новый объект" } }
+fn new_title(k: Kind) -> &'static str { match k { Kind::Catalog => t!("Новый справочник"), Kind::Document => t!("Новый документ"), Kind::Enum => t!("Новое перечисление"), Kind::Accum => t!("Новый регистр накопления"), Kind::Info => t!("Новый регистр сведений"), Kind::Constant => t!("Новая константа"), _ => t!("Новый объект") } }
 pub fn new_label(k: Kind) -> &'static str { new_title(k) }
 
 /// A line about one change of the base.
 fn change(ui: &mut Ui, l: &Look, c: &Change) {
     let r = area(ui, 36.0);
     look::rule(ui, r, l);
-    let rows = |n: u64| format!("{n} {}", match (n % 10, n % 100) { (_, 11..=14) => "значений", (1, _) => "значение", (2..=4, _) => "значения", _ => "значений" });
+    let rows = |n: u64| t!("{n} {n|значение|значения|значений}", n);
     let name = if c.field.is_empty() { c.object.clone() } else { format!("{}: «{}»", c.object, c.field) };
     let (icon, tint, label, note, bad) = match &c.what {
-        Turn::New => (icons::PLUS, l.acc, name, "новое, пустое".to_string(), false),
-        Turn::Renamed { from } => (icons::ARROW_LEFT_RIGHT, l.muted, format!("{name}, раньше «{from}»"), "данные сохранятся".into(), false),
-        Turn::Retyped { from, to, lost: 0 } => (icons::ARROW_LEFT_RIGHT, l.muted, format!("{name}: {from} станет {to}"), "данные сохранятся".into(), false),
-        Turn::Retyped { from, to, lost } => (icons::TRIANGLE_ALERT, l.err, format!("{name}: {from} станет {to}"), format!("не подойдёт: {}", rows(*lost)), true),
-        Turn::Gone { rows: 0 } => (icons::TRASH_2, l.muted, name, "было пустым".into(), false),
-        Turn::Gone { rows: n } => (icons::TRASH_2, l.warn, name, format!("скроется: {}", rows(*n)), false),
+        Turn::New => (icons::PLUS, l.acc, name, t!("новое, пустое").to_string(), false),
+        Turn::Renamed { from } => (icons::ARROW_LEFT_RIGHT, l.muted, t!("{name}, раньше «{from}»", name, from), t!("данные сохранятся").into(), false),
+        Turn::Retyped { from, to, lost: 0 } => (icons::ARROW_LEFT_RIGHT, l.muted, t!("{name}: {from} станет {to}", name, from, to), t!("данные сохранятся").into(), false),
+        Turn::Retyped { from, to, lost } => (icons::TRIANGLE_ALERT, l.err, t!("{name}: {from} станет {to}", name, from, to), t!("не подойдёт: {n}", n = rows(*lost)), true),
+        Turn::Gone { rows: 0 } => (icons::TRASH_2, l.muted, name, t!("было пустым").into(), false),
+        Turn::Gone { rows: n } => (icons::TRASH_2, l.warn, name, t!("скроется: {n}", n = rows(*n)), false),
     };
     look::icon(ui, pos2(r.left() + 10.0, r.center().y), icon, 16.0, tint);
     let g = ui.painter().layout_no_wrap(note.clone(), sans(SMALL), if bad { l.err } else { l.muted });
@@ -620,7 +621,7 @@ const SPOT: f32 = 32.0;
 fn spots(ui: &mut Ui, l: &Look, places: &mut [Spot]) {
     let sure = places.iter().filter(|s| s.place.sure).count();
     let (a, b) = places.split_at_mut(sure);
-    for (title, v) in [("Точно это поле", a), ("Имя такое же, поле может быть другим", b)] {
+    for (title, v) in [(t!("Точно это поле"), a), (t!("Имя такое же, поле может быть другим"), b)] {
         if v.is_empty() { continue }
         let on = v.iter().filter(|s| s.on).count();
         let r = area(ui, SPOT);
@@ -647,53 +648,53 @@ pub fn ask(ctx: &egui::Context, l: &Look, a: &mut Ask) -> Option<Answer> {
     let m = egui::Modal::new(Id::unique("object-ask")).frame(Frame::popup(&ctx.global_style()).inner_margin(20)).show(ctx, |ui| {
         ui.set_width(match a.form { Form::Base { .. } => 560.0, Form::Names { .. } => 720.0, _ => 440.0 });
         let head = |ui: &mut Ui, t: &str| { ui.label(egui::RichText::new(t).font(bold(18.0))); ui.add_space(8.0) };
-        let (mut yes, mut red) = (Some("Создать"), false);
+        let (mut yes, mut red) = (Some(t!("Создать")), false);
         match &mut a.form {
             Form::New { kind, from, name, title, own } => {
-                head(ui, &match from { Some(f) => format!("Копия «{f}»"), None => new_title(*kind).into() });
+                head(ui, &match from { Some(f) => t!("Копия «{f}»", f), None => new_title(*kind).into() });
                 let put = |ui: &mut Ui, id: &str, label: &str, hint: &str, t: &mut String| { look::caption(ui, l, label); ui.add_space(4.0); let e = look::field(ui, l, id, hint, t); ui.add_space(12.0); e };
-                let e = put(ui, "new-name", "Имя в коде", "Например: ЗаказыПокупателей", name);
+                let e = put(ui, "new-name", t!("Имя в коде"), t!("Например: ЗаказыПокупателей"), name);
                 if a.fresh { e.request_focus(); a.fresh = false }
                 if e.changed() { a.bad.clear(); if !*own { *title = title_of(name) } }
-                if from.is_none() && put(ui, "new-title", "Как видит пользователь", "", title).changed() { *own = true }
+                if from.is_none() && put(ui, "new-title", t!("Как видит пользователь"), "", title).changed() { *own = true }
             }
             Form::Rename { old, new, .. } => {
-                head(ui, "Переименовать объект");
-                ui.add(egui::Label::new(format!("«{old}» станет «{new}». Имя поменяется само: в полях, формах, ролях, модулях и запросах.")).wrap());
+                head(ui, t!("Переименовать объект"));
+                ui.add(egui::Label::new(t!("«{old}» станет «{new}». Имя поменяется само: в полях, формах, ролях, модулях и запросах.", old, new)).wrap());
                 ui.add_space(12.0);
-                yes = Some("Переименовать");
+                yes = Some(t!("Переименовать"));
             }
             Form::Base { changes, size } => {
-                head(ui, "База будет изменена");
+                head(ui, t!("База будет изменена"));
                 let moves = changes.iter().any(|c| matches!(c.what, Turn::Renamed { .. } | Turn::Retyped { .. }));
-                let note = match (moves, size) { (false, _) => "Данные, которых больше нет в конфигурации, останутся в базе и вернутся вместе с ней".into(), (true, Some(n)) => format!("Перед обновлением сделается копия базы, {} МБ", n.div_ceil(1 << 20)), (true, None) => "База на сервере: сделайте её копию сами, например через pg_dump".into() };
+                let note = match (moves, size) { (false, _) => t!("Данные, которых больше нет в конфигурации, останутся в базе и вернутся вместе с ней").into(), (true, Some(n)) => t!("Перед обновлением сделается копия базы, {n} МБ", n = n.div_ceil(1 << 20)), (true, None) => t!("База на сервере: сделайте её копию сами, например через pg_dump").into() };
                 ui.add(egui::Label::new(egui::RichText::new(note).color(l.muted)).wrap());
                 ui.add_space(8.0);
                 ScrollArea::vertical().max_height(300.0).show_rows(ui, 36.0, changes.len(), |ui, rows| for c in &changes[rows] { change(ui, l, c) });
                 ui.add_space(12.0);
-                yes = Some("Обновить и запустить");
+                yes = Some(t!("Обновить и запустить"));
             }
             Form::Names { moved, places } => {
-                head(ui, "Заменить старое имя?");
-                let names: Vec<String> = moved.iter().map(|m| format!("{}{}: «{}» теперь «{}»", m.object, m.table.as_ref().map(|t| format!(", {t}")).unwrap_or_default(), m.old, m.new)).collect();
+                head(ui, t!("Заменить старое имя?"));
+                let names: Vec<String> = moved.iter().map(|m| t!("{object}: «{old}» теперь «{new}»", object = m.object.clone() + & m.table.as_ref().map(|t| format!(", {t}")).unwrap_or_default(), old = m.old, new = m.new)).collect();
                 ui.add(egui::Label::new(egui::RichText::new(names.join("\n")).color(l.muted)).wrap());
                 ui.add_space(8.0);
                 spots(ui, l, places);
-                yes = places.iter().any(|s| s.on).then_some("Заменить отмеченные");
+                yes = places.iter().any(|s| s.on).then_some(t!("Заменить отмеченные"));
             }
             Form::Uses { name, delete, .. } => {
                 let used = a.uses.as_ref().is_some_and(|u| !u.is_empty());
-                head(ui, &if !*delete { format!("Где используется «{name}»") } else if used { "Сначала уберите ссылки".into() } else { format!("Удалить «{name}»?") });
-                yes = if *delete && a.uses.as_ref().is_some_and(|u| u.is_empty()) { red = true; Some("Удалить объект") } else { None };
-                if red { ui.add(egui::Label::new(egui::RichText::new("Объект уйдёт из конфигурации вместе с формами и модулями, из ролей и подсистем. Данные в базе останутся.").color(l.muted)).wrap()); ui.add_space(12.0) }
-                else if *delete && used { ui.label(egui::RichText::new(format!("«{name}» используется здесь:")).color(l.muted)); ui.add_space(8.0) }
+                head(ui, &if !*delete { t!("Где используется «{name}»", name) } else if used { t!("Сначала уберите ссылки").into() } else { t!("Удалить «{name}»?", name) });
+                yes = if *delete && a.uses.as_ref().is_some_and(|u| u.is_empty()) { red = true; Some(t!("Удалить объект")) } else { None };
+                if red { ui.add(egui::Label::new(egui::RichText::new(t!("Объект уйдёт из конфигурации вместе с формами и модулями, из ролей и подсистем. Данные в базе останутся.")).color(l.muted)).wrap()); ui.add_space(12.0) }
+                else if *delete && used { ui.label(egui::RichText::new(t!("«{name}» используется здесь:", name)).color(l.muted)); ui.add_space(8.0) }
             }
         }
         if !matches!(a.form, Form::New { .. } | Form::Base { .. } | Form::Names { .. }) { match &a.uses {
-            None => { ui.horizontal(|ui| { ui.spinner(); ui.label("Ищу, где он используется…"); }); ui.add_space(12.0); }
+            None => { ui.horizontal(|ui| { ui.spinner(); ui.label(t!("Ищу, где он используется…")); }); ui.add_space(12.0); }
             Some(u) => {
-                if let (Form::Rename { .. }, false) = (&a.form, u.is_empty()) { ui.add(egui::Label::new(egui::RichText::new("Изменятся модули:").color(l.muted)).wrap()); ui.add_space(8.0) }
-                if let (Form::Uses { delete: false, .. }, true) = (&a.form, u.is_empty()) { ui.label(egui::RichText::new("Нигде").color(l.muted)); }
+                if let (Form::Rename { .. }, false) = (&a.form, u.is_empty()) { ui.add(egui::Label::new(egui::RichText::new(t!("Изменятся модули:")).color(l.muted)).wrap()); ui.add_space(8.0) }
+                if let (Form::Uses { delete: false, .. }, true) = (&a.form, u.is_empty()) { ui.label(egui::RichText::new(t!("Нигде")).color(l.muted)); }
                 ScrollArea::vertical().max_height(280.0).show_rows(ui, look::ROW, u.len(), |ui, rows| for x in &u[rows] { if line(ui, l, Line { icon: x.icon, label: &x.label, note: &x.note, ..Default::default() }).clicked() { if let Some(w) = x.what { out = Some(Answer::Go(w)) } } });
                 ui.add_space(12.0);
             }
@@ -707,7 +708,7 @@ pub fn ask(ctx: &egui::Context, l: &Look, a: &mut Ask) -> Option<Answer> {
                 if red { look.main = if l.dark { Color32::from_rgb(0xb0, 0x3a, 0x2c) } else { l.err } }
                 if ui.add_enabled_ui(can, |ui| look::main_button(ui, &look, if red { icons::TRASH_2 } else { icons::CHECK }, y, "")).inner.clicked() { out = Some(Answer::Do) }
             }
-            if ui.button(if matches!(a.form, Form::Names { .. }) { "Оставить как есть" } else if yes.is_some() { "Отмена" } else { "Понятно" }).clicked() { out = Some(Answer::Cancel) }
+            if ui.button(if matches!(a.form, Form::Names { .. }) { t!("Оставить как есть") } else if yes.is_some() { t!("Отмена") } else { t!("Понятно") }).clicked() { out = Some(Answer::Cancel) }
         });
         // Enter creates; a deletion waits for its button
         if out.is_none() && !a.busy && (matches!(a.form, Form::New { .. } | Form::Base { .. } | Form::Names { .. }) && !std::mem::take(&mut a.fresh) || matches!(a.form, Form::Rename { .. }) && a.uses.is_some()) && ui.input(|i| i.key_pressed(Key::Enter)) { out = Some(Answer::Do) }

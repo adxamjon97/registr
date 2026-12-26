@@ -52,7 +52,7 @@ pub fn part(d: &Data, rows: &[usize], height: impl Fn(usize) -> f32) -> Data {
         for c in x.cells.values_mut().filter(|c| c.span.1 > 0) { let last = *r + c.span.1; c.span.1 = rows[k + 1..].iter().take_while(|n| **n > *r && **n <= last).count() }
         x
     }).collect();
-    Data { rows: new, names: vec![], width: d.width, pictures: crate::sheet::pictures_of_rows(d, rows), breaks: d.breaks.clone() }
+    Data { rows: new, names: vec![], width: d.width, pictures: crate::sheet::pictures_of_rows(d, rows), breaks: d.breaks.clone(), setup: vec![], from: d.from.clone() }
 }
 /// Pages of A4 for a browser, which prints them at once. `scale`: how big things are on paper.
 pub fn paper(pages: &[&Data], title: &str, wide: bool, scale: f32) -> String {

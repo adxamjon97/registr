@@ -17,6 +17,8 @@
 <object><name>Constant.РазрешитьМинус</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>Report.ОстаткиТоваров</name><right><name>Use</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>Report.АнализПродаж</name><right><name>Use</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
+<object><name>HTTPService.Остатки.URLTemplate.Версия.Method.Получить</name><right><name>Use</name><value>true</value></right></object>
+<object><name>HTTPService.Остатки.URLTemplate.Товары.Method.Получить</name><right><name>Use</name><value>true</value></right></object>
 <object><name>Subsystem.Продажи</name><right><name>View</name><value>true</value></right></object>
 <object><name>Subsystem.Склад</name><right><name>View</name><value>true</value></right></object>
 </Rights>

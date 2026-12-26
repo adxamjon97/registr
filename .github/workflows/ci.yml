@@ -49,21 +49,24 @@ jobs:
       - run: cargo test --release --locked --features postgres
         env:
           REGISTR_PG: postgres://postgres@localhost/sinov
-  other-windows:
-    # the trial windows must keep compiling
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-24.04, dir: ui-iced }
-          - { os: windows-2022, dir: ui-win32 }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+  licences:
+    # a crate with a licence that is not allowed stops here, not at the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: ${{ matrix.dir }}
-      - run: cargo check --locked
-        working-directory: ${{ matrix.dir }}
+      - run: for t in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-apple-darwin; do python3 packaging/third-party.py $t > /dev/null || exit 1; done
+  image:
+    # the server in a container starts, answers and stops as it should; the files of deploy/ are in order
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck packaging/make.sh deploy/*.sh
+      - run: |
+          mkdir -p tls/live/example.ru
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=example.ru -keyout tls/live/example.ru/privkey.pem -out tls/live/example.ru/fullchain.pem
+          docker run --rm -v "$PWD/deploy/nginx/registr.conf:/etc/nginx/conf.d/registr.conf:ro" -v "$PWD/tls:/etc/letsencrypt:ro" nginx:1.28-alpine nginx -t
+      - run: docker build -t registr:ci .
+      - run: deploy/smoke.sh registr:ci

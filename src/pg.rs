@@ -10,6 +10,17 @@ use std::fmt::Write;
 pub struct Pg { client: RefCell<Client>, cache: RefCell<HashMap<String, Statement>> }
 
 /// The functions the runtime uses in SQL. 62135596800: seconds from 01.01.0001 to 01.01.1970.
+///
+/// `value_lock`: conditions on fields of a register (see `locks.rs`) are told to others by shared advisory locks of two numbers, which hinder nobody
+/// and go away with the transaction: everybody sees them in `pg_locks`. The first number is 16 bits of the hash of the table, 10 of the number of the condition, 5 of the
+/// code of the field and 1 of the mode, the second one the value; codes from 20 on are pairs of the least value and the greatest. Under a short mutex a session looks for a
+/// condition of others that meets its own and, when there is none, puts its own. Else it waits for the end of that transaction by the lock every one of them has on
+/// its pid: PostgreSQL knows of this wait, so it finds deadlocks and minds the time. The inner block that fails on purpose gives the lock back.
+///
+/// `number_take`: the next number after those that are written and those that other transactions have taken (exclusive locks of two numbers). The locks are
+/// read first: one that has just gone has its number in the table already.
+///
+/// `live_take`: the next moment for operative posting, see `live.rs`.
 const SETUP: &str = r#"
 CREATE OR REPLACE FUNCTION dec_add(numeric, numeric) RETURNS numeric LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT $1 + $2';
 CREATE OR REPLACE FUNCTION dec_sub(numeric, numeric) RETURNS numeric LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT $1 - $2';
@@ -79,6 +90,69 @@ CREATE OR REPLACE FUNCTION unmix_n(bytea) RETURNS numeric LANGUAGE sql IMMUTABLE
 CREATE OR REPLACE FUNCTION unmix_s(bytea) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT unmark($1, 'S') $$;
 CREATE OR REPLACE FUNCTION unmix_d(bytea) RETURNS bigint LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT unmark($1, 'D')::bigint $$;
 CREATE OR REPLACE FUNCTION unmix_b(bytea) RETURNS boolean LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT unmark($1, 'B') = '1' $$;
+CREATE OR REPLACE FUNCTION value_lock(tab text, rel text, hard boolean, keys bigint[], vals bigint[]) RETURNS void LANGUAGE plpgsql AS $$
+  DECLARE
+    mutex bigint := hashtextextended(current_schema() || ' values of ' || tab, 0); room bigint := (hashtextextended(current_schema() || ' ' || tab, 0) & 65535) << 16;
+    was text := current_setting('lock_timeout'); left_ms bigint := extract(epoch FROM was::interval) * 1000; ends timestamptz := clock_timestamp() + was::interval; who int;
+  BEGIN
+    PERFORM pg_advisory_xact_lock_shared(hashtextextended(current_schema() || ' ' || tab, 0));
+    IF hard THEN EXECUTE format('LOCK TABLE %I IN ROW EXCLUSIVE MODE', rel); END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('registr.pid ' || pg_backend_pid(), 0));
+    LOOP
+      BEGIN
+        PERFORM pg_advisory_lock(mutex);
+        SELECT g.pid INTO who FROM (
+          SELECT l.pid, l.classid::bigint & 1 AS x, array_agg(l.classid::bigint >> 1 & 31 ORDER BY l.classid::bigint) AS c, array_agg(l.objid::bigint ORDER BY l.classid::bigint) AS v FROM pg_locks l
+          WHERE l.locktype = 'advisory' AND l.objsubid = 2 AND l.mode = 'ShareLock' AND l.granted AND l.database = (SELECT d.oid FROM pg_database d WHERE d.datname = current_database())
+            AND l.classid::bigint >> 16 = room >> 16 AND l.pid <> pg_backend_pid() GROUP BY l.pid, l.classid::bigint >> 6, l.classid::bigint & 1) g
+        JOIN (SELECT k & 1 AS x, array_agg(k >> 1 & 31 ORDER BY k) AS c, array_agg(w ORDER BY k) AS v FROM unnest(keys, vals) u(k, w) GROUP BY k >> 6, k & 1) p ON g.x + p.x > 0
+        WHERE CASE WHEN g.c = p.c AND g.c[cardinality(g.c)] < 20 THEN g.v = p.v ELSE NOT EXISTS (SELECT 1 FROM unnest(g.c, g.v) a(c, v) JOIN unnest(p.c, p.v) b(c, v) ON
+          a.c < 20 AND a.c = b.c AND a.v <> b.v OR a.c >= 20 AND a.c % 2 = 0 AND b.c = a.c + 1 AND a.v > b.v OR b.c >= 20 AND b.c % 2 = 0 AND a.c = b.c + 1 AND b.v > a.v) END LIMIT 1;
+        IF who IS NULL THEN PERFORM pg_advisory_xact_lock_shared((room | k)::bit(32)::int, w::bit(32)::int) FROM unnest(keys, vals) u(k, w); END IF;
+        PERFORM pg_advisory_unlock(mutex);
+      EXCEPTION WHEN query_canceled OR OTHERS THEN PERFORM pg_advisory_unlock(mutex); RAISE;
+      END;
+      EXIT WHEN who IS NULL;
+      IF left_ms > 0 THEN
+        left_ms := extract(epoch FROM ends - clock_timestamp()) * 1000;
+        IF left_ms < 1 THEN RAISE EXCEPTION USING ERRCODE = 'lock_not_available', MESSAGE = 'timeout'; END IF;
+        PERFORM set_config('lock_timeout', left_ms::text, true);
+      END IF;
+      BEGIN
+        PERFORM pg_advisory_xact_lock_shared(hashtextextended('registr.pid ' || who, 0));
+        RAISE EXCEPTION USING ERRCODE = 'RG001';
+      EXCEPTION WHEN SQLSTATE 'RG001' THEN NULL;
+      END;
+    END LOOP;
+    PERFORM set_config('lock_timeout', was, true);
+  END $$;
+CREATE OR REPLACE FUNCTION number_take(series text, last text, own bigint, block bigint) RETURNS numeric LANGUAGE plpgsql AS $$
+  DECLARE mutex bigint := hashtextextended(current_schema() || ' numbers of ' || series, 0); room bigint := mutex & 4294967295; taken bigint; n numeric;
+  BEGIN
+    BEGIN
+      PERFORM pg_advisory_lock(mutex);
+      SELECT max(l.objid::bigint) INTO taken FROM pg_locks l WHERE l.locktype = 'advisory' AND l.objsubid = 2 AND l.mode = 'ExclusiveLock' AND l.granted
+        AND l.database = (SELECT d.oid FROM pg_database d WHERE d.datname = current_database()) AND l.classid::bigint = room AND l.pid <> pg_backend_pid();
+      EXECUTE last INTO n;
+      n := greatest(coalesce(n, 0), coalesce(taken, 0)) + 1;
+      IF n + block > 4294967295 THEN n := NULL; ELSIF n > own THEN PERFORM pg_advisory_xact_lock(room::bit(32)::int, (n + block - 1)::bigint::bit(32)::int); END IF;
+      PERFORM pg_advisory_unlock(mutex);
+    EXCEPTION WHEN query_canceled OR OTHERS THEN PERFORM pg_advisory_unlock(mutex); RAISE;
+    END;
+    RETURN n;
+  END $$;
+CREATE OR REPLACE FUNCTION live_take(seq text, now bigint, ahead bigint) RETURNS bigint LANGUAGE plpgsql AS $$
+  DECLARE mutex bigint := hashtextextended(current_schema() || ' moment ' || seq, 0); n bigint;
+  BEGIN
+    BEGIN
+      PERFORM pg_advisory_lock(mutex);
+      EXECUTE format('SELECT last_value FROM %s', seq) INTO n;
+      n := setval(seq::regclass, CASE WHEN n > now + ahead THEN now ELSE greatest(now, n + 1) END);
+      PERFORM pg_advisory_unlock(mutex);
+    EXCEPTION WHEN query_canceled OR OTHERS THEN PERFORM pg_advisory_unlock(mutex); RAISE;
+    END;
+    RETURN n;
+  END $$;
 "#;
 
 /// PostgreSQL cuts a name at 63 bytes, 31 Cyrillic letters: a longer one gets a hash at the end.
@@ -90,6 +164,8 @@ pub fn short(n: &str) -> String {
     while !n.is_char_boundary(end) { end -= 1; }
     format!("{}_{h:016x}", &n[..end])
 }
+/// A statement without parameters in the dialect of PostgreSQL.
+pub fn plain(sql: &str) -> String { translate(sql, &[]).0 }
 /// The same statement in the dialect of PostgreSQL, and the parameters it uses in their order.
 fn translate(sql: &str, p: &[Sql]) -> (String, Vec<usize>) {
     let (mut o, mut used) = (String::with_capacity(sql.len() + 32), vec![]);
@@ -140,9 +216,12 @@ fn err(x: postgres::Error) -> String {
 }
 impl Pg {
     pub fn open(url: &str) -> R<Pg> {
-        let mut client = Client::connect(url, NoTls).map_err(err)?;
+        let mut c: postgres::Config = url.parse().map_err(err)?;
+        // an address stands in the list of processes, so the password may come by itself
+        if c.get_password().is_none() { if let Some(p) = crate::host::secret("REGISTR_PG_PASSWORD")? { c.password(p); } }
+        let mut client = c.connect(NoTls).map_err(err)?;
         // the lock: two programs that start together would replace the same functions
-        client.batch_execute(&format!("SET client_min_messages = warning; BEGIN; SELECT pg_advisory_xact_lock(1163021131); {SETUP} COMMIT;")).map_err(err)?;
+        client.batch_execute(&format!("SET client_min_messages = warning; BEGIN; SELECT pg_advisory_xact_lock(1163021131); {SETUP}{} COMMIT;", crate::query::scalar::setup())).map_err(err)?;
         Ok(Pg { client: RefCell::new(client), cache: Default::default() })
     }
     pub fn token(&self) -> postgres::CancelToken { self.client.borrow().cancel_token() }

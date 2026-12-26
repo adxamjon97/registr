@@ -1,0 +1,66 @@
+# One server with a base in a file. Exactly one copy: a file of SQLite takes one writer and one computer, so there are no replicas and no rolling update.
+# For more, keep the base in PostgreSQL outside of this file and name it in `args`.
+#   kubectl create namespace registr
+#   kubectl -n registr create secret generic registr --from-file=password=./password
+#   kubectl -n registr create configmap …  does not hold a configuration (1 MB): put it into an image of your own, FROM ghcr.io/<owner>/registr:<version> and COPY conf /conf
+#   kubectl -n registr apply -f registr.yaml
+#   the first user: kubectl -n registr exec -it deploy/registr -- registr user /conf /data/registr.db Администратор Администратор
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: registr }
+spec:
+  accessModes: [ReadWriteOncePod]
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: registr, labels: { app: registr } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: registr } }
+  template:
+    metadata: { labels: { app: registr } }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: registr
+          image: registry.example.ru/registr-conf:1 # yours, see above
+          args: [http, /conf, /data/registr.db, "0.0.0.0:8080"]
+          env:
+            - { name: REGISTR_USER, value: Администратор }
+            - { name: REGISTR_PASSWORD_FILE, value: /run/secrets/registr/password }
+            # the network of the pods, where the ingress lives; put yours
+            - { name: REGISTR_HTTP_PROXY, value: 10.0.0.0/8 }
+          ports: [{ name: http, containerPort: 8080 }]
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, timeoutSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 30, timeoutSeconds: 10, failureThreshold: 5 }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 250m, memory: 256Mi }, limits: { memory: 2Gi } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+            - { name: secret, mountPath: /run/secrets/registr, readOnly: true }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: registr } }
+        - { name: tmp, emptyDir: {} }
+        - { name: secret, secret: { secretName: registr, defaultMode: 0440 } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: registr }
+spec:
+  selector: { app: registr }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: registr }
+spec:
+  tls: [{ hosts: [example.ru], secretName: registr-tls }]
+  rules:
+    - host: example.ru
+      http: { paths: [{ path: /hs, pathType: Prefix, backend: { service: { name: registr, port: { name: http } } } }] }

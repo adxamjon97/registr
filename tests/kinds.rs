@@ -79,7 +79,7 @@ fn predefined_items_appear_once() {
         assert_eq!(q(&i, "ВЫБРАТЬ КОЛИЧЕСТВО(*) ИЗ Справочник.Клиенты КАК К"), "2");
         assert_eq!(q(&i, "ВЫБРАТЬ КОЛИЧЕСТВО(*) ИЗ ПланОбмена.Филиалы КАК К"), "1");
     }
-    let _ = std::fs::remove_file(f);
+    for e in ["", ".events"] { let _ = std::fs::remove_file(format!("{}{e}", f.display())); }
 }
 #[test]
 fn accounts_and_entries() {

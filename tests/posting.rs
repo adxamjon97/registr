@@ -175,6 +175,9 @@ fn functions_of_texts_and_first_rows_of_a_union() {
     let Value::Obj(o) = &r.rows[0][1] else { panic!() };
     let Obj::Result(t) = &**o else { panic!() };
     assert_eq!((t.cols[1].0.as_str(), t.rows[0][1].text().as_str()), ("Имя", "Кольцо"));
+    // a table stays in the rows of its documents, those of the totals have none
+    let r = i.query("ВЫБРАТЬ П.Номер КАК Номер, 5 КАК Сумма, П.Товары.(Товар) ИЗ Документ.Продажа КАК П ИТОГИ СУММА(Сумма) ПО ОБЩИЕ", &Rc::new(Obj::Struct(Default::default()))).unwrap().pop().unwrap();
+    assert_eq!(r.rows.iter().map(|r| (r[1].text(), matches!(&r[2], Value::Obj(_)))).collect::<Vec<_>>(), [("5".to_string(), false), ("5".into(), true)]);
     // no documents: no rows, no error
     assert_eq!(q(&i, "ВЫБРАТЬ П.Товары.(Товар) ИЗ Документ.Продажа КАК П ГДЕ ЛОЖЬ").unwrap(), "");
 }
@@ -328,4 +331,79 @@ fn a_selection_of_a_manager_gives_objects() {
     assert!(run(&format!("{T}В.ПолучитьОбъект()")).unwrap_err().contains("не стоит на записи"));
     // a selection of a query has no objects, as in 1C
     assert!(run("З = Новый Запрос(\"ВЫБРАТЬ Т.Ссылка ИЗ Справочник.Товары КАК Т\"); В = З.Выполнить().Выбрать(); В.Следующий(); В.ПолучитьОбъект()").unwrap_err().contains("не обнаружен"));
+}
+
+const LIVE: &str = r#"
+Процедура ПередЗаписью(Отказ, РежимЗаписи, РежимПроведения)
+	Если ЗначениеЗаполнено(Склад) И Склад.Наименование = "Нет" Тогда Отказ = Истина; КонецЕсли;
+КонецПроцедуры
+Процедура ОбработкаПроведения(Отказ, РежимПроведения)
+	Если РежимПроведения = РежимПроведенияДокумента.Оперативный Тогда Сообщить("сейчас"); КонецЕсли;
+	Если РежимПроведения = РежимПроведенияДокумента.Неоперативный Тогда Сообщить("потом"); КонецЕсли;
+КонецПроцедуры
+"#;
+const POST: &str = r#"
+Функция Новый(Дата) Экспорт Д = Документы.Приход.СоздатьДокумент(); Д.Дата = Дата; Возврат Д; КонецФункции
+Процедура Так(Д) Экспорт Д.Записать(РежимЗаписиДокумента.Проведение, РежимПроведенияДокумента.Оперативный); КонецПроцедуры
+Процедура Просто(Д) Экспорт Д.Записать(РежимЗаписиДокумента.Проведение); КонецПроцедуры
+Функция Отметки() Экспорт М = Новый Массив; Для Н = 1 По 5 Цикл М.Добавить(ПолучитьОперативнуюОтметкуВремени()); КонецЦикла; Возврат М; КонецФункции
+Функция Свойство(Имя) Экспорт Возврат Метаданные.Документы[Имя].ОперативноеПроведение = Метаданные.СвойстваОбъектов.ОперативноеПроведение.Разрешить; КонецФункции
+Функция Раньше(А, Б) Экспорт Возврат А.МоментВремени().Сравнить(Б.МоментВремени()); КонецФункции
+"#;
+/// Operative posting: of today only, each document at a moment of its own.
+#[test]
+fn a_document_of_today_is_posted_at_its_moment() {
+    let d = std::env::temp_dir().join(format!("registr-live-{}", std::process::id()));
+    fn copy(a: &Path, b: &Path) { std::fs::create_dir_all(b).unwrap(); for e in std::fs::read_dir(a).unwrap() { let e = e.unwrap(); if e.path().is_dir() { copy(&e.path(), &b.join(e.file_name())) } else { std::fs::copy(e.path(), b.join(e.file_name())).unwrap(); } } }
+    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cfg"), &d);
+    let change = |f: &str, by: &dyn Fn(String) -> String| { let p = d.join(f); std::fs::write(&p, by(std::fs::read_to_string(&p).unwrap())).unwrap() };
+    change("Documents/Приход.xml", &|s| s.replace("<Autonumbering>", "<RealTimePosting>Allow</RealTimePosting><Autonumbering>"));
+    change("Documents/Приход/Ext/ObjectModule.bsl", &|_| LIVE.into());
+    change("CommonModules/Тест/Ext/Module.bsl", &|s| s + POST);
+    let i = Interp::open(&d, &address()).unwrap();
+    let call = |f: &str, a: Vec<Value>| i.call_export(&format!("Тест.{f}"), a).map_err(|x| x.to_string());
+    let said = || i.messages.borrow_mut().drain(..).collect::<Vec<_>>().join(" ");
+    let date = |v: &Value| if let Value::Date(d) = i.get(v, "дата").unwrap() { d } else { panic!() };
+    let now = || registr::value::now();
+    let new = |t: i64| call("Новый", vec![Value::Date(t)]).unwrap();
+    let is = |v: Value, w: bool| assert!(v.eq(&Value::Bool(w)));
+    is(call("Свойство", vec![Value::str("Приход")]).unwrap(), true);
+    is(call("Свойство", vec![Value::str("Продажа")]).unwrap(), false);
+    // a module says the mode itself, and dates stay as they are
+    let old = new(now() - 86_400 * 3);
+    let t = date(&old);
+    call("Просто", vec![old.clone()]).unwrap();
+    assert_eq!((said().as_str(), date(&old)), ("потом", t));
+    let mine = new(now());
+    call("Так", vec![mine.clone()]).unwrap();
+    assert_eq!(said(), "сейчас");
+    let later = new(now() + 86_400 * 2);
+    let x = call("Так", vec![later.clone()]).unwrap_err();
+    assert!(x.contains("больше текущей") && said().is_empty(), "{x}");
+    assert_eq!(q(&i, "ВЫБРАТЬ КОЛИЧЕСТВО(*) ИЗ Документ.Приход КАК П").unwrap(), "2");
+    let sale = i.create_object(i.cfg.objects.iter().position(|o| o.name == "Продажа").unwrap()).unwrap();
+    assert!(call("Так", vec![sale]).unwrap_err().contains("запрещено"));
+    // moments never repeat
+    let Value::Obj(m) = call("Отметки", vec![]).unwrap() else { panic!() };
+    let Obj::Array(m) = &*m else { panic!() };
+    let m: Vec<i64> = m.borrow().iter().map(|v| if let Value::Date(d) = v { *d } else { panic!() }).collect();
+    assert!(m.windows(2).all(|w| w[0] < w[1]) && m[0] >= now() - 5 && m[4] < now() + 10, "{m:?}");
+    // the window: the date says which way; documents of today go in the order they are posted in
+    let press = |v: &Value| {
+        i.call_method(v, "Записать", vec![]).unwrap();
+        let Value::Ref(m, id) = i.get(v, "ссылка").unwrap() else { panic!() };
+        let mut f = registr::ui::Form::open(&i, m as usize, Some(id)).unwrap();
+        let r = f.write(&i, Some("Проведение"));
+        i.call_method(v, "Прочитать", vec![]).unwrap();
+        (r, format!("{}{}", said(), f.error.map(|e| format!("{e:?}")).unwrap_or_default()))
+    };
+    let (a, b) = (new(now()), new(now()));
+    for d in [&b, &a] { let (r, x) = press(d); assert!(r && x.contains("сейчас"), "{x}"); }
+    assert!(date(&a) > date(&b) && date(&b) > m[4]);
+    assert!(call("Раньше", vec![b.clone(), a.clone()]).unwrap().eq(&Value::int(-1)));
+    let (r, x) = press(&old);
+    assert!(r && x.contains("потом") && date(&old) == t, "{x}");
+    let (r, x) = press(&later);
+    assert!(!r && x.contains("больше текущей"), "{x}");
+    let _ = std::fs::remove_dir_all(d);
 }

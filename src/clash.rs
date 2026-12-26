@@ -33,7 +33,7 @@ impl Interp {
         let (base, m) = (d.base.borrow(), self.meta(d.meta));
         let (Some(base), Some(now)) = (&*base, self.version(d.meta, &d.id.get())?) else { return Ok(None) };
         if d.version.get().is_none_or(|v| v.contains(&now)) { return Ok(None) }
-        let other = self.new_data(d.meta, Some(d.id.get()))?;
+        let other = self.bare_data(d.meta, Some(d.id.get()))?;
         let Obj::Data(t) = &*other else { return Ok(None) };
         let mut c = Clash { who: String::new(), computer: String::new(), when: None, points: vec![], mine: vec![], theirs: vec![], take: vec![], other: other.clone() };
         if let Some(Sql::Text(a)) = self.db.rows(&format!("SELECT \"{}\" FROM \"{}\" WHERE \"Ссылка\" = ?1", db::AUTHOR, m.table()), &[Sql::Blob(db::ref_blob(&self.cfg, d.meta, &d.id.get()))])?.pop().and_then(|mut r| r.pop()) {
@@ -76,14 +76,14 @@ impl Interp {
         let name = |r: &[Value]| r.iter().zip(f).filter(|x| x.1.role != Role::Std && !x.1.ty.store).map(|(v, f)| ui::show_field(self, v, &f.ty)).filter(|t| !t.trim().is_empty()).take(2).collect::<Vec<_>>().join(", ");
         let (new, gone) = (left(now_keys, was_keys), left(was_keys, now_keys));
         match (&new[..], &gone[..]) {
-            ([], []) => "другой порядок".into(),
-            ([n], [_]) => format!("изменена: {}", name(&now[*n])),
-            ([n], []) => format!("добавлена: {}", name(&now[*n])),
-            ([], [n]) => format!("убрана: {}", name(&was[*n])),
-            (n, []) => format!("добавлено: {}", counted(n.len())),
-            ([], n) => format!("убрано: {}", counted(n.len())),
-            (a, b) if a.len() == b.len() => format!("изменено: {}", counted(a.len())),
-            (a, b) => format!("добавлено: {}, убрано: {}", a.len(), b.len()),
+            ([], []) => t!("другой порядок").into(),
+            ([n], [_]) => t!("изменена: {name}", name = name(&now[*n])),
+            ([n], []) => t!("добавлена: {name}", name = name(&now[*n])),
+            ([], [n]) => t!("убрана: {name}", name = name(&was[*n])),
+            (n, []) => t!("добавлено: {n}", n = counted(n.len())),
+            ([], n) => t!("убрано: {n}", n = counted(n.len())),
+            (a, b) if a.len() == b.len() => t!("изменено: {n}", n = counted(a.len())),
+            (a, b) => t!("добавлено: {a}, убрано: {b}", a = a.len(), b = b.len()),
         }
     }
     /// Puts both changes into the object: `theirs[k]` says whose value a point gets. It is not written yet.

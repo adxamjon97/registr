@@ -56,7 +56,8 @@ impl Interp {
                 if let Some(Value::Obj(o)) = arg(2) {
                     let Obj::Table(t) = &**o else { return Err("УдалитьОбъекты: третий параметр должен быть таблицей значений".into()) };
                     let new = self.told(kept);
-                    *t.cols.borrow_mut() = new.cols.take();
+                    let cols = std::mem::take(&mut *new.cols.borrow_mut());
+                    *t.cols.borrow_mut() = cols;
                     *t.rows.borrow_mut() = vec![];
                     for r in new.rows.borrow().iter() { if let Obj::Row(_, c) = &**r { t.push(c.borrow().clone()); } }
                 }

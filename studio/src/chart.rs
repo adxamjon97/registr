@@ -10,7 +10,7 @@ use std::collections::HashSet;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Show { Both, Chart, Table }
-impl Show { const ALL: [Show; 3] = [Show::Both, Show::Chart, Show::Table]; fn name(self) -> &'static str { ["Диаграмма и таблица", "Только диаграмма", "Только таблица"][self as usize] } }
+impl Show { const ALL: [Show; 3] = [Show::Both, Show::Chart, Show::Table]; fn name(self) -> &'static str { [t!("Диаграмма и таблица"), t!("Только диаграмма"), t!("Только таблица")][self as usize] } }
 /// What a person has chosen for the chart of one variant of a report.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Sight { pub show: Show, pub view: View }
@@ -122,12 +122,12 @@ impl Pane {
         let (now, stack, share) = ((s.form, s.stacked, s.share), s.no_stack(), s.no_share());
         let mut new = None;
         let mut press = |r: Response, why: Option<&str>, to: (Form, bool, bool)| if r.clicked() { match why { Some(t) => out.push(Did::Say(t.into())), None => new = Some(to) } };
-        if s.stacked { press(tool(ui, l, icons::PERCENT, "В долях, 100 %", s.share, share), share, (now.0, true, !now.2)) }
-        press(tool(ui, l, icons::CHART_COLUMN_STACKED, "С накоплением", s.stacked, stack), stack, (now.0, !now.1, false));
+        if s.stacked { press(tool(ui, l, icons::PERCENT, t!("В долях, 100 %"), s.share, share), share, (now.0, true, !now.2)) }
+        press(tool(ui, l, icons::CHART_COLUMN_STACKED, t!("С накоплением"), s.stacked, stack), stack, (now.0, !now.1, false));
         rule(ui, l);
         for f in Form::ALL.into_iter().rev() { let why = s.no_form(f); press(tool(ui, l, icon_of(f), f.name(), s.form == f, why), why, (f, now.1, now.2)) }
         let mut back = false;
-        if self.choice.view.form.is_some() { rule(ui, l); back = tool(ui, l, icons::UNDO_2, "Выбрать вид по данным", false, None).clicked() }
+        if self.choice.view.form.is_some() { rule(ui, l); back = tool(ui, l, icons::UNDO_2, t!("Выбрать вид по данным"), false, None).clicked() }
         if let Some((f, a, b)) = new { let v = &mut self.choice.view; (v.form, v.stacked, v.share) = (Some(f), a, b) }
         if back { self.choice.view.form = None }
         if new.is_some() || back { out.push(Did::View) }
@@ -158,8 +158,8 @@ impl Pane {
                 icon(ui, pos2(r.right() - 13.0, r.center().y), icons::CHEVRON_DOWN, 14.0, soft);
                 if b.has_focus() { ui.painter().rect_stroke(r, 6.0, Stroke::new(2.0, l.acc), StrokeKind::Inside); }
                 let t = sum.clone();
-                b.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Показатель диаграммы: {t}")));
-                let b = b.on_hover_text("Показатель диаграммы");
+                b.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, t!("Показатель диаграммы: {t}", t)));
+                let b = b.on_hover_text(t!("Показатель диаграммы"));
                 egui::Popup::menu(&b).show(|ui| { ui.set_min_width(200.0); for (k, t) in self.chart.sums.iter().enumerate() { if ui.selectable_label(*t == sum, t).clicked() { self.choice.view.sum = k; out.push(Did::View) } } });
             } else if !sum.is_empty() { let g = ui.painter().layout_no_wrap(sum.clone(), sans(13.0), soft); let (r, _) = ui.allocate_exact_size(vec2(g.size().x + 12.0, 28.0), Sense::hover()); ui.painter().galley(pos2(r.left() + 4.0, r.center().y - g.size().y / 2.0), g, soft) }
             if !self.shown.many && self.shown.form != Form::Pie { return }
@@ -177,7 +177,7 @@ impl Pane {
                 if b.has_focus() { ui.painter().rect_stroke(r, 6.0, Stroke::new(2.0, l.acc), StrokeKind::Inside); }
                 let (t, on) = (e.name.clone(), !e.off);
                 b.widget_info(move || egui::WidgetInfo::selected(egui::Role::Button, true, on, &t));
-                if b.on_hover_text(format!("{} «{}»", if e.off { "Показать" } else { "Скрыть" }, e.name)).on_hover_cursor(CursorIcon::PointingHand).clicked() { new = Some(e.name.clone()) }
+                if b.on_hover_text(format!("{} «{}»", if e.off { t!("Показать") } else { t!("Скрыть") }, e.name)).on_hover_cursor(CursorIcon::PointingHand).clicked() { new = Some(e.name.clone()) }
             }
         });
         if let Some(n) = new { let h = &mut self.choice.view.hidden; if !h.remove(&n) { h.insert(n); } out.push(Did::View) }
@@ -202,8 +202,8 @@ impl Pane {
                 let place = ui.allocate_space(vec2(w, most)).1;
                 ui.new_child(egui::UiBuilder::new().max_rect(place)).vertical_centered(|ui| {
                     ui.add_space(most / 2.0 - 28.0);
-                    ui.label(RichText::new("Все ряды скрыты").color(crate::sheets::paint(ink.soft)));
-                    if link(ui, l, icons::EYE, "Показать все").clicked() { for e in &self.shown.entries { self.choice.view.hidden.remove(&e.name); } out.push(Did::View) }
+                    ui.label(RichText::new(t!("Все ряды скрыты")).color(crate::sheets::paint(ink.soft)));
+                    if link(ui, l, icons::EYE, t!("Показать все")).clicked() { for e in &self.shown.entries { self.choice.view.hidden.remove(&e.name); } out.push(Did::View) }
                 });
                 return
             }
@@ -291,7 +291,7 @@ impl Pane {
         if over.is_some() { ui.ctx().set_cursor_icon(CursorIcon::PointingHand) }
         let name = hot.map_or(String::new(), |k| { let m = &d.marks[k]; format!("{}: {}", self.title((m.entry, m.point), ""), exact(m.value)) });
         let sum = self.sum();
-        resp.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Диаграмма: {sum}. {name}")));
+        resp.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, t!("Диаграмма: {sum}. {name}", sum, name)));
         if let Some(k) = hot {
             let m = &d.marks[k];
             let at = match over { Some(_) if !seen => resp.hover_pos().map(|p| Rect::from_center_size(p, vec2(24.0, 24.0))), _ => None }.unwrap_or(Rect::from_min_size(r.min + vec2(m.x, m.y), vec2(m.w, m.h)).expand(8.0));
@@ -311,7 +311,7 @@ impl Pane {
             if s.stacked && s.form != Form::Bar { mates.reverse() }
             ui.label(RichText::new(&s.points[m.point].full).size(SMALL).color(l.muted));
             let mut lines: Vec<(Option<usize>, &str, String, bool)> = mates.iter().map(|x| { let n = &d.marks[*x]; (Some(n.entry), s.entries[n.entry].name.as_str(), if s.share { format!("{} · {}", exact(n.value), percent(n.part)) } else { exact(n.value) }, *x == k) }).collect();
-            if s.stacked { lines.push((None, "Итого", exact(mates.iter().map(|x| d.marks[*x].value).sum()), false)) }
+            if s.stacked { lines.push((None, t!("Итого"), exact(mates.iter().map(|x| d.marks[*x].value).sum()), false)) }
             let lay = |t: &str, on: bool, ink| ui.painter().layout_no_wrap(t.into(), if on { bold(SMALL) } else { sans(SMALL) }, ink);
             let rows: Vec<_> = lines.iter().map(|(e, name, n, on)| (*e, lay(name, false, if *on { l.text } else { l.muted }), lay(n, *on, l.text))).collect();
             let wide = |f: &dyn Fn(&(Option<usize>, std::sync::Arc<egui::Galley>, std::sync::Arc<egui::Galley>)) -> f32| rows.iter().map(f).fold(0.0, f32::max);
@@ -326,8 +326,8 @@ impl Pane {
         }
         ui.label(RichText::new(exact(m.value)).font(bold(14.0)));
         ui.label(RichText::new(self.title((m.entry, m.point), "")).size(SMALL).color(l.muted));
-        if m.pie.is_some() { ui.label(RichText::new(format!("{} {}", percent(m.part), if s.entries.iter().any(|e| e.off) { "от показанного" } else { "от итога" })).size(SMALL).color(l.muted)); }
-        else if m.part > 0.0 && !s.many { ui.label(RichText::new(format!("{} от итога", percent(m.part))).size(SMALL).color(l.muted)); }
+        if m.pie.is_some() { ui.label(RichText::new(format!("{} {}", percent(m.part), if s.entries.iter().any(|e| e.off) { t!("от показанного") } else { t!("от итога") })).size(SMALL).color(l.muted)); }
+        else if m.part > 0.0 && !s.many { ui.label(RichText::new(t!("{part} от итога", part = percent(m.part))).size(SMALL).color(l.muted)); }
     }
 }
 #[cfg(test)]

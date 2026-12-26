@@ -35,7 +35,7 @@ pub fn encode(t: &str, code: Code) -> Vec<u8> {
     let page = |p: &str| { let p: std::collections::HashMap<char, u8> = p.chars().zip(0x80..=255).collect(); t.chars().map(|c| if c.is_ascii() { c as u8 } else { p.get(&c).copied().unwrap_or(b'?') }).collect() };
     match code { Code::Utf8 | Code::Utf8Bare => t.as_bytes().to_vec(), Code::Utf16 => t.encode_utf16().flat_map(u16::to_le_bytes).collect(), Code::Ansi => page(ANSI), Code::Oem => page(OEM) }
 }
-fn head(code: Code) -> &'static [u8] { match code { Code::Utf8 => b"\xEF\xBB\xBF", Code::Utf16 => b"\xFF\xFE", _ => b"" } }
+pub(crate) fn head(code: Code) -> &'static [u8] { match code { Code::Utf8 => b"\xEF\xBB\xBF", Code::Utf16 => b"\xFF\xFE", _ => b"" } }
 
 fn fail(p: &Path) -> impl Fn(std::io::Error) -> String { let p = p.display().to_string(); move |e| format!("{p}: {e}") }
 fn path(s: &str) -> R<PathBuf> { if s.trim().is_empty() { Err("Не указано имя файла".into()) } else { Ok(PathBuf::from(s)) } }
@@ -50,7 +50,7 @@ fn fits(mask: &[char], name: &[char]) -> bool {
     }
 }
 /// Files and folders of a folder whose names fit, in the order of names. A link to a folder is not entered.
-fn find(dir: &Path, mask: &str, deep: bool, out: &mut Vec<PathBuf>) {
+pub(crate) fn find(dir: &Path, mask: &str, deep: bool, out: &mut Vec<PathBuf>) {
     let m: Vec<char> = match mask { "*.*" | "" => "*", m => m }.to_lowercase().chars().collect();
     let mut v: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().collect();
     v.sort_by_key(|e| e.file_name());
@@ -60,29 +60,33 @@ fn find(dir: &Path, mask: &str, deep: bool, out: &mut Vec<PathBuf>) {
     }
 }
 /// The time of a file as the clock on the wall shows it.
-fn local(t: SystemTime) -> i64 { let ago = SystemTime::now().duration_since(t).map_or(0, |d| d.as_secs() as i64); value::now() - ago }
+pub(crate) fn local(t: SystemTime) -> i64 { let ago = SystemTime::now().duration_since(t).map_or(0, |d| d.as_secs() as i64); value::now() - ago }
 /// Folders and files that `ПолучитьИмяВременногоФайла` gave: they go with the session.
 #[derive(Default)]
 pub struct Drafts(RefCell<Vec<PathBuf>>);
 impl Drop for Drafts { fn drop(&mut self) { for p in self.0.borrow().iter() { let _ = if p.is_dir() { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) }; } } }
 
+pub(crate) fn code_named(n: &str) -> Option<Code> {
+    Some(match n.trim().to_lowercase().replace(['-', '_', ' '], "").as_str() {
+        "" | "utf8" => Code::Utf8, "utf8nobom" | "utf8безbom" => Code::Utf8Bare, "utf16" | "utf16le" | "unicode" => Code::Utf16,
+        "ansi" | "windows1251" | "cp1251" | "1251" | "системная" | "system" => Code::Ansi, "oem" | "cp866" | "ibm866" | "866" => Code::Oem,
+        _ => return None,
+    })
+}
 impl Interp {
     /// An encoding by its name or a value of `КодировкаТекста`.
     pub(crate) fn code(&self, v: Option<&Value>) -> Res<Code> {
         let n = match v { None | Some(Value::Undefined) => return Ok(Code::Utf8), Some(Value::Sys(t, x)) if &**t == "КодировкаТекста" => x.to_string(), Some(v) => self.text(v)? };
-        Ok(match n.trim().to_lowercase().replace(['-', '_', ' '], "").as_str() {
-            "" | "utf8" => Code::Utf8, "utf8nobom" | "utf8безbom" => Code::Utf8Bare, "utf16" | "utf16le" | "unicode" => Code::Utf16,
-            "ansi" | "windows1251" | "cp1251" | "1251" | "системная" | "system" => Code::Ansi, "oem" | "cp866" | "ibm866" | "866" => Code::Oem,
-            _ => return Err(format!("Кодировка «{n}» не поддерживается. Есть UTF-8, UTF-16, windows-1251, cp866").into()),
-        })
+        Ok(code_named(&n).ok_or_else(|| format!("Кодировка «{n}» не поддерживается. Есть UTF-8, UTF-16, windows-1251, cp866"))?)
     }
     pub(crate) fn text_write(&self, p: &str, t: &str, code: Code) -> R<()> {
         let p = path(p)?;
         let mut b = head(code).to_vec();
         b.extend(encode(&t.replace("\r\n", "\n").replace('\n', "\r\n"), code));
+        crate::allow::write(&p)?;
         std::fs::write(&p, b).map_err(fail(&p))
     }
-    pub(crate) fn text_read(&self, p: &str, code: Code) -> R<String> { let p = path(p)?; Ok(decode(&std::fs::read(&p).map_err(fail(&p))?, code).replace("\r\n", "\n")) }
+    pub(crate) fn text_read(&self, p: &str, code: Code) -> R<String> { let p = path(p)?; crate::allow::read(&p)?; Ok(decode(&std::fs::read(&p).map_err(fail(&p))?, code).replace("\r\n", "\n")) }
     pub(crate) fn file_new(&self, a: &[Value]) -> Res<Obj> { Ok(Obj::File(PathBuf::from(given(a, 0).map_or(Ok(String::new()), |v| self.text(v))?))) }
     pub(crate) fn file_get(&self, p: &Path, low: &str) -> Option<Value> {
         let part = |x: Option<&std::ffi::OsStr>| x.map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
@@ -98,14 +102,27 @@ impl Interp {
     }
     pub(crate) fn file_call(&self, p: &Path, low: &str, a: &[Value]) -> Res<Option<Value>> {
         let known = || std::fs::metadata(p).map_err(fail(p));
+        if matches!(low, "существует" | "exist" | "exists" | "этокаталог" | "isdirectory" | "этофайл" | "isfile" | "размер" | "size" | "получитьвремяизменения" | "getmodificationtime" | "получитьтолькочтение" | "getreadonly") { crate::allow::read(p)? }
         Ok(Some(match low {
             "существует" | "exist" | "exists" => Value::Bool(p.exists()),
             "этокаталог" | "isdirectory" => Value::Bool(p.is_dir()),
             "этофайл" | "isfile" => Value::Bool(p.is_file()),
             "размер" | "size" => Value::int(known()?.len() as i64),
             "получитьвремяизменения" | "getmodificationtime" => Value::Date(local(known()?.modified().map_err(fail(p))?)),
+            "получитьуниверсальноевремяизменения" | "getmodificationuniversaltime" => Value::Date(known()?.modified().map_err(fail(p))?.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) + crate::json::EPOCH),
+            "установитьуниверсальноевремяизменения" | "setmodificationuniversaltime" => {
+                let Value::Date(d) = need(a, 0)? else { return Err("Несоответствие типов (параметр 1)".into()) };
+                let t = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs((d - crate::json::EPOCH).max(0) as u64);
+                crate::allow::write(p)?;
+                std::fs::File::options().write(true).open(p).and_then(|f| f.set_modified(t)).map_err(fail(p))?;
+                Value::Undefined
+            }
+            // a name with a dot in front is hidden where the system knows no such mark
+            "получитьневидимость" | "gethidden" => { known()?; Value::Bool(p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'))) }
+            "установитьневидимость" | "sethidden" => { known()?; Value::Undefined }
             "получитьтолькочтение" | "getreadonly" => Value::Bool(known()?.permissions().readonly()),
             "установитьтолькочтение" | "setreadonly" => {
+                crate::allow::write(p)?;
                 let mut x = known()?.permissions();
                 #[allow(clippy::permissions_set_readonly_false)]
                 x.set_readonly(truth(need(a, 0)?)?);
@@ -138,7 +155,7 @@ impl Interp {
             _ => return Ok(None),
         }))
     }
-    pub(crate) fn writer_new(&self, a: &[Value]) -> Res<Obj> { let w = RefCell::new(TextOut::default()); if given(a, 0).is_some() { self.writer_call(&w, "открыть", a)?; } Ok(Obj::TextOut(w)) }
+    pub(crate) fn writer_new(&self, a: &[Value]) -> Res<Obj> { let w = RefCell::new(TextOut::default()); if given(a, 0).is_some() { self.writer_call(&w, "открыть", a)?; } Ok(Obj::TextOut(Box::new(w))) }
     pub(crate) fn writer_call(&self, w: &RefCell<TextOut>, low: &str, a: &[Value]) -> Res<Option<Value>> {
         use std::io::Write;
         let mut w = w.borrow_mut();
@@ -154,6 +171,7 @@ impl Interp {
                 let p = path(&self.text(need(a, 0)?)?)?;
                 let text = |i: usize, d: &str| given(a, i).filter(|v| !matches!(v, Value::Undefined)).map_or(Ok(d.to_string()), |v| self.text(v));
                 let add = given(a, 3).map_or(Ok(false), truth)?;
+                crate::allow::write(&p)?;
                 *w = TextOut { to: None, code: self.code(given(a, 1))?, line: text(2, "\n")?, end: text(4, "\r\n")? };
                 let mut f = std::fs::OpenOptions::new().create(true).write(true).append(add).truncate(!add).open(&p).map_err(fail(&p))?;
                 if f.metadata().map_err(fail(&p))?.len() == 0 { f.write_all(head(w.code)).map_err(fail(&p))? }
@@ -170,10 +188,12 @@ impl Interp {
     pub(crate) fn file_function(&self, low: &str, a: &[Value]) -> Option<Res<Value>> {
         let s = |i: usize| -> Res<String> { self.text(need(a, i)?) };
         let r = || -> Res<Option<Value>> {
+            self.guard(low, a)?;
             Ok(Some(match low {
                 "найтифайлы" | "findfiles" => {
                     let (dir, mask, deep) = (s(0)?, given(a, 1).map_or(Ok(String::new()), |v| self.text(v))?, given(a, 2).map_or(Ok(false), truth)?);
                     let (dir, mut out) = (path(&dir)?, vec![]);
+                    crate::allow::read(if given(a, 1).is_none() && dir.to_string_lossy().contains(['*', '?']) { dir.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")) } else { &dir })?;
                     // without a mask the first parameter names the file itself, maybe with a mask in it
                     if given(a, 1).is_some() { find(&dir, &mask, deep, &mut out) } else if dir.to_string_lossy().contains(['*', '?']) {
                         find(dir.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")), &dir.file_name().unwrap_or_default().to_string_lossy(), deep, &mut out)
@@ -182,19 +202,23 @@ impl Interp {
                 }
                 "удалитьфайлы" | "deletefiles" => {
                     let p = path(&s(0)?)?;
+                    crate::allow::write(&p)?;
                     let mut out = vec![];
                     match given(a, 1) { Some(m) => { find(&p, &self.text(m)?, false, &mut out) } None => if p.symlink_metadata().is_ok() { out.push(p) } }
                     for p in out { if p.symlink_metadata().is_ok_and(|m| m.is_dir()) { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) }.map_err(fail(&p))? }
                     Value::Undefined
                 }
-                "копироватьфайл" | "filecopy" | "copyfile" => { let (x, y) = (path(&s(0)?)?, path(&s(1)?)?); std::fs::copy(&x, &y).map_err(|e| format!("{} в {}: {e}", x.display(), y.display()))?; Value::Undefined }
+                "копироватьфайл" | "filecopy" | "copyfile" => { let (x, y) = (path(&s(0)?)?, path(&s(1)?)?); crate::allow::read(&x)?; crate::allow::write(&y)?; std::fs::copy(&x, &y).map_err(|e| format!("{} в {}: {e}", x.display(), y.display()))?; Value::Undefined }
                 "переместитьфайл" | "movefile" => {
                     let (x, y) = (path(&s(0)?)?, path(&s(1)?)?);
+                    crate::allow::write(&x)?;
+                    crate::allow::write(&y)?;
                     // to another disk a file is copied
                     if std::fs::rename(&x, &y).is_err() { std::fs::copy(&x, &y).and_then(|_| std::fs::remove_file(&x)).map_err(|e| format!("{} в {}: {e}", x.display(), y.display()))? }
                     Value::Undefined
                 }
-                "создатькаталог" | "createdirectory" => { let p = path(&s(0)?)?; std::fs::create_dir_all(&p).map_err(fail(&p))?; Value::Undefined }
+                "создатькаталог" | "createdirectory" => { let p = path(&s(0)?)?; crate::allow::write(&p)?; std::fs::create_dir_all(&p).map_err(fail(&p))?; Value::Undefined }
+                "каталогдокументов" | "documentsdir" | "рабочийкаталогданныхпользователя" | "userdataworkdir" => self.plainly(low, &mut []).unwrap_or(Ok(Value::Undefined))?,
                 "каталогвременныхфайлов" | "tempfilesdir" => { let t = std::env::temp_dir().to_string_lossy().into_owned(); Value::str(&if t.ends_with(MAIN_SEPARATOR) { t } else { t + &MAIN_SEPARATOR.to_string() }) }
                 "получитьимявременногофайла" | "gettempfilename" => {
                     let ext = given(a, 0).filter(|v| !matches!(v, Value::Undefined)).map_or(Ok(String::new()), |v| self.text(v))?;

@@ -11,8 +11,23 @@ use crate::interp::Interp;
 #[path = "access.rs"]
 pub(crate) mod access;
 use access::Fence;
+#[path = "sift.rs"]
+mod sift;
+#[path = "scalar.rs"]
+pub(crate) mod scalar;
+#[path = "grouping.rs"]
+mod grouping;
+#[path = "walks.rs"]
+mod walks;
+#[path = "summing.rs"]
+mod summing;
+use summing::{summary, E};
 #[path = "trace.rs"]
 mod trace;
+#[path = "performer.rs"]
+mod performer;
+#[path = "beside.rs"]
+mod beside;
 pub(crate) use trace::DOC;
 
 #[derive(Debug, Clone)]
@@ -30,12 +45,12 @@ pub(crate) enum Q {
 pub(crate) enum Tbl { Named(Vec<Sym>, Vec<Option<Q>>), Sub(Box<Union>) }
 #[derive(Debug, Clone)]
 pub(crate) struct Src { t: Tbl, alias: Sym, join: Option<(&'static str, Option<Q>)>, /** How many of the next sources are joined to this one before it is joined itself. */ inner: usize }
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Sel { /** `РАЗРЕШЕННЫЕ` */ allowed: bool, distinct: bool, top: Option<u64>, /** Rows left out before `top`, see `window`. */ skip: u64, fields: Vec<(Q, Option<Sym>)>, into: Option<Sym>, from: Vec<Src>, filter: Option<Q>, group: Vec<Q>, having: Option<Q> }
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Union { parts: Vec<(bool, Sel)>, order: Vec<Order>, totals: Option<Totals>, /** `ИНДЕКСИРОВАТЬ ПО`: the fields, and whether `УНИКАЛЬНО`. */ index: Vec<(Vec<Q>, bool)>, /** `ДЛЯ ИЗМЕНЕНИЯ`: the tables; none are all of the query. */ update: Option<Vec<Vec<Sym>>> }
 #[derive(Debug, Clone)]
-pub(crate) struct Sel { /** `РАЗРЕШЕННЫЕ` */ allowed: bool, distinct: bool, top: Option<u64>, fields: Vec<(Q, Option<Sym>)>, into: Option<Sym>, from: Vec<Src>, filter: Option<Q>, group: Vec<Q>, having: Option<Q> }
-#[derive(Debug, Clone)]
-pub(crate) struct Union { parts: Vec<(bool, Sel)>, order: Vec<Order>, totals: Option<Totals> }
-#[derive(Debug, Clone)]
-pub(crate) struct Totals { sums: Vec<Q>, overall: bool, by: Vec<By> }
+pub(crate) struct Totals { sums: Vec<(Q, Option<Sym>)>, overall: bool, by: Vec<By> }
 /// `УПОРЯДОЧИТЬ ПО q [ИЕРАРХИЯ] [УБЫВ]`
 #[derive(Debug, Clone)]
 pub(crate) struct Order { q: Q, desc: bool, tree: bool }
@@ -63,7 +78,7 @@ const KW: &[(&str, &str)] = &[
     ("slicelast", "срезпоследних"), ("slicefirst", "срезпервых"), ("emptyref", "пустаяссылка"), ("ref", "ссылка"), ("changes", "изменения"),
     ("constant", "константа"), ("constants", "константы"), ("chartofcharacteristictypes", "планвидовхарактеристик"), ("exchangeplan", "планобмена"), ("businessprocess", "бизнеспроцесс"),
     ("task", "задача"), ("documentjournal", "журналдокументов"), ("chartofaccounts", "плансчетов"), ("chartofcalculationtypes", "планвидоврасчета"), ("calculationregister", "регистррасчета"), ("sequence", "последовательность"), ("boundaries", "границы"), ("actualactionperiod", "фактическийпериоддействия"), ("scheduledata", "данныеграфика"), ("accountingregister", "регистрбухгалтерии"),
-    ("drcrturnovers", "оборотыдткт"), ("recordswithextdimensions", "движенияссубконто"),
+    ("drcrturnovers", "оборотыдткт"), ("tasksbyperformer", "задачипоисполнителю"), ("recordswithextdimensions", "движенияссубконто"),
 ];
 fn ru(s: &str) -> &str { KW.iter().find(|k| k.0 == s).map_or(s, |k| k.1) }
 
@@ -86,7 +101,7 @@ impl P {
     fn err<T>(&self, w: &str) -> R<T> { Err(format!("Запрос, строка {}: ожидается {w}, а здесь {:?}", self.t[self.i].line, self.peek())) }
     fn ident(&mut self) -> R<Sym> { if let Tok::Ident(s) = self.peek().clone() { self.next(); Ok(s) } else { self.err("имя") } }
     fn path(&mut self) -> R<Vec<Sym>> { let mut v = vec![self.ident()?]; while self.at(0) == "." && self.at(1) != "(" { self.next(); v.push(self.ident()?); } Ok(v) }
-    fn int(&mut self) -> R<u64> { if let Tok::Num(n) = self.peek().clone() { self.next(); n.to_string().parse().map_err(|_| "Запрос: нужно целое число".into()) } else { self.err("число") } }
+    fn int(&mut self) -> R<u64> { if let Tok::Num(n) = self.peek().clone() { self.next(); n.to_string().parse().map_err(|_| format!("Запрос, строка {}: нужно целое число", self.t[self.i].line)) } else { self.err("число") } }
 
     fn batch(&mut self) -> R<Vec<Item>> {
         let mut out = vec![];
@@ -98,9 +113,17 @@ impl P {
         }
     }
     fn union(&mut self) -> R<Union> {
-        let mut parts = vec![(true, self.select()?)];
-        self.for_update()?;
-        while self.eat("объединить") { let all = self.eat("все"); parts.push((all, self.select()?)); self.for_update()?; }
+        let (mut parts, mut update, mut index) = (self.select()?, None, vec![]);
+        self.for_update(&mut update)?;
+        while self.eat("объединить") {
+            let all = self.eat("все");
+            let mut more = self.select()?;
+            // one of the sets, and the queries before them, stay without repeats
+            if more.len() > 1 && !all { let u = Union { parts: more, ..Default::default() }; more = vec![(false, Sel { fields: vec![(Q::Star(None), None)], from: vec![Src { t: Tbl::Sub(Box::new(u)), alias: Sym::new("Наборы"), join: None, inner: 0 }], ..Default::default() })] }
+            more[0].0 = all;
+            parts.extend(more);
+            self.for_update(&mut update)?;
+        }
         let (mut order, mut totals) = (vec![], None);
         loop {
             if self.eat("упорядочить") {
@@ -116,13 +139,14 @@ impl P {
                 }
             } else if self.eat("индексировать") {
                 self.need("по")?;
-                loop { self.expr()?; if !self.eat(",") { break; } }
+                index = self.index()?;
             } else if self.eat("автоупорядочивание") {
             } else if self.eat("итоги") {
                 let mut t = Totals { sums: vec![], overall: false, by: vec![] };
                 while !self.eat("по") {
-                    t.sums.push(self.expr()?);
-                    if self.eat("как") { self.ident()?; }
+                    let q = self.expr()?;
+                    let named = self.eat("как") || matches!(self.peek(), Tok::Ident(_)) && self.at(0) != "по";
+                    t.sums.push((q, if named { Some(self.ident()?) } else { None }));
                     if !self.eat(",") && self.at(0) != "по" { return self.err("ПО"); }
                 }
                 loop {
@@ -130,24 +154,49 @@ impl P {
                     if !self.eat(",") { break; }
                 }
                 totals = Some(t);
-            } else if self.at(0) == "для" { self.for_update()?;
-            } else { return Ok(Union { parts, order, totals }); }
+            } else if self.at(0) == "для" { self.for_update(&mut update)?;
+            } else {
+                if parts.iter().any(|p| grouping::split(&p.1)) || matches!(&parts[0].1.from[..], [Src { alias, .. }] if &*alias.name == "Наборы") { grouping::order(&parts, &mut order) }
+                return Ok(Union { parts, order, totals, index, update });
+            }
         }
     }
     fn hierarchy(&mut self) -> bool { self.eat("иерархии") || self.eat("иерархия") }
+    /// `<поля> [УНИКАЛЬНО] | НАБОРАМ ((<поля>) [УНИКАЛЬНО], …)`
+    fn index(&mut self) -> R<Vec<(Vec<Q>, bool)>> {
+        let mut out = vec![];
+        if matches!(self.at(0), "наборам" | "sets") && self.at(1) == "(" {
+            self.next();
+            self.next();
+            loop {
+                let f = match self.expr()? { Q::Func(n, a, _) if n == "(" => a, q => vec![q] };
+                out.push((f, self.eat("уникально") || self.eat("unique")));
+                if !self.eat(",") { break }
+            }
+            self.need(")")?;
+            return Ok(out);
+        }
+        let mut f = vec![];
+        loop { f.push(self.expr()?); if !self.eat(",") { break; } }
+        out.push((f, self.eat("уникально") || self.eat("unique")));
+        Ok(out)
+    }
     /// `ДЛЯ ИЗМЕНЕНИЯ [таблицы]` belongs to automatic locks; under managed ones it changes nothing.
-    fn for_update(&mut self) -> R<()> {
+    fn for_update(&mut self, to: &mut Option<Vec<Vec<Sym>>>) -> R<()> {
         if !self.eat("для") { return Ok(()); }
         self.need("изменения")?;
         self.eat("of");
-        if matches!(self.peek(), Tok::Ident(_)) && !self.clause() { loop { self.path()?; if !self.eat(",") { break; } } }
+        let mut t = vec![];
+        if matches!(self.peek(), Tok::Ident(_)) && !self.clause() { loop { t.push(self.path()?); if !self.eat(",") { break; } } }
+        // without names: every table
+        match to { Some(l) if !l.is_empty() && !t.is_empty() => l.extend(t), Some(l) => l.clear(), None => *to = Some(t) }
         Ok(())
     }
     /// A word that begins the next part of a query.
     fn clause(&self) -> bool { matches!(self.at(0), "объединить" | "упорядочить" | "итоги" | "индексировать" | "автоупорядочивание" | "для") }
     /// `<поле> [[ТОЛЬКО] ИЕРАРХИЯ | ПЕРИОДАМИ(<период>[, начало[, конец]])] [[КАК] <имя>]`
     fn total_by(&mut self) -> R<By> {
-        let mut b = By { q: Q::Path(self.path()?), name: None, tree: None, periods: None };
+        let mut b = By { q: self.sum()?, name: None, tree: None, periods: None };
         loop {
             if self.eat("только") { if !self.hierarchy() { return self.err("ИЕРАРХИЯ"); } b.tree = Some(true); }
             else if self.hierarchy() { b.tree = Some(false); }
@@ -168,9 +217,25 @@ impl P {
         if b.tree.is_some() && b.periods.is_some() { return Err("Запрос: ИЕРАРХИЯ и ПЕРИОДАМИ для одного поля вместе нельзя".into()); }
         Ok(b)
     }
-    fn select(&mut self) -> R<Sel> {
+    /// `ГРУППИРУЮЩИМ НАБОРАМ ((<поля>), …)`; `()` is a set of all rows.
+    fn sets(&mut self) -> R<Option<Vec<Vec<Q>>>> {
+        if !(matches!(self.at(0), "группирующим" | "grouping") && matches!(self.at(1), "наборам" | "sets")) { return Ok(None) }
+        self.next();
+        self.next();
+        self.need("(")?;
+        let mut out = vec![];
+        loop {
+            if self.at(0) == "(" && self.at(1) == ")" { self.next(); self.next(); out.push(vec![]) }
+            else { out.push(match self.expr()? { Q::Func(n, a, _) if n == "(" => a, q => vec![q] }) }
+            if !self.eat(",") { break }
+        }
+        self.need(")")?;
+        Ok(Some(out))
+    }
+    /// A query; with grouping sets there are several.
+    fn select(&mut self) -> R<Vec<(bool, Sel)>> {
         self.need("выбрать")?;
-        let mut s = Sel { allowed: false, distinct: false, top: None, fields: vec![], into: None, from: vec![], filter: None, group: vec![], having: None };
+        let (mut s, mut sets) = (Sel::default(), None);
         loop {
             if self.eat("разрешенные") { s.allowed = true } else if self.eat("различные") { s.distinct = true } else if self.at(0) == "первые" { self.next(); s.top = Some(self.int()?) } else { break }
         }
@@ -183,9 +248,11 @@ impl P {
             }
         }
         if self.eat("где") { s.filter = Some(self.expr()?); }
-        if self.eat("сгруппировать") { self.need("по")?; loop { s.group.push(self.expr()?); if !self.eat(",") { break; } } }
+        if self.eat("сгруппировать") { self.need("по")?; if let Some(v) = self.sets()? { sets = Some(v) } else { loop { s.group.push(self.expr()?); if !self.eat(",") { break; } } } }
         if self.eat("имеющие") { s.having = Some(self.expr()?); }
-        Ok(s)
+        if let Some(v) = sets { return grouping::sets(s, v) }
+        grouping::plain(&mut s);
+        Ok(vec![(true, s)])
     }
     fn fields(&mut self) -> R<Vec<(Q, Option<Sym>)>> {
         let mut out = vec![];
@@ -197,7 +264,11 @@ impl P {
         }
     }
     fn source(&mut self, out: &mut Vec<Src>, join: Option<&'static str>) -> R<()> {
-        let t = if self.eat("(") { let u = self.union()?; self.need(")")?; Tbl::Sub(Box::new(u)) } else {
+        let t = if self.eat("(") { let u = self.union()?; self.need(")")?; Tbl::Sub(Box::new(u)) } else if self.eat("&") {
+            // a table of values: it is in the database under this name before the query runs
+            let n = self.ident()?;
+            Tbl::Named(vec![Sym { name: format!("&{}", n.name).into(), low: format!("&{}", n.low).into() }], vec![])
+        } else {
             let p = self.path()?;
             let mut a = vec![];
             if self.eat("(") && !self.eat(")") {
@@ -212,7 +283,7 @@ impl P {
         let named = self.eat("как") || matches!(self.peek(), Tok::Ident(_)) && !matches!(self.at(0), "левое" | "правое" | "полное" | "внутреннее" | "соединение" | "по" | "где" | "сгруппировать" | "имеющие" | "упорядочить" | "объединить" | "итоги" | "индексировать" | "для" | "автоупорядочивание");
         let alias = if named { self.ident()? } else {
             // without an alias: the last word of the name (`РегистрНакопления.Х.Остатки` -> `ХОстатки`)
-            match &t { Tbl::Sub(_) => return self.err("псевдоним вложенного запроса"), Tbl::Named(p, _) => Sym::new(&p[if p.len() > 1 { 1 } else { 0 }..].iter().map(|s| &*s.name).collect::<String>()) }
+            match &t { Tbl::Sub(_) => return self.err("псевдоним вложенного запроса"), Tbl::Named(p, _) => Sym::new(p[if p.len() > 1 { 1 } else { 0 }..].iter().map(|s| &*s.name).collect::<String>().trim_start_matches('&')) }
         };
         out.push(Src { t, alias, join: join.map(|j| (j, None)), inner: 0 });
         loop {
@@ -240,18 +311,23 @@ impl P {
     fn cmp(&mut self) -> R<Q> {
         let l = self.sum()?;
         let op = match self.at(0) { "=" => "=", "<>" => "<>", "<" => "<", "<=" => "<=", ">" => ">", ">=" => ">=", _ => "" };
-        if !op.is_empty() { self.next(); return Ok(Q::Bin(op, l.into(), self.sum()?.into())); }
+        // `А <> ИСТИНА В (…)`: the right side is a condition itself
+        if !op.is_empty() { self.next(); let r = self.sum()?; let r = if self.at(0) == "в" { self.within(r)? } else { r }; return Ok(Q::Bin(op, l.into(), r.into())); }
+        self.within(l)
+    }
+    /// What may follow an expression to make a condition of it, a comparison aside.
+    fn within(&mut self, l: Q) -> R<Q> {
         let not = self.at(0) == "не" && matches!(self.at(1), "в" | "между" | "подобно");
         if not { self.next(); }
         let q = if self.eat("в") {
             let tree = self.eat("иерархии");
             self.need("(")?;
             let left = match l { Q::Func(n, a, _) if n == "(" => a, l => vec![l] };
-            if self.at(0) == "выбрать" { let u = self.union()?; self.need(")")?; if tree { Q::InTree(one(left)?, vec![], Some(Box::new(u))) } else { Q::In(left, vec![], Some(Box::new(u))) } } else {
+            if self.at(0) == "выбрать" { let u = self.union()?; self.need(")")?; if tree { Q::InTree(several(left), vec![], Some(Box::new(u))) } else { Q::In(left, vec![], Some(Box::new(u))) } } else {
                 let mut v = vec![];
                 loop { v.push(self.expr()?); if !self.eat(",") { break; } }
                 self.need(")")?;
-                if tree { Q::InTree(one(left)?, v, None) } else { Q::In(left, v, None) }
+                if tree { Q::InTree(several(left), v, None) } else { Q::In(left, v, None) }
             }
         } else if self.eat("между") { let a = self.sum()?; self.need("и")?; Q::Between(l.into(), a.into(), self.sum()?.into()) }
         else if self.eat("подобно") {
@@ -315,9 +391,11 @@ impl P {
             if self.eat("(") { let (a, d) = self.args()?; return Ok(Q::Func(p.iter().map(|s| &*s.low).collect::<Vec<_>>().join("."), a, d)); }
             if !self.eat(".") { return Ok(Q::Path(p)); }
             self.need("(")?;
-            let f = self.fields()?;
+            let mut f = self.fields()?;
             self.need(")")?;
             let tab = p.pop().ok_or("Запрос: нет табличной части")?;
+            // inside of `Т.Товары.(…)` the section may be named once more: `Товары.Товар`
+            for f in &mut f { grouping::turn(&mut f.0, &mut |q| { if let Q::Path(p) = q { if p.len() > 1 && p[0].low == tab.low { p.remove(0); } } true }) }
             p.push(Sym::new("Ссылка"));
             return Ok(Q::Nested(p, tab, f));
         }
@@ -356,7 +434,8 @@ impl P {
     }
 }
 
-fn one(mut v: Vec<Q>) -> R<Box<Q>> { if v.len() == 1 { Ok(v.remove(0).into()) } else { Err("Запрос: В ИЕРАРХИИ с одним полем".into()) } }
+/// `(А, Б)`
+fn several(mut v: Vec<Q>) -> Box<Q> { if v.len() == 1 { v.remove(0).into() } else { Q::Func("(".into(), v, false).into() } }
 
 #[derive(Clone)]
 struct Col { name: String, low: String, ty: Ty }
@@ -387,7 +466,9 @@ impl TempSet {
     }
 }
 fn kept_rows(who: &Interp, name: &str, cols: &[Col]) -> R<Vec<Vec<Value>>> {
-    who.db.rows(&format!("SELECT {} FROM {name}", cols.iter().map(|c| format!("\"{}\"", c.name)).collect::<Vec<_>>().join(", ")), &[])?.iter().map(|r| r.iter().zip(cols).map(|(v, c)| from_sql(&who.cfg, v, &c.ty)).collect()).collect()
+    let mut out = vec![];
+    who.db.each(&format!("SELECT {} FROM {name}", cols.iter().map(|c| format!("\"{}\"", c.name)).collect::<Vec<_>>().join(", ")), &[], &mut |r| { out.push(crate::db::values(&who.cfg, r, cols.iter().map(|c| &c.ty))?); Ok(()) })?;
+    Ok(out)
 }
 
 struct Tr<'a> { cfg: &'a Config, params: &'a HashMap<String, Value>, binds: Vec<Sql>, temps: &'a Temps, n: usize, lists: &'a HashMap<String, Vec<Value>>, pg: bool, /** Registers are read without totals. */ plain: bool, /** Tells whether the copy by columns is worth it. */ db: Option<&'a crate::db::Db>,
@@ -409,7 +490,7 @@ fn alike(mut v: Vec<(String, Ty)>) -> (Vec<String>, Ty) {
     (v.into_iter().map(|x| x.0).collect(), t)
 }
 fn ty_of(v: &Value) -> Ty {
-    match v { Value::Num(_) => Ty::num(10), Value::Str(_) => Ty::text(0), Value::Date(_) => Ty::date(), Value::Bool(_) => Ty::boolean(), Value::Ref(m, _) => Ty::refs(vec![*m]), Value::Sys(t, _) => crate::builtins::kept(&t.to_lowercase()).map_or(Ty::num(0), Ty::sys), Value::Type(_) => Ty { any: true, ..Ty::default() }, _ => null_ty() }
+    match v { Value::Num(_) => Ty::num(10), Value::Str(_) => Ty::text(0), Value::Date(_) => Ty::date(), Value::Bool(_) => Ty::boolean(), Value::Ref(m, _) => Ty::refs(vec![*m]), Value::Sys(t, _) if &**t == "УникальныйИдентификатор" => Ty { any: true, fine: crate::typing::Exact::of(crate::typing::Fine { others: vec!["уникальныйидентификатор".into()], ..Default::default() }), ..Ty::default() }, Value::Sys(t, _) => crate::builtins::kept(&t.to_lowercase()).map_or(Ty::num(0), Ty::sys), Value::Type(_) => Ty { any: true, ..Ty::default() }, Value::Obj(o) if matches!(**o, Obj::Store(_) | Obj::Types(_)) => Ty { any: true, ..Ty::default() }, _ => null_ty() }
 }
 /// Paths used in an expression (not inside nested queries).
 fn paths<'q>(q: &'q Q, out: &mut Vec<&'q [Sym]>, star: &mut bool) {
@@ -484,7 +565,7 @@ fn monthly(x: &str) -> bool { ["месяц", "квартал", "полугоди
 pub(crate) const COMPOSED: &str = "НаборДанныхКомпоновки";
 fn prune(u: &mut Union, want: &BTreeSet<String>) {
     let names: Vec<Option<String>> = u.parts[0].1.fields.iter().map(|(q, n)| n.as_ref().map(|n| n.low.to_string()).or_else(|| if let Q::Path(p) = q { Some(p[if p.len() > 1 { 1 } else { 0 }..].iter().map(|s| &*s.low).collect()) } else { None })).collect();
-    if u.parts.iter().any(|p| p.1.fields.len() != names.len() || p.1.top.is_some() || p.1.fields.iter().any(|f| matches!(f.0, Q::Star(_) | Q::Nested(..)))) || names.iter().any(|n| n.is_none()) { return }
+    if u.parts.iter().any(|p| p.1.fields.len() != names.len() || p.1.top.is_some() || grouping::split(&p.1) || p.1.fields.iter().any(|f| matches!(f.0, Q::Star(_) | Q::Nested(..)))) || names.iter().any(|n| n.is_none()) { return }
     let mut keep: Vec<bool> = names.iter().map(|n| n.as_ref().is_some_and(|n| want.contains(n))).collect();
     if !keep.contains(&true) { keep[0] = true }
     if keep.iter().all(|k| *k) { return }
@@ -508,6 +589,8 @@ fn prune(u: &mut Union, want: &BTreeSet<String>) {
 
 impl Q { fn sums(&self) -> bool { let mut y = false; walk(self, &mut |q| y |= matches!(q, Q::Func(n, ..) if matches!(n.as_str(), "сумма" | "количество" | "минимум" | "максимум" | "среднее"))); y } }
 impl Tr<'_> {
+    /// NULL is less than any value, as in SQLite; PostgreSQL thinks otherwise and is told.
+    fn turn(&self, desc: bool, nulls: bool) -> &'static str { match (desc, self.pg && nulls) { (false, false) => "", (true, false) => " DESC", (false, true) => " NULLS FIRST", (true, true) => " DESC NULLS LAST" } }
     fn bind(&mut self, v: &Value) -> R<String> {
         let v = to_sql(self.cfg, v)?;
         let i = self.binds.iter().position(|b| *b == v).unwrap_or_else(|| { self.binds.push(v); self.binds.len() - 1 });
@@ -537,16 +620,20 @@ impl Tr<'_> {
             let mut join = String::new();
             for x in &u.order {
                 let Q::Path(p) = &x.q else { return Err("Запрос: порядок объединения задаётся псевдонимами полей".into()) };
-                let i = cols.iter().position(|c| p.len() == 1 && *c.low == *p[0].low).ok_or("Запрос: в порядке нет такого поля")?;
+                let i = cols.iter().position(|c| p.len() == 1 && *c.low == *p[0].low)
+                    // or by the field of the first part that the column is made of
+                    .or_else(|| u.parts[0].1.fields.iter().position(|f| matches!(&f.0, Q::Path(x) if x.len() == p.len() && x.iter().zip(p).all(|(a, b)| a.low == b.low)))).ok_or("Запрос: в порядке нет такого поля")?;
                 let key = format!("q.\"{}\"", cols[i].name);
                 if x.tree { let trees = self.trees(&cols[i].ty); if !trees.is_empty() { o.push(self.branch(&trees, None, &key, x.desc, &mut join)?) } }
-                o.push(format!("{key}{}{}", if number(&cols[i].ty) { " COLLATE DEC" } else { "" }, if x.desc { " DESC" } else { "" }));
+                o.push(format!("{key}{}{}", if number(&cols[i].ty) { " COLLATE DEC" } else { "" }, self.turn(x.desc, true)));
             }
             sql = format!("SELECT q.* FROM ({sql}) AS q{join} ORDER BY {}", o.join(", "));
         }
         Ok((sql, cols))
     }
     fn select(&mut self, s: &Sel, outer: &Scopes, order: &[Order]) -> R<(String, Vec<Col>)> {
+        if let Some(s) = grouping::over_tabs(self.cfg, s) { return self.select(&s, outer, order) }
+        if let Some((s, order)) = beside::sections(self.cfg, s, order) { return self.select(&s, outer, &order) }
         let sums = s.fields.iter().any(|f| f.0.sums());
         let coarse = std::mem::take(&mut self.coarse) && !s.distinct && s.top.is_none() && s.group.is_empty() && s.having.is_none() && !sums;
         // which columns of the sources the query reads: virtual tables group by the used dimensions only
@@ -586,7 +673,8 @@ impl Tr<'_> {
                 }
                 continue;
             }
-            if let Q::Nested(p, tab, f) = q {
+            let whole = self.whole_tab(q, &all);
+            if let Q::Nested(p, tab, f) = whole.as_ref().unwrap_or(q) {
                 if !outer.is_empty() || s.distinct || !s.group.is_empty() || s.into.is_some() { return Err(format!("Запрос: табличная часть «{}» здесь нельзя", tab.name)); }
                 let (x, ty) = self.path(p, &all)?;
                 self.nested.push((cols.len(), tab.clone(), f.clone()));
@@ -600,6 +688,11 @@ impl Tr<'_> {
             out.push(x);
             cols.push(Col { low: name.to_lowercase(), name, ty });
         }
+        let mut groups: Vec<String> = s.group.iter().map(|q| Ok(self.expr(q, &all)?.0)).collect::<R<_>>()?;
+        if !groups.is_empty() || sums || s.having.is_some() {
+            for q in s.fields.iter().map(|f| &f.0).chain(&s.having) { self.grouped(q, &mut groups, &all)? }
+            for q in order.iter().map(|o| &o.q) { if !matches!(q, Q::Path(p) if p.len() == 1 && cols.iter().any(|c| c.low == *p[0].low)) { self.grouped(q, &mut groups, &all)? } }
+        }
         let mut seen = BTreeSet::new();
         for c in &mut cols { let mut k = 0; while !seen.insert(c.low.clone()) { k += 1; c.name = format!("{}{k}", c.name); c.low = c.name.to_lowercase(); } }
         let mut list: Vec<String> = out.iter().zip(&cols).map(|(x, c)| format!("{x} AS \"{}\"", c.name)).collect();
@@ -607,7 +700,7 @@ impl Tr<'_> {
         let mut around = None;
         if order.iter().any(|o| o.tree) {
             let (mut join, mut by) = (String::new(), vec![]);
-            let grouped: Vec<String> = s.group.iter().map(|q| Ok(self.expr(q, &all)?.0)).collect::<R<_>>()?;
+            let grouped = &groups;
             for (n, o) in order.iter().enumerate() {
                 let hit = match &o.q { Q::Path(p) if p.len() == 1 => cols.iter().position(|c| c.low == *p[0].low), _ => None };
                 let (x, ty) = match hit { Some(i) => (out[i].clone(), cols[i].ty.clone()), None => self.expr(&o.q, &all)? };
@@ -626,18 +719,21 @@ impl Tr<'_> {
                     if let (true, Some(Q::Path(p))) = (trees.is_empty(), path) { if let Some((x, t, a)) = self.owner(p, &all) { trees = t; of = Some((hidden(x, format!("#r{n}"))?, a)); } }
                     if !trees.is_empty() { let (k, a) = of.unwrap_or((key.clone(), String::new())); by.push(self.branch(&trees, Some(&*a).filter(|a| !a.is_empty()), &k, o.desc, &mut join)?); }
                 }
-                by.push(format!("{key}{}{}", if number(&ty) { " COLLATE DEC" } else { "" }, if o.desc { " DESC" } else { "" }));
+                by.push(format!("{key}{}{}", if number(&ty) { " COLLATE DEC" } else { "" }, self.turn(o.desc, true)));
             }
             around = Some((join, by));
         }
         let mut sql = format!("SELECT {}{}", if s.distinct { "DISTINCT " } else { "" }, list.join(", "));
         if !from.is_empty() { sql += &format!(" FROM{from}"); }
-        if let Some(q) = &s.filter { sql += &format!(" WHERE {}", self.bool(q, &all)?); }
+        if let Some(q) = &s.filter { sql += &format!(" WHERE {}", self.bool(q, &all)?); sql += &self.sifted(&s.from, &scopes, q)?; }
         if !s.group.is_empty() {
-            let g: Vec<String> = s.group.iter().map(|q| Ok(self.expr(q, &all)?.0)).collect::<R<_>>()?;
-            sql += &format!(" GROUP BY {}", g.join(", "));
+            sql += &format!(" GROUP BY {}", groups.join(", "));
         }
-        if let Some(q) = &s.having { sql += &format!(" HAVING {}", self.bool(q, &all)?); }
+        if let Some(q) = &s.having {
+            sql += &format!(" HAVING {}", self.bool(q, &all)?);
+            // one group of all rows, and no field that would say so
+            if groups.is_empty() && !sums && around.is_none() { sql = format!("SELECT {} FROM ({}) AS q", cols.iter().map(|c| format!("q.\"{0}\" AS \"{0}\"", c.name)).collect::<Vec<_>>().join(", "), sql.replacen("SELECT ", "SELECT COUNT(*) AS \"#n\", ", 1)); }
+        }
         if let Some((join, by)) = around {
             sql = format!("SELECT {} FROM ({sql}) AS q{join} ORDER BY {}", cols.iter().map(|c| format!("q.\"{0}\" AS \"{0}\"", c.name)).collect::<Vec<_>>().join(", "), by.join(", "));
         } else if !order.is_empty() {
@@ -646,11 +742,14 @@ impl Tr<'_> {
                 // an alias of a field wins over a column of a table
                 let hit = match q { Q::Path(p) if p.len() == 1 => cols.iter().position(|c| c.low == *p[0].low), _ => None };
                 let (x, ty) = match hit { Some(i) => (format!("{}", i + 1), cols[i].ty.clone()), None => self.expr(q, &all)? };
-                o.push(format!("{x}{}{}", if number(&ty) { " COLLATE DEC" } else { "" }, if *d { " DESC" } else { "" }));
+                // a column of the only table has a value in every row, and its index must be of use
+                let what = match hit { Some(i) if !s.fields.iter().any(|f| matches!(f.0, Q::Star(_))) => &s.fields[i].0, _ => q };
+                let own = matches!((&s.from[..], what), ([Src { t: Tbl::Named(t, _), alias, .. }], Q::Path(p)) if t.len() > 1 && (p.len() == 1 || p.len() == 2 && p[0].low == alias.low));
+                o.push(format!("{x}{}{}", if number(&ty) { " COLLATE DEC" } else { "" }, self.turn(*d, !own)));
             }
             sql += &format!(" ORDER BY {}", o.join(", "));
         }
-        if let Some(n) = s.top { sql += &format!(" LIMIT {n}"); }
+        if let Some(n) = s.top { sql += &format!(" LIMIT {n}"); if s.skip > 0 { sql += &format!(" OFFSET {}", s.skip); } }
         if (s.top.is_some() || !order.is_empty()) && !outer.is_empty() { sql = format!("SELECT * FROM ({sql}) AS q"); }
         Ok((sql, cols))
     }
@@ -682,12 +781,13 @@ impl Tr<'_> {
     }
     fn table(&mut self, t: &Tbl, want: Option<&BTreeSet<String>>, outer: &Scopes) -> R<(String, Vec<Col>)> {
         let (p, args) = match t {
-            Tbl::Sub(u) => { let (q, c) = self.union(u, outer)?; return Ok((format!("({q})"), c)); }
+            Tbl::Sub(u) => { let n = self.nested.len(); let (q, c) = self.union(u, outer)?; if self.nested.len() > n { return Err("Запрос: табличная часть среди полей вложенного запроса пока не поддерживается".into()) } return Ok((format!("({q})"), c)); }
             Tbl::Named(p, a) => (p, a),
         };
         let full = || p.iter().map(|s| &*s.name).collect::<Vec<_>>().join(".");
         if p.len() == 1 {
             if !self.temps.map.contains_key(&*p[0].low) && ru(&p[0].low) == "константы" { return self.constants(want); }
+            if let (Some(n), false) = (p[0].name.strip_prefix('&'), self.temps.map.contains_key(&*p[0].low)) { return Err(if self.params.contains_key(&p[0].low[1..]) || self.lists.contains_key(&p[0].low[1..]) { format!("Запрос: параметр «{n}» должен быть таблицей значений") } else { format!("Запрос: не задан параметр «{n}»") }) }
             let (n, c) = self.temps.map.get(&*p[0].low).ok_or(format!("Запрос: таблица «{}» не найдена", full()))?;
             return Ok((n.clone(), c.clone()));
         }
@@ -697,7 +797,7 @@ impl Tr<'_> {
         let cols = |f: &[crate::meta::Field]| f.iter().map(|f| Col { name: f.name.clone(), low: f.low.clone(), ty: f.ty.clone() }).collect::<Vec<_>>();
         if p.len() == 2 {
             if kind == Kind::Enum { return Ok(self.enumeration(m)); }
-            if kind == Kind::Journal { self.journals.push(at); return self.journal(m); }
+            if kind == Kind::Journal { self.journals.push(at); return self.journal(m, want); }
             let mut c = cols(&m.fields);
             c.truncate(m.fields.iter().position(|f| f.role == Role::Sub).unwrap_or(c.len()));
             return Ok((format!("\"{}\"", m.table()), c));
@@ -725,24 +825,28 @@ impl Tr<'_> {
         (format!("({sql})"), vec![Col { name: "Ссылка".into(), low: "ссылка".into(), ty: m.fields[0].ty.clone() }, Col { name: "Порядок".into(), low: "порядок".into(), ty: Ty::num(0) }])
     }
     /// `ЖурналДокументов`: its documents one under another.
-    fn journal(&self, m: &MetaObj) -> R<(String, Vec<Col>)> {
+    fn journal(&self, m: &MetaObj, want: Option<&BTreeSet<String>>) -> R<(String, Vec<Col>)> {
         let mut names: Vec<(String, Vec<(usize, String)>)> = ["Ссылка", "Дата", "Номер", "ПометкаУдаления", "Проведен"].iter().map(|n| (n.to_string(), m.documents.iter().map(|d| (*d, n.to_string())).collect())).collect();
         names.extend(m.columns.iter().cloned());
         // the field of a document for a column: none gives NULL
         let at = |d: usize, c: &[(usize, String)]| c.iter().find(|x| x.0 == d).and_then(|x| { let o = &self.cfg.objects[d]; o.field(&x.1.to_lowercase()).map(|i| &o.fields[i]) });
-        let cols: Vec<Col> = names.iter().map(|(n, c)| Col { name: n.clone(), low: n.to_lowercase(), ty: m.documents.iter().filter_map(|d| at(*d, c)).fold(null_ty(), |t, f| t.merge(f.ty.clone())) }).collect();
+        let kind = want.is_none_or(|w| w.contains("тип") || w.contains("type")) && !names.iter().any(|n| n.0.to_lowercase() == "тип");
+        let mut cols: Vec<Col> = names.iter().map(|(n, c)| Col { name: n.clone(), low: n.to_lowercase(), ty: m.documents.iter().filter_map(|d| at(*d, c)).fold(null_ty(), |t, f| t.merge(f.ty.clone())) }).collect();
         let parts: Vec<String> = m.documents.iter().map(|d| {
-            let list: Vec<String> = names.iter().zip(&cols).map(|((_, src), c)| {
+            let mut list: Vec<String> = names.iter().zip(&cols).map(|((_, src), c)| {
                 let x = at(*d, src).map_or("NULL".into(), |f| { let x = format!("d.\"{}\"", f.name); if c.ty.mixed() { mix(x, &f.ty) } else { x } });
                 format!("{x} AS \"{}\"", c.name)
             }).collect();
+            if kind { let o = &self.cfg.objects[*d]; list.push(format!("type_code({}) AS \"Тип\"", mix("d.\"Ссылка\"".into(), &o.fields[0].ty))) }
             format!("SELECT {} FROM \"{}\" d", list.join(", "), self.cfg.objects[*d].table())
         }).collect();
+        if kind { cols.push(Col { name: "Тип".into(), low: "тип".into(), ty: Ty { any: true, ..Ty::default() } }) }
         if parts.is_empty() { return Err(format!("Запрос: в журнале «{}» нет документов", m.name)); }
         Ok((format!("({})", parts.join(" UNION ALL ")), cols))
     }
     /// `В ИЕРАРХИИ`: the given items and all that is under them.
     fn tree(&mut self, a: &Q, v: &[Q], u: Option<&Union>, sc: &Scopes) -> R<String> {
+        if let Q::Func(n, a, _) = a { if n == "(" { return self.trees_of(a, v, u, sc) } }
         let (x, ty) = self.expr(a, sc)?;
         let seed = match u { Some(u) => { let (s, c) = self.union(u, sc)?; format!("SELECT q.\"{}\" FROM ({s}) AS q", c.first().ok_or("Запрос: нет поля")?.name) } None => self.items(v, sc)?.into_iter().map(|x| format!("SELECT {}", x.0)).collect::<Vec<_>>().join(" UNION ") };
         if seed.is_empty() { return Ok("1 = 0".into()); }
@@ -752,11 +856,52 @@ impl Tr<'_> {
         let h = format!("h{}", self.n);
         Ok(format!("{x} IN (WITH RECURSIVE {h}(r) AS (SELECT * FROM ({seed}) AS s UNION SELECT c.\"Ссылка\" FROM ({}) AS c JOIN {h} ON c.\"Родитель\" = {h}.r) SELECT r FROM {h})", steps.join(" UNION ALL ")))
     }
+    /// `(А, Б) В ИЕРАРХИИ (…)`: one row of the list has a parent for each field, or the field itself.
+    fn trees_of(&mut self, a: &[Q], v: &[Q], u: Option<&Union>, sc: &Scopes) -> R<String> {
+        let x = a.iter().map(|q| self.expr(q, sc)).collect::<R<Vec<_>>>()?;
+        let count = || String::from("Запрос: в условии В разное количество полей");
+        let (seed, cols) = match u {
+            Some(u) => { let (s, c) = self.union(u, sc)?; (s, c.into_iter().map(|c| (c.name, c.ty)).collect::<Vec<_>>()) }
+            None => {
+                let mut rows = vec![];
+                let mut t = vec![null_ty(); a.len()];
+                for q in v {
+                    let Q::Func(n, r, _) = q else { return Err(count()) };
+                    if n != "(" || r.len() != a.len() { return Err(count()) }
+                    let r = r.iter().map(|q| self.expr(q, sc)).collect::<R<Vec<_>>>()?;
+                    for (t, r) in t.iter_mut().zip(&r) { *t = std::mem::take(t).merge(r.1.clone()) }
+                    rows.push(format!("SELECT {}", r.iter().enumerate().map(|(i, r)| format!("{} AS \"п{i}\"", r.0)).collect::<Vec<_>>().join(", ")));
+                }
+                (rows.join(" UNION "), t.into_iter().enumerate().map(|(i, t)| (format!("п{i}"), t)).collect())
+            }
+        };
+        if cols.len() != a.len() { return Err(count()) }
+        if x.iter().zip(&cols).any(|(x, c)| x.1.mixed() != c.1.mixed()) { return Err("Запрос: В ИЕРАРХИИ: поля составного типа, нужно ВЫРАЗИТЬ".into()) }
+        let (mut with, mut from, mut give) = (vec![], format!("({seed}) AS q"), vec![]);
+        for (x, (name, _)) in x.iter().zip(&cols) {
+            let steps: Vec<String> = x.1.refs.iter().filter_map(|r| { let o = &self.cfg.objects[*r]; o.field("родитель").map(|_| format!("SELECT c.\"Ссылка\", c.\"Родитель\" FROM \"{}\" c", o.table())) }).collect();
+            if steps.is_empty() { give.push(format!("q.\"{name}\"")); continue }
+            self.n += 1;
+            let h = format!("h{}", self.n);
+            with.push(format!("{h}(t, r) AS (SELECT q.\"{name}\", q.\"{name}\" FROM ({seed}) AS q UNION SELECT {h}.t, c.\"Ссылка\" FROM ({}) AS c JOIN {h} ON c.\"Родитель\" = {h}.r)", steps.join(" UNION ALL ")));
+            from += &format!(" JOIN {h} ON {h}.t = q.\"{name}\"");
+            give.push(format!("{h}.r"));
+        }
+        let left = x.iter().map(|x| x.0.clone()).collect::<Vec<_>>().join(", ");
+        Ok(format!("({left}) IN ({}SELECT {} FROM {from})", if with.is_empty() { String::new() } else { format!("WITH RECURSIVE {} ", with.join(", ")) }, give.join(", ")))
+    }
     /// The values of a list: a parameter may be an array.
     fn items(&mut self, v: &[Q], sc: &Scopes) -> R<Vec<(String, Ty)>> {
         let mut out = vec![];
         for q in v {
-            if let Q::Param(p) = q { if let Some(list) = self.lists.get(&*p.low) { for x in list { out.push((self.bind(x)?, ty_of(x))); } continue; } }
+            if let Q::Param(p) = q { if let Some(list) = self.lists.get(&*p.low) { for x in list { out.push((self.bind(x)?, ty_of(x))); } continue; }
+                // `В (&Таблица)`: the values of its first column
+                if let Some(Value::Obj(o)) = self.params.get(&*p.low) { if let Obj::Table(t) = &**o {
+                    let vals: Vec<Value> = t.rows.borrow().iter().filter_map(|r| match &**r { Obj::Row(_, v) => v.borrow().first().cloned(), _ => None }).collect();
+                    for x in &vals { out.push((self.bind(x)?, ty_of(x))) }
+                    continue;
+                } }
+            }
             out.push(self.expr(q, sc)?);
         }
         Ok(out)
@@ -1401,13 +1546,15 @@ impl Tr<'_> {
         if !ty.date { return Err("Запрос: период виртуальной таблицы должен быть датой, моментом времени или границей".into()); }
         Ok(format!("({t}.\"Период\" {op} {x})"))
     }
+    /// A whole number the database counts itself: SQLite keeps numbers as texts and does not think 2 is equal to '2'.
+    fn whole(&self, x: String) -> String { if self.pg { x } else { format!("CAST({x} AS TEXT)") } }
     fn bool(&mut self, q: &Q, sc: &Scopes) -> R<String> { Ok(format!("({})", self.expr(q, sc)?.0)) }
     /// `ПРЕДСТАВЛЕНИЕ()`: the name of an item of a catalog is taken at once, so that it can be sorted by; other values become texts after the query.
     fn shown(&mut self, x: String, ty: Ty) -> (String, Ty) {
         if ty.str.is_some() && ty.count() == 1 { return (x, ty); }
         if let ([m], 1) = (&ty.refs[..], ty.count()) {
             let m = &self.cfg.objects[*m];
-            if let (Some(i), false, false) = (m.field("наименование"), m.by_code, m.kind == Kind::Enum) {
+            if let (Some(i), false, false, false) = (m.field("наименование"), m.by_code, m.kind == Kind::Enum, m.own_text()) {
                 self.n += 1;
                 let n = self.n;
                 return (format!("COALESCE((SELECT d{n}.\"{}\" FROM \"{}\" d{n} WHERE d{n}.\"Ссылка\" = {x}), '')", m.fields[i].name, m.table()), Ty::text(0));
@@ -1425,6 +1572,8 @@ impl Tr<'_> {
                 } }
                 if let Some((s, c)) = level.iter().find_map(|s| Some((s, column(&s.cols, &p[0].low)?))) { break 'f (format!("{}.\"{}\"", s.alias, c.name), c.ty.clone(), &p[1..]); }
             }
+            // `РегистрСведений.Курсы.Валюта`: the table by its whole name
+            if p.len() > 2 && Kind::by_word(ru(&p[0].low)).is_some() && sc.iter().any(|l| l.iter().any(|s| s.low == *p[1].low)) { return self.path(&p[1..], sc) }
             return Err(format!("Запрос: поле «{}» не найдено", text()));
         };
         self.attributes(x, ty, rest, &text())
@@ -1439,6 +1588,11 @@ impl Tr<'_> {
             let mut parts = vec![];
             for r in &ty.refs {
                 let m = &self.cfg.objects[*r];
+                if m.kind == Kind::Enum && matches!(&*f.low, "порядок" | "order") {
+                    let when: String = m.values.iter().enumerate().map(|(i, v)| format!(" WHEN x'{}{}' THEN dec_add('{i}', '0')", crate::value::hex(&m.uuid), crate::value::hex(&v.2))).collect();
+                    parts.push((if when.is_empty() { "NULL".into() } else { format!("CASE {x}{when} END") }, Ty::num(0)));
+                    continue;
+                }
                 if let Some(i) = m.field(&f.low) {
                     let n = self.n + 1;
                     let key = format!("{r} {i} {x}");
@@ -1465,11 +1619,28 @@ impl Tr<'_> {
                     p.push(Sym::new("ИмяПредопределенныхДанных"));
                     (format!("COALESCE({}, '') <> ''", self.path(&p, sc).map_err(|_| x)?.0), b)
                 }
+                // `Представление`, `Т.Представление` of a table of objects, `Т.Контрагент.Представление`
+                Err(x) if p.last().is_some_and(|l| matches!(&*l.low, "представление" | "presentation")) => {
+                    let mut p = p.clone();
+                    p.pop();
+                    if p.len() < 2 { p.push(Sym::new("Ссылка")) }
+                    let (v, t) = self.path(&p, sc).map_err(|_| x)?;
+                    self.shown(v, t)
+                }
+                // `Т.ВерсияДанных`, `ВерсияДанных`, the text that the object gives
+                Err(x) if p.last().is_some_and(|l| matches!(&*l.low, "версияданных" | "dataversion")) => {
+                    let mut p = p.clone();
+                    p.pop();
+                    if p.last().is_none_or(|l| !matches!(&*l.low, "ссылка" | "ref")) { p.push(Sym::new("Ссылка")) }
+                    let c = self.path(&p, sc).ok().and_then(|(c, _)| c.strip_suffix("\"Ссылка\"").map(|c| format!("{c}\"{}\"", crate::db::VERSION))).ok_or(x)?;
+                    (if self.pg { format!("lpad(to_hex({c}), 16, '0')") } else { format!("printf('%016x', {c})") }, Ty::text(16))
+                }
                 x => x?,
             },
             Q::Dot(a, rest) => { let (x, ty) = self.expr(a, sc)?; self.attributes(x, ty, rest, "ВЫРАЗИТЬ")? }
             Q::Param(s) => {
                 let v = self.params.get(&*s.low).ok_or(format!("Запрос: не задан параметр «{}»", s.name))?;
+                if matches!(v, Value::Obj(o) if matches!(&**o, Obj::Table(_))) { return Err(format!("Запрос: параметр «{}» — таблица, ее можно читать только после ИЗ", s.name)) }
                 (self.bind(v)?, ty_of(v))
             }
             Q::Const(v) => (self.bind(v)?, ty_of(v)),
@@ -1486,10 +1657,14 @@ impl Tr<'_> {
                 (format!("{f}({x}, {y})"), Ty::num(t.num.max(u.num).unwrap_or(0).max(10)))
             }
             Q::Bin(op, l, r) => {
-                let (l, r) = (self.expr(l, sc)?, self.expr(r, sc)?);
+                // a side that is a condition itself: PostgreSQL does not take `a > b <> c`
+                let mut side = |q: &Q| self.expr(q, sc).map(|(x, t)| if matches!(q, Q::Bin("=" | "<>" | "<" | "<=" | ">" | ">=" | "AND" | "OR", ..) | Q::Not(_) | Q::In(..) | Q::InTree(..) | Q::Between(..) | Q::Like(..) | Q::IsNull(..) | Q::RefIs(..)) { (format!("({x})"), t) } else { (x, t) });
+                let (l, r) = (side(l)?, side(r)?);
+                // identifiers have an order, whatever else the column could hold
+                let ids = [&l.1, &r.1].iter().all(|t| matches!(t.fine.others(), [o] if o == "уникальныйидентификатор"));
                 let (v, t) = alike(vec![l, r]);
                 let (x, y) = (&v[0], &v[1]);
-                if t.mixed() && !matches!(*op, "=" | "<>") { return Err(format!("Запрос: {op} не подходит полю составного типа, нужно ВЫРАЗИТЬ")); }
+                if !ids && t.mixed() && !matches!(*op, "=" | "<>") { return Err(format!("Запрос: {op} не подходит полю составного типа, нужно ВЫРАЗИТЬ")); }
                 if !matches!(*op, "=" | "<>") && number(&t) { (format!("dec_cmp({x}, {y}) {op} 0"), b) } else { (format!("{x} {op} {y}"), b) }
             }
             Q::Case(v, o) => {
@@ -1504,6 +1679,8 @@ impl Tr<'_> {
                 let mut l: Vec<(String, Ty)> = a.iter().map(|q| self.expr(q, sc)).collect::<R<_>>()?;
                 if let Some(u) = u {
                     let (mut s, c) = self.union(u, sc)?;
+                    // nothing on the left: the value of the query itself, see `over_tabs`
+                    if l.is_empty() { return Ok((format!("({s})"), c.first().map(|c| c.ty.clone()).unwrap_or_default())) }
                     if c.len() != l.len() { return Err("Запрос: в условии В разное количество полей".into()); }
                     if l.iter().zip(&c).any(|(l, c)| l.1.mixed() != c.ty.mixed() && l.1.clone().merge(c.ty.clone()).mixed()) {
                         let list: Vec<String> = l.iter_mut().zip(&c).map(|(l, c)| { let n = format!("q.\"{}\"", c.name); if l.1.clone().merge(c.ty.clone()).mixed() { l.0 = mix(l.0.clone(), &l.1); mix(n, &c.ty) } else { n } }).collect();
@@ -1512,7 +1689,18 @@ impl Tr<'_> {
                     let left = l.iter().map(|x| x.0.clone()).collect::<Vec<_>>().join(", ");
                     return Ok((if l.len() > 1 { format!("({left}) IN ({s})") } else { format!("{left} IN ({s})") }, b));
                 }
-                if l.len() > 1 { return Err("Запрос: список значений для нескольких полей пока не поддерживается".into()); }
+                if l.len() > 1 {
+                    // `(А, Б) В ((1, 2), (3, 4))`
+                    let mut any: Option<Q> = None;
+                    for q in v {
+                        let r = match q { Q::Func(n, r, _) if n == "(" && r.len() == a.len() => r, _ => return Err("Запрос: в условии В разное количество полей".into()) };
+                        let mut all = a.iter().zip(r).map(|(a, r)| Q::Bin("=", a.clone().into(), r.clone().into()));
+                        let Some(first) = all.next() else { continue };
+                        let one = all.fold(first, |l, r| Q::Bin("AND", l.into(), r.into()));
+                        any = Some(match any { Some(l) => Q::Bin("OR", l.into(), one.into()), None => one });
+                    }
+                    return match any { Some(q) => self.expr(&q, sc), None => Ok(("1 = 0".into(), b)) }
+                }
                 l.extend(self.items(v, sc)?);
                 let (l, _) = alike(l);
                 if l.len() == 1 { return Ok(("1 = 0".into(), b)); }
@@ -1560,6 +1748,8 @@ impl Tr<'_> {
                 // out of a composite field: another type gives NULL
                 let take = |f: &str| if ty.mixed() { format!("unmix_{f}({x})") } else { x.clone() };
                 match ru(&t[0].low) {
+                    // nothing at all, but a column of the type
+                    k @ ("число" | "number" | "строка" | "string" | "дата" | "date" | "булево" | "boolean") if matches!(**a, Q::Const(Value::Null)) => ("NULL".into(), match k { "число" | "number" => Ty::num(*n.get(1).unwrap_or(&0)), "строка" | "string" => Ty::text(*n.first().unwrap_or(&0)), "дата" | "date" => Ty::date(), _ => Ty::boolean() }),
                     "число" | "number" if ty.num.is_some() || ty.any => { let x = take("n"); let d = *n.get(1).unwrap_or(&0); (format!("dec_round({x}, {d})"), Ty::num(d)) }
                     "строка" | "string" if ty.str.is_some() || ty.any => { let x = take("s"); (match n.first() { Some(l) => format!("substr({x}, 1, {l})"), None => x }, Ty::text(*n.first().unwrap_or(&0))) }
                     "дата" | "date" if ty.date || ty.any => (take("d"), Ty::date()),
@@ -1574,10 +1764,11 @@ impl Tr<'_> {
                 }
             }
             Q::Func(f, a, d) => {
+                if f == grouping::ABSENT { return Ok(("NULL".into(), a.first().map_or(Ok(null_ty()), |q| self.expr(q, sc).map(|x| x.1))?)) }
                 if f == "количество" {
                     return Ok(match &a[..] {
-                        [Q::Star(_)] => ("COUNT(*)".into(), Ty::num(0)),
-                        [q] => (format!("COUNT({}{})", if *d { "DISTINCT " } else { "" }, self.expr(q, sc)?.0), Ty::num(0)),
+                        [Q::Star(_)] => (self.whole("COUNT(*)".into()), Ty::num(0)),
+                        [q] => { let x = self.expr(q, sc)?.0; (self.whole(format!("COUNT({}{x})", if *d { "DISTINCT " } else { "" })), Ty::num(0)) }
                         _ => return Err("Запрос: КОЛИЧЕСТВО с одним полем".into()),
                     });
                 }
@@ -1600,35 +1791,33 @@ impl Tr<'_> {
                 let first = || x.first().cloned().ok_or(format!("Запрос: {f}: нет параметра"));
                 // a database made with the locale C changes only Latin letters
                 let icu = if self.pg { " COLLATE \"und-x-icu\"" } else { "" };
+                // the usual way, the databases do it themselves
+                let from_start = |q: Option<&Q>| matches!(q, Some(Q::Const(Value::Num(n))) if n.is_integer() && !n.is_zero() && n.is_sign_positive());
                 match (f.as_str(), x.len()) {
+                    ("подстрока", 3) if x[0].1.str.is_some() && x[0].1.count() == 1 && from_start(a.get(1)) && from_start(a.get(2)) => (format!("substr({}, CAST({} AS INTEGER), CAST({} AS INTEGER))", x[0].0, x[1].0, x[2].0), Ty::text(0)),
+                    ("сгруппированопо" | "groupedby", _) => return Err(format!("Запрос: функция «{f}»: ее параметр должен быть среди полей СГРУППИРОВАТЬ ПО")),
                     ("сумма", 1) => { let (s, t) = first()?; if !number(&t) { return Err("Запрос: СУММА не от числа".into()); } (format!("dec_sum({}{s})", if *d { "DISTINCT " } else { "" }), t) }
                     ("среднее", 1) => (format!("dec_avg({})", first()?.0), Ty::num(10)),
                     ("минимум" | "максимум", 1) => { let (s, t) = first()?; (format!("{}({s}{})", if f == "минимум" { "MIN" } else { "MAX" }, if number(&t) { " COLLATE DEC" } else { "" }), t) }
                     ("типзначения" | "valuetype", 1) => (format!("type_code({})", mix(x[0].0.clone(), &x[0].1)), Ty { any: true, ..Ty::default() }),
                     ("представление" | "представлениессылки", 1) => { let (s, t) = first()?; self.shown(s, t) }
-                    ("автономерзаписи", 0) => ("ROW_NUMBER() OVER ()".into(), Ty::num(0)),
+                    ("автономерзаписи", 0) => (self.whole("ROW_NUMBER() OVER ()".into()), Ty::num(0)),
                     ("естьnull", 2) => { let (v, t) = alike(x); (format!("COALESCE({}, {})", v[0], v[1]), t) }
-                    ("подстрока", 3) => (format!("substr({}, CAST({} AS INTEGER), CAST({} AS INTEGER))", x[0].0, x[1].0, x[2].0), Ty::text(0)),
-                    ("врег", 1) => (format!("upper({}{icu})", x[0].0), Ty::text(0)),
-                    ("нрег", 1) => (format!("lower({}{icu})", x[0].0), Ty::text(0)),
-                    ("сокрлп", 1) => (format!("trim({})", x[0].0), Ty::text(0)),
-                    ("длинастроки", 1) => (format!("length({})", x[0].0), Ty::num(0)),
-                    ("лев" | "левое", 2) => (format!("substr({}, 1, CAST({} AS INTEGER))", x[0].0, x[1].0), Ty::text(0)),
-                    ("прав" | "правое", 2) => (if self.pg { format!("right({}, CAST({} AS INTEGER))", x[0].0, x[1].0) } else { format!("substr({}, -CAST({} AS INTEGER))", x[0].0, x[1].0) }, Ty::text(0)),
-                    ("стрнайти", 2) => (format!("{}({}, {})", if self.pg { "strpos" } else { "instr" }, x[0].0, x[1].0), Ty::num(0)),
-                    ("стрзаменить", 3) => (format!("replace({}, {}, {})", x[0].0, x[1].0, x[2].0), Ty::text(0)),
-                    ("окр" | "round", 1 | 2) => { let n = match a.get(1) { None => 0, Some(Q::Const(Value::Num(n))) => n.to_string().parse().map_err(|_| "Запрос: ОКР")?, _ => return Err("Запрос: ОКР принимает точность числом".into()) }; (format!("dec_round({}, {n})", x[0].0), Ty::num(n.max(0) as u32)) }
+                    ("окр" | "round", 1 | 2) => { let n = match a.get(1) { None => 0, Some(Q::Const(Value::Num(n))) => n.to_string().parse().map_err(|_| "Запрос: ОКР")?, Some(_) if number(&x[1].1) => return Ok((format!("dec_round({}, CAST(dec_int({}) AS INTEGER))", x[0].0, x[1].0), Ty::num(10))), _ => return Err(format!("Запрос: функция «{f}»: точность не число")) }; if !number(&x[0].1) && x[0].1 != null_ty() { return Err(format!("Запрос: функция «{f}»: параметр 1 не число")) } (format!("dec_round({}, {n})", x[0].0), Ty::num(n.max(0) as u32)) }
                     ("строка" | "string", 1) if x[0].1.str.is_some() && !x[0].1.mixed() || self.pg && number(&x[0].1) => (if number(&x[0].1) { format!("trim_scale({})::text", x[0].0) } else { x[0].0.clone() }, Ty::text(0)),
                     // a number is kept as its text
                     ("строка" | "string", 1) if number(&x[0].1) => (format!("({} || '')", x[0].0), Ty::text(0)),
                     ("год" | "квартал" | "месяц" | "неделя" | "деньгода" | "деньнедели" | "день" | "час" | "минута" | "секунда", 1) => (format!("date_part({}, '{f}')", x[0].0), Ty::num(0)),
-                    ("датавремя", 3..=6) => {
+                    ("датавремя", 3..=6) if a.iter().all(|q| matches!(q, Q::Const(Value::Num(_)))) => {
                         let mut n = [0i64; 6];
-                        for (i, q) in a.iter().enumerate() { if let Q::Const(Value::Num(v)) = q { n[i] = v.to_string().parse().map_err(|_| "Запрос: ДАТАВРЕМЯ")?; } else { return Err("Запрос: ДАТАВРЕМЯ принимает только числа".into()); } }
+                        for (i, q) in a.iter().enumerate() { if let Q::Const(Value::Num(v)) = q { n[i] = v.to_string().parse().map_err(|_| "Запрос: ДАТАВРЕМЯ")?; } }
                         let s = format!("{:04}{:02}{:02}{:02}{:02}{:02}", n[0], n[1], n[2], n[3], n[4], n[5]);
-                        (self.bind(&Value::Date(crate::value::parse_date(&s).ok_or("Запрос: неверная дата")?))?, Ty::date())
+                        (self.bind(&Value::Date(crate::value::parse_date(&s).ok_or("Запрос: функция «датавремя»: неверная дата")?))?, Ty::date())
                     }
-                    _ => return Err(format!("Запрос: функция «{f}» пока не поддерживается")),
+                    _ => match scalar::call(f, &x, icu)? {
+                        Some(x) => x,
+                        None => return Err(format!("Запрос: функция «{f}» с {} параметрами неизвестна или пока не поддерживается", x.len())),
+                    },
                 }
             }
         })
@@ -1641,6 +1830,8 @@ impl Tr<'_> {
 /// Runs a batch. Temporary tables live until its end.
 /// An expression on its own, as data composition has them.
 pub(crate) fn expression(t: &str) -> R<Q> { let mut p = P { t: lex(t, true)?, i: 0 }; let q = p.expr()?; if matches!(p.peek(), Tok::Eof) { Ok(q) } else { p.err("конец выражения") } }
+/// Whether a text is a batch of queries.
+pub(crate) fn batch_ok(t: &str) -> R<()> { P { t: lex(t, true)?, i: 0 }.batch().map(drop).map_err(|x| grouping::place(t, x)) }
 /// Goes through an expression and all that is inside.
 pub(crate) fn walk(q: &Q, f: &mut dyn FnMut(&Q)) {
     f(q);
@@ -1665,34 +1856,60 @@ pub(crate) fn columns(t: &str) -> R<Option<Vec<String>>> {
         _ => Some(format!("поле{}", i + 1)),
     }).collect())
 }
-pub(crate) fn run(who: &Interp, text: &str, params: &HashMap<String, Value>, lists: &HashMap<String, Vec<Value>>, middle: bool, keeper: Option<&TempSet>) -> R<Vec<Rows>> {
-    let mut items = P { t: lex(text, true)?, i: 0 }.batch()?;
+/// What is wanted of the last query of a text: rows from a place on, or only their number.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Window { Rows(u64, u64), Count }
+/// Narrows the last query; false: it is of a kind that has to be read whole.
+fn window(items: &mut [Item], w: Window) -> R<bool> {
+    let Some(Item::Select(u)) = items.last_mut() else { return Ok(false) };
+    let [(_, s)] = &mut u.parts[..] else { return Ok(false) };
+    if u.totals.is_some() || s.top.is_some() || s.into.is_some() { return Ok(false) }
+    match w {
+        Window::Rows(from, count) => (s.skip, s.top) = (from, Some(count)),
+        Window::Count => {
+            if s.distinct || !s.group.is_empty() || s.having.is_some() { return Ok(false) }
+            let Some(Item::Select(mut n)) = P { t: lex("ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК К", true)?, i: 0 }.batch()?.pop() else { return Ok(false) };
+            s.fields = std::mem::take(&mut n.parts[0].1.fields);
+            u.order.clear();
+        }
+    }
+    Ok(true)
+}
+pub(crate) fn run(who: &Interp, text: &str, params: &HashMap<String, Value>, lists: &HashMap<String, Vec<Value>>, middle: bool, keeper: Option<&TempSet>) -> R<Vec<Rows>> { run_text(who, text, params, lists, middle, keeper).map_err(|x| grouping::place(text, x)) }
+fn run_text(who: &Interp, text: &str, params: &HashMap<String, Value>, lists: &HashMap<String, Vec<Value>>, middle: bool, keeper: Option<&TempSet>) -> R<Vec<Rows>> {
+    let tokens = lex(text, true)?;
+    let mut tabs: Vec<Sym> = vec![];
+    for w in tokens.windows(2) { if let (Tok::P("&"), Tok::Ident(n)) = (&w[0].tok, &w[1].tok) { if matches!(params.get(&*n.low), Some(Value::Obj(o)) if matches!(&**o, Obj::Table(_))) && !tabs.iter().any(|t| t.low == n.low) { tabs.push(n.clone()) } } }
+    let mut items = P { t: tokens, i: 0 }.batch()?;
+    performer::add(who, &mut items)?;
     if text.contains(DOC) { trace::add(&who.cfg, &mut items) }
-    if let Some(k) = keeper { return run_kept(who, &items, params, lists, middle, k) }
+    if let Some(w) = who.window.take() { who.parted.set(window(&mut items, w)?) }
+    if let Some(k) = keeper { return run_kept(who, &items, params, &tabs, lists, middle, k) }
     let c = &who.db;
     // a query of a module that sets session parameters may run inside another one
     let level = who.access.nest.get();
     let mut temps = Temps { n: level * 1000, ..Default::default() };
     who.access.nest.set(level + 1);
-    let r = run_items(who, &items, params, lists, &mut temps, middle);
+    let r = tables(who, &tabs, params, &mut temps).and_then(|_| run_items(who, &items, params, lists, &mut temps, middle));
     who.access.nest.set(level);
-    let drop = (level * 1000..temps.n).try_for_each(|i| c.batch(&format!("DROP TABLE IF EXISTS temp.vt{i}")));
+    let drop = (level * 1000..temps.n).try_for_each(|i| c.batch(&format!("DROP TABLE IF EXISTS {}.vt{i}", c.temp())));
     let r = r?;
     drop?;
     Ok(r)
 }
-fn run_kept(who: &Interp, items: &[Item], params: &HashMap<String, Value>, lists: &HashMap<String, Vec<Value>>, middle: bool, k: &TempSet) -> R<Vec<Rows>> {
+fn run_kept(who: &Interp, items: &[Item], params: &HashMap<String, Value>, tabs: &[Sym], lists: &HashMap<String, Vec<Value>>, middle: bool, k: &TempSet) -> R<Vec<Rows>> {
     drop_gone(who, k)?;
     let had: Vec<Kept> = k.map.borrow().clone();
     let first = who.temps.next.get();
     let mut temps = Temps { map: had.iter().map(|t| (t.name.to_lowercase(), (t.sql.clone(), t.cols.clone()))).collect(), n: first, kept: true };
-    let r = run_items(who, items, params, lists, &mut temps, middle);
+    let r = tables(who, tabs, params, &mut temps).and_then(|_| run_items(who, items, params, lists, &mut temps, middle));
+    temps.map.retain(|k, _| !k.starts_with('&'));
     who.temps.next.set(temps.n);
     // an error leaves the tables that were made before it, as a query that is run in parts would
     let mut now: Vec<Kept> = temps.map.into_iter().map(|(low, (sql, cols))| Kept { name: items.iter().find_map(|i| match i { Item::Select(u) => u.parts[0].1.into.as_ref().filter(|n| *n.low == *low).map(|n| n.name.to_string()), _ => None }).or_else(|| had.iter().find(|t| t.name.to_lowercase() == low).map(|t| t.name.clone())).unwrap_or(low), sql, cols }).collect();
     now.sort_by(|a, b| (a.sql.len(), &a.sql).cmp(&(b.sql.len(), &b.sql)));
     // what `УНИЧТОЖИТЬ` named, and what was not finished
-    k.gone.borrow_mut().extend(had.iter().map(|t| t.sql.clone()).chain((first..temps.n).map(|i| format!("temp.vtm{i}"))).filter(|n| !now.iter().any(|t| t.sql == *n)));
+    k.gone.borrow_mut().extend(had.iter().map(|t| t.sql.clone()).chain((first..temps.n).map(|i| format!("{}.vtm{i}", who.db.temp()))).filter(|n| !now.iter().any(|t| t.sql == *n)));
     *k.map.borrow_mut() = now;
     // the error of the query says more than one of cleaning after it
     let r = r?;
@@ -1702,6 +1919,37 @@ fn run_kept(who: &Interp, items: &[Item], params: &HashMap<String, Value>, lists
 fn drop_gone(who: &Interp, k: &TempSet) -> R<()> {
     let names = std::mem::take(&mut *k.gone.borrow_mut());
     names.iter().try_for_each(|n| who.db.batch(&format!("DROP TABLE IF EXISTS {n}")))
+}
+/// Tables of values among the parameters become temporary tables.
+fn tables(who: &Interp, tabs: &[Sym], params: &HashMap<String, Value>, temps: &mut Temps) -> R<()> {
+    let (c, cfg) = (&who.db, &who.cfg);
+    for n in tabs {
+        let Some(Value::Obj(o)) = params.get(&*n.low) else { continue };
+        let Obj::Table(t) = &**o else { continue };
+        let rows: Vec<Vec<Value>> = t.rows.borrow().iter().filter_map(|r| if let Obj::Row(_, v) = &**r { Some(v.borrow().clone()) } else { None }).collect();
+        // a column without a type takes the types of its values
+        let cols: Vec<Col> = t.cols.borrow().iter().enumerate().map(|(i, col)| {
+            let mut ty = Ty { any: false, ..col.ty.clone() };
+            for v in rows.iter().map(|r| &r[i]) { ty = ty.merge(ty_of(v)) }
+            if rows.iter().any(|r| matches!(r[i], Value::Undefined)) && (ty.num.is_some() || ty.str.is_some() || ty.date || ty.boolean) { ty.any = true }
+            Col { name: col.name.to_string(), low: col.low.to_string(), ty }
+        }).collect();
+        if cols.is_empty() { return Err(format!("Запрос: в таблице «{}» нет колонок", n.name)) }
+        let name = format!("{}.vt{}{}", c.temp(), if temps.kept { "m" } else { "" }, temps.n);
+        temps.n += 1;
+        c.batch(&format!("DROP TABLE IF EXISTS {name}"))?;
+        c.run(&format!("CREATE {} ({})", if c.is_pg() { format!("TEMP TABLE {}", &name[5..]) } else { format!("TABLE {name}") }, cols.iter().map(|k| crate::db::typed(c.is_pg(), &k.name, &k.ty)).collect::<Vec<_>>().join(",")), &[])?;
+        for part in rows.chunks((900 / cols.len()).max(1)) {
+            let (mut b, mut q) = (vec![], vec![]);
+            for r in part {
+                q.push(format!("({})", (1..=cols.len()).map(|i| format!("?{}", b.len() + i)).collect::<Vec<_>>().join(",")));
+                for (v, k) in r.iter().zip(&cols) { b.push(crate::db::store(cfg, &k.ty, v).map_err(|x| format!("Запрос: таблица «{}», колонка «{}»: {x}", n.name, k.name))?) }
+            }
+            c.run(&format!("INSERT INTO {name} VALUES {}", q.join(",")), &b)?;
+        }
+        temps.map.insert(format!("&{}", n.low), (name, cols));
+    }
+    Ok(())
 }
 /// A query as SQL: the text, its columns, parameters, tabular sections among the fields, journals.
 type Made = (String, Vec<Col>, Vec<Sql>, Vec<(usize, Sym, Vec<(Q, Option<Sym>)>)>, Vec<usize>);
@@ -1723,6 +1971,7 @@ fn run_items(who: &Interp, items: &[Item], params: &HashMap<String, Value>, list
             Item::Select(u) => u,
         };
         let mut u = u.clone();
+        if let (Some(t), true) = (&u.update, c.in_tx()) { hold(who, &u, t)?; }
         let into = u.parts[0].1.into.is_some();
         let totals = if into { None } else { u.totals.take() };
         let lenient = who.access.lenient.get() || allowed(&u);
@@ -1730,6 +1979,7 @@ fn run_items(who: &Interp, items: &[Item], params: &HashMap<String, Value>, list
         let mut t = new(false);
         let (mut sql, mut cols, mut binds, mut nested, mut journals) = make(&mut t, &u)?;
         let (mut own, mut plain) = (binds.clone(), false);
+        if !c.dry.get() { who.before_read(&sql)?; }
         let mut fence = access::fence(who, &sql, &mut binds, "read", false, &journals)?;
         if matches!(fence, Fence::Totals) {
             // the totals do not know which records are hidden: only the records do
@@ -1759,16 +2009,17 @@ fn run_items(who: &Interp, items: &[Item], params: &HashMap<String, Value>, list
             sql = shut;
         } else if matches!(fence, Fence::Totals) { return Err(crate::rights::DENIED.into()); }
         let ends_at = t;
-        if !nested.is_empty() && (c_from_sub(&u) || totals.is_some()) { return Err("Запрос: табличная часть среди полей здесь пока не поддерживается".into()); }
+        if !nested.is_empty() && c_from_sub(&u) { return Err("Запрос: табличная часть среди полей здесь пока не поддерживается".into()); }
         if std::env::var_os("REGISTR_SQL").is_some() { eprintln!("{sql}"); }
         let sql = if c.dry.get() { format!("SELECT * FROM ({sql}) AS types_only LIMIT 0") } else { sql };
         if let Some(n) = u.parts.first().and_then(|p| p.1.into.as_ref()) {
-            let name = format!("temp.vt{}{}", if temps.kept { "m" } else { "" }, temps.n);
+            let name = format!("{}.vt{}{}", c.temp(), if temps.kept { "m" } else { "" }, temps.n);
             temps.n += 1;
             if temps.map.contains_key(&*n.low) { return Err(format!("Запрос: таблица «{}» уже есть", n.name)); }
             // an error of the query before could leave it
             c.batch(&format!("DROP TABLE IF EXISTS {name}"))?;
             let k = c.run(&format!("CREATE TABLE {name} AS {sql}"), &binds)?;
+            indexes(c, &name, &cols, &u, k).map_err(|x| if x.starts_with("Запрос") { x } else { format!("Запрос: временная таблица «{}»: {x}", n.name) })?;
             // `ВыполнитьПакетСПромежуточнымиДанными` gives the rows of temporary tables, too
             let seen = if middle { Some((kept_rows(who, &name, &cols)?, cols.iter().map(|c| (c.name.clone(), c.ty.clone())).collect())) } else { None };
             temps.map.insert(n.low.to_string(), (name, cols));
@@ -1776,7 +2027,10 @@ fn run_items(who: &Interp, items: &[Item], params: &HashMap<String, Value>, list
             out.push(Rows { cols: vec![("Количество".into(), Ty::num(0))], rows: vec![vec![Value::int(k as i64)]], ..Default::default() });
             continue;
         }
-        let rows = match ready { Some(r) => r, None => c.rows(&sql, &binds)? }.iter().map(|r| r.iter().zip(&cols).map(|(v, c)| from_sql(cfg, v, &c.ty)).collect::<R<Vec<_>>>()).collect::<R<Vec<_>>>()?;
+        // the types are known without the database, whatever the parameters are
+        let mut rows = vec![];
+        let mut take = |r: &mut [Sql]| { rows.push(crate::db::values(cfg, r, cols.iter().map(|c| &c.ty))?); Ok(()) };
+        match ready { _ if c.dry.get() || c.catch(&sql, &binds) => {} Some(r) => for mut r in r { take(&mut r)? }, None => c.each(&sql, &binds, &mut take)? }
         // the ends of ПЕРИОДАМИ are known before the query runs
         let ends = totals.iter().flat_map(|t| &t.by).map(|b| match &b.periods {
             Some((p, [a, z])) => { let at = |q: &Option<Q>| match q { None => Ok(None), Some(q) => ends_at.edge(q, true).map(|e| e.map(|e| e.at).filter(|d| *d > 0)).ok_or("Запрос: ПЕРИОДАМИ: граница должна быть датой или параметром".to_string()) }; Ok(Some((p.clone(), at(a)?, at(z)?))) }
@@ -1785,12 +2039,70 @@ fn run_items(who: &Interp, items: &[Item], params: &HashMap<String, Value>, list
         let mut rows = rows;
         for (k, tab, fields) in nested { inside(who, lenient, &mut rows, k, &tab, &fields, &cols[k].ty, params, lists, temps)?; }
         let mut r = Rows { cols: cols.into_iter().map(|c| (c.name, c.ty)).collect(), rows, ..Default::default() };
-        if let Some(t) = totals { r = total(who, r, &t, &u, ends)?; }
+        if let Some(t) = totals { r = total(who, r, &t, &u, &|p| params.get(&*p.low).cloned().ok_or(format!("Запрос: не задан параметр «{}»", p.name)), ends)?; }
         out.push(r);
     }
     Ok(out)
 }
 
+/// `ИНДЕКСИРОВАТЬ ПО`: indexes of a new temporary table.
+fn indexes(c: &Db, table: &str, cols: &[Col], u: &Union, rows: u64) -> R<()> {
+    let s = &u.parts[0].1;
+    let from: Vec<Sym> = s.from.iter().map(|f| f.alias.clone()).collect();
+    let mut n = 0;
+    for (fields, unique) in &u.index {
+        let mut at = vec![];
+        for q in fields {
+            let text = grouping::print(q, &from);
+            let own = match q { Q::Path(p) if p.len() == 1 => cols.iter().position(|c| c.low == *p[0].low), _ => None };
+            let Some(k) = own.or_else(|| if s.fields.len() == cols.len() { s.fields.iter().position(|f| grouping::print(&f.0, &from) == text) } else { None }) else {
+                let Q::Path(p) = q else { return Err("Запрос: ИНДЕКСИРОВАТЬ ПО: нужны поля выборки".into()) };
+                // with `*` the field is known by its last word
+                match cols.iter().position(|c| p.last().is_some_and(|l| *l.low == *c.low)) { Some(k) => { at.push(k); continue } None => return Err(format!("Запрос: поле «{}» не найдено среди полей выборки, индекс по нему не построить", p.iter().map(|s| &*s.name).collect::<Vec<_>>().join("."))) }
+            };
+            if !at.contains(&k) { at.push(k) }
+        }
+        // a few rows are found without it, and after a new index SQLite reads every prepared statement of the session anew
+        if !unique && !c.is_pg() && rows < 200 { continue }
+        // PostgreSQL has no room for long values in an index
+        if !unique && c.is_pg() && at.iter().any(|k| cols[*k].ty.any || cols[*k].ty.mixed() || cols[*k].ty.str.is_some_and(|l| l == 0 || l > 500)) { continue }
+        let (head, own) = if c.is_pg() { (String::new(), table) } else { (format!("{table}_i{n}"), table.split_once('.').map_or(&*table, |x| x.1)) };
+        n += 1;
+        let list: Vec<String> = at.iter().map(|k| format!("\"{}\"", cols[*k].name)).collect();
+        c.batch(&format!("CREATE {}INDEX {head} ON {own} ({})", if *unique { "UNIQUE " } else { "" }, list.join(", "))).map_err(|x| if *unique && x.to_lowercase().contains("uni") { "значения индекса УНИКАЛЬНО повторяются".into() } else { x })?;
+    }
+    Ok(())
+}
+/// `ДЛЯ ИЗМЕНЕНИЯ`: nobody else reads these tables for a change or writes them until the end of the transaction. Only with automatic locks: with managed ones modules lock what they need.
+fn hold(who: &Interp, u: &Union, named: &[Vec<Sym>]) -> R<()> {
+    fn all(u: &Union, out: &mut Vec<Vec<Sym>>) { for f in u.parts.iter().flat_map(|p| &p.1.from) { match &f.t { Tbl::Named(p, _) => out.push(p.clone()), Tbl::Sub(u) => all(u, out) } } }
+    let mut t = named.to_vec();
+    if t.is_empty() { all(u, &mut t) }
+    let mut metas = BTreeSet::new();
+    for p in &t {
+        let Some(m) = p.get(1).and_then(|n| Kind::by_word(ru(&p[0].low)).and_then(|k| who.cfg.find(k, &n.low))) else { if named.is_empty() || p.len() == 1 { continue } return Err(format!("Запрос: таблица «{}» не найдена", p.iter().map(|s| &*s.name).collect::<Vec<_>>().join("."))) };
+        if who.cfg.objects[m].auto_lock { metas.insert(m); }
+    }
+    who.lock_whole(&metas)
+}
+
+impl Tr<'_> {
+    /// A tabular section named among fields without a list of its own ones, `Т.Товары`: a table of all its fields.
+    fn whole_tab(&self, q: &Q, all: &Scopes) -> Option<Q> {
+        let Q::Path(p) = q else { return None };
+        let (tab, before) = p.split_last()?;
+        let here = all.first()?;
+        if before.is_empty() && here.iter().any(|s| s.cols.iter().any(|c| c.low == *tab.low)) { return None }
+        let of = |t: &Ty| matches!(t.refs[..], [m] if self.cfg.objects[m].tabs.iter().any(|t| *t.low == *tab.low));
+        let link = |s: &Scope| s.cols.iter().find(|c| c.low == "ссылка" && of(&c.ty)).map(|c| vec![Sym::new(&s.low), Sym::new(&c.name)]);
+        let at = match before {
+            [] => here.iter().find_map(link)?,
+            [a] if here.iter().any(|s| s.low == *a.low) => { let s = here.iter().find(|s| s.low == *a.low)?; if s.cols.iter().any(|c| c.low == *tab.low) { return None } link(s)? }
+            _ => return None,
+        };
+        Some(Q::Nested(at, tab.clone(), vec![(Q::Star(None), None)]))
+    }
+}
 /// A nested query: a field of a tabular section would lose its number of the column there.
 fn c_from_sub(u: &Union) -> bool { u.parts.iter().any(|p| p.1.from.iter().any(|f| matches!(&f.t, Tbl::Sub(u) if u.parts.iter().any(|p| p.1.fields.iter().any(|f| matches!(f.0, Q::Nested(..))) || c_from_sub(u))))) }
 /// Puts the rows of a tabular section in place of the references of column `k`: one query for many owners.
@@ -1808,8 +2120,8 @@ fn inside(who: &Interp, allowed: bool, rows: &mut [Vec<Value>], k: usize, tab: &
     for part in if owners.is_empty() { vec![&owners[..]] } else { owners.chunks(500).collect() } {
         let from = vec![Src { t: Tbl::Named(vec![Sym::new(m.kind.ru()), Sym::new(&m.name), tab.clone()], vec![]), alias: Sym::new("Т"), join: None, inner: 0 }];
         let filter = if part.is_empty() { Q::Const(Value::Bool(false)) } else { Q::In(vec![path("Ссылка")], part.iter().cloned().map(Q::Const).collect(), None) };
-        let s = Sel { allowed, distinct: false, top: None, fields: f.clone(), into: None, from, filter: Some(filter), group: vec![], having: None };
-        let u = Union { parts: vec![(true, s)], order: vec![Order { q: path("НомерСтроки"), desc: false, tree: false }], totals: None };
+        let s = Sel { allowed, distinct: false, top: None, skip: 0, fields: f.clone(), into: None, from, filter: Some(filter), group: vec![], having: None };
+        let u = Union { parts: vec![(true, s)], order: vec![Order { q: path("НомерСтроки"), desc: false, tree: false }], ..Default::default() };
         let r = run_items(who, &[Item::Select(u)], params, lists, temps, false)?.pop().unwrap_or_default();
         cols = r.cols[1..].to_vec();
         for mut r in r.rows { if let Value::Ref(_, id) = r.remove(0) { found.entry(id).or_default().push(r); } }
@@ -1821,11 +2133,9 @@ fn inside(who: &Interp, allowed: bool, rows: &mut [Vec<Value>], k: usize, tab: &
     Ok(())
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Agg { Sum, Min, Max, Avg, Count, CountDistinct }
 /// How the rows of a result are grouped: a selection may ask for a grouping by its name, with all values it has in the whole result.
 #[derive(Default, Debug)]
-pub struct Plan { sums: Vec<(usize, Agg)>, points: Vec<Point>, /** The parent of an item, for groupings by a hierarchy. */ up: HashMap<Key, Value> }
+pub struct Plan { sums: Vec<(usize, E)>, points: Vec<Point>, /** The parent of an item, for groupings by a hierarchy. */ up: HashMap<Key, Value> }
 /// One grouping. `values`: those of the whole result and, with `ПЕРИОДАМИ`, the periods between its ends.
 #[derive(Debug)]
 struct Point { col: usize, name: String, tree: Option<bool>, values: Vec<Value> }
@@ -1835,23 +2145,61 @@ impl Plan {
 /// Groups of a hierarchy: an item, or a parent with what is under it.
 #[derive(Default)]
 struct Branch { value: Option<Value>, folder: bool, part: Vec<usize>, own: Vec<usize>, kids: Vec<Branch> }
+/// Items with their parents, the nearest first, and their records become a tree. `only`: the items themselves are not in it.
+fn forest(groups: Vec<(Vec<Value>, Value, Vec<usize>)>, only: bool) -> Branch {
+    let folders: std::collections::HashSet<Key> = groups.iter().flat_map(|g| &g.0).map(Key::of).collect();
+    let mut top = Branch::default();
+    for (mut up, v, g) in groups {
+        // an item that is a parent of others stands under itself, too
+        if folders.contains(&Key::of(&v)) { up.insert(0, v.clone()) }
+        let mut b = &mut top;
+        for f in up.into_iter().rev() {
+            let k = match b.kids.iter().position(|x| x.folder && x.value.as_ref().is_some_and(|v| Key::of(v) == Key::of(&f))) { Some(k) => k, None => { b.kids.push(Branch { value: Some(f), folder: true, ..Default::default() }); b.kids.len() - 1 } };
+            b = &mut b.kids[k];
+            b.part.extend(&g);
+        }
+        if only { b.own.extend(g) } else { b.kids.push(Branch { value: Some(v), part: g, ..Default::default() }) }
+    }
+    top
+}
 
-fn total(who: &Interp, r: Rows, t: &Totals, u: &Union, ends: Vec<Option<(String, Option<i64>, Option<i64>)>>) -> R<Rows> {
+fn total(who: &Interp, mut r: Rows, t: &Totals, u: &Union, param: &dyn Fn(&Sym) -> R<Value>, ends: Vec<Option<(String, Option<i64>, Option<i64>)>>) -> R<Rows> {
     let fields = &u.parts[0].1.fields;
+    let from: Vec<Sym> = u.parts[0].1.from.iter().map(|f| f.alias.clone()).collect();
+    // positions in `fields` are columns only when there is no `*`
+    let exact = !fields.iter().any(|f| matches!(f.0, Q::Star(_)));
+    let (names, texts): (Vec<String>, Vec<String>) = (r.cols.iter().map(|c| c.0.to_lowercase()).collect(), if exact { fields.iter().map(|f| match &f.0 { Q::Func(n, a, _) if n == grouping::ABSENT => grouping::print(&a[0], &from), q => grouping::print(q, &from) }).collect() } else { vec![] });
     let col = |q: &Q| -> R<usize> {
-        let Q::Path(p) = q else { return Err("Запрос: в ИТОГАХ нужны поля выборки".into()) };
-        let one = |p: &[Sym]| r.cols.iter().position(|c| c.0.to_lowercase() == *p[0].low);
-        let same = || fields.iter().position(|f| matches!(&f.0, Q::Path(x) if x.len() == p.len() && x.iter().zip(p).all(|(a, b)| a.low == b.low)));
-        // positions in `fields` are columns only when there is no `*`
-        let found = if p.len() == 1 { one(p) } else if fields.iter().any(|f| matches!(f.0, Q::Star(_))) { None } else { same() };
-        found.ok_or(format!("Запрос: в ИТОГАХ нет поля «{}»", p.iter().map(|s| &*s.name).collect::<Vec<_>>().join(".")))
+        let text = || { let t = grouping::print(q, &from); texts.iter().position(|x| *x == t) };
+        match q {
+            Q::Path(p) => (if p.len() == 1 { names.iter().position(|c| *c == *p[0].low).or_else(text) } else { text() }).ok_or(format!("Запрос: в ИТОГАХ нет поля «{}»", p.iter().map(|s| &*s.name).collect::<Vec<_>>().join("."))),
+            // a constant field is not the constant itself
+            Q::Const(_) | Q::Param(_) => Err(String::new()),
+            // counted anew for the group
+            q if q.sums() => Err(String::new()),
+            _ => text().ok_or_else(|| "Запрос: в ИТОГАХ ПО нет такого выражения среди полей выборки".into()),
+        }
     };
     let mut plan = Plan::default();
-    for q in &t.sums {
-        let Q::Func(f, a, d) = q else { return Err("Запрос: в ИТОГАХ поддерживаются только функции от одного поля".into()) };
-        let g = match (f.as_str(), d) { ("сумма", false) => Agg::Sum, ("минимум", _) => Agg::Min, ("максимум", _) => Agg::Max, ("среднее", false) => Agg::Avg, ("количество", false) => Agg::Count, ("количество", true) => Agg::CountDistinct, _ => return Err(format!("Запрос: функция «{f}» в ИТОГАХ пока не поддерживается")) };
-        let [x] = &a[..] else { return Err("Запрос: в ИТОГАХ функция от одного поля".into()) };
-        plan.sums.push((col(x)?, g));
+    for (q, name) in &t.sums {
+        let e = summing::make(q, &col, param, false)?;
+        let to = match (name, &e) {
+            (Some(n), _) => names.iter().position(|c| *c == *n.low),
+            (None, E::Agg(_, x)) if matches!(**x, E::Col(_)) => if let E::Col(c) = **x { Some(c) } else { None },
+            _ => None,
+        };
+        // a name of its own is a column that only totals have
+        let to = match to {
+            Some(c) => c,
+            None => {
+                let n = name.as_ref().map_or_else(|| format!("Поле{}", r.cols.len() + 1), |n| n.name.to_string());
+                let ty = e.ty(&r.cols);
+                r.cols.push((n, ty));
+                for x in &mut r.rows { x.push(Value::Null) }
+                r.cols.len() - 1
+            }
+        };
+        plan.sums.push((to, e));
     }
     for (b, ends) in t.by.iter().zip(ends) {
         let k = col(&b.q)?;
@@ -1942,22 +2290,8 @@ impl Plan {
             for g in groups { let v = rows[g[0]][p.col].clone(); self.group(rows, g, v, n, lvl, by, out)?; }
             return Ok(());
         };
-        let ups: Vec<Vec<Value>> = groups.iter().map(|g| self.above(&rows[g[0]][p.col])).collect();
-        let folders: std::collections::HashSet<Key> = ups.iter().flatten().map(Key::of).collect();
-        let mut top = Branch::default();
-        for (g, mut up) in groups.into_iter().zip(ups) {
-            let v = rows[g[0]][p.col].clone();
-            // an item that is a parent of others stands under itself, too
-            if folders.contains(&Key::of(&v)) { up.insert(0, v.clone()) }
-            let mut b = &mut top;
-            for f in up.into_iter().rev() {
-                let k = match b.kids.iter().position(|x| x.folder && x.value.as_ref().is_some_and(|v| Key::of(v) == Key::of(&f))) { Some(k) => k, None => { b.kids.push(Branch { value: Some(f), folder: true, ..Default::default() }); b.kids.len() - 1 } };
-                b = &mut b.kids[k];
-                b.part.extend(&g);
-            }
-            if only { b.own.extend(g) } else { b.kids.push(Branch { value: Some(v), part: g, ..Default::default() }) }
-        }
-        self.branch(rows, top, n, lvl, by, out)
+        let groups = groups.into_iter().map(|g| { let v = rows[g[0]][p.col].clone(); (self.above(&v), v, g) }).collect();
+        self.branch(rows, forest(groups, only), n, lvl, by, out)
     }
     /// What is under a parent: other parents and items, or with `ТОЛЬКО ИЕРАРХИЯ` parents and then the rows of its own items.
     fn branch(&self, rows: &[Vec<Value>], b: Branch, n: usize, lvl: usize, by: &mut Vec<(usize, Value)>, out: &mut Rows) -> R<()> {
@@ -1969,7 +2303,7 @@ impl Plan {
             if !k.folder { self.group(rows, k.part, v, n, lvl, by, out)?; continue }
             let at = out.rows.len();
             by.push((self.points[n].col, v));
-            out.rows.push(summary(rows, &k.part, &self.sums, by)?);
+            out.rows.push(self.row(rows, &k.part, by, out.cols.len())?);
             out.tree.push(Node { kind: RowKind::Tree(self.points[n].col), level: lvl, end: 0, point: n + 1 });
             self.branch(rows, k, n, lvl + 1, by, out)?;
             by.pop();
@@ -1978,10 +2312,17 @@ impl Plan {
         if b.own.is_empty() { return Ok(()); }
         self.level(rows, b.own, n + 1, lvl, by, out)
     }
+    /// The totals of a group; one without records has only the values it stands under.
+    fn row(&self, rows: &[Vec<Value>], part: &[usize], by: &[(usize, Value)], width: usize) -> R<Vec<Value>> {
+        if !part.is_empty() { return summary(rows, part, &self.sums, by) }
+        let mut r = vec![Value::Null; width];
+        for (c, x) in by { r[*c] = x.clone() }
+        Ok(r)
+    }
     fn group(&self, rows: &[Vec<Value>], part: Vec<usize>, v: Value, n: usize, lvl: usize, by: &mut Vec<(usize, Value)>, out: &mut Rows) -> R<()> {
         let (at, c) = (out.rows.len(), self.points[n].col);
         by.push((c, v));
-        out.rows.push(if part.is_empty() { let mut r = vec![Value::Null; out.cols.len()]; for (c, x) in by.iter() { r[*c] = x.clone() } r } else { summary(rows, &part, &self.sums, by)? });
+        out.rows.push(self.row(rows, &part, by, out.cols.len())?);
         out.tree.push(Node { kind: RowKind::Group(c), level: lvl, end: 0, point: n + 1 });
         if !part.is_empty() { self.level(rows, part, n + 1, lvl + 1, by, out)?; }
         by.pop();
@@ -1989,76 +2330,4 @@ impl Plan {
         Ok(())
     }
 }
-/// `Выбрать(ПоГруппировкам…)`: the rows of a grouping under the row `of` (or of the whole result) as numbers in the given rows.
-/// `deep`: parents of a hierarchy stand above their items; otherwise all of them go one after another. `name`: which grouping, else the
-/// next one. `all` is «все»: a row for each value the grouping has in the whole result, the periods of `ПЕРИОДАМИ` among them.
-pub(crate) fn pick(r: &Rc<Rows>, of: Option<usize>, deep: bool, name: &str, all: &str) -> R<(Rc<Rows>, Vec<usize>)> {
-    if name.contains(',') { return Err("Выбрать() с несколькими группировками пока не поддерживается".into()); }
-    let known = r.plan.points.iter().position(|p| p.name.to_lowercase() == name).map(|p| p + 1);
-    let point = match name { "" => None, "общие" | "overall" if known.is_none() => Some(0), n => Some(known.ok_or(format!("В результате запроса нет группировки «{n}»"))?) };
-    if !matches!(all, "" | "все" | "all") && all != name { return Err("Выбрать(): третий параметр может быть только «Все»".into()); }
-    let node = of.and_then(|i| r.tree.get(i)).copied();
-    if !all.is_empty() && !r.plan.points.is_empty() {
-        let k = point.unwrap_or(node.map_or(1, |n| n.point + 1));
-        // under the last grouping there are only detail rows
-        if let Some(p) = k.checked_sub(1).and_then(|k| r.plan.points.get(k)) {
-            if p.tree.is_some() { return Err(format!("Выбрать() со всеми значениями группировки по иерархии «{}» пока не поддерживается", p.name)); }
-            if node.is_some_and(|n| n.point >= k) { return Ok((r.clone(), vec![])); }
-            let (from, to) = match of { Some(i) => (i + 1, r.tree[i].end), None => (0, r.rows.len()) };
-            let rows: Vec<Vec<Value>> = (from..to).filter(|i| r.tree[*i].kind == RowKind::Detail).map(|i| r.rows[i].clone()).collect();
-            let mut by: Vec<(usize, Value)> = of.map_or(vec![], |i| r.plan.points[..node.map_or(0, |n| n.point)].iter().map(|p| (p.col, r.rows[i][p.col].clone())).collect());
-            let mut parts: HashMap<Key, Vec<usize>> = HashMap::new();
-            for (i, x) in rows.iter().enumerate() { parts.entry(Key::of(&x[p.col])).or_default().push(i); }
-            let mut out = Rows { cols: r.cols.clone(), plan: r.plan.clone(), ..Default::default() };
-            let mut list = vec![];
-            for v in &p.values {
-                list.push(out.rows.len());
-                r.plan.group(&rows, parts.remove(&Key::of(v)).unwrap_or_default(), v.clone(), k - 1, node.map_or(0, |n| n.level + 1), &mut by, &mut out)?;
-            }
-            return Ok((Rc::new(out), list));
-        }
-    }
-    if r.tree.is_empty() { return Ok((r.clone(), r.children(of))); }
-    // rows of one point; a parent of a hierarchy may hold others of the same point
-    fn flat(r: &Rows, i: usize, out: &mut Vec<usize>) {
-        out.push(i);
-        if let RowKind::Tree(_) = r.tree[i].kind { for k in r.children(Some(i)) { if r.tree[k].point == r.tree[i].point { flat(r, k, out) } } }
-    }
-    let here = node.map(|n| n.point);
-    let mut list = vec![];
-    match point {
-        None if deep => list = r.children(of),
-        // what is under a parent of a hierarchy was given beside it
-        None => for i in r.children(of) { if here.is_none_or(|h| r.tree[i].point > h) { flat(r, i, &mut list) } },
-        Some(k) => {
-            fn find(r: &Rows, of: Option<usize>, k: usize, deep: bool, list: &mut Vec<usize>) {
-                for i in r.children(of) { let p = r.tree[i].point; if p == k { if deep { list.push(i) } else { flat(r, i, list) } } else if p < k { find(r, Some(i), k, deep, list) } }
-            }
-            find(r, of, k, deep, &mut list);
-        }
-    }
-    Ok((r.clone(), list))
-}
-fn summary(rows: &[Vec<Value>], part: &[usize], sums: &[(usize, Agg)], by: &[(usize, Value)]) -> R<Vec<Value>> {
-    let mut v = vec![Value::Null; rows[part[0]].len()];
-    for (c, g) in sums {
-        let vals = || part.iter().map(|i| &rows[*i][*c]).filter(|x| !matches!(x, Value::Null));
-        let n = vals().count();
-        v[*c] = match g {
-            Agg::Count => Value::int(n as i64),
-            Agg::CountDistinct => Value::int(vals().map(Key::of).collect::<std::collections::HashSet<_>>().len() as i64),
-            _ if n == 0 => Value::Null,
-            Agg::Sum | Agg::Avg => {
-                let mut s = rust_decimal::Decimal::ZERO;
-                for x in vals() { let Value::Num(x) = x else { return Err("Запрос: СУММА в ИТОГАХ не от числа".into()) }; s = s.checked_add(*x).ok_or("Запрос: переполнение суммы")?; }
-                Value::Num(if matches!(g, Agg::Avg) { s / rust_decimal::Decimal::from(n) } else { s })
-            }
-            Agg::Min | Agg::Max => {
-                let want = if matches!(g, Agg::Min) { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater };
-                vals().cloned().reduce(|a, b| if b.order(&a) == want { b } else { a }).unwrap_or(Value::Null)
-            }
-        };
-    }
-    for (c, x) in by { v[*c] = x.clone(); }
-    Ok(v)
-}
+pub(crate) use walks::pick;

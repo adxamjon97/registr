@@ -1,4 +1,5 @@
 //! A configuration on the disk as the studio shows it: tree, modules, search.
+use registr::tr::tr;
 use crate::bsl::{self, is_word, Exports, Method};
 use crate::icons;
 use registr::meta::{Config, Kind, Ty};
@@ -6,7 +7,6 @@ use crate::object::Use;
 use registr::source::{Form, Source};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
 /// A module: `name` is the one the debugger uses.
 pub struct File { pub name: String, pub title: String, pub path: PathBuf, /** The same module in the dump that programs run, when it is another file. */ pub dump: Option<PathBuf>, pub object: Option<usize>, pub crumb: String }
@@ -18,10 +18,14 @@ pub enum What { Folder, Object(usize), Module(usize) }
 pub struct Node { pub id: String, pub depth: usize, pub label: String, pub note: String, pub icon: &'static str, /** Has something under it; true: open. */ pub fold: Option<bool>, pub what: What }
 
 pub struct Project { /** Where git and a person see the configuration. */ pub root: PathBuf, pub source: Source, pub name: String, pub cfg: Config, pub files: Vec<File>, /** The number of the first module of an object. */ first: Vec<usize> }
-const MODULES: &str = "Общие модули";
+const MODULES: &str = words!("Общие модули");
 impl File {
     /// `Модуль объекта`: the title without the object.
     pub fn part(&self) -> &str { self.title.split_once(": ").map_or(&self.title, |x| x.1) }
+    /// The title in the language of the window.
+    pub fn shown(&self) -> String { self.title.split_once(": ").map_or_else(|| self.title.clone(), |(o, t)| format!("{o}: {}", tr(t))) }
+    /// Where it stands, as the files say it and in the language of the window: both are searched.
+    pub fn found_by(&self) -> String { format!("{} {}", self.crumb, self.crumb.split(" › ").map(tr).collect::<Vec<_>>().join(" ")) }
 }
 
 /// Text of a module: kept as in the file (mark at the start, ends of lines) when it is written back.
@@ -32,7 +36,7 @@ impl Text {
     pub fn read(p: &Path) -> Result<Text, String> {
         match std::fs::read(p) {
             Ok(b) => {
-                let s = String::from_utf8(b).map_err(|_| format!("{}: файл не в UTF-8", p.display()))?;
+                let s = String::from_utf8(b).map_err(|_| t!("{file}: файл не в UTF-8", file = p.display()))?;
                 let t = s.strip_prefix('\u{feff}');
                 Ok(Text { text: t.unwrap_or(&s).replace("\r\n", "\n"), bom: t.is_some(), crlf: s.contains("\r\n") })
             }
@@ -52,13 +56,13 @@ impl Text {
 }
 
 pub fn module_names(k: Kind) -> &'static [(&'static str, &'static str)] {
-    match k {
+    words!(match k {
         Kind::Catalog | Kind::Document | Kind::Chart | Kind::Exchange | Kind::Process | Kind::Task | Kind::Report | Kind::Processor | Kind::Accounts | Kind::CalcTypes => &[("ObjectModule", "Модуль объекта"), ("ManagerModule", "Модуль менеджера")],
         Kind::Accum | Kind::Info | Kind::Ledger | Kind::Calc | Kind::Sequence => &[("RecordSetModule", "Модуль набора записей"), ("ManagerModule", "Модуль менеджера")],
         Kind::Recalc => &[("RecordSetModule", "Модуль набора записей")],
         Kind::Enum | Kind::Journal => &[("ManagerModule", "Модуль менеджера")],
         Kind::Constant => &[("ValueManagerModule", "Модуль менеджера значения"), ("ManagerModule", "Модуль менеджера")],
-    }
+    })
 }
 
 impl Project {
@@ -67,7 +71,7 @@ impl Project {
         let root = &source.xml;
         let head = root.join("Configuration.xml");
         let cfg = registr::meta::load(root)?;
-        if cfg.objects.is_empty() && cfg.modules.is_empty() && !head.exists() { return Err(format!("{}: здесь нет выгрузки конфигурации", root.display())); }
+        if cfg.objects.is_empty() && cfg.modules.is_empty() && !head.exists() { return Err(t!("{file}: здесь нет выгрузки конфигурации", file = root.display())); }
         let name = std::fs::read_to_string(head).ok().and_then(|t| Some(t.split_once("<Name>")?.1.split_once("</Name>")?.0.to_string()))
             .unwrap_or_else(|| root.canonicalize().ok().and_then(|p| Some(p.file_name()?.to_string_lossy().into_owned())).unwrap_or_default());
         let mut files: Vec<File> = cfg.modules.iter().map(|(n, p, _)| File { name: format!("ОбщийМодуль.{n}"), title: n.clone(), path: p.clone(), dump: None, object: None, crumb: format!("Общие модули › {n}") }).collect();
@@ -114,23 +118,23 @@ impl Project {
     }
     pub fn ty(&self, t: &Ty) -> String {
         let mut v: Vec<String> = vec![];
-        if let Some(l) = t.str { v.push(if l > 0 { format!("Строка({l})") } else { "Строка".into() }) }
-        if let Some(f) = t.num { v.push(if f > 0 { format!("Число(,{f})") } else { "Число".into() }) }
-        if t.date { v.push("Дата".into()) }
-        if t.boolean { v.push("Булево".into()) }
-        v.extend(t.refs.iter().take(2).map(|r| { let o = &self.cfg.objects[*r]; format!("{} {}", o.kind.ru(), o.name) }));
-        if t.refs.len() > 2 { v.push(format!("ещё {}", t.refs.len() - 2)) }
-        if t.any { v.push("другой тип".into()) }
+        if let Some(l) = t.str { v.push(if l > 0 { t!("Строка({l})", l) } else { t!("Строка").into() }) }
+        if let Some(f) = t.num { v.push(if f > 0 { t!("Число(,{f})", f) } else { t!("Число").into() }) }
+        if t.date { v.push(t!("Дата").into()) }
+        if t.boolean { v.push(t!("Булево").into()) }
+        v.extend(t.refs.iter().take(2).map(|r| { let o = &self.cfg.objects[*r]; format!("{} {}", tr(o.kind.ru()), o.name) }));
+        if t.refs.len() > 2 { v.push(t!("ещё {n}", n = t.refs.len() - 2)) }
+        if t.any { v.push(t!("другой тип").into()) }
         v.join(", ")
     }
     /// Names the module of an object sees without a dot.
-    pub fn context(&self, file: usize) -> HashSet<Rc<str>> {
-        let mut c: HashSet<Rc<str>> = HashSet::new();
+    pub fn context(&self, file: usize) -> HashSet<registr::text::Text> {
+        let mut c: HashSet<registr::text::Text> = HashSet::new();
         let f = &self.files[file];
         if let Some(o) = f.object {
-            c.extend(["этотобъект", "движения", "дополнительныесвойства", "обменданными", "отбор", "thisobject"].map(Rc::from));
+            c.extend(["этотобъект", "движения", "дополнительныесвойства", "обменданными", "отбор", "thisobject"].map(registr::text::Text::from));
             let o = &self.cfg.objects[o];
-            if !f.name.ends_with("ManagerModule") && !o.kind.register() { c.extend(o.fields.iter().map(|f| Rc::from(&*f.low)).chain(o.tabs.iter().map(|t| Rc::from(&*t.low)))) }
+            if !f.name.ends_with("ManagerModule") && !o.kind.register() { c.extend(o.fields.iter().map(|f| registr::text::Text::from(&*f.low)).chain(o.tabs.iter().map(|t| registr::text::Text::from(&*t.low)))) }
         }
         c
     }
@@ -138,18 +142,18 @@ impl Project {
     pub fn uses(&self, files: impl Iterator<Item = (PathBuf, usize)>) -> Vec<Use> {
         let mut out: Vec<Use> = vec![];
         for (path, n) in files {
-            let note = format!("{n} {}", match (n % 10, n % 100) { (_, 11..=14) => "мест", (1, _) => "место", (2..=4, _) => "места", _ => "мест" });
-            if let Some(i) = self.files.iter().position(|f| f.dump.as_ref().unwrap_or(&f.path) == &path) { out.push(Use { icon: icons::BRACES, label: self.files[i].title.clone(), note, what: Some(What::Module(i)) }); continue }
+            let note = t!("{n} {n|место|места|мест}", n);
+            if let Some(i) = self.files.iter().position(|f| f.dump.as_ref().unwrap_or(&f.path) == &path) { out.push(Use { icon: icons::BRACES, label: self.files[i].shown(), note, what: Some(What::Module(i)) }); continue }
             let inner = path.strip_prefix(&self.source.xml).unwrap_or(&path);
             let mut c = inner.components().map(|c| c.as_os_str().to_string_lossy().into_owned());
             let (folder, name) = (c.next().unwrap_or_default(), c.next().unwrap_or_default());
             let name = name.strip_suffix(".xml").unwrap_or(&name).to_string();
             let object = Kind::ALL.iter().find(|k| k.folder() == folder).and_then(|k| self.cfg.find(*k, &name.to_lowercase()));
             let rest: Vec<String> = c.collect();
-            let part = match rest.as_slice() { [w, n, ..] if w == "Forms" => format!(": форма {}", n.trim_end_matches(".xml")), [w, n, ..] if w == "Templates" => format!(": макет {}", n.trim_end_matches(".xml")), _ => String::new() };
+            let part = match rest.as_slice() { [w, n, ..] if w == "Forms" => t!(": форма {name}", name = n.trim_end_matches(".xml")), [w, n, ..] if w == "Templates" => t!(": макет {name}", name = n.trim_end_matches(".xml")), _ => String::new() };
             out.push(match object {
                 Some(o) => Use { icon: icon(self.cfg.objects[o].kind), label: format!("{name}{part}"), note, what: Some(What::Object(o)) },
-                None => { let w = match folder.as_str() { "Roles" => "Роль ", "Subsystems" => "Подсистема ", "CommonForms" => "Общая форма ", "CommonTemplates" => "Общий макет ", "FunctionalOptions" => "Функциональная опция ", "DefinedTypes" => "Определяемый тип ", "EventSubscriptions" => "Подписка на событие ", "SessionParameters" => "Параметр сеанса ", _ => "" }; Use { icon: icons::SHAPES, label: if w.is_empty() { inner.display().to_string() } else { format!("{w}{name}{part}") }, note, what: None } }
+                None => { let w = tr(words!(match folder.as_str() { "Roles" => "Роль", "Subsystems" => "Подсистема", "CommonForms" => "Общая форма", "CommonTemplates" => "Общий макет", "FunctionalOptions" => "Функциональная опция", "DefinedTypes" => "Определяемый тип", "EventSubscriptions" => "Подписка на событие", "SessionParameters" => "Параметр сеанса", _ => "" })); Use { icon: icons::SHAPES, label: if w.is_empty() { inner.display().to_string() } else { format!("{w} {name}{part}") }, note, what: None } }
             });
         }
         out

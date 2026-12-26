@@ -78,7 +78,7 @@ impl Run<'_> {
             let (paths, v): (Vec<&str>, Vec<Key>) = k.iter().map(|(p, v)| (p.as_str(), none(Key::of(&v.value())))).unzip();
             match kinds.iter_mut().find(|x| x.0 == paths) { Some(x) => { x.1.insert(v); } None => kinds.push((paths, HashSet::from([v]))) }
         }
-        let mut above: HashMap<Key, Rc<Vec<Key>>> = HashMap::new();
+        let mut above: HashMap<Key, Rc<Vec<Key>>> = HashMap::default();
         let mut out = vec![];
         for r in rows {
             let mut yes = false;
@@ -174,7 +174,7 @@ impl Run<'_> {
             self.flat = false;
             match r { Ok(Some(d)) => return Ok(d), Ok(None) => {} Err(x) if crate::db::stopped(&x.text) => return Err(x), Err(_) => self.i.db.go_on()? }
         }
-        Err("Расшифровка: не удалось найти записи этого числа".into())
+        Err(t!("Расшифровка: не удалось найти записи этого числа").into())
     }
     /// A field of the data that is a document.
     fn document(&self) -> Option<String> {
@@ -184,7 +184,7 @@ impl Run<'_> {
     }
     /// Dates and numbers of documents: a query for many of them. Those the user may not see are not there.
     fn heads(&self, ids: &[Ref]) -> Res<HashMap<Ref, (i64, String)>> {
-        let (mut kinds, mut out) = (BTreeMap::<usize, Vec<Value>>::new(), HashMap::new());
+        let (mut kinds, mut out) = (BTreeMap::<usize, Vec<Value>>::new(), HashMap::default());
         for (m, id) in ids { kinds.entry(*m).or_default().push(Value::Ref(*m, *id)) }
         for (m, v) in kinds {
             let o = self.i.meta(m);
@@ -206,7 +206,7 @@ impl Run<'_> {
         let cur = sc.last().ok_or("нет данных")?;
         let raw = |r: usize, c: &str| self.cols.get(c).map_or(&Value::Null, |c| &self.raw.rows[r][*c]);
         let mut groups: Vec<(Option<Ref>, Vec<usize>)> = vec![];
-        let mut at = HashMap::new();
+        let mut at = HashMap::default();
         for r in cur.rows.iter() {
             let Some(c) = doc else { groups.push((None, vec![*r])); continue };
             let of = match raw(*r, c) { v @ Value::Ref(m, id) if !empty(v) => Some((*m, *id)), _ => None };
@@ -245,17 +245,17 @@ impl Run<'_> {
             let told = |r: usize, list: &[&String]| -> Res<Vec<String>> { let mut out = vec![]; for c in list { let v = raw(r, c); if !empty(v) && !matches!((v, x.of), (Value::Ref(m, id), Some(of)) if (*m, *id) == of) { out.push(self.show(v)?) } } Ok(out) };
             let rest: Vec<&String> = rich.refs.iter().filter(|c| !goods.contains(c)).collect();
             let mut note = told(x.rows[0], &rest)?;
-            let mut names = HashMap::new();
+            let mut names = HashMap::default();
             let mut parts: Vec<(String, Vec<usize>)> = vec![];
             for r in x.rows.iter() { let t = told(*r, &goods)?.join(", "); let k = *names.entry(t.clone()).or_insert_with(|| { parts.push((t, vec![])); parts.len() - 1 }); parts[k].1.push(*r) }
             let mut detail = vec![];
             for (t, rows) in parts.iter().take(2) {
                 let n = match &rich.count { Some(c) => { let mut n = Decimal::ZERO; for r in rows { if let Value::Num(x) = raw(*r, c) { n += x } } value::num_text(n.normalize(), None, "\u{a0}", ",") } None => String::new() };
                 // no product to name: what the quantity is of says its title
-                detail.push(match (t.is_empty(), n.is_empty()) { (false, false) => format!("{t}, {n}"), (true, false) => format!("{}: {n}", self.title(rich.count.as_deref().unwrap_or(""), "Количество")), _ => t.clone() });
+                detail.push(match (t.is_empty(), n.is_empty()) { (false, false) => format!("{t}, {n}"), (true, false) => format!("{}: {n}", self.title(rich.count.as_deref().unwrap_or(""), t!("Количество"))), _ => t.clone() });
             }
-            if parts.len() > 2 { detail.push(format!("ещё {}", parts.len() - 2)) }
-            let title = if !x.title.is_empty() { x.title } else if doc.is_some() { "Без документа".into() } else if note.is_empty() { "Запись".into() } else { note.remove(0) };
+            if parts.len() > 2 { detail.push(t!("ещё {n}", n = parts.len() - 2)) }
+            let title = if !x.title.is_empty() { x.title } else if doc.is_some() { t!("Без документа").into() } else if note.is_empty() { t!("Запись").into() } else { note.remove(0) };
             docs.push(Doc { link: x.of.map_or(Plain::None, |(m, id)| Plain::Ref(m, id)), title, date: x.date, note: note.join(", "), detail: detail.join("; "), sum: x.sum });
         }
         Ok(Drill { total, count, docs })

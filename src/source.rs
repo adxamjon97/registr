@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Form { Xml, Edt, Cf }
-impl Form { pub fn ru(self) -> &'static str { match self { Form::Xml => "папка XML", Form::Edt => "проект EDT", Form::Cf => "файл .cf" } } }
+impl Form { pub fn ru(self) -> &'static str { match self { Form::Xml => t!("папка XML"), Form::Edt => t!("проект EDT"), Form::Cf => t!("файл .cf") } } }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Source {
@@ -36,7 +36,7 @@ fn walk(d: &Path, f: &mut dyn FnMut(PathBuf, &std::fs::Metadata)) -> Result<(), 
     }
     Ok(())
 }
-fn cache() -> PathBuf {
+pub(crate) fn cache() -> PathBuf {
     let var = |n| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
     var("REGISTR_CACHE").or_else(|| Some(if cfg!(windows) { var("LOCALAPPDATA")? } else { var("XDG_CACHE_HOME").or_else(|| Some(var("HOME")?.join(".cache")))? }.join("registr"))).unwrap_or_else(|| std::env::temp_dir().join("registr"))
 }
@@ -47,7 +47,7 @@ pub fn edtconv() -> Result<PathBuf, String> {
     let mut dirs: Vec<PathBuf> = std::env::current_exe().ok().and_then(|p| Some(p.parent()?.to_path_buf())).into_iter().collect();
     if let Some(p) = std::env::var_os("PATH") { dirs.extend(std::env::split_paths(&p)) }
     if let Some(h) = std::env::var_os("HOME") { dirs.push(Path::new(&h).join(".local/bin")) }
-    dirs.into_iter().map(|d| d.join(name)).find(|p| p.is_file()).ok_or("Нет программы edtconv: положите её рядом с Registr или укажите в REGISTR_EDTCONV".into())
+    dirs.into_iter().map(|d| d.join(name)).find(|p| p.is_file()).ok_or(t!("Нет программы edtconv: положите её рядом с Registr или укажите в REGISTR_EDTCONV").into())
 }
 fn command() -> Result<Command, String> {
     #[allow(unused_mut)]
@@ -58,13 +58,18 @@ fn command() -> Result<Command, String> {
     Ok(c)
 }
 
+/// Windows answers `\\?\C:\…`; a person and other programs know `C:\…`.
+fn plain(p: PathBuf) -> PathBuf {
+    if !cfg!(windows) { return p }
+    match p.to_str().and_then(|s| s.strip_prefix(r"\\?\")) { Some(s) if s.as_bytes().get(1) == Some(&b':') => s.into(), _ => p }
+}
 impl Source {
     pub fn find(path: &Path) -> Result<Source, String> {
-        let path = path.canonicalize().map_err(|e| format!("{}: {e}", path.display()))?;
+        let path = path.canonicalize().map(plain).map_err(|e| format!("{}: {e}", path.display()))?;
         let is_cf = path.is_file() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("cf"));
         // a folder of a project, its `src` or what is in it
         let edt = [path.clone(), path.join("..")].into_iter().find(|p| p.join("src/Configuration/Configuration.mdo").is_file());
-        let (form, path) = if is_cf { (Form::Cf, path) } else if let Some(p) = edt { (Form::Edt, p.canonicalize().map_err(|e| e.to_string())?) } else if path.is_dir() { (Form::Xml, path) } else { return Err(format!("{}: нужна папка XML, проект EDT или файл .cf", path.display())) };
+        let (form, path) = if is_cf { (Form::Cf, path) } else if let Some(p) = edt { (Form::Edt, p.canonicalize().map(plain).map_err(|e| e.to_string())?) } else if path.is_dir() { (Form::Xml, path) } else { return Err(t!("{path}: нужна папка XML, проект EDT или файл .cf", path = path.display())) };
         let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         // FNV: the same number in every version of the program
         let key = path.to_string_lossy().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
@@ -147,7 +152,7 @@ impl Source {
             Need::All => {
                 // the folder beside .cf may hold the work of a person
                 if self.form == Form::Cf && self.xml.exists() {
-                    return Err(format!("{}: {}. Уберите или переименуйте эту папку, если нужна конфигурация из файла", self.xml.display(), if self.read_stamp().is_some() { "файл .cf изменился, а в папке могут быть ваши правки" } else { "папка уже есть" }));
+                    return Err(t!("{xml}: {cf}. Уберите или переименуйте эту папку, если нужна конфигурация из файла", xml = self.xml.display(), cf = if self.read_stamp().is_some() { t!("файл .cf изменился, а в папке могут быть ваши правки") } else { t!("папка уже есть") }));
                 }
                 let new = self.xml.with_file_name(format!("{}.new-{}", self.xml.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
                 let _ = std::fs::remove_dir_all(&new);
@@ -163,7 +168,7 @@ impl Source {
     }
     /// Writes the configuration into a new file .cf.
     pub fn save_cf(&self, to: &Path, cancel: &AtomicBool) -> Result<Option<String>, String> {
-        if to.exists() { return Err(format!("{}: такой файл уже есть", to.display())) }
+        if to.exists() { return Err(t!("{to}: такой файл уже есть", to = to.display())) }
         let (op, from) = if self.form == Form::Edt { ("edt2cf", &self.path) } else { ("xml2cf", &self.xml) };
         run(&[op, "--require-complete"], from, to, cancel)
     }
@@ -178,7 +183,7 @@ fn run(op: &[&str], from: &Path, to: &Path, cancel: &AtomicBool) -> Result<Optio
         let mut c = command()?.args(op).arg(from).arg(to).stdout(f.try_clone().map_err(err)?).stderr(f).spawn().map_err(err)?;
         let end = loop {
             if let Some(s) = c.try_wait().map_err(err)? { break s }
-            if cancel.load(Ordering::Relaxed) { let _ = c.kill(); let _ = c.wait(); return Err("Отменено".into()) }
+            if cancel.load(Ordering::Relaxed) { let _ = c.kill(); let _ = c.wait(); return Err(t!("Отменено").into()) }
             std::thread::sleep(Duration::from_millis(30));
         };
         let said = std::fs::read(&log).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
@@ -188,6 +193,25 @@ fn run(op: &[&str], from: &Path, to: &Path, cancel: &AtomicBool) -> Result<Optio
     })();
     let _ = std::fs::remove_file(&log);
     r
+}
+/// The dump of an external report or processor: made once for the same file, wherever it lies.
+pub(crate) fn outer(file: &Path, report: bool) -> Result<PathBuf, String> { outer_of(&std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?, Some(file), report) }
+pub(crate) fn outer_bytes(b: &[u8], report: bool) -> Result<PathBuf, String> { outer_of(b, None, report) }
+fn outer_of(b: &[u8], file: Option<&Path>, report: bool) -> Result<PathBuf, String> {
+    use sha2::Digest;
+    let own = cache().join("external").join(crate::value::hex(&sha2::Sha256::digest(b)[..16]));
+    if own.is_dir() { return Ok(own) }
+    let new = own.with_extension(format!("new-{}-{}", std::process::id(), nanos(SystemTime::now())));
+    std::fs::create_dir_all(&new).map_err(|e| format!("{}: {e}", new.display()))?;
+    let r = (|| {
+        let (from, to) = (new.join(if report { "file.erf" } else { "file.epf" }), new.join("xml"));
+        let from = match file { Some(f) => f, None => { std::fs::write(&from, b).map_err(|e| format!("{}: {e}", from.display()))?; &from } };
+        run(&[if report { "erf2xml" } else { "epf2xml" }], from, &to, &AtomicBool::new(false))?;
+        // another program may have done it by now
+        std::fs::rename(&to, &own).or_else(|e| if own.is_dir() { Ok(()) } else { Err(e) }).map_err(|e| format!("{}: {e}", own.display()))
+    })();
+    let _ = std::fs::remove_dir_all(&new);
+    r.map(|_| own)
 }
 /// The dump of a configuration, whatever it is given as. For programs without a window.
 pub fn xml(path: &Path) -> Result<PathBuf, String> {

@@ -1,0 +1,1245 @@
+# The texts of the window in three languages: Russian (the key), Uzbek, English, with a tab between them.
+# {name} is a value, {name|1 form|2-4|5+} a form chosen by a number: one form in Uzbek, two in English.
+# Spaces at the ends count. A new text is written here at the end of its file; tests/tr.rs finds the missing ones.
+# src/change.rs
+Введите имя	Nomini kiriting	Enter a name
+Имя «{n}»: нужны буквы, цифры и «_», без пробелов, первой не цифра	«{n}» nomi: harflar, raqamlar va «_» kerak, böş joysiz, birinçisi raqam bölmasin	Name “{n}”: use letters, digits and “_”, no spaces, not starting with a digit
+Имя длиннее 80 букв	Nom 80 harfdan uzun	The name is longer than 80 characters
+{path}: нет объекта	{path}: obyekt yöq	{path}: no object
+Нет «{w}»	«{w}» yöq	No “{w}”
+Выберите тип	Turini tanlang	Choose a type
+Число: всего от 1 до 38 цифр, после запятой не больше, чем всего	Son: jami 1 dan 38 gaça raqam, verguldan keyin jamidan köp emas	Number: 1 to 38 digits in all, no more than that after the point
+Строка: длина до 1024, 0 без ограничения	Satr: uzunligi 1024 gaça, 0 bölsa çeklanmagan	String: up to 1024 characters, 0 for no limit
+«{name}» есть у объекта и так: это стандартный реквизит	«{name}» obyektda allaqaçon bor: bu standart rekvizit	“{name}” is already there: it is a standard attribute
+Имя «{name}» уже есть	«{name}» nomi allaqaçon bor	The name “{name}” is already used
+Объект удаляется из конфигурации целиком	Obyekt konfiguratsiyadan butunlay öçiriladi	The object is deleted from the configuration as a whole
+{path}: файл изменён другой программой. Откройте объект заново	{path}: faylni boşqa dastur özgartirgan. Obyektni qayta oçing	{path}: the file was changed by another program. Open the object again
+{kind} «{name}» уже есть	{kind} «{name}» allaqaçon bor	{kind} “{name}” already exists
+{kind}: создание пока не поддерживается	{kind}: hozirça yaratib bölmaydi	{kind}: cannot be created yet
+«{name}» используется: {x}	«{name}» işlatilgan: {x}	“{name}” is used: {x}
+{path}: папка не пустая	{path}: papka böş emas	{path}: the folder is not empty
+# src/chart.rs
+Столбцы	Ustunlar	Columns
+Полосы	Yölaklar	Bars
+Линии	Çiziqlar	Lines
+Области	Maydonlar	Areas
+Круг	Doira	Pie
+Прочие	Boşqalar	Other
+Скрыто: {off}	Yaşirilgan: {off}	Hidden: {off}
+Круг: не показывает отрицательные суммы	Doira: manfiy summalarni körsatmaydi	Pie: does not show negative amounts
+Накопление: нужен второй ряд	Ustma-ust: ikkinçi qator kerak	Stacked: needs a second series
+Накопление: только для столбцов, полос и областей	Ustma-ust: faqat ustun, yölak va maydonlar uçun	Stacked: only for columns, bars and areas
+Накопление областей не показывает отрицательные суммы	Ustma-ust maydonlar manfiy summalarni körsatmaydi	Stacked areas do not show negative amounts
+100 %: не показывает отрицательные суммы	100 %: manfiy summalarni körsatmaydi	100%: does not show negative amounts
+# src/choice.rs
+не меньше {m}	{m} dan kam emas	not less than {m}
+не больше {m}	{m} dan köp emas	not more than {m}
+# src/clash.rs
+другой порядок	tartibi boşqa	another order
+изменена: {name}	özgargan: {name}	changed: {name}
+добавлена: {name}	qöşilgan: {name}	added: {name}
+убрана: {name}	olib taşlangan: {name}	removed: {name}
+добавлено: {n}	qöşilgan: {n}	added: {n}
+убрано: {n}	olib taşlangan: {n}	removed: {n}
+изменено: {n}	özgargan: {n}	changed: {n}
+добавлено: {a}, убрано: {b}	qöşilgan: {a}, olib taşlangan: {b}	added: {a}, removed: {b}
+# src/commands.rs
+Важное	Muhim	Important
+Перейти	Ötiş	Go to
+См. также	Yana qarang	See also
+Создать	Yaratiş	Create
+Отчёты	Hisobotlar	Reports
+Сервис	Xizmat	Tools
+Создать на основании	Asosida yaratiş	Create based on
+Команда «{title}» выполняется для одной строки	«{title}» buyruği bitta qator uçun bajariladi	Command “{title}” works with one row
+Сначала запишите объект	Avval obyektni yozing	Save the object first
+Сначала запишите изменения: команда видит то, что записано	Avval özgarişlarni yozing: buyruq faqat yozilganini köradi	Save the changes first: the command sees only what is saved
+Команда «{name}» не найдена	«{name}» buyruği topilmadi	Command “{name}” not found
+Команда «{name}»: {x}	«{name}» buyruği: {x}	Command “{name}”: {x}
+Команда «{name}»: нет ОбработкаКоманды	«{name}» buyruği: ОбработкаКоманды yöq	Command “{name}”: no CommandProcessing
+# src/drill.rs
+Расшифровка: не удалось найти записи этого числа	Tafsilot: bu sonning yozuvlari topilmadi	Drill-down: the records of this number were not found
+Количество	Miqdor	Quantity
+ещё {n}	yana {n}	{n} more
+Без документа	Hujjatsiz	No document
+Запись	Yozuv	Record
+# src/form.rs
+Строки уже нет	Qator endi yöq	The row is gone
+Сначала запишите изменения: новое заполняется тем, что записано	Avval özgarişlarni yozing: yangisi yozilganidan töldiriladi	Save the changes first: the new one is filled from what is saved
+Сначала выберите строку	Avval qatorni tanlang	Select a row first
+На основании «{name}» нечего создать	«{name}» asosida yaratadigan narsa yöq	Nothing can be created based on “{name}”
+Выберите, что создать	Nimani yaratişni tanlang	Choose what to create
+Папка создаётся в списке	Papka röyxatda yaratiladi	A folder is created in the list
+Провести и закрыть	Ötkaziş va yopiş	Post and close
+Записать	Yoziş	Save
+Провести	Ötkaziş	Post
+Записать и закрыть	Yoziş va yopiş	Save and close
+Выбрать	Tanlaş	Choose
+Скопировать	Nusxa oliş	Copy
+Перечитать	Qayta öqiş	Reload
+Обновить	Yangilaş	Refresh
+Отменить проведение	Ötkazişni bekor qiliş	Unpost
+Снять пометку удаления	Öçiriş belgisini oliş	Clear deletion mark
+Пометить на удаление	Öçirişga belgilaş	Mark for deletion
+Пометка удаления	Öçiriş belgisi	Deletion mark
+Выделить всё	Hammasini belgilaş	Select all
+Копировать в буфер	Buferga nusxalaş	Copy to clipboard
+Вывести список	Röyxatni çiqariş	Output list
+Отменить поиск	Qidiruvni bekor qiliş	Clear search
+Найти по текущему значению	Şu qiymat böyiça topiş	Find by current value
+Установить флажки	Hammasiga belgi qöyiş	Check all
+Снять флажки	Belgilarni oliş	Uncheck all
+Показать в списке	Röyxatda körsatiş	Show in list
+Открыть	Oçiş	Open
+Очистить	Tozalaş	Clear
+Создать папку	Papka yaratiş	Create folder
+Закрыть	Yopiş	Close
+Отмена	Bekor qiliş	Cancel
+Удалить	Öçiriş	Delete
+Изменить	Özgartiriş	Edit
+Добавить	Qöşiş	Add
+Вверх	Yuqoriga	Move up
+Вниз	Pastga	Move down
+ОК	OK	OK
+Да	Ha	Yes
+Нет	Yöq	No
+Печать	Çop etiş	Print
+Найти	Topiş	Find
+По возрастанию	Ösiş tartibida	Sort ascending
+По убыванию	Kamayiş tartibida	Sort descending
+# src/holds.rs
+компьютер {at}	{at} kompyuteri	computer {at}
+{who}, компьютер {at}	{who}, {at} kompyuteri	{who}, computer {at}
+{name}: объект заблокирован, с ним работает {who}	{name}: obyekt band, u bilan {who} işlayapti	{name}: the object is locked by {who}
+{name}: объект уже заблокирован в этом сеансе	{name}: obyekt şu seansda allaqaçon band	{name}: the object is already locked in this session
+Объект только что заблокировали	Obyektni hozirgina band qilişdi	The object has just been locked
+Данные были изменены или удалены другим пользователем	Ma'lumotni boşqa foydalanuvçi özgartirgan yoki öçirgan	The data was changed or deleted by another user
+# src/links.rs
+У этого значения нет навигационной ссылки	Bu qiymatning havolasi yöq	This value has no link
+Ссылка пустая	Havola böş	The link is empty
+Ссылка не понята: {t}	Havola tuşunarsiz: {t}	The link is not understood: {t}
+{t}. Ссылка может быть из другой базы: {base}	{t}. Havola boşqa bazadan bölişi mumkin: {base}	{t}. The link may belong to another base: {base}
+«{name}» нет в этой конфигурации	Bu konfiguratsiyada «{name}» yöq	“{name}” is not in this configuration
+В ссылке нет номера объекта: {t}	Havolada obyekt raqami yöq: {t}	The link has no object id: {t}
+Нет права на просмотр: «{name}»	Körişga huquq yöq: «{name}»	No right to view “{name}”
+{name}: по этой ссылке ничего нет, объект удалён или недоступен	{name}: bu havolada heç narsa yöq, obyekt öçirilgan yoki yopiq	{name}: nothing at this link, the object is deleted or not available
+Нет права на использование: «{name}»	Işlatişga huquq yöq: «{name}»	No right to use “{name}”
+Такие ссылки пока не открываются: {t}	Bunday havolalar hozirça oçilmaydi: {t}	Such links cannot be opened yet: {t}
+# src/live.rs
+Дата документа больше текущей: оперативно провести его нельзя. Поставьте сегодняшнюю дату	Hujjat sanasi hozirgi vaqtdan keyin: uni operativ ötkazib bölmaydi. Bugungi sanani qöying	The document date is in the future: it cannot be posted in real time. Set today's date
+# src/outer.rs
+{path}: это не внешний отчет и не внешняя обработка	{path}: bu taşqi hisobot ham, taşqi işlov ham emas	{path}: this is neither an external report nor an external data processor
+{path}: здесь нет внешнего отчета или обработки	{path}: bu yerda taşqi hisobot yoki işlov yöq	{path}: there is no external report or data processor here
+{path}: здесь несколько внешних отчетов и обработок, нужен файл одного	{path}: bu yerda bir neça taşqi hisobot va işlov bor, bittasining fayli kerak	{path}: there are several external reports and data processors here, choose the file of one
+{path}: это внешняя обработка, а не отчет	{path}: bu taşqi işlov, hisobot emas	{path}: this is an external data processor, not a report
+{path}: это внешний отчет, а не обработка	{path}: bu taşqi hisobot, işlov emas	{path}: this is an external report, not a data processor
+В файле «{name}» есть программный код, и написан он не вашей конфигурацией. Открывайте его, только если доверяете тому, кто его дал.\n\nКод увидит данные базы, доступные вам. Файлы компьютера, сеть и другие программы ему закрыты.	«{name}» faylida dastur kodi bor, u sizning konfiguratsiyangizdan emas. Uni bergan odamga işonsangizgina oçing.\n\nKod sizga oçiq bölgan baza ma'lumotlarini köradi. Kompyuter fayllari, tarmoq va boşqa dasturlar unga yopiq.	The file “{name}” contains program code that is not from your configuration. Open it only if you trust the person who gave it to you.\n\nThe code will see the data of the base that you can see. Files of the computer, the network and other programs are closed to it.
+В файле «{name}» есть программный код, и написан он не вашей конфигурацией. Открывайте его, только если доверяете тому, кто его дал.\n\nАдминистратор разрешил этому файлу работать без ограничений.	«{name}» faylida dastur kodi bor, u sizning konfiguratsiyangizdan emas. Uni bergan odamga işonsangizgina oçing.\n\nAdministrator bu faylga çeklovsiz işlaşga ruxsat bergan.	The file “{name}” contains program code that is not from your configuration. Open it only if you trust the person who gave it to you.\n\nThe administrator has allowed this file to work without limits.
+Чужой код	Begona kod	Code from outside
+Открыть внешний отчет или обработку	Taşqi hisobot yoki işlovni oçiş	Open an external report or data processor
+Внешние отчеты и обработки	Taşqi hisobotlar va işlovlar	External reports and data processors
+# src/paste.rs
+«{t}» не найдено	«{t}» topilmadi	“{t}” not found
+«{t}» здесь не подходит	«{t}» bu yerga töğri kelmaydi	“{t}” does not suit here
+«{t}»: найдено {x}, выберите одно	«{t}»: {x} ta topildi, bittasini tanlang	“{t}”: {x} found, choose one
+нужно Да или Нет	Ha yoki Yöq kerak	Yes or No expected
+«{t}» не число	«{t}» son emas	“{t}” is not a number
+«{t}» не дата	«{t}» sana emas	“{t}” is not a date
+«{t}» не подходит под вид {mask}	«{t}» {mask} körinişiga mos emas	“{t}” does not match {mask}
+длиннее {n} знаков	{n} belgidan uzun	longer than {n} characters
+«{t}» сюда не вставить	«{t}» ni bu yerga qöyib bölmaydi	“{t}” cannot be pasted here
+Сюда вставить нельзя	Bu yerga qöyib bölmaydi	Cannot paste here
+Вставлено строк: {n}	Qöyilgan qatorlar: {n}	Rows pasted: {n}
+. Не вошло строк: {n}, добавлять их здесь нельзя	. Siğmagan qatorlar: {n}, bu yerga qöşib bölmaydi	. Rows left out: {n}, they cannot be added here
+. Лишних колонок справа: {n}	. Öngdagi ortiqça ustunlar: {n}	. Extra columns on the right: {n}
+. Не принято ячеек: {n}, они отмечены	. Qabul qilinmagan kataklar: {n}, ular belgilangan	. Cells not accepted: {n}, they are marked
+и ещё {n}	yana {n}	{n} more
+# src/printer.rs
+В системе нет принтера. Добавьте его в настройках системы или сохраните документ в PDF	Tizimda printer yöq. Uni tizim sozlamalarida qöşing yoki hujjatni PDF qilib saqlang	There is no printer. Add one in the system settings or save the document as PDF
+Документ	Hujjat	Document
+Принтер «{to}» не найден. Есть: {names}	«{to}» printeri topilmadi. Bor: {names}	Printer “{to}” not found. Available: {names}
+Принтер по умолчанию не назначен. Назначьте его в настройках системы. Есть: {names}	Asosiy printer belgilanmagan. Uni tizim sozlamalarida belgilang. Bor: {names}	No default printer. Set it in the system settings. Available: {names}
+Печать недоступна: в системе нет CUPS (команды lp и lpstat). Установите его или сохраните документ в PDF	Çop etib bölmaydi: tizimda CUPS yöq (lp va lpstat buyruqlari). Uni örnating yoki hujjatni PDF qilib saqlang	Cannot print: CUPS is not installed (lp and lpstat). Install it or save the document as PDF
+Служба печати не отвечает. Попробуйте ещё раз или сохраните документ в PDF	Çop etiş xizmati javob bermayapti. Yana urinib köring yoki hujjatni PDF qilib saqlang	The print service does not answer. Try again or save the document as PDF
+Принтер «{to}» не принял документ: {lp}	«{to}» printeri hujjatni qabul qilmadi: {lp}	Printer “{to}” did not accept the document: {lp}
+Список принтеров не получен	Printerlar röyxati olinmadi	The list of printers was not received
+Принтер «{to}» не отвечает	«{to}» printeri javob bermayapti	Printer “{to}” does not answer
+Принтер «{to}» не принял документ	«{to}» printeri hujjatni qabul qilmadi	Printer “{to}” did not accept the document
+Принтер «{to}» остановил печать	«{to}» printeri çop etişni töxtatdi	Printer “{to}” stopped printing
+Принтер «{to}» остановлен	«{to}» printeri töxtatilgan	Printer “{to}” is stopped
+Принтер «{to}» остановлен: {why}	«{to}» printeri töxtatilgan: {why}	Printer “{to}” is stopped: {why}
+нет бумаги	qoğoz yöq	no paper
+не на связи	aloqa yöq	offline
+Принтер «{to}» не закончил печать	«{to}» printeri çop etişni tugatmadi	Printer “{to}” did not finish printing
+# src/report.rs
+День	Kun	Day
+Неделя	Hafta	Week
+Месяц	Oy	Month
+Квартал	Çorak	Quarter
+Год	Yil	Year
+Другие даты	Boşqa sanalar	Other dates
+{q} квартал {y}	{y}-yil {q}-çorak	Q{q} {y}
+{y} год	{y}-yil	{y}
+равно	teng	equals
+не равно	teng emas	not equal
+больше	katta	greater than
+не меньше	kam emas	at least
+меньше	kiçik	less than
+не больше	köp emas	at most
+в группе	guruhda	in group
+содержит	içida bor	contains
+заполнено	töldirilgan	filled
+не заполнено	töldirilmagan	not filled
+Подробные записи	Batafsil yozuvlar	Detail records
+Модуль отчёта собирает документ сам: расшифровки нет	Hisobot moduli hujjatni özi tuzadi: tafsilot yöq	The report module builds the document itself: no drill-down
+У отчёта нет схемы компоновки данных	Hisobotda ma'lumot tuziş sxemasi yöq	The report has no data composition schema
+# src/sections.rs
+Все объекты	Hamma obyektlar	All objects
+# src/source.rs
+папка XML	XML papka	XML folder
+проект EDT	EDT loyihasi	EDT project
+файл .cf	.cf fayli	.cf file
+Нет программы edtconv: положите её рядом с Registr или укажите в REGISTR_EDTCONV	edtconv dasturi yöq: uni Registr yoniga qöying yoki REGISTR_EDTCONV da körsating	The program edtconv is missing: put it beside Registr or name it in REGISTR_EDTCONV
+{path}: нужна папка XML, проект EDT или файл .cf	{path}: XML papka, EDT loyihasi yoki .cf fayli kerak	{path}: an XML folder, an EDT project or a .cf file is needed
+{xml}: {cf}. Уберите или переименуйте эту папку, если нужна конфигурация из файла	{xml}: {cf}. Fayldagi konfiguratsiya kerak bölsa, bu papkani olib qöying yoki nomini özgartiring	{xml}: {cf}. Move or rename this folder if you need the configuration from the file
+файл .cf изменился, а в папке могут быть ваши правки	.cf fayli özgargan, papkada esa sizning tahrirlaringiz bölişi mumkin	the .cf file has changed, and the folder may have your edits
+папка уже есть	papka allaqaçon bor	the folder already exists
+{to}: такой файл уже есть	{to}: bunday fayl allaqaçon bor	{to}: the file already exists
+Отменено	Bekor qilindi	Cancelled
+# src/standard.rs
+Печатать нечего	Çop etadigan narsa yöq	Nothing to print
+Команда «{name}» пока не поддерживается	«{name}» buyruği hozirça işlamaydi	Command “{name}” is not supported yet
+Выберите колонку	Ustunni tanlang	Select a column
+За раз выводится не больше {n} {n|строки|строк|строк}: сделайте отбор	Bir martada {n} tadan köp qator çiqmaydi: filtr qöying	No more than {n} {n|row|rows} at a time: set a filter
+# src/ui.rs
+Состояние	Holati	State
+Проведён	Ötkazilgan	Posted
+Записан	Yozilgan	Saved
+{name}: остатки	{name}: qoldiqlar	{name}: balances
+Документы	Hujjatlar	Documents
+Справочники	Spravoçniklar	Catalogs
+Остатки	Qoldiqlar	Balances
+Журналы	Jurnallar	Journals
+Обработки	Obrabotkalar	Data processors
+Константы	Konstantalar	Constants
+Объект удалён другим пользователем	Obyektni boşqa foydalanuvçi öçirgan	The object was deleted by another user
+Было «{was}», не подходит	«{was}» bor edi, töğri kelmaydi	It was “{was}”, which does not suit
+Записано, есть сообщения	Yozildi, xabarlar bor	Saved, there are messages
+Документ не проведён	Hujjat ötkazilmadi	The document was not posted
+Не записано	Yozilmadi	Not saved
+Строка {n}, «{label}»: {no}	{n}-qator, «{label}»: {no}	Row {n}, “{label}”: {no}
+Нет права изменять «{n}»	«{n}» ni özgartirişga huquq yöq	No right to change “{n}”
+Проверьте, всё ли заполнено	Hammasi töldirilganini tekşiring	Check that everything is filled in
+нужна дата, например 24.12.2026 11:30	sana kerak, masalan 24.12.2026 11:30	a date is needed, such as 24.12.2026 11:30
+нужно число, например 12,5	son kerak, masalan 12,5	a number is needed, such as 12.5
+# src/users.rs
+В конфигурации нет языка «{l}»	Konfiguratsiyada «{l}» tili yöq	The configuration has no language “{l}”
+Неверное имя пользователя или пароль	Foydalanuvçi nomi yoki parol notöğri	Wrong user name or password
+В базе есть пользователи: укажите имя пользователя и пароль	Bazada foydalanuvçilar bor: nom va parolni kiriting	The base has users: enter a user name and a password
+Слишком много неверных попыток. Повторите через {n} с	Notöğri urinişlar juda köp. {n} soniyadan keyin takrorlang	Too many wrong attempts. Try again in {n} s
+Пользователь «{name}» не найден	«{name}» foydalanuvçisi topilmadi	User “{name}” not found
+Роль «{r}» не найдена	«{r}» roli topilmadi	Role “{r}” not found
+Пользователь удалён	Foydalanuvçi öçirilgan	The user is deleted
+Под этим пользователем вы работаете сейчас	Siz hozir şu foydalanuvçi nomidan işlayapsiz	You are working as this user now
+Не задано имя пользователя	Foydalanuvçi nomi berilmagan	No user name
+Пользователь «{name}» уже есть	«{name}» foydalanuvçisi allaqaçon bor	User “{name}” already exists
+Должен остаться хотя бы один пользователь с правом «Администрирование»	«Администрирование» huquqi bor kamida bitta foydalanuvçi qolişi kerak	At least one user with the Administration right must remain
+# src/write.rs
+Не заполнена колонка «{column}» в строке {n} списка «{table}»	«{table}» röyxati, {n}-qator: «{column}» ustuni töldirilmagan	Column “{column}” in row {n} of “{table}” is not filled in
+Не введено ни одной строки в список «{table}»	«{table}» röyxatiga birorta qator kiritilmagan	The list “{table}” has no rows
+Поле «{label}» не заполнено	«{label}» maydoni töldirilmagan	The field “{label}” is not filled in
+# studio/src/access.rs
+Язык	Til	Language
+Как в конфигурации: {name}	Konfiguratsiyadagidek: {name}	As in the configuration: {name}
+Доступ	Kiriş	Access
+Пользователи	Foydalanuvçilar	Users
+Сейчас работают	Hozir işlayotganlar	Working now
+База	Baza	Base
+Удаление помеченных	Belgilanganlarni öçiriş	Delete marked objects
+сейчас	hozir	now
+{m} {m|минуту|минуты|минут} назад	{m} daqiqa oldin	{m} {m|minute|minutes} ago
+сегодня, {time}	bugun, {time}	today, {time}
+вчера, {time}	keça, {time}	yesterday, {time}
+Без роли ничего не увидит	Rolsiz heç narsani körmaydi	Without a role nothing is visible
+Разделов не увидит	Heç qaysi bölimni körmaydi	Sees no sections
+Увидит разделы: {v}	Köradigan bölimlari: {v}	Sees sections: {v}
+Введите имя для входа	Kiriş nomini yozing	Enter a login name
+Готово. Теперь база спрашивает имя и пароль	Tayyor. Endi baza nom va parolni söraydi	Done. Now the base asks for a name and a password
+Сохранено: {name}. Новые права появятся при следующем входе	Saqlandi: {name}. Yangi huquqlar keyingi kirişda işlaydi	Saved: {name}. New rights apply at the next login
+Сохранено: {name}	Saqlandi: {name}	Saved: {name}
+Настройки базы	Baza sozlamalari	Base settings
+Пользователей пока нет	Hali foydalanuvçi yöq	No users yet
+Базу сейчас открывает любой, у кого есть файл или адрес. Добавьте первого пользователя: он станет администратором и добавит остальных.	Hozir bazani fayli yoki manzili bor har kim oçadi. Birinçi foydalanuvçini qöşing: u administrator böladi va qolganlarni qöşadi.	Now anyone who has the file or the address can open the base. Add the first user: he becomes the administrator and adds the others.
+В конфигурации нет ролей. Сначала их добавляет разработчик.	Konfiguratsiyada rollar yöq. Avval ularni dasturçi qöşadi.	The configuration has no roles. The developer adds them first.
+Добавить администратора	Administrator qöşiş	Add administrator
+Имя	Nomi	Name
+Полное имя	Töliq ismi	Full name
+Роли	Rollar	Roles
+Был	Oxirgi kiriş	Last seen
+вход закрыт	kiriş yopiq	login off
+ещё не входил	hali kirmagan	never logged in
+Ничего не найдено	Heç narsa topilmadi	Nothing found
+Обновить F5	Yangilaş F5	Refresh F5
+Пользователь	Foydalanuvçi	User
+Компьютер	Kompyuter	Computer
+Начало	Boşlanişi	Started
+Последнее действие	Oxirgi harakat	Last activity
+Без имени	Nomsiz	No name
+это вы	bu siz	this is you
+Завершить	Tugatiş	End
+Новый пользователь	Yangi foydalanuvçi	New user
+Закрыть Esc	Yopiş Esc	Close Esc
+Удалить пользователя	Foydalanuvçini öçiriş	Delete user
+Имя для входа	Kiriş nomi	Login name
+Например: Лола	Masalan: Lola	For example: Lola
+Сменить пароль	Parolni almaştiriş	Change password
+Пароль	Parol	Password
+Новый пароль	Yangi parol	New password
+Скрыть пароль	Parolni yaşiriş	Hide password
+Показать пароль	Parolni körsatiş	Show password
+Пустой: войдёт без пароля	Böş: parolsiz kiradi	Empty: no password needed
+Пустой: останется прежний	Böş: eskisi qoladi	Empty: the old one stays
+Может входить	Kira oladi	May log in
+Показывать в списке при входе	Kiriş röyxatida körsatiş	Show in the login list
+Сохранить	Saqlaş	Save
+Сохранить изменения?	Özgarişlar saqlansinmi?	Save changes?
+Удалить «{name}»?	«{name}» öçirilsinmi?	Delete “{name}”?
+Его документы останутся. Если человек просто не должен входить, снимите отметку «Может входить».	Uning hujjatlari qoladi. Agar odam şunçaki kirmasligi kerak bölsa, «Kira oladi» belgisini oling.	The documents stay. If the person just must not log in, clear “May log in”.
+Завершить работу «{user}»?	«{user}» seansi tugatilsinmi?	End the session of “{user}”?
+Компьютер {computer}. Программа там закроется. Что не записано, пропадёт.	{computer} kompyuteri. U yerda dastur yopiladi. Yozilmagani yöqoladi.	Computer {computer}. The program there will close. What is not saved is lost.
+Не сохранять	Saqlamaslik	Do not save
+Удалён: {name}	Öçirildi: {name}	Deleted: {name}
+Программа закроется через несколько секунд	Dastur bir neça soniyada yopiladi	The program will close in a few seconds
+# studio/src/app.rs
+Сохранить всё	Hammasini saqlaş	Save all
+Закрыть вкладку	Tabni yopiş	Close tab
+Перечитать конфигурацию	Konfiguratsiyani qayta öqiş	Reload configuration
+Отменить	Bekor qiliş	Undo
+Повторить	Takrorlaş	Redo
+Закомментировать строки	Qatorlarni izohga oliş	Comment lines
+Найти в конфигурации	Konfiguratsiyadan qidiriş	Find in configuration
+Найти в модуле	Moduldan qidiriş	Find in module
+Перейти к строке	Qatorga ötiş	Go to line
+Где используется	Qayerda işlatilgan	Find usages
+Перейти к определению	E'lon qilingan joyga ötiş	Go to definition
+Все команды	Hamma buyruqlar	All commands
+Найти объект, метод или команду	Obyekt, metod yoki buyruqni topiş	Find an object, a method or a command
+Подсказать имя	Nomni aytib turiş	Complete name
+Методы модуля	Modul metodlari	Methods of the module
+Конфигурация	Konfiguratsiya	Configuration
+Нижняя панель	Pastki panel	Bottom panel
+Светлая или тёмная тема	Yoruğ yoki qoronği mavzu	Light or dark theme
+Остановить	Töxtatiş	Stop
+Запустить или продолжить	Işga tuşiriş yoki davom ettiriş	Run or continue
+Точка останова	Töxtaş nuqtasi	Breakpoint
+Шаг через	Ustidan ötiş	Step over
+Выйти из метода	Metoddan çiqiş	Step out
+Шаг внутрь	Içiga kiriş	Step into
+Пауза	Pauza	Pause
+Выход	Çiqiş	Exit
+Чтение конфигурации…	Konfiguratsiya öqilmoqda…	Reading the configuration…
+Проверка конфигурации…	Konfiguratsiya tekşirilmoqda…	Checking the configuration…
+Текст возвращён, но ещё не сохранён	Matn qaytarildi, lekin hali saqlanmagan	The text is restored but not saved yet
+Напишите, что изменено	Nima özgarganini yozing	Write what has changed
+Внутренняя ошибка: {x}	Içki xato: {x}	Internal error: {x}
+Внутренняя ошибка в фоновой работе: {x}	Fon işida içki xato: {x}	Internal error in the background: {x}
+Старое имя не найдено в модулях: {x}	Eski nom modullarda topilmadi: {x}	The old name was not found in modules: {x}
+Проверено модулей: {n}, {ms} мс	Tekşirilgan modullar: {n}, {ms} ms	Modules checked: {n}, {ms} ms
+Показаны первые {n} {n|строка|строки|строк}	Birinçi {n} qator körsatildi	The first {n} {n|line|lines} shown
+Найдено строк: {n}	Topilgan qatorlar: {n}	Lines found: {n}
+Изменения зафиксированы	Özgarişlar qayd etildi	Changes are committed
+Не зафиксировано: {e}	Qayd etilmadi: {e}	Not committed: {e}
+Имя «{new}» уже есть	«{new}» nomi allaqaçon bor	The name “{new}” is already used
+Ищу старое имя в формах и модулях…	Forma va modullardan eski nom qidirilmoqda…	Looking for the old name in forms and modules…
+Старое имя осталось, мест: {n}	Eski nom qolgan joylar: {n}	The old name remains, places: {n}
+Создано: {kind} «{name}»	Yaratildi: {kind} «{name}»	Created: {kind} “{name}”
+«{a}» теперь «{b}»	«{a}» endi «{b}»	“{a}” is now “{b}”
+Заменено мест: {n}	Almaştirilgan joylar: {n}	Places replaced: {n}
+Удалено: {kind} «{name}»	Öçirildi: {kind} «{name}»	Deleted: {kind} “{name}”
+Сохранить изменения в «{title}»?	«{title}» dagi özgarişlar saqlansinmi?	Save changes in “{title}”?
+В прошлый раз программа закрылась, не сохранив текст модулей: {names}{more}. Вернуть его в редактор?{changed}	Ötgan safar dastur modullar matnini saqlamay yopilgan: {names}{more}. Matn muharrirga qaytarilsinmi?{changed}	Last time the program closed without saving these modules: {names}{more}. Bring the text back to the editor?{changed}
+ и ещё {n}	 va yana {n}	 and {n} more
+ После этого на диске изменено модулей: {n}, их новый текст будет заменён только при сохранении.	 Şundan keyin diskda özgargan modullar: {n}, ularning yangi matni faqat saqlaganda almaştiriladi.	 Since then modules changed on disk: {n}, their new text is replaced only when you save.
+Вернуть	Qaytariş	Restore
+Удалить его	Uni öçiriş	Delete it
+Не сохранено страниц: {n}. Сохранить их перед выходом?	Saqlanmagan sahifalar: {n}. Çiqişdan oldin saqlansinmi?	Pages not saved: {n}. Save them before leaving?
+Сохранить и выйти	Saqlab çiqiş	Save and exit
+Выйти без сохранения	Saqlamay çiqiş	Exit without saving
+Модуль «{title}» изменён на диске другой программой. Записать ваш текст поверх?	«{title}» modulini diskda boşqa dastur özgartirgan. Sizning matningiz ustidan yozilsinmi?	Module “{title}” was changed on disk by another program. Overwrite it with your text?
+Записать мой	Menikini yoziş	Keep mine
+Взять с диска	Diskdagisini oliş	Take from disk
+Не сохранено: {x}	Saqlanmadi: {x}	Not saved: {x}
+Сохранено: {title}	Saqlandi: {title}	Saved: {title}
+Перейти к строке {n}	{n}-qatorga ötiş	Go to line {n}
+экспорт, 	eksport, 	export, 
+общий модуль	umumiy modul	common module
+модуль	modul	module
+Поставьте курсор на имя метода	Kursorni metod nomiga qöying	Put the cursor on a method name
+Определение «{w}» не найдено	«{w}» e'loni topilmadi	Definition of “{w}” not found
+Поставьте курсор на имя	Kursorni nomga qöying	Put the cursor on a name
+функция	funksiya	function
+процедура	protsedura	procedure
+значение	qiymat	value
+предопределённый	oldindan belgilangan	predefined
+метод	metod	method
+регистр	registr	register
+тип	tur	type
+метод модуля	modul metodi	method of the module
+реквизит	rekvizit	attribute
+табличная часть	jadval qismi	table
+коллекция	töplam	collection
+Ниже этой строки нет операторов	Bu qatordan pastda buyruq yöq	There are no statements below this line
+Не запущено. {status}	Işga tuşmadi. {status}	Not started. {status}
+Сверяю базу с конфигурацией…	Baza konfiguratsiya bilan soliştirilmoqda…	Comparing the base with the configuration…
+Запущено: {exe} {file}	Işga tuşdi: {exe} {file}	Started: {exe} {file}
+Программа работает	Dastur işlayapti	The program is running
+Ошибка: {x}	Xato: {x}	Error: {x}
+Программа завершена	Dastur tugadi	The program has finished
+Программа завершена с кодом {c}	Dastur {c} kodi bilan tugadi	The program exited with code {c}
+Программа остановлена	Dastur töxtatildi	The program was stopped
+Остановлено: {method}, строка {line}	Töxtadi: {method}, {line}-qator	Stopped: {method}, line {line}
+Выражение считается, когда программа стоит на точке останова	Ifoda dastur töxtaş nuqtasida turganda hisoblanadi	An expression is evaluated while the program stands at a breakpoint
+# studio/src/bases.rs
+Список баз не сохранён: {e}	Bazalar röyxati saqlanmadi: {e}	The list of bases was not saved: {e}
+# studio/src/chart.rs
+Диаграмма и таблица	Diagramma va jadval	Chart and table
+Только диаграмма	Faqat diagramma	Chart only
+Только таблица	Faqat jadval	Table only
+В долях, 100 %	Uluşlarda, 100 %	As shares, 100%
+С накоплением	Ustma-ust	Stacked
+Выбрать вид по данным	Turini ma'lumotga qarab tanlaş	Choose the kind by the data
+Показатель диаграммы: {t}	Diagramma körsatkiçi: {t}	Value of the chart: {t}
+Показатель диаграммы	Diagramma körsatkiçi	Value of the chart
+Показать	Körsatiş	Show
+Скрыть	Yaşiriş	Hide
+Все ряды скрыты	Hamma qatorlar yaşirilgan	All series are hidden
+Показать все	Hammasini körsatiş	Show all
+Диаграмма: {sum}. {name}	Diagramma: {sum}. {name}	Chart: {sum}. {name}
+Итого	Jami	Total
+от показанного	körsatilganidan	of what is shown
+от итога	jamidan	of the total
+{part} от итога	jamidan {part}	{part} of the total
+# studio/src/chrome.rs
+Свернуть	Yiğiş	Minimize
+Восстановить	Tiklaş	Restore
+Развернуть	Yoyiş	Maximize
+# studio/src/crash.rs
+В прошлый раз программа закрылась из-за внутренней ошибки. Отчёт: {to}	Ötgan safar dastur içki xato tufayli yopilgan. Hisobot: {to}	Last time the program closed because of an internal error. Report: {to}
+# studio/src/edit.rs
+Текст модуля	Modul matni	Module text
+# studio/src/fields.rs
+дд.мм.гггг	kk.oo.yyyy	dd.mm.yyyy
+чч:мм	ss:dd	hh:mm
+Календарь F4	Kalendar F4	Calendar F4
+Следующий месяц	Keyingi oy	Next month
+Предыдущий месяц	Oldingi oy	Previous month
+Можно набрать: «сегодня», «25», «+3»	Yoziş mumkin: «bugun», «25», «+3»	You can type: “today”, “25”, “+3”
+Выберите	Tanlang	Choose
+Выбрать ↓	Tanlaş ↓	Choose ↓
+Сначала выберите «{f}»	Avval «{f}» ni tanlang	Choose “{f}” first
+Поиск…	Qidirilmoqda…	Searching…
+Список пуст	Röyxat böş	The list is empty
+Недавние	Yaqindagilar	Recent
+Создать{name}	Yaratiş{name}	Create{name}
+Создать «{find}»{name}	«{find}» ni yaratiş{name}	Create “{find}”{name}
+Показать все{name}	Hammasini körsatiş{name}	Show all{name}
+# studio/src/forms.rs
+Сообщения	Xabarlar	Messages
+Ошибка	Xato	Error
+Проверьте поля	Maydonlarni tekşiring	Check the fields
+Строка {r}, 	{r}-qator, 	Row {r}, 
+Назад Esc	Orqaga Esc	Back Esc
+Записан, не проведён	Yozilgan, ötkazilmagan	Saved, not posted
+изменён	özgargan	changed
+Записать Ctrl+S	Yoziş Ctrl+S	Save Ctrl+S
+Скопировать ссылку	Havolani nusxalaş	Copy link
+Закрыть сообщение	Xabarni yopiş	Close message
+Табличный документ	Jadval hujjat	Spreadsheet document
+HTML-документ	HTML hujjat	HTML document
+Диаграмма	Diagramma	Chart
+Картинка	Rasm	Picture
+Текстовый документ	Matnli hujjat	Text document
+{t}: эта версия ещё не показывает такие поля	{t}: bu versiya hozirça bunday maydonni körsatmaydi	{t}: this version does not show such fields yet
+Нет таких данных в этой версии	Bu versiyada bunday ma'lumot yöq	No such data in this version
+Список не прочитан: {e}	Röyxat öqilmadi: {e}	The list was not read: {e}
+Найти в списке	Röyxatdan topiş	Find in list
+Пока ничего нет	Hali heç narsa yöq	Nothing yet
+Нет строк	Qator yöq	No rows
+Удалить строку	Qatorni öçiriş	Delete row
+Строка	Qator	Row
+Ещё	Yana	More
+# studio/src/forms/hands.rs
+Скопировано строк: {n}	Nusxalangan qatorlar: {n}	Rows copied: {n}
+Сюда вставить нельзя: нет колонок, которые можно менять	Bu yerga qöyib bölmaydi: özgartirsa böladigan ustun yöq	Cannot paste here: there are no columns to change
+Вставка: {n} из {all} строк. Esc остановит	Qöyilmoqda: {all} qatordan {n}. Esc töxtatadi	Pasting: {n} of {all} rows. Esc stops it
+Строка {row}, «{item}»	{row}-qator, «{item}»	Row {row}, “{item}”
+Вставка остановлена	Qöyiş töxtatildi	Pasting was stopped
+Вставлено не всё	Hammasi qöyilmadi	Not everything was pasted
+{text}. Ctrl+Z вернёт как было	{text}. Ctrl+Z oldingi holatga qaytaradi	{text}. Ctrl+Z brings it back
+Ctrl+Z вернёт как было	Ctrl+Z oldingi holatga qaytaradi	Ctrl+Z brings it back
+Вставка отменена	Qöyiş bekor qilindi	Pasting was undone
+Создать новое	Yangisini yaratiş	Create new
+Копировать	Nusxalaş	Copy
+Вставить	Qöyiş	Paste
+# studio/src/launch.rs
+вчера	keça	yesterday
+Выберите пустую папку для новой конфигурации	Yangi konfiguratsiya uçun böş papka tanlang	Choose an empty folder for the new configuration
+Адрес сервера начинается с postgres://	Server manzili postgres:// bilan boşlanadi	A server address starts with postgres://
+Читаю конфигурацию «{name}»	«{name}» konfiguratsiyasi öqilmoqda	Reading the configuration “{name}”
+Сохраняю «{name}» в .cf	«{name}» .cf ga saqlanmoqda	Saving “{name}” as .cf
+Сохранено: {file}	Saqlandi: {file}	Saved: {file}
+Баз пока нет	Hali baza yöq	No bases yet
+Добавьте папку XML, проект EDT или файл .cf	XML papka, EDT loyihasi yoki .cf fayl qöşing	Add an XML folder, an EDT project or a .cf file
+Добавить базу	Baza qöşiş	Add base
+Добавить базу Ins	Baza qöşiş Ins	Add base Ins
+Найти базу	Bazani topiş	Find a base
+Предприятие	Korxona	Enterprise
+Работать с данными, Enter	Ma'lumot bilan işlaş, Enter	Work with data, Enter
+Конфигуратор	Konfigurator	Designer
+Менять конфигурацию, Ctrl+Enter	Konfiguratsiyani özgartiriş, Ctrl+Enter	Change the configuration, Ctrl+Enter
+Сохранено	Saqlandi	Saved
+Нет базы с таким именем	Bunday nomli baza yöq	No base with this name
+Показать в папке	Papkada körsatiş	Show in folder
+Сохранить как .cf	.cf qilib saqlaş	Save as .cf
+Убрать из списка	Röyxatdan oliş	Remove from the list
+Сохранено: «{name}» убрана из списка, файлы на месте	Saqlandi: «{name}» röyxatdan olindi, fayllar joyida	Saved: “{name}” is off the list, the files stay
+Готово	Tayyor	Done
+Новая база	Yangi baza	New base
+Папка XML	XML papka	XML folder
+Проект EDT	EDT loyihasi	EDT project
+Файл .cf	.cf fayl	.cf file
+С нуля	Noldan	From scratch
+Пустая папка для новой конфигурации	Yangi konfiguratsiya uçun böş papka	An empty folder for the new configuration
+Где конфигурация	Konfiguratsiya qayerda	Where the configuration is
+Путь к файлу .cf	.cf fayl yöli	Path to the .cf file
+Путь к папке	Papka yöli	Path to the folder
+Название	Nomi	Name
+По имени папки	Papka nomi böyiça	By the folder name
+Данные	Ma'lumotlar	Data
+Файл на этом компьютере	Şu kompyuterdagi fayl	File on this computer
+Сервер PostgreSQL	PostgreSQL serveri	PostgreSQL server
+postgres://имя:пароль@сервер/база	postgres://nom:parol@server/baza	postgres://name:password@server/base
+Файл .db рядом с конфигурацией	Konfiguratsiya yonidagi .db fayl	A .db file beside the configuration
+Конфигурация 1С	1C konfiguratsiyasi	1C configuration
+, осталось около {time}. В следующий раз откроется сразу	, taxminan {time} qoldi. Keyingi safar darrov oçiladi	, about {time} left. Next time it opens at once
+, ещё немного	, yana ozgina	, a little more
+Прошло {time}{left}	{time} ötdi{left}	{time} passed{left}
+Конфигурация прочитана не полностью	Konfiguratsiya töliq öqilmadi	The configuration was not read in full
+Всё равно открыть	Baribir oçiş	Open anyway
+# studio/src/list.rs
+Выбрано {n}. За один раз можно не больше {most}	{n} ta tanlandi. Bir martada {most} tadan köp bölmaydi	{n} selected. No more than {most} at a time
+Помечено на удаление: {t}	Öçirişga belgilandi: {t}	Marked for deletion: {t}
+Пометка снята: {t}	Belgi olindi: {t}	Mark cleared: {t}
+Помечено	Belgilandi	Marked
+Снято пометок	Belgisi olindi	Marks cleared
+Проведено	Ötkazildi	Posted
+Упорядочить: {t}	Tartiblaş: {t}	Sort by: {t}
+Помечен на удаление. Del снимет пометку	Öçirişga belgilangan. Del belgini oladi	Marked for deletion. Del clears the mark
+Папка	Papka	Folder
+пусто	böş	empty
+Только: {t}	Faqat: {t}	Only: {t}
+Открыть в новой вкладке	Yangi tabda oçiş	Open in a new tab
+Не выбирать Esc	Tanlamaslik Esc	Do not choose Esc
+Выбор: {title}	Tanlaş: {title}	Choose: {title}
+Здесь выбирают папку	Bu yerda papka tanlanadi	Choose a folder here
+Это папка, а нужен элемент	Bu papka, element kerak	This is a folder, an item is needed
+Новая папка Ctrl+F9	Yangi papka Ctrl+F9	New folder Ctrl+F9
+Без папок	Papkalarsiz	Without folders
+Следующий период Alt+→	Keyingi davr Alt+→	Next period Alt+→
+Всё время	Butun vaqt	All time
+Период	Davr	Period
+Предыдущий период Alt+←	Oldingi davr Alt+←	Previous period Alt+←
+Убрать отбор	Filtrni oliş	Clear filter
+Измените текст поиска или нажмите Esc	Qidiruv matnini özgartiring yoki Esc bosing	Change the search text or press Esc
+Здесь пусто	Bu yer böş	Nothing here
+За этот период и с этим отбором ничего нет	Bu davr va filtr böyiça heç narsa yöq	Nothing for this period and filter
+Нажмите «Создать»	«Yaratiş» ni bosing	Press “Create”
+В этой папке пусто	Bu papka böş	This folder is empty
+Нажмите «Создать», и новое появится здесь	«Yaratiş» ni bosing, yangisi şu yerda çiqadi	Press “Create” and the new one appears here
+Показать всё	Hammasini körsatiş	Show all
+{n} {n|документ|документа|документов}	{n} hujjat	{n} {n|document|documents}
+{n} {n|строка|строки|строк}	{n} qator	{n} {n|row|rows}
+Выбрано {n}	Tanlandi: {n}	Selected: {n}
+. Не получилось: {n}. {x}	. Bölmadi: {n}. {x}	. Failed: {n}. {x}
+# studio/src/login.rs
+Неверное имя или пароль. Проверьте раскладку клавиатуры.	Nom yoki parol notöğri. Klaviatura tilini tekşiring.	Wrong name or password. Check the keyboard layout.
+База не открылась	Baza oçilmadi	The base did not open
+Проверка прервана	Tekşiruv uzildi	The check was interrupted
+Сервер {server} не отвечает	{server} serveri javob bermayapti	Server {server} does not answer
+базы	Baza	of the base
+Проверьте, что компьютер в сети предприятия, и повторите.	Kompyuter korxona tarmoğida ekanini tekşiring va takrorlang.	Check that the computer is in the company network and try again.
+К списку баз Esc	Bazalar röyxatiga Esc	To the list of bases Esc
+Подключаюсь к серверу	Serverga ulanmoqda	Connecting to the server
+Подключаюсь к серверу {s}	{s} serveriga ulanmoqda	Connecting to server {s}
+Открываю базу	Baza oçilmoqda	Opening the base
+Включён Caps Lock	Caps Lock yoqilgan	Caps Lock is on
+Вход в базу	Bazaga kiriş	Log in to the base
+сервер PostgreSQL	PostgreSQL serveri	PostgreSQL server
+сервер {s}	{s} serveri	server {s}
+на этом компьютере	şu kompyuterda	on this computer
+Показать список	Röyxatni körsatiş	Show the list
+В списке нет. Можно войти по имени.	Röyxatda yöq. Nom bilan kirsa böladi.	Not in the list. You can log in by name.
+Проверяю пароль	Parol tekşirilmoqda	Checking the password
+Войти	Kiriş	Log in
+# studio/src/look.rs
+Весь путь	Butun yöl	Whole path
+Найти, Ctrl+F	Topiş, Ctrl+F	Find, Ctrl+F
+# studio/src/main.rs
+{name}: конфигуратор	{name}: konfigurator	{name}: designer
+# studio/src/menu.rs
+Найти по этому значению	Şu qiymat böyiça topiş	Find by this value
+# studio/src/object.rs
+Как решит программа	Dastur özi hal qiladi	Let the program decide
+Полнотекстовый поиск	Töliq matnli qidiruv	Full-text search
+Комментарий разработчика	Dasturçi izohi	Developer comment
+Блокировки	Bloklaşlar	Locks
+Автоматические	Avtomatik	Automatic
+Управляемые	Boşqariladigan	Managed
+Те и другие	Ikkalasi	Both
+Показывать в меню сам	Menyuda özi körinsin	Show in the menu
+Быстрый поиск (индекс)	Tez qidiruv (indeks)	Fast search (index)
+Несколько строк	Bir neça qator	Several lines
+Подсказка	Eslatma	Tooltip
+Формат	Format	Format
+Скрывать, как пароль	Parol kabi yaşiriş	Hide like a password
+Отрицательные красным	Manfiylari qizil	Negatives in red
+Заполнять при вводе на основании	Asosida kiritişda töldiriş	Fill when created based on
+Формат при вводе	Kiritişdagi format	Edit format
+Маска ввода	Kiritiş niqobi	Input mask
+Выбор из короткого списка	Qisqa röyxatdan tanlaş	Choose from a short list
+Создавать новое при вводе	Kiritişda yangisini yaratiş	Create new while typing
+Помнить, что выбирали	Tanlanganini eslab qoliş	Remember what was chosen
+Что можно выбрать	Nimani tanlaş mumkin	What can be chosen
+Элементы	Elementlar	Items
+Группы	Guruhlar	Groups
+Элементы и группы	Element va guruhlar	Items and groups
+Есть у	Qaysilarida bor	Belongs to
+Элементов	Elementlarda	Items
+Групп	Guruhlarda	Groups
+Элементов и групп	Element va guruhlarda	Items and groups
+Не записывать пустое	Böş bölsa yozilmasin	Do not save when empty
+Ведущее: запись живёт вместе с ним	Yetakçi: yozuv u bilan birga yaşaydi	Leading: the record lives with it
+Основной отбор	Asosiy filtr	Main filter
+Длина кода	Kod uzunligi	Code length
+Длина наименования	Nom uzunligi	Name length
+Код ставится сам	Kod özi qöyiladi	Code is set by itself
+Группы (иерархия)	Guruhlar (ierarxiya)	Groups (hierarchy)
+Вид иерархии	Ierarxiya turi	Kind of hierarchy
+Группы и элементы	Guruh va elementlar	Groups and items
+Только элементы	Faqat elementlar	Items only
+Ограничить число уровней	Darajalar sonini çeklaş	Limit the number of levels
+Число уровней	Darajalar soni	Number of levels
+Группы сверху	Guruhlar tepada	Groups on top
+Код	Kod	Code
+Число	Son	Number
+Код не повторяется	Kod takrorlanmaydi	Code is unique
+Один элемент называется	Bitta element nomi	Name of one item
+Список называется	Röyxat nomi	Name of the list
+Длина номера	Raqam uzunligi	Number length
+Номера повторяются каждый	Raqamlar qaytadan boşlanadi	Numbers start again every
+Никогда	Heç qaçon	Never
+Номер ставится сам	Raqam özi qöyiladi	Number is set by itself
+Номер	Raqam	Number
+Номер не повторяется	Raqam takrorlanmaydi	Number is unique
+Оперативное проведение	Operativ ötkaziş	Real-time posting
+Старые движения удаляются	Eski harakatlar öçiriladi	Old records are deleted
+При перепроведении и отмене	Qayta ötkazişda va bekor qilişda	On reposting and unposting
+Только при отмене	Faqat bekor qilişda	Only on unposting
+Один документ называется	Bitta hujjat nomi	Name of one document
+Хранить остатки	Qoldiqlarni saqlaş	Keep balances
+История по датам	Sana böyiça tarix	History by date
+Не нужна	Kerak emas	Not needed
+До секунды	Soniyagaça	To the second
+По дням	Kun böyiça	By day
+По месяцам	Oy böyiça	By month
+По кварталам	Çorak böyiça	By quarter
+По годам	Yil böyiça	By year
+По документам	Hujjat böyiça	By document
+Записи делают документы	Yozuvlarni hujjatlar qiladi	Records are made by documents
+Отбор по периоду	Davr böyiça filtr	Filter by period
+Одна запись называется	Bitta yozuv nomi	Name of one record
+Делить итоги для одновременной записи	Bir vaqtda yoziş uçun yakunlarni böliş	Split totals for parallel writing
+Код и наименование	Kod va nom	Code and name
+Нумерация	Raqamlaş	Numbering
+Вид	Turi	Kind
+Строка без ограничения	Çeksiz satr	String without limit
+Строка, {len}	Satr, {len}	String, {len}
+Число, {digits}	Son, {digits}	Number, {digits}
+Число, {digits}.{frac}	Son, {digits}.{frac}	Number, {digits}.{frac}
+Дата	Sana	Date
+Время	Vaqt	Time
+Дата и время	Sana va vaqt	Date and time
+Да или нет	Ha yoki yöq	Yes or no
+Найти тип	Turni topiş	Find a type
+Хранилище значения	Qiymat ombori	Value storage
+Ссылка на объект	Obyektga havola	Reference to an object
+Длина, 0 без предела	Uzunligi, 0 bölsa çeksiz	Length, 0 for no limit
+Всего цифр	Jami raqamlar	Digits in all
+После запятой	Verguldan keyin	After the point
+Только от нуля	Faqat noldan boşlab	Only from zero
+Несколько типов сразу	Birdan bir neça tur	Several types at once
+Нужно целое число от 0 до 1024	0 dan 1024 gaça butun son kerak	A whole number from 0 to 1024 is needed
+Например: ЧДЦ=2	Masalan: ЧДЦ=2	For example: ЧДЦ=2
+Как видит пользователь	Foydalanuvçi köradigan nomi	As the user sees it
+Тип	Tur	Type
+Обязательно	Majburiy	Required
+Тип поля {name}	{name} maydonining turi	Type of the field {name}
+Обязательно: {name}	Majburiy: {name}	Required: {name}
+Все свойства	Hamma xossalar	All properties
+Удалено «{name}». Вернуть: Ctrl+Z	«{name}» öçirildi. Qaytariş: Ctrl+Z	“{name}” is deleted. Ctrl+Z brings it back
+Новое имя, затем Enter	Yangi nom, keyin Enter	New name, then Enter
+Ещё свойства	Yana xossalar	More properties
+Выше	Yuqoriga	Move up
+Ниже	Pastga	Move down
+Пока выбрать не из чего	Hozirça tanlaydigan narsa yöq	Nothing to choose from yet
+Сохранить Ctrl+S	Saqlaş Ctrl+S	Save Ctrl+S
+Повторить Ctrl+Y	Takrorlaş Ctrl+Y	Redo Ctrl+Y
+Отменить Ctrl+Z	Bekor qiliş Ctrl+Z	Undo Ctrl+Z
+Имя в коде	Koddagi nomi	Name in code
+Значения	Qiymatlar	Values
+Тип значения	Qiymat turi	Type of the value
+Измерения: по чему считаем	Ölçovlar: nima böyiça hisoblaymiz	Dimensions: what we count by
+Ресурсы: что считаем	Resurslar: nimani hisoblaymiz	Resources: what we count
+Реквизиты	Rekvizitlar	Attributes
+Таблица «{name}»	«{name}» jadvali	Table “{name}”
+Имя и свойства таблицы	Jadval nomi va xossalari	Name and properties of the table
+Удалить таблицу	Jadvalni öçiriş	Delete table
+Удалена таблица «{name}». Вернуть: Ctrl+Z	«{name}» jadvali öçirildi. Qaytariş: Ctrl+Z	Table “{name}” is deleted. Ctrl+Z brings it back
+Нужна хотя бы одна строка	Kamida bitta qator kerak	At least one row is needed
+Добавить таблицу	Jadval qöşiş	Add table
+Проведение	Ötkaziş	Posting
+Документ проводится	Hujjat ötkaziladi	The document is posted
+В какие регистры документ пишет движения	Hujjat qaysi registrlarga harakat yozadi	Registers the document writes to
+Добавить регистр	Registr qöşiş	Add register
+Все свойства объекта	Obyektning hamma xossalari	All properties of the object
+Владельцы	Egalari	Owners
+Элементы этого справочника принадлежат элементам этих	Bu spravoçnik elementlari şularning elementlariga tegişli	Items of this catalog belong to items of these
+Добавить владельца	Ega qöşiş	Add owner
+Ввод на основании	Asosida kiritiş	Create based on
+Документ можно заполнить из этих	Hujjatni şulardan töldirsa böladi	The document can be filled from these
+Добавить основание	Asos qöşiş	Add a base object
+Модули	Modullar	Modules
+создать	yaratiş	create
+Пишут документы	Yozadigan hujjatlar	Written by documents
+Больше нечего	Boşqa narsa yöq	Nothing more
+Новый справочник	Yangi spravoçnik	New catalog
+Новый документ	Yangi hujjat	New document
+Новое перечисление	Yangi röyxat (enum)	New enumeration
+Новый регистр накопления	Yangi jamğarma registri	New accumulation register
+Новый регистр сведений	Yangi ma'lumotlar registri	New information register
+Новая константа	Yangi konstanta	New constant
+Новый объект	Yangi obyekt	New object
+{n} {n|значение|значения|значений}	{n} qiymat	{n} {n|value|values}
+новое, пустое	yangi, böş	new, empty
+{name}, раньше «{from}»	{name}, oldin «{from}»	{name}, was “{from}”
+данные сохранятся	ma'lumotlar saqlanadi	the data is kept
+{name}: {from} станет {to}	{name}: {from} endi {to} böladi	{name}: {from} becomes {to}
+не подойдёт: {n}	töğri kelmaydi: {n}	will not fit: {n}
+было пустым	böş edi	was empty
+скроется: {n}	yaşirinadi: {n}	will be hidden: {n}
+Точно это поле	Aynan şu maydon	It is the same field
+Имя такое же, поле может быть другим	Nomi bir xil, maydon boşqa bölişi mumkin	The name is the same, the field may be another
+Копия «{f}»	«{f}» nusxasi	Copy of “{f}”
+Например: ЗаказыПокупателей	Masalan: ЗаказыПокупателей	For example: ЗаказыПокупателей
+Переименовать объект	Obyekt nomini özgartiriş	Rename the object
+«{old}» станет «{new}». Имя поменяется само: в полях, формах, ролях, модулях и запросах.	«{old}» endi «{new}» böladi. Nom maydon, forma, rol, modul va sörovlarda özi almaşadi.	“{old}” becomes “{new}”. The name changes by itself in fields, forms, roles, modules and queries.
+Переименовать	Nomini özgartiriş	Rename
+База будет изменена	Baza özgaradi	The base will be changed
+Данные, которых больше нет в конфигурации, останутся в базе и вернутся вместе с ней	Konfiguratsiyada endi yöq ma'lumotlar bazada qoladi va u bilan birga qaytadi	Data that is no longer in the configuration stays in the base and comes back with it
+Перед обновлением сделается копия базы, {n} МБ	Yangilaşdan oldin baza nusxasi olinadi, {n} MB	A copy of the base is made before the update, {n} MB
+База на сервере: сделайте её копию сами, например через pg_dump	Baza serverda: nusxasini özingiz oling, masalan pg_dump bilan	The base is on a server: make a copy yourself, for example with pg_dump
+Обновить и запустить	Yangilaş va işga tuşiriş	Update and run
+Заменить старое имя?	Eski nom almaştirilsinmi?	Replace the old name?
+{object}: «{old}» теперь «{new}»	{object}: «{old}» endi «{new}»	{object}: “{old}” is now “{new}”
+Заменить отмеченные	Belgilanganlarini almaştiriş	Replace the checked ones
+Где используется «{name}»	«{name}» qayerda işlatilgan	Where “{name}” is used
+Сначала уберите ссылки	Avval havolalarni olib taşlang	Remove the references first
+Удалить объект	Obyektni öçiriş	Delete the object
+Объект уйдёт из конфигурации вместе с формами и модулями, из ролей и подсистем. Данные в базе останутся.	Obyekt konfiguratsiyadan formalari va modullari bilan, rollar va podsistemalardan ham olinadi. Bazadagi ma'lumotlar qoladi.	The object leaves the configuration with its forms and modules, and also roles and subsystems. The data in the base stays.
+«{name}» используется здесь:	«{name}» bu yerda işlatilgan:	“{name}” is used here:
+Ищу, где он используется…	Qayerda işlatilgani qidirilmoqda…	Looking for where it is used…
+Изменятся модули:	Modullar özgaradi:	Modules to change:
+Нигде	Heç qayerda	Nowhere
+Оставить как есть	Boriça qoldiriş	Leave as is
+Понятно	Tuşunarli	Got it
+# studio/src/order.rs
+Другой	Boşqa odam	Someone else
+Пока вы работали, изменили «{name}»	Siz işlayotganda «{name}» özgartirildi	“{name}” was changed while you worked
+Выберите, что оставить.	Nimani qoldirişni tanlang.	Choose what to keep.
+У вас	Sizda	Yours
+{whom}, уже в базе	{whom}, bazada turibdi	{whom}, already in the base
+у вас	sizda	yours
+в базе	bazada	in the base
+Возьмём сами, это менял только один из вас. {t}	Buni özimiz olamiz, uni faqat biringiz özgartirgan. {t}	Taken by itself, only one of you changed it. {t}
+Вернуться к правке	Tahrirga qaytiş	Back to editing
+Ваше	Sizniki	Yours
+Ни один документ, справочник или регистр на него не ссылается.	Birorta hujjat, spravoçnik yoki registr unga havola qilmaydi.	No document, catalog or register refers to it.
+Проверить заново F5	Qayta tekşiriş F5	Check again F5
+Помеченных объектов нет	Belgilangan obyektlar yöq	No marked objects
+Чтобы удалить товар или документ, сначала пометьте его в списке клавишей Del. Он появится здесь.	Tovar yoki hujjatni öçiriş uçun avval uni röyxatda Del tugmasi bilan belgilang. U şu yerda çiqadi.	To delete an item or a document, first mark it in its list with Del. It appears here.
+Удалить {n}	Öçiriş: {n}	Delete {n}
+Можно удалить	Öçirsa böladi	Can be deleted
+Останутся, они используются	Qoladi, ular işlatilgan	Will stay, they are used
+{t}, используется в {n} {n|месте|местах|местах}	{t}, {n} joyda işlatilgan	{t}, used in {n} {n|place|places}
+в {n} {n|месте|местах|местах}	{n} joyda	in {n} {n|place|places}
+Удалено: {n}	Öçirildi: {n}	Deleted: {n}
+Удалить {n} {n|объект|объекта|объектов}?	{n} ta obyekt öçirilsinmi?	Delete {n} {n|object|objects}?
+Вернуть их можно будет только из копии базы. Перед удалением ещё раз проверим, что их никто не использует.	Ularni faqat baza nusxasidan qaytarib böladi. Öçirişdan oldin heç kim işlatmayotganini yana tekşiramiz.	They can come back only from a copy of the base. Before deleting we check again that nothing uses them.
+Ничего не удалено. {x}	Heç narsa öçirilmadi. {x}	Nothing was deleted. {x}
+# studio/src/preview.rs
+{wide} × {high} мм	{wide} × {high} mm	{wide} × {high} mm
+Отправляю…	Yuborilmoqda…	Sending…
+Отправлено на принтер «{to}»: {n} {n|страница|страницы|страниц}	«{to}» printeriga yuborildi: {n} sahifa	Sent to printer “{to}”: {n} {n|page|pages}
+, копий: {n}	, nusxa: {n}	, copies: {n}
+{x}. Выберите другой принтер или сохраните в PDF	{x}. Boşqa printer tanlang yoki PDF qilib saqlang	{x}. Choose another printer or save as PDF
+Принтер «{to}» долго не отвечает. Документ ещё может напечататься: проверьте принтер, прежде чем печатать снова	«{to}» printeri uzoq vaqt javob bermayapti. Hujjat hali çiqişi mumkin: qayta çop etişdan oldin printerni tekşiring	Printer “{to}” has not answered for a long time. The document may still be printed: check the printer before you print again
+Принтер «{to}» не найден. Выберите другой или сохраните в PDF	«{to}» printeri topilmadi. Boşqasini tanlang yoki PDF qilib saqlang	Printer “{to}” not found. Choose another one or save as PDF
+Принтер	Printer	Printer
+Принтеров нет	Printer yöq	No printers
+Ищу принтеры…	Printerlar qidirilmoqda…	Looking for printers…
+Выберите принтер	Printerni tanlang	Choose a printer
+Искать снова	Qayta qidiriş	Look again
+Остановлен	Töxtatilgan	Stopped
+По умолчанию в системе	Tizimda asosiy	Default in the system
+Сетевой	Tarmoqda	Network
+Копий	Nusxa	Copies
+Меньше	Kamroq	Fewer
+Больше	Köproq	More
+Страницы	Sahifalar	Pages
+Например: 1-3, 5	Masalan: 1-3, 5	For example: 1-3, 5
+Таких страниц нет: в документе {n}	Bunday sahifa yöq: hujjatda {n} ta	No such pages: the document has {n}
+Разобрать по копиям	Nusxalarga ajratiş	Collate
+Бумага	Qoğoz	Paper
+Ориентация	Yönaliş	Orientation
+Масштаб	Masştab	Scale
+По ширине листа	Varaq kengligida	Fit to width
+Сохранить в PDF	PDF qilib saqlaş	Save as PDF
+Печать прервана внутренней ошибкой	Çop etiş içki xato tufayli uzildi	Printing was stopped by an internal error
+{n} {n|страница|страницы|страниц}	{n} sahifa	{n} {n|page|pages}
+, масштаб {n}%	, masştab {n}%	, scale {n}%
+Сохранить в файл PDF	PDF faylga saqlaş	Save as PDF
+Крупнее Ctrl++	Kattaroq Ctrl++	Zoom in Ctrl++
+Мельче Ctrl+−	Kiçikroq Ctrl+−	Zoom out Ctrl+−
+Альбомная	Yotiq	Landscape
+Книжная	Tik	Portrait
+# studio/src/project.rs
+Общие модули	Umumiy modullar	Common modules
+{file}: файл не в UTF-8	{file}: fayl UTF-8 da emas	{file}: the file is not in UTF-8
+{file}: здесь нет выгрузки конфигурации	{file}: bu yerda konfiguratsiya fayllari yöq	{file}: no configuration files here
+Строка({l})	Satr({l})	String({l})
+Число(,{f})	Son(,{f})	Number(,{f})
+Булево	Mantiqiy	Boolean
+другой тип	boşqa tur	another type
+{n} {n|место|места|мест}	{n} joy	{n} {n|place|places}
+: форма {name}	: {name} formasi	: form {name}
+: макет {name}	: {name} maketi	: template {name}
+# studio/src/report.rs
+Настройки отчёта не сохранены: {x}	Hisobot sozlamalari saqlanmadi: {x}	The report settings were not saved: {x}
+Отчёт ещё не сформирован	Hisobot hali tuzilmagan	The report is not built yet
+Формирование прервано	Tuziş uzildi	The report was interrupted
+Настройки изменены, отчёт ещё старый. Нажмите «Сформировать».	Sozlamalar özgardi, hisobot hali eski. «Tuziş» ni bosing.	The settings changed, the report is still old. Press “Run”.
+По этим условиям данных нет. Выберите другой период или уберите отбор.	Bu şartlar böyiça ma'lumot yöq. Boşqa davr tanlang yoki filtrni oling.	No data for these conditions. Choose another period or clear the filter.
+Отчёт не сформирован	Hisobot tuzilmadi	The report was not built
+Выберите период или нажмите F5	Davrni tanlang yoki F5 bosing	Choose a period or press F5
+Нажмите «Сформировать»	«Tuziş» ni bosing	Press “Run”
+Данных нет	Ma'lumot yöq	No data
+{when}, с отбором	{when}, filtr bilan	{when}, filtered
+Снять отбор	Filtrni oliş	Clear filter
+Предыдущий период	Oldingi davr	Previous period
+Расшифровка	Tafsilot	Drill-down
+Ищу документы	Hujjatlar qidirilmoqda	Looking for documents
+{n} {n|запись|записи|записей}	{n} yozuv	{n} {n|record|records}
+, показано {n}	, {n} tasi körsatildi	, {n} shown
+Вариант отчёта	Hisobot varianti	Report variant
+Мои варианты	Mening variantlarim	My variants
+Удалить вариант	Variantni öçiriş	Delete variant
+Сформировать	Tuziş	Run
+Авто	Avto	Auto
+Отчёт обновляется сам при каждом изменении	Hisobot har özgarişda özi yangilanadi	The report updates itself after every change
+Отчёт обновляется по кнопке «Сформировать»	Hisobot «Tuziş» tugmasi bilan yangilanadi	The report updates when you press “Run”
+Настройки отчёта	Hisobot sozlamalari	Report settings
+Печатать нечего: данных нет	Çop etadigan narsa yöq: ma'lumot yöq	Nothing to print: no data
+Все	Hammasi	All
+Очистить: {t}	Tozalaş: {t}	Clear: {t}
+Формируется {n} с	Tuzilmoqda, {n} s	Running, {n} s
+Прервать	Uziş	Stop
+Строк	Qatorlar	Rows
+Enter: расшифровка, Esc: снять	Enter: tafsilot, Esc: belgini oliş	Enter: drill-down, Esc: deselect
+Сумма	Summa	Sum
+Среднее	Örtaça	Average
+Мин.	Min.	Min
+Макс.	Maks.	Max
+Клик по числу копирует его	Songa bosilsa, u nusxalanadi	Click a number to copy it
+Shift: диапазон, Ctrl: по одной	Shift: oraliq, Ctrl: bittadan	Shift: range, Ctrl: one by one
+Сформирован {when} за {n} с	{when} {n} soniyada tuzildi	Built {when} in {n} s
+Щелчок по диаграмме выделяет строки, двойной открывает расшифровку	Diagrammaga bosiş qatorlarni belgilaydi, ikki marta bosiş tafsilotni oçadi	A click on the chart selects rows, a double click opens the drill-down
+Выделите ячейки, чтобы посчитать сумму	Summani hisoblaş uçun kataklarni belgilang	Select cells to see their sum
+Найти поле	Maydonni topiş	Find a field
+Все поля уже добавлены	Hamma maydonlar qöşilgan	All fields are already added
+Группировки	Guruhlaş	Grouping
+Добавить группировку	Guruhlaş qöşiş	Add grouping
+Строки и колонки этого варианта заданы в конфигурации	Bu variantning qator va ustunlari konfiguratsiyada berilgan	Rows and columns of this variant are set in the configuration
+Поля	Maydonlar	Fields
+Добавить поле	Maydon qöşiş	Add field
+Отбор	Filtr	Filter
+Добавить условие	Şart qöşiş	Add condition
+Убрать условие	Şartni olib taşlaş	Remove condition
+Сортировка	Saralaş	Sorting
+Добавить сортировку	Saralaş qöşiş	Add sorting
+Убрать	Olib taşlaş	Remove
+Как в конфигурации	Konfiguratsiyadagidek	As in the configuration
+Сохранить вариант	Variantni saqlaş	Save variant
+Название варианта	Variant nomi	Name of the variant
+Например: мои продажи за месяц	Masalan: bir oylik sotuvlarim	For example: my sales for the month
+Вариант «{n}» сохранён	«{n}» varianti saqlandi	Variant “{n}” is saved
+Сбросить	Qaytadan	Reset
+Вернуть вариант, каким он задан в конфигурации. Период останется	Variantni konfiguratsiyadagi holiga qaytariş. Davr qoladi	Bring the variant back as set in the configuration. The period stays
+Период: {t}	Davr: {t}	Period: {t}
+# studio/src/roll.rs
+Текущий: {period}	Hozirgi: {period}	Current: {period}
+Применить	Qöllaş	Apply
+# studio/src/sheets.rs
+Просмотр и печать	Köriş va çop etiş	Preview and print
+Сохранить в файл: Excel, PDF, картинка, HTML, текст	Faylga saqlaş: Excel, PDF, rasm, HTML, matn	Save to a file: Excel, PDF, picture, HTML, text
+Картинка PNG	PNG rasm	PNG picture
+Текст	Matn	Text
+Тёмный вид документа	Hujjatning qoronği körinişi	Dark view of the document
+Показать как на бумаге	Qoğozdagidek körsatiş	Show as on paper
+Картинка скопирована	Rasm nusxalandi	The picture is copied
+Документ пуст	Hujjat böş	The document is empty
+Копировать как картинку	Rasm qilib nusxalaş	Copy as a picture
+Весь документ как картинку	Butun hujjatni rasm qiliş	Whole document as a picture
+# studio/src/view.rs
+Откройте конфигурацию	Konfiguratsiyani oçing	Open a configuration
+Папка выгрузки в XML	XML fayllar papkasi	Folder with XML files
+База: файл или postgres://… (можно не заполнять)	Baza: fayl yoki postgres://… (şart emas)	Base: a file or postgres://… (may be empty)
+{root}\nБаза: {base}	{root}\nBaza: {base}	{root}\nBase: {base}
+Запустить	Işga tuşiriş	Run
+Продолжить	Davom ettiriş	Continue
+Поиск Ctrl+Shift+F	Qidiruv Ctrl+Shift+F	Search Ctrl+Shift+F
+Изменения	Özgarişlar	Changes
+Ветка и изменения	Tarmoq va özgarişlar	Branch and changes
+Показать замечания	Ogohlantirişlarni körsatiş	Show problems
+Стр. {a}, кол. {b}	Qator {a}, ustun {b}	Ln {a}, Col {b}
+Действия	Amallar	Actions
+Найти в модулях	Modullardan topiş	Find in modules
+Изменений нет	Özgariş yöq	No changes
+Что изменено	Nima özgardi	What has changed
+Зафиксировать	Qayd etiş	Commit
+Записать изменения в git	Özgarişlarni git ga yoziş	Commit the changes to git
+новый	yangi	new
+удалён	öçirilgan	deleted
+Выберите объект слева или нажмите Ctrl+P	Çapdan obyekt tanlang yoki Ctrl+P bosing	Choose an object on the left or press Ctrl+P
+Закрыть {title}	Yopiş: {title}	Close {title}
+Закрыть Ctrl+W	Yopiş Ctrl+W	Close Ctrl+W
+Измерения	Ölçovlar	Dimensions
+Ресурсы	Resurslar	Resources
+Предопределённые	Oldindan belgilanganlar	Predefined
+Движения	Harakatlar	Records
+Обязательно для заполнения	Töldiriş şart	Must be filled in
+Замечания	Ogohlantirişlar	Problems
+Вывод	Natija	Output
+Отладка	Sozlaş (debug)	Debug
+Скрыть Ctrl+J	Yaşiriş Ctrl+J	Hide Ctrl+J
+Замечаний нет	Ogohlantiriş yöq	No problems
+{title}, строка {line}	{title}, {line}-qator	{title}, line {line}
+Программа работает. Она остановится на точке останова или по кнопке «Пауза»	Dastur işlayapti. U töxtaş nuqtasida yoki «Pauza» tugmasi bilan töxtaydi	The program is running. It stops at a breakpoint or by “Pause”
+Переменные	Özgaruvçilar	Variables
+Стек	Stek	Stack
+Вычислить	Hisoblaş	Evaluate
+Выражение, Enter	Ifoda, Enter	Expression, Enter
+Объект, метод или команда. Начало: > команда, : строка, @ метод, / текст	Obyekt, metod yoki buyruq. Boşida: > buyruq, : qator, @ metod, / matn	Object, method or command. Start with: > command, : line, @ method, / text
+# studio/src/work.rs
+В конфигурации нет документов и справочников	Konfiguratsiyada hujjat va spravoçniklar yöq	The configuration has no documents or catalogs
+Пользователю «{u}» не открыт ни один раздел. Права даёт администратор базы.	«{u}» foydalanuvçisiga birorta bölim oçiq emas. Huquqni baza administratori beradi.	No section is open to the user “{u}”. The administrator of the base gives the rights.
+Форма списка: {x}	Röyxat formasi: {x}	List form: {x}
+У отчёта «{name}» нет ни формы, ни схемы компоновки	«{name}» hisobotining na formasi, na kompanovka sxemasi bor	Report “{name}” has neither a form nor a composition schema
+У «{name}» нет своей формы	«{name}» ning öz formasi yöq	“{name}” has no form of its own
+Форма: {x}	Forma: {x}	Form: {x}
+проведено	ötkazilgan	posted
+записано	yozilgan	saved
+В базе	Bazada	In the base
+Объединено с изменениями другого. {t}	Boşqa odamning özgarişlari bilan birlaştirildi. {t}	Merged with the changes of another user. {t}
+Администратор завершил ваш сеанс	Administrator seansingizni tugatdi	The administrator ended your session
+Программа закроется через {left} с. Войти можно снова, когда он разрешит.	Dastur {left} soniyadan keyin yopiladi. U ruxsat berganda yana kirsa böladi.	The program closes in {left} s. You can log in again when he allows it.
+Пользователь: {user}	Foydalanuvçi: {user}	User: {user}
+Сменить пользователя	Foydalanuvçini almaştiriş	Change user
+Под отладкой запустите программу заново	Sozlaş rejimida dasturni qayta işga tuşiring	While debugging, start the program again
+Проведите документ, и остатки появятся здесь	Hujjatni ötkazing, qoldiqlar şu yerda çiqadi	Post a document and the balances appear here
+К списку Esc	Röyxatga Esc	To the list Esc
+Присвоится при записи	Yozişda beriladi	Set when saved
+Ещё {n} {n|поле|поля|полей}	Yana {n} maydon	{n} more {n|field|fields}
+Записать изменения?	Özgarişlar yozilsinmi?	Save changes?
+Не записывать	Yozmaslik	Do not save
+# studio/src/work/drops.rs
+Здесь некуда положить файлы	Bu yerda fayllarni qöyadigan joy yöq	There is no place for files here
+Файлы упали мимо: перетащите их на таблицу или поле, которое их принимает	Fayllar joyiga tuşmadi: ularni qabul qiladigan jadval yoki maydonga taşlang	The files missed: drop them onto the table or the field that takes them
+# studio/src/work/links.rs
+Браузер: {url}	Brauzer: {url}	Browser: {url}
+Не открылся браузер: {x}. Адрес: {url}	Brauzer oçilmadi: {x}. Manzil: {url}	The browser did not open: {x}. Address: {url}
+Ссылка скопирована. Shift+F11 откроет её в другом окне	Havola nusxalandi. Shift+F11 uni boşqa oynada oçadi	The link is copied. Shift+F11 opens it in another window
+Ссылка	Havola	Link
+Перейти по ссылке	Havola böyiça ötiş	Go to link
+# studio/src/work/rows.rs
+Строка {n}, «{label}»	{n}-qator, «{label}»	Row {n}, “{label}”
+{x}\nCtrl+Z вернёт как было	{x}\nCtrl+Z oldingi holatga qaytaradi	{x}\nCtrl+Z brings it back
+# studio/src/work/tabs.rs
+Список	Röyxat	List
+Копировать строки	Qatorlarni nusxalaş	Copy rows
+Печать списка	Röyxatni çop etiş	Print the list
+Строки таблицы	Jadval qatorlari	Table rows
+В ячейку	Katakka kiriş	Into the cell
+Из ячейки к строке	Katakdan qatorga	From the cell to the row
+Передвинуть строку	Qatorni suriş	Move the row
+Ctrl+щелчок	Ctrl+bosiş	Ctrl+click
+Выделить ещё строку	Yana qator belgilaş	Select one more row
+Shift+щелчок	Shift+bosiş	Shift+click
+Выделить до строки	Qatorgaça belgilaş	Select up to the row
+Вставить, и из Excel	Qöyiş, Excel'dan ham	Paste, also from Excel
+Отменить вставку	Qöyişni bekor qiliş	Undo the paste
+Форма	Forma	Form
+Записать (провести) и закрыть	Yoziş (ötkaziş) va yopiş	Save (post) and close
+На шаг назад	Bir qadam orqaga	One step back
+Поле	Maydon	Field
+Открыть значение	Qiymatni oçiş	Open the value
+Меню	Menyu	Menu
+Вкладки	Tablar	Tabs
+Новая вкладка	Yangi tab	New tab
+Следующая вкладка	Keyingi tab	Next tab
+Предыдущая вкладка	Oldingi tab	Previous tab
+Вкладка по номеру	Raqami böyiça tab	Tab by number
+Раздел в новой вкладке	Bölimni yangi tabda oçiş	Section in a new tab
+Колесо мыши	Siçqonça ğildiragi	Mouse wheel
+Строка в новой вкладке	Qatorni yangi tabda oçiş	Row in a new tab
+Окно	Oyna	Window
+Недавно открытое	Yaqinda oçilganlar	Recently opened
+Настройки	Sozlamalar	Settings
+Клавиши	Tugmalar	Keys
+{name}\nБаза: {base}	{name}\nBaza: {base}	{name}\nBase: {base}
+Закрыть остальные	Qolganlarini yopiş	Close the others
+Новая вкладка Ctrl+T	Yangi tab Ctrl+T	New tab Ctrl+T
+Здесь появится то, что вы открывали	Bu yerda siz oçganlar çiqadi	What you open appears here
+Тема	Mavzu	Theme
+Как в системе	Tizimdagidek	As in the system
+Светлая	Yoruğ	Light
+Тёмная	Qoronği	Dark
+Размер	Ölçam	Size
+Плотный	Ziç	Compact
+Обычный	Oddiy	Normal
+Крупный	Yirik	Large
+Разделы	Bölimlar	Sections
+Значки	Belgilar	Icons
+С названиями	Nomlari bilan	With names
+Настройки базы и пользователи	Baza sozlamalari va foydalanuvçilar	Base settings and users
+Найти раздел, справочник, документ или отчёт	Bölim, spravoçnik, hujjat yoki hisobotni topiş	Find a section, a catalog, a document or a report
+Выберите раздел слева или начните вводить название	Çapdan bölim tanlang yoki nomini yozing	Choose a section on the left or start typing a name
+(новая папка)	(yangi papka)	(new folder)
+(создание)	(yangi)	(new)
+Закрыть «{name}»	Yopiş: «{name}»	Close “{name}”
+, изменён	, özgargan	, changed
+# studio/src/bases.rs, project.rs, object.rs: later ones
+Язык окна	Oyna tili	Language
+Уникальный идентификатор	Yagona identifikator	Unique identifier
+{kind}: любой	{kind}: istalgan	{kind}: any
+Модуль объекта	Obyekt moduli	Object module
+Модуль менеджера	Menejer moduli	Manager module
+Модуль набора записей	Yozuvlar töplami moduli	Record set module
+Модуль менеджера значения	Qiymat menejeri moduli	Value manager module
+Роль	Rol	Role
+Подсистема	Podsistema	Subsystem
+Общая форма	Umumiy forma	Common form
+Общий макет	Umumiy maket	Common template
+Функциональная опция	Funksional opsiya	Functional option
+Определяемый тип	Belgilangan tur	Defined type
+Подписка на событие	Hodisaga obuna	Event subscription
+Параметр сеанса	Seans parametri	Session parameter
+# kinds of objects in src/meta.rs: one, then many
+Справочник	Spravoçnik	Catalog
+Перечисление	Enum röyxati	Enumeration
+РегистрНакопления	Jamğarma registri	Accumulation register
+РегистрСведений	Ma'lumotlar registri	Information register
+Константа	Konstanta	Constant
+ПланВидовХарактеристик	Xarakteristika turlari rejasi	Chart of characteristic types
+ПланОбмена	Almaşinuv rejasi	Exchange plan
+БизнесПроцесс	Biznes jarayon	Business process
+Задача	Vazifa	Task
+Отчет	Hisobot	Report
+Обработка	Obrabotka	Data processor
+ЖурналДокументов	Hujjatlar jurnali	Document journal
+ПланСчетов	Hisoblar rejasi	Chart of accounts
+РегистрБухгалтерии	Buxgalteriya registri	Accounting register
+ПланВидовРасчета	Hisoblaş turlari rejasi	Chart of calculation types
+РегистрРасчета	Hisoblaş registri	Calculation register
+Последовательность	Ketma-ketlik	Sequence
+Перерасчет	Qayta hisoblaş	Recalculation
+Перечисления	Enum röyxatlari	Enumerations
+Регистры накопления	Jamğarma registrlari	Accumulation registers
+Регистры сведений	Ma'lumotlar registrlari	Information registers
+Планы видов характеристик	Xarakteristika turlari rejalari	Charts of characteristic types
+Планы обмена	Almaşinuv rejalari	Exchange plans
+Бизнес-процессы	Biznes jarayonlar	Business processes
+Задачи	Vazifalar	Tasks
+Журналы документов	Hujjatlar jurnallari	Document journals
+Планы счетов	Hisoblar rejalari	Charts of accounts
+Регистры бухгалтерии	Buxgalteriya registrlari	Accounting registers
+Планы видов расчёта	Hisoblaş turlari rejalari	Charts of calculation types
+Регистры расчёта	Hisoblaş registrlari	Calculation registers
+Последовательности	Ketma-ketliklar	Sequences
+Перерасчёты	Qayta hisoblaşlar	Recalculations
+# standard fields in src/meta.rs, as src/ui.rs `label` writes them
+Наименование	Nomi	Name
+Родитель	Papkasi	Parent
+Владелец	Egasi	Owner
+Это группа	Bu papka	Is folder
+Предопределенный	Oldindan belgilangan	Predefined
+Проведен	Ötkazilgan	Posted
+Имя предопределенных данных	Oldindan belgilangan nomi	Predefined data name
+Номер строки	Qator raqami	Line number
+Регистратор	Registrator	Recorder
+Вид движения	Harakat turi	Record type
+Активность	Faolligi	Active
+Значение	Qiymat	Value
+Счет	Hisob	Account
+Счет Дт	Debet hisobi	Debit account
+Счет Кт	Kredit hisobi	Credit account
+Порядок	Tartib	Order
+Забалансовый	Balansdan taşqari	Off-balance
+Вид счета	Hisob turi	Account type
+Вид расчета	Hisoblaş turi	Calculation type
+Период регистрации	Qayd davri	Registration period
+Период действия	Amal davri	Validity period
+Период действия начало	Amal davri boşi	Start of validity period
+Период действия конец	Amal davri oxiri	End of validity period
+Базовый период начало	Asos davr boşi	Start of base period
+Базовый период конец	Asos davr oxiri	End of base period
+Сторно	Storno	Reversal
+Точка маршрута	Marşrut nuqtasi	Route point
+Выполнена	Bajarilgan	Completed
+Бизнес процесс	Biznes jarayon	Business process
+Стартован	Boşlangan	Started
+Завершен	Tugagan	Finished
+Ведущая задача	Yetakçi vazifa	Head task
+Этот узел	Şu uzel	This node
+Номер отправленного	Yuborilgan raqami	Sent No.
+Номер принятого	Qabul qilingan raqami	Received No.
+# src/dcs_run.rs: words of a report
+Параметры: {t}	Parametrlar: {t}	Parameters: {t}
+Отбор: {t}	Filtr: {t}	Filter: {t}
+ И 	 va 	 and 
+ ИЛИ 	 yoki 	 or 
+НЕ 	EMAS 	NOT 
+Конструктор форматной строки пока недоступен: напишите формат словами	Format satri konstruktori hali yöq: formatni söz bilan yozing	The format string wizard is not available yet: type the format as text
+Конфигурация не разрешила начать работу	Konfiguratsiya iş boşlaşga ruxsat bermadi	The configuration does not let the work begin
+Начало работы: {x}	Iş boşlanişi: {x}	Start of work: {x}
+Конфигурация просит не закрывать программу. Закройте ещё раз, если это нужно	Konfiguratsiya dasturni yopmaslikni söramoqda. Kerak bölsa, yana bir marta yoping	The configuration asks not to close the program. Close it again if you need to
+# studio/src/journal.rs
+Сегодня	Bugun	Today
+Вчера	Keça	Yesterday
+Создан	Yaratildi:	Created
+Не создан	Yaratilmadi:	Not created
+Изменён	Özgartirildi:	Changed
+Не изменён	Özgartirilmadi:	Not changed
+Удалён	Öçirildi:	Deleted
+Не удалён	Öçirilmadi:	Not deleted
+Отменено проведение	Ötkaziş bekor qilindi:	Posting undone
+Не отменено проведение	Ötkaziş bekor qilinmadi:	Posting not undone
+Нет права	Huquq yöq	No right
+Вход в программу	Dasturga kiriş	Entered the program
+Вход не удался	Kiriş muvaffaqiyatsiz	Failed to enter
+Начало работы	Iş boşlandi	Work began
+Конец работы	Iş tugadi	Work ended
+Задание запущено	Vazifa boşlandi	Job started
+Задание выполнено	Vazifa bajarildi	Job done
+Задание не выполнено	Vazifa bajarilmadi	Job failed
+Добавлен пользователь	Foydalanuvçi qöşildi:	User added:
+Изменён пользователь	Foydalanuvçi özgartirildi:	User changed:
+Удалён пользователь	Foydalanuvçi öçirildi:	User deleted:
+Фоновое задание	Fon vazifasi	Background job
+Сохранить журнал	Jurnalni saqlaş	Save the journal
+Журнал	Jurnal	Journal
+Журнал XML	Jurnal XML	Journal XML
+Таблица CSV для Excel	Excel uçun CSV jadval	CSV table for Excel
+Журнал сохранён, событий: {n}. {path}	Jurnal saqlandi, hodisalar: {n}. {path}	Journal saved, events: {n}. {path}
+Сохранить в файл	Faylga saqlaş	Save to a file
+Обновляется само	Özi yangilanadi	Updates by itself
+Обновлять само	Özi yangilansin	Update by itself
+Сохраняется: {n}	Saqlanmoqda: {n}	Saving: {n}
+Найти в журнале	Jurnaldan topiş	Find in the journal
+7 дней	7 kun	7 days
+Ошибки	Xatolar	Errors
+Ошибки, предупреждения и то, что не записалось	Xatolar, ogohlantirişlar va yozilmagan narsalar	Errors, warnings and what was not written
+Что: всё	Nima: hammasi	What: everything
+Всё	Hammasi	Everything
+События конфигурации	Konfiguratsiya hodisalari	Events of the configuration
+Кто: все	Kim: hamma	Who: everybody
+Кто: {name}	Kim: {name}	Who: {name}
+Объект: любой	Obyekt: istalgan	Object: any
+Объект: {name}	Obyekt: {name}	Object: {name}
+Найти справочник, документ, регистр	Spravoçnik, hujjat, registrni topiş	Find a catalog, a document, a register
+Любой	Istalgan	Any
+Ищу…	Qidiryapman…	Searching…
+Просмотрено до {date}	{date} gaça körildi	Looked through down to {date}
+За 7 дней ничего не найдено	7 kunda heç narsa topilmadi	Nothing was found in 7 days
+За это время ничего не найдено	Şu davrda heç narsa topilmadi	Nothing was found in this time
+Возьмите больший период или снимите отбор.	Kattaroq davrni oling yoki filtrni olib taşlang.	Take a longer period or clear the filter.
+Проверьте слово «{word}» или возьмите больший период.	«{word}» sözini tekşiring yoki kattaroq davrni oling.	Check the word “{word}” or take a longer period.
+Сбросить отбор	Filtrni tozalaş	Clear the filter
+Скопировать текст	Matnni nusxalaş	Copy the text
+Скопировано	Nusxalandi	Copied
+Когда	Qaçon	When
+Кто	Kim	Who
+{computer}, сеанс {n}	{computer}, {n}-seans	{computer}, session {n}
+Объект	Obyekt	Object
+Открыть объект	Obyektni oçiş	Open the object
+{name} (удалён или недоступен)	{name} (öçirilgan yoki yopiq)	{name} (deleted or not available)
+Транзакция	Tranzaksiya	Transaction
+Завершена	Tugagan	Completed
+Отменена	Bekor qilingan	Rolled back
+Ещё идёт	Hali davom etmoqda	Still going on
+Событие	Hodisa	Event
+Вся история этого объекта	Şu obyektning butun tarixi	The whole history of this object
+Создание	Yaratiş	Creation
+Изменение	Özgartiriş	Change
+Удаление	Öçiriş	Deletion
+Вход и выход	Kiriş va çiqiş	Entering and leaving
+Ошибки программы	Dastur xatolari	Errors of the program
+Фоновые задания	Fon vazifalari	Background jobs
+Настройка базы	Baza sozlamasi	Settings of the base
+Транзакции	Tranzaksiyalar	Transactions
+# studio/src/work/home.rs
+Начальная страница: {x}	Boş sahifa: {x}	Home page: {x}
+Создать: {name}	Yaratiş: {name}	Create: {name}
+Начальная страница	Boş sahifa	Home page
+Настроить страницу	Sahifani sozlaş	Set up the page
+Показывать на странице	Sahifada körsatiş	Show on the page
+Часто нужное	Köp kerakli	Often needed
+Форма не открылась: {x}	Forma oçilmadi: {x}	The form did not open: {x}
+# studio/src/forms.rs
+Открыть отдельно	Alohida oçiş	Open on its own
+# src/feed/tally.rs: filters and totals of a list
+Расчёт	Hisob	Calculation
+Не проведён	Ötkazilmagan	Not posted
+Найти: {t}	Qidiruv: {t}	Search: {t}
+Итого: {n}	Jami: {n}	Total: {n}
+Напечатаны первые {n} {n|строка|строки|строк} из {all}. Итоги посчитаны по всем	{all} tadan birinçi {n} ta qator çop etildi. Jamilar hammasi böyiça hisoblangan	The first {n} {n|row|rows} of {all} are printed. The totals are of all of them
+Помеченные на удаление не входят в итоги: {n}	Öçirişga belgilanganlar jamiga kirmaydi: {n}	Marked for deletion, not in the totals: {n}
+Без отборов	Filtrsiz	No filters
+# studio/src/list/bar.rs
+Печать Ctrl+P	Çop etiş Ctrl+P	Print Ctrl+P
+Любое значение	Istalgan qiymat	Any value
+Итоги появятся, когда включён отбор	Filtr yoqilganda jamilar körinadi	Totals appear when a filter is on
+Считаю итоги…	Jamilar hisoblanmoqda…	Counting the totals…
+Итоги считаются по всем отобранным строкам	Jamilar tanlangan hamma qatorlar böyiça hisoblanadi	The totals are of all the filtered rows
+{n} из {all}	{all} tadan {n}	{n} of {all}
+Колонка с расчётом	Hisobli ustun	Calculated column
+Формула	Formula	Formula
+Первая колонка	Birinçi ustun	First column
+Вторая колонка	Ikkinçi ustun	Second column
+Действие	Amal	Operation
+Примера нет: в этих строках пусто	Misol yöq: bu qatorlar böş	No sample: these rows are empty
+Показать колонку	Ustunni körsatiş	Show the column
+Не считать итог	Jamini hisoblamaslik	No total
+Считать итог	Jamini hisoblaş	Show the total
+Изменить расчёт	Hisobni özgartiriş	Change the calculation
+Убрать колонку	Ustunni olib taşlaş	Remove the column
+проведение отменено	ötkaziş bekor qilindi	unposted

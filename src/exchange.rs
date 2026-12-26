@@ -210,6 +210,19 @@ impl Interp {
                 self.atomic(|| { for (p, n) in &nodes { for (m, k) in &keys { self.register(*p, n, *m, k, true)? } } Ok(()) })?;
                 Value::Undefined
             }
+            "изменениезарегистрировано" | "ischangerecorded" => {
+                let nodes = self.nodes_arg(plan, need(a, 0)?)?;
+                let [(p, node)] = &nodes[..] else { return Err("ИзменениеЗарегистрировано: нужен один узел".into()) };
+                let mut yes = false;
+                for (m, k) in self.change_keys(need(a, 1)?)? {
+                    let Some(f) = changes_fields(&self.cfg, m).filter(|_| self.meta(*p).content.iter().any(|c| c.0 == m)) else { continue };
+                    let mut v = vec![db::to_sql(&self.cfg, node)?];
+                    let mut w = String::from("\"Узел\" = ?1");
+                    for (f, x) in f[2..].iter().zip(&k) { v.push(db::store(&self.cfg, &f.ty, &db::fit(&f.ty, x))?); w += &format!(" AND \"{}\" = ?{}", f.name, v.len()) }
+                    yes |= !self.db.rows(&format!("SELECT 1 FROM \"{}\" WHERE {w} LIMIT 1", changes_table(self.meta(m))), &v)?.is_empty();
+                }
+                Value::Bool(yes)
+            }
             "удалитьрегистрациюизменений" | "deletechangerecords" => {
                 let nodes = self.nodes_arg(plan, need(a, 0)?)?;
                 let tables = |p: usize, only: Option<&[usize]>| -> Vec<String> { self.meta(p).content.iter().filter(|c| only.is_none_or(|o| o.contains(&c.0))).filter(|c| changes_fields(&self.cfg, c.0).is_some()).map(|c| changes_table(self.meta(c.0))).collect() };
@@ -343,7 +356,7 @@ impl Interp {
                     }
                     let (name, _) = x.enter()?;
                     if name != "Body" { return Err(format!("В сообщении обмена нет тела: элемент «{name}»").into()); }
-                    x.skip_space();
+                    x.skip_space()?;
                     let [p, to, from, n, rec] = h;
                     (p, to, from, n.parse::<i64>().map_err(|_| "Номер сообщения не число")?, rec.parse::<i64>().unwrap_or(0))
                 };
@@ -363,8 +376,8 @@ impl Interp {
                     let mut x = x.borrow_mut();
                     // what is left in the body, then `</Body>` and `</Message>`
                     while x.more()? { x.skip()?; }
-                    x.skip_space();
-                    if matches!(x.node(), Node::End { .. }) { x.read(); }
+                    x.skip_space()?;
+                    if matches!(x.node(), Node::End { .. }) { x.read()?; }
                 }
                 let m = self.meta(r.plan);
                 let (id, n) = (db::to_sql(&self.cfg, &r.sender)?, r.number);

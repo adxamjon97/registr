@@ -28,13 +28,14 @@ pub struct Launch {
     picked: Option<Receiver<Option<PathBuf>>>,
 }
 fn form(p: &str) -> Form { if p.to_lowercase().ends_with(".cf") { Form::Cf } else if Path::new(p).join("src/Configuration").is_dir() { Form::Edt } else { Form::Xml } }
-fn when(t: i64) -> String { if t == 0 { return String::new() } match now() / DAY - t / DAY { 0 => format!("сегодня, {}", date_text(t, "HH:mm")), 1 => "вчера".into(), _ => date_text(t, "dd.MM.yyyy") } }
+fn when(t: i64) -> String { if t == 0 { return String::new() } match now() / DAY - t / DAY { 0 => t!("сегодня, {time}", time = date_text(t, "HH:mm")), 1 => t!("вчера").into(), _ => crate::look::day(t) } }
 /// The home folder is «~» for people.
 fn near(p: &str) -> String { std::env::var("HOME").ok().filter(|h| !h.is_empty()).and_then(|h| p.strip_prefix(&h).map(|r| format!("~{r}"))).unwrap_or_else(|| p.into()) }
 fn far(p: &str) -> String { let p = p.trim(); match (p.strip_prefix("~/"), std::env::var("HOME")) { (Some(r), Ok(h)) => format!("{h}/{r}"), _ => p.into() } }
 
 impl Launch {
     pub fn new(bases: Bases) -> Launch { Launch { bases, cur: 0, find: String::new(), screen: Screen::List, said: String::new(), chosen: None, picked: None } }
+    pub fn tell(&mut self, t: String) { self.said = t }
     fn shown(&self) -> Vec<usize> { let f = self.find.to_lowercase(); (0..self.bases.list.len()).filter(|i| self.bases.list[*i].name.to_lowercase().contains(f.trim())).collect() }
     fn save(&mut self) { if let Err(x) = self.bases.save() { self.said = x } }
     fn edit(&mut self, of: Option<usize>) {
@@ -52,13 +53,13 @@ impl Launch {
         let Screen::Edit(e) = &mut self.screen else { return };
         if e.blank {
             let p = far(&e.base.path);
-            if p.trim().is_empty() { e.error = "Выберите пустую папку для новой конфигурации".into(); return }
+            if p.trim().is_empty() { e.error = t!("Выберите пустую папку для новой конфигурации").into(); return }
             let title = Some(e.base.name.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| Path::new(&p).file_name().unwrap_or_default().to_string_lossy().into_owned());
             if let Err(x) = registr::change::empty(Path::new(&p), &title) { e.error = x; return }
             (e.blank, e.form) = (false, Form::Xml);
         }
         let s = match Source::find(Path::new(&far(&e.base.path))) { Ok(s) => s, Err(x) => { e.error = x; return } };
-        if e.server && !e.base.server() { e.error = "Адрес сервера начинается с postgres://".into(); return }
+        if e.server && !e.base.server() { e.error = t!("Адрес сервера начинается с postgres://").into(); return }
         e.base.path = s.path.to_string_lossy().into_owned();
         if !e.server && (e.base.data.trim().is_empty() || e.base.server()) { e.base.data = default_base(&s) }
         e.base.data = far(&e.base.data);
@@ -71,7 +72,7 @@ impl Launch {
     /// Opens the current base; what is not XML is converted on the way.
     pub fn open(&mut self, ctx: &Context, mode: Mode) {
         let Some(b) = self.bases.list.get(self.cur) else { return };
-        let (title, path) = (format!("Читаю конфигурацию «{}»", b.name), b.path.clone());
+        let (title, path) = (t!("Читаю конфигурацию «{name}»", name = b.name), b.path.clone());
         self.job(ctx, title, Some(mode), move |cancel, say| {
             let s = Source::find(Path::new(&path))?;
             if let Some(d) = s.estimate()? { say(Done::Took(d)) }
@@ -87,7 +88,7 @@ impl Launch {
     }
     fn save_cf(&mut self, ctx: &Context) {
         let Some(b) = self.bases.list.get(self.cur) else { return };
-        let (title, path) = (format!("Сохраняю «{}» в .cf", b.name), b.path.clone());
+        let (title, path) = (t!("Сохраняю «{name}» в .cf", name = b.name), b.path.clone());
         self.job(ctx, title, None, move |cancel, _| {
             let s = Source::find(Path::new(&path))?;
             s.prepare(cancel)?;
@@ -116,7 +117,7 @@ impl Launch {
             let then = j.then;
             match n {
                 Ok(Done::Took(d)) => j.about = Some(d),
-                Ok(Done::Saved(p)) => { self.said = format!("Сохранено: {}", near(&p.to_string_lossy())); self.screen = Screen::List }
+                Ok(Done::Saved(p)) => { self.said = t!("Сохранено: {file}", file = near(&p.to_string_lossy())); self.screen = Screen::List }
                 Ok(Done::Ready(s, None)) => self.choose(s, then),
                 Ok(Done::Ready(s, Some(note))) => self.screen = Screen::Note(Box::new(s), note, then.unwrap_or(Mode::Studio)),
                 Err(x) => { self.said = x; self.screen = Screen::List }
@@ -138,12 +139,14 @@ impl Launch {
 
     pub fn draw(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
-        let dark = !self.bases.light;
+        let dark = self.bases.dark(&ctx);
         if !look::ready(&ctx, dark) { return }
         let l = look::of(dark);
         self.receive();
         if let Some(p) = ctx.input(|i| i.raw.dropped_files.first().and_then(|f| Some(f.path().to_path_buf()))) { self.take(&p) }
         ui.painter().rect_filled(ui.max_rect(), 0.0, l.bg);
+        let top = ui.max_rect();
+        crate::chrome::bar(ui, egui::Rect::from_min_size(top.min, vec2(top.width(), crate::chrome::HEIGHT)));
         match &self.screen { Screen::List if self.bases.list.is_empty() => self.empty(l, ui), Screen::List => self.list(l, ui, &ctx), Screen::Edit(_) => self.form(l, ui, &ctx), Screen::Job(_) | Screen::Note(..) => self.wait(l, ui) }
     }
     fn middle(ui: &mut Ui, h: f32, f: impl FnOnce(&mut Ui)) { ui.vertical_centered(|ui| { ui.add_space(((ui.available_height() - h) / 2.0).max(16.0)); f(ui) }); }
@@ -152,11 +155,11 @@ impl Launch {
         Self::middle(ui, 150.0, |ui| {
             let (r, _) = ui.allocate_exact_size(vec2(32.0, 40.0), Sense::hover());
             look::icon(ui, r.center(), icons::DATABASE, 32.0, l.muted);
-            ui.label(RichText::new("Баз пока нет").font(bold(TEXT)));
+            ui.label(RichText::new(t!("Баз пока нет")).font(bold(TEXT)));
             ui.add_space(4.0);
-            ui.label(RichText::new("Добавьте папку XML, проект EDT или файл .cf").color(l.muted));
+            ui.label(RichText::new(t!("Добавьте папку XML, проект EDT или файл .cf")).color(l.muted));
             ui.add_space(12.0);
-            add = main_button(ui, l, icons::PLUS, "Добавить базу", "Ins").clicked();
+            add = main_button(ui, l, icons::PLUS, t!("Добавить базу"), "Ins").clicked();
             if !self.said.is_empty() { ui.add_space(12.0); ui.label(RichText::new(&self.said).color(l.err)); }
         });
         if add || ui.input(|i| i.key_pressed(Key::Insert)) { self.edit(None) }
@@ -176,26 +179,27 @@ impl Launch {
             });
             if shown.is_empty() { mode = None }
         }
-        Panel::top("launch-top").exact_size(56.0).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin::symmetric(8, 0))).show(ui, |ui| ui.horizontal_centered(|ui| {
-            sign(ui, !self.bases.light);
+        Panel::top("launch-top").exact_size(crate::chrome::HEIGHT).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin { left: 8, right: 8, top: 0, bottom: 0 })).show(ui, |ui| ui.horizontal_centered(|ui| {
+            sign(ui, l.dark);
             ui.label(RichText::new("Registr").font(bold(TEXT)));
             ui.add_space(8.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let m = icon_button(ui, l, icons::ELLIPSIS, "Ещё", false);
+                ui.add_space(crate::chrome::width());
+                let m = icon_button(ui, l, icons::ELLIPSIS, t!("Ещё"), false);
                 self.menu(l, &m, ctx);
-                new |= icon_button(ui, l, icons::PLUS, "Добавить базу Ins", false).clicked();
-                let f = field(ui, l, "launch-find", "Найти базу", &mut self.find);
+                new |= icon_button(ui, l, icons::PLUS, t!("Добавить базу Ins"), false).clicked();
+                let f = field(ui, l, "launch-find", t!("Найти базу"), &mut self.find);
                 // the keyboard belongs to the search: letters find, arrows and Enter choose
                 if ctx.memory(|m| m.focused().is_none()) && !popup { f.request_focus() }
             });
         }));
         Panel::bottom("launch-foot").exact_size(56.0).frame(Frame::NONE.inner_margin(Margin::symmetric(16, 0))).show(ui, |ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add_enabled_ui(!shown.is_empty(), |ui| {
-            if main_button(ui, l, icons::PLAY, "Предприятие", "Работать с данными, Enter").clicked() { mode = Some(Mode::Work) }
-            if plain_button(ui, l, icons::BRACES, "Конфигуратор", "Менять конфигурацию, Ctrl+Enter").clicked() { mode = Some(Mode::Studio) }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(&self.said).size(SMALL).color(if self.said.starts_with("Сохранено") { l.muted } else { l.err })).truncate()).on_hover_text(&self.said));
+            if main_button(ui, l, icons::PLAY, t!("Предприятие"), t!("Работать с данными, Enter")).clicked() { mode = Some(Mode::Work) }
+            if plain_button(ui, l, icons::BRACES, t!("Конфигуратор"), t!("Менять конфигурацию, Ctrl+Enter")).clicked() { mode = Some(Mode::Studio) }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(&self.said).size(SMALL).color(if self.said.starts_with(t!("Сохранено")) { l.muted } else { l.err })).truncate()).on_hover_text(&self.said));
         })));
         egui::CentralPanel::default().frame(Frame::NONE.inner_margin(Margin::symmetric(8, 4))).show(ui, |ui| {
-            if shown.is_empty() { ui.label(RichText::new("Нет базы с таким именем").color(l.muted)); }
+            if shown.is_empty() { ui.label(RichText::new(t!("Нет базы с таким именем")).color(l.muted)); }
             ScrollArea::vertical().auto_shrink(false).show_rows(ui, 2.0 * ROW, shown.len(), |ui, rows| for i in &shown[rows] {
                 let b = &self.bases.list[*i];
                 let on = *i == self.cur;
@@ -221,25 +225,26 @@ impl Launch {
         let has = !self.shown().is_empty();
         egui::Popup::menu(m).width(240.0).show(|ui| {
             let mut one = |icon, label, on: bool| ui.add_enabled_ui(on, |ui| look::line(ui, l, look::Line { icon, label, ..Default::default() }).clicked()).inner;
-            if one(icons::PENCIL, "Изменить", has) { self.edit(Some(self.cur)) }
-            if one(icons::FOLDER_OPEN, "Показать в папке", has) { let p = PathBuf::from(&self.bases.list[self.cur].path); if let Err(x) = reveal(&p) { self.said = x } }
-            if one(icons::FILE_TEXT, "Сохранить как .cf", has) { self.save_cf(ctx) }
-            if one(icons::X, "Убрать из списка", has) { let b = self.bases.list.remove(self.cur); self.save(); self.said = format!("Сохранено: «{}» убрана из списка, файлы на месте", b.name) }
-            if one(icons::SUN_MOON, "Светлая или тёмная тема", true) { self.bases.light = !self.bases.light; self.save() }
+            if one(icons::PENCIL, t!("Изменить"), has) { self.edit(Some(self.cur)) }
+            if one(icons::FOLDER_OPEN, t!("Показать в папке"), has) { let p = PathBuf::from(&self.bases.list[self.cur].path); if let Err(x) = reveal(&p) { self.said = x } }
+            if one(icons::FILE_TEXT, t!("Сохранить как .cf"), has) { self.save_cf(ctx) }
+            if one(icons::X, t!("Убрать из списка"), has) { let b = self.bases.list.remove(self.cur); self.save(); self.said = t!("Сохранено: «{name}» убрана из списка, файлы на месте", name = b.name) }
+            if one(icons::SUN_MOON, t!("Светлая или тёмная тема"), true) { self.bases.light = !self.bases.light; self.save() }
+            if let Some(c) = crate::bases::languages(ui, l, self.bases.taste.lang) { self.bases.taste.lang = c; crate::bases::speak(c, ""); self.save() }
         });
     }
     fn form(&mut self, l: &Look, ui: &mut Ui, ctx: &Context) {
         let Screen::Edit(e) = &mut self.screen else { return };
         let (mut ok, mut back, mut pick) = (ctx.input(|i| i.key_pressed(Key::Enter)) && !egui::Popup::is_any_open(ctx), ctx.input(|i| i.key_pressed(Key::Escape)), false);
         Panel::bottom("launch-foot").exact_size(56.0).frame(Frame::NONE.inner_margin(Margin::symmetric(16, 0))).show(ui, |ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ok |= main_button(ui, l, icons::CHECK, if e.of.is_some() { "Готово" } else { "Добавить" }, "Enter").clicked();
-            back |= plain_button(ui, l, "", "Отмена", "Esc").clicked();
+            ok |= main_button(ui, l, icons::CHECK, if e.of.is_some() { t!("Готово") } else { t!("Добавить") }, "Enter").clicked();
+            back |= plain_button(ui, l, "", t!("Отмена"), "Esc").clicked();
         }));
         egui::CentralPanel::default().frame(Frame::NONE.inner_margin(16)).show(ui, |ui| {
-            ui.label(RichText::new(if e.of.is_some() { "База" } else { "Новая база" }).font(bold(18.0)));
+            ui.label(RichText::new(if e.of.is_some() { t!("База") } else { t!("Новая база") }).font(bold(18.0)));
             ui.add_space(14.0);
             let new = e.of.is_none();
-            ui.columns(3 + new as usize, |c| for (ui, (f, i, t)) in c.iter_mut().zip([(Some(Form::Xml), icons::FOLDER_OPEN, "Папка XML"), (Some(Form::Edt), icons::FOLDER_TREE, "Проект EDT"), (Some(Form::Cf), icons::FILE_TEXT, "Файл .cf"), (None, icons::PLUS, "С нуля")]) {
+            ui.columns(3 + new as usize, |c| for (ui, (f, i, t)) in c.iter_mut().zip([(Some(Form::Xml), icons::FOLDER_OPEN, t!("Папка XML")), (Some(Form::Edt), icons::FOLDER_TREE, t!("Проект EDT")), (Some(Form::Cf), icons::FILE_TEXT, t!("Файл .cf")), (None, icons::PLUS, t!("С нуля"))]) {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
                 let on = f.map_or(e.blank, |f| !e.blank && e.form == f);
                 resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, t));
@@ -249,26 +254,26 @@ impl Launch {
                 if resp.clicked() { e.blank = f.is_none(); e.form = f.unwrap_or(Form::Xml); e.error.clear() }
             });
             ui.add_space(16.0);
-            caption(ui, l, if e.blank { "Пустая папка для новой конфигурации" } else { "Где конфигурация" });
+            caption(ui, l, if e.blank { t!("Пустая папка для новой конфигурации") } else { t!("Где конфигурация") });
             ui.add_space(4.0);
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                pick = icon_button(ui, l, icons::FOLDER_OPEN, "Выбрать", false).clicked();
-                field(ui, l, "launch-path", if e.form == Form::Cf { "Путь к файлу .cf" } else { "Путь к папке" }, &mut e.base.path);
+                pick = icon_button(ui, l, icons::FOLDER_OPEN, t!("Выбрать"), false).clicked();
+                field(ui, l, "launch-path", if e.form == Form::Cf { t!("Путь к файлу .cf") } else { t!("Путь к папке") }, &mut e.base.path);
             });
             ui.add_space(16.0);
-            caption(ui, l, "Название");
+            caption(ui, l, t!("Название"));
             ui.add_space(4.0);
-            field(ui, l, "launch-name", "По имени папки", &mut e.base.name);
+            field(ui, l, "launch-name", t!("По имени папки"), &mut e.base.name);
             ui.add_space(16.0);
-            caption(ui, l, "Данные");
+            caption(ui, l, t!("Данные"));
             ui.add_space(4.0);
-            let names = ["Файл на этом компьютере", "Сервер PostgreSQL"];
+            let names = [t!("Файл на этом компьютере"), t!("Сервер PostgreSQL")];
             egui::ComboBox::from_id_salt("launch-data").width(ui.available_width()).selected_text(names[e.server as usize]).show_ui(ui, |ui| for (v, n) in [(false, names[0]), (true, names[1])] { ui.selectable_value(&mut e.server, v, n); });
             ui.add_space(8.0);
             let mut data = if e.server == e.base.server() { e.base.data.clone() } else { String::new() };
             let secret = data.rsplit_once('@').is_some();
-            if e.server { if ui.add(egui::TextEdit::singleline(&mut data).id(Id::unique("launch-server")).password(secret).hint_text(RichText::new("postgres://имя:пароль@сервер/база").color(l.muted)).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7))).changed() { e.base.data = data } }
-            else if field(ui, l, "launch-file", "Файл .db рядом с конфигурацией", &mut data).changed() { e.base.data = data }
+            if e.server { if ui.add(egui::TextEdit::singleline(&mut data).id(Id::unique("launch-server")).password(secret).hint_text(RichText::new(t!("postgres://имя:пароль@сервер/база")).color(l.muted)).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7))).changed() { e.base.data = data } }
+            else if field(ui, l, "launch-file", t!("Файл .db рядом с конфигурацией"), &mut data).changed() { e.base.data = data }
             if !e.error.is_empty() { ui.add_space(12.0); ui.label(RichText::new(&e.error).color(l.err)); }
         });
         if pick && self.picked.is_none() {
@@ -276,7 +281,7 @@ impl Launch {
             let (cf, ctx) = (e.form == Form::Cf, ctx.clone());
             self.picked = Some(rx);
             // the dialog of the system does not stop the window; macOS lets only the main thread show it
-            let ask = move || { let d = rfd::FileDialog::new(); let _ = tx.send(if cf { d.add_filter("Конфигурация 1С", &["cf"]).pick_file() } else { d.pick_folder() }); ctx.request_repaint() };
+            let ask = move || { let d = rfd::FileDialog::new(); let _ = tx.send(if cf { d.add_filter(t!("Конфигурация 1С"), &["cf"]).pick_file() } else { d.pick_folder() }); ctx.request_repaint() };
             if cfg!(target_os = "macos") { ask() } else { std::thread::spawn(ask); }
         }
         if back { self.screen = Screen::List } else if ok { self.accept() }
@@ -301,21 +306,21 @@ impl Launch {
                     ui.painter().rect_filled(Rect::from_min_size(r.min, vec2(r.width() * part, r.height())), 3.0, l.acc);
                     ui.add_space(14.0);
                     let t = |d: Duration| format!("{}:{:02}", d.as_secs() / 60, d.as_secs() % 60);
-                    let left = j.about.map(|a| if a > past { format!(", осталось около {}. В следующий раз откроется сразу", t(a - past)) } else { ", ещё немного".into() }).unwrap_or_default();
-                    ui.label(RichText::new(format!("Прошло {}{left}", t(past))).color(l.muted));
+                    let left = j.about.map(|a| if a > past { t!(", осталось около {time}. В следующий раз откроется сразу", time = t(a - past)) } else { t!(", ещё немного").into() }).unwrap_or_default();
+                    ui.label(RichText::new(t!("Прошло {time}{left}", time = t(past), left)).color(l.muted));
                     ui.add_space(16.0);
-                    if plain_button(ui, l, "", "Отмена", "Esc").clicked() || esc { j.cancel.store(true, Ordering::Relaxed) }
+                    if plain_button(ui, l, "", t!("Отмена"), "Esc").clicked() || esc { j.cancel.store(true, Ordering::Relaxed) }
                 });
             }
             Screen::Note(_, note, _) => Self::middle(ui, 150.0, |ui| {
                 ui.set_max_width(480.0);
-                ui.label(RichText::new("Конфигурация прочитана не полностью").font(bold(TEXT)));
+                ui.label(RichText::new(t!("Конфигурация прочитана не полностью")).font(bold(TEXT)));
                 ui.add_space(8.0);
                 ui.label(RichText::new(&*note).color(l.muted));
                 ui.add_space(16.0);
-                go = main_button(ui, l, icons::CHECK, "Всё равно открыть", "Enter").clicked() || enter;
+                go = main_button(ui, l, icons::CHECK, t!("Всё равно открыть"), "Enter").clicked() || enter;
                 ui.add_space(8.0);
-                if plain_button(ui, l, "", "Отмена", "Esc").clicked() || esc { self.said = std::mem::take(note) }
+                if plain_button(ui, l, "", t!("Отмена"), "Esc").clicked() || esc { self.said = std::mem::take(note) }
             }),
             _ => {}
         }

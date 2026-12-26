@@ -1,25 +1,39 @@
 //! BSL module text -> syntax tree. Russian and English keywords. Names of locals become slots here.
-use crate::lexer::{lex, Sym, Tok, Token};
+use crate::text::Text;
+use crate::lexer::{lex, lex_from, Sym, Tok, Token};
+use crate::outline::{Outline, Part};
+use crate::fast::Map;
 use crate::value::Value;
-use std::collections::{HashMap, HashSet};
+use std::cell::{Cell, OnceCell};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Op { Add, Sub, Mul, Div, Mod, Eq, Ne, Lt, Le, Gt, Ge, And, Or }
 
 pub type Args = Vec<Option<Expr>>;
+/// A name after a point or before brackets, and what it meant the last time: `quick.rs` tells what the numbers are.
+#[derive(Debug)]
+pub struct Spot { pub sym: Sym, pub at: Cell<(u32, u32)>, /** A parameter of the call is a property or an element: it may go back there. */ pub parts: bool }
+impl Spot {
+    pub const NEW: (u32, u32) = (u32::MAX, u32::MAX);
+    pub fn new(sym: Sym, a: &Args) -> Spot { Spot { sym, at: Cell::new(Spot::NEW), parts: a.iter().flatten().any(|x| matches!(x, Expr::Prop(..) | Expr::Index(..))) } }
+}
+impl std::ops::Deref for Spot { type Target = Sym; #[inline] fn deref(&self) -> &Sym { &self.sym } }
 #[derive(Debug)]
 pub enum Expr {
     Const(Value),
     Local(usize),
     Name(Sym),
-    Prop(Box<Expr>, Sym),
+    Prop(Box<Expr>, Spot),
     Index(Box<Expr>, Box<Expr>),
-    Call(Sym, Args),
-    Method(Box<Expr>, Sym, Args),
+    Call(Spot, Args),
+    Method(Box<Expr>, Spot, Args),
     Not(Box<Expr>),
     Neg(Box<Expr>),
     Bin(Op, Box<Expr>, Box<Expr>),
+    /// Arithmetic of variables and numbers alone: `quick::sum`.
+    Sum(Box<Expr>),
     Tern(Box<(Expr, Expr, Expr)>),
     New(Sym, Args),
     NewDyn(Args),
@@ -55,20 +69,52 @@ pub struct Method {
     pub body: Vec<Stmt>,
     /// Slot names; parameters are first.
     pub locals: Vec<Sym>,
+    /// `&НаСервереБезКонтекста`, `&НаКлиентеНаСервереБезКонтекста`: the names of the form are not seen here.
+    pub bare: bool,
+    /// `Асинх`: gives an `Обещание` and may be put aside at `Ждать`.
+    pub later: bool,
 }
 #[derive(Debug, Default)]
 pub struct Module {
     pub name: String,
+    /// As it was read: an error shows its line.
+    pub text: std::sync::Arc<str>,
     pub vars: Vec<Sym>,
-    pub methods: Vec<Rc<Method>>,
-    pub index: HashMap<Rc<str>, usize>,
+    /// `Перем Имя Экспорт`: seen from outside.
+    pub shown: Vec<Text>,
+    /// Those nobody has asked for are not read yet when `outline` is known: `at`, `method`.
+    pub methods: Vec<OnceCell<Rc<Method>>>,
+    pub index: Map<Text, usize>,
     pub body: Vec<Stmt>,
     /// Names the module gets from outside: attributes of its object or form.
-    pub context: HashSet<Rc<str>>,
+    pub context: HashSet<Text>,
+    /// Where its methods stand in the text.
+    pub(crate) outline: Option<std::sync::Arc<Outline>>,
+    /// A privileged common module; known after its first call by one with limited rights.
+    pub(crate) free: OnceCell<bool>,
 }
 impl Module {
     pub fn method(&self, low: &str) -> Option<Rc<Method>> {
-        self.index.get(low).map(|i| self.methods[*i].clone())
+        self.index.get(low).map(|i| self.at(*i).clone())
+    }
+    /// The method number `k`.
+    #[inline]
+    pub fn at(&self, k: usize) -> &Rc<Method> { self.methods[k].get_or_init(|| self.read(k)) }
+    pub fn all(&self) -> impl Iterator<Item = &Rc<Method>> { (0..self.methods.len()).map(|k| self.at(k)) }
+    fn outer(&self, low: &str) -> bool { self.context.contains(low) || self.vars.iter().any(|v| *v.low == *low) }
+    /// Reads one method out of the text: the whole of it was read before without errors, so there is none here.
+    #[cold]
+    fn read(&self, k: usize) -> Rc<Method> {
+        let one = || -> Option<Method> {
+            let p = self.outline.as_ref()?.parts.get(k)?;
+            let mut m = Parser::new(preprocess(lex_from(self.text.get(p.start as usize..p.end as usize)?, false, p.line).ok()?, &mut vec![]).ok()?).module().ok()?.methods;
+            if m.len() != 1 { return None }
+            link(&mut m[0], &|n| self.outer(n));
+            m.pop()
+        };
+        if let Some(m) = one() { return Rc::new(m) }
+        // cannot be, unless what was kept is damaged
+        parse_module(&self.name, &self.text, &self.context).ok().and_then(|m| m.methods.get(k)?.get().cloned()).unwrap_or_else(|| Rc::new(Method { name: Sym::new(""), params: vec![], export: false, func: false, body: vec![Stmt { line: 1, kind: St::Unsupported("Метод модуля, который не читается,") }], locals: vec![], bare: false, later: false }))
     }
 }
 
@@ -85,13 +131,14 @@ const PAIRS: &[(&str, &str)] = &[
     ("async", "асинх"), ("await", "ждать"),
 ];
 fn kw(s: &str) -> Option<&'static str> {
-    thread_local!(static K: HashMap<&'static str, &'static str> =
+    thread_local!(static K: crate::fast::Map<&'static str, &'static str> =
         PAIRS.iter().flat_map(|(e, r)| [(*e, *r), (*r, *r)]).collect());
     K.with(|k| k.get(s).copied())
 }
 
 /// Drops the branches of `#Если` that are not for the server, and regions.
-fn preprocess(t: Vec<Token>) -> Result<Vec<Token>, String> {
+/// `marks`: where the directives stand and what they do with the depth of `#Если`; 9: not to be cut.
+fn preprocess(t: Vec<Token>, marks: &mut Vec<(u32, i8)>) -> Result<Vec<Token>, String> {
     // (this branch is on, some branch was on, the outside is on)
     let mut st: Vec<(bool, bool, bool)> = vec![];
     let mut deleted = false;
@@ -110,21 +157,25 @@ fn preprocess(t: Vec<Token>) -> Result<Vec<Token>, String> {
             "если" | "if" => {
                 let v = on && cond(&low)?;
                 st.push((v, v, on));
+                marks.push((k.at, 1));
             }
             "иначеесли" | "elsif" => {
                 let s = st.last_mut().ok_or(format!("строка {}: #ИначеЕсли без #Если", k.line))?;
                 let v = s.2 && !s.1 && cond(&low)?;
                 *s = (v, s.1 || v, s.2);
+                marks.push((k.at, 0));
             }
             "иначе" | "else" => {
                 let s = st.last_mut().ok_or(format!("строка {}: #Иначе без #Если", k.line))?;
                 *s = (s.2 && !s.1, true, s.2);
+                marks.push((k.at, 0));
             }
             "конецесли" | "endif" => {
                 st.pop().ok_or(format!("строка {}: лишний #КонецЕсли", k.line))?;
+                marks.push((k.at, -1));
             }
-            "удаление" | "delete" => deleted = true,
-            "конецудаления" | "enddelete" => deleted = false,
+            "удаление" | "delete" => { deleted = true; marks.push((k.at, 9)) }
+            "конецудаления" | "enddelete" => { deleted = false; marks.push((k.at, 9)) }
             _ => {}
         }
     }
@@ -164,7 +215,8 @@ fn cond(line: &str) -> Result<bool, String> {
                 *i += 1;
                 v
             }
-            x => matches!(x, "сервер" | "server" | "насервере" | "atserver"),
+            // one process is the server and the thin client; `Клиент` stays false: modules of objects mean the thick client by it
+            x => matches!(x, "сервер" | "server" | "насервере" | "atserver" | "тонкийклиент" | "thinclient"),
         }
     }
     Ok(or(&w, &mut 0))
@@ -183,10 +235,14 @@ fn shown(t: &Tok) -> String {
         Tok::Eof => "конец текста".into(),
     }
 }
-pub struct Parser { t: Vec<Token>, i: usize }
+/// `w`: which word of the grammar each token is.
+pub struct Parser { t: Vec<Token>, w: Vec<Option<&'static str>>, i: usize, shown: Vec<Text> }
+/// A text that was read, before its names are found. `parts`: places of the methods; `rest`: where the statements after them begin and on which line.
+struct Whole { vars: Vec<Sym>, shown: Vec<Text>, methods: Vec<Method>, body: Vec<Stmt>, parts: Vec<Part>, rest: Option<(u32, u32)> }
 type R<T> = Result<T, String>;
 
 impl Parser {
+    fn new(t: Vec<Token>) -> Parser { Parser { w: t.iter().map(|t| if let Tok::Ident(s) = &t.tok { kw(&s.low) } else { None }).collect(), t, i: 0, shown: vec![] } }
     fn peek(&self) -> &Tok { &self.t[self.i].tok }
     fn line(&self) -> u32 { self.t[self.i].line }
     fn next(&mut self) -> Tok {
@@ -204,7 +260,7 @@ impl Parser {
         y
     }
     fn need_p(&mut self, p: &str) -> R<()> { if self.eat_p(p) { Ok(()) } else { self.err(p) } }
-    fn k(&self) -> Option<&'static str> { if let Tok::Ident(s) = self.peek() { kw(&s.low) } else { None } }
+    fn k(&self) -> Option<&'static str> { self.w[self.i] }
     fn eat_k(&mut self, w: &str) -> bool {
         let y = self.k() == Some(w);
         if y { self.next(); }
@@ -219,11 +275,14 @@ impl Parser {
         } else { self.err("имя") }
     }
 
-    fn module(&mut self) -> R<(Vec<Sym>, Vec<Method>, Vec<Stmt>)> {
-        let (mut vars, mut methods) = (vec![], vec![]);
+    fn module(&mut self) -> R<Whole> {
+        let (mut vars, mut methods, mut parts) = (vec![], vec![], vec![]);
         loop {
+            let first = self.i;
+            let mut bare = false;
             while self.eat_p("&") {
-                self.ident()?;
+                let w = self.ident()?;
+                bare |= w.low.ends_with("безконтекста") || w.low.ends_with("nocontext");
                 if self.eat_p("(") {
                     while !self.eat_p(")") {
                         if matches!(self.peek(), Tok::Eof) { return self.err(")"); }
@@ -231,27 +290,37 @@ impl Parser {
                     }
                 }
             }
-            if self.eat_k("асинх") {}
+            let later = self.eat_k("асинх");
             match self.k() {
                 Some("перем") => {
                     self.next();
                     loop {
                         vars.push(self.ident()?);
-                        self.eat_k("экспорт");
+                        if self.eat_k("экспорт") { self.shown.extend(vars.last().map(|v: &Sym| v.low.clone())) }
                         if !self.eat_p(",") { break; }
                     }
                     self.eat_p(";");
                 }
                 Some(w @ ("процедура" | "функция")) => {
                     self.next();
-                    methods.push(self.method(w == "функция")?);
+                    let name = self.t[self.i].at;
+                    let mut m = self.method(w == "функция")?;
+                    // the word that ends it, with or without `;` after it
+                    let mut last = self.i.saturating_sub(1);
+                    if self.w[last].is_none() { last = last.saturating_sub(1) }
+                    let end = self.t[last].at + if let Tok::Ident(s) = &self.t[last].tok { s.name.len() as u32 } else { 0 };
+                    parts.push(Part { start: self.t[first].at, end, line: self.t[first].line, name, long: m.name.name.len() as u32 });
+                    m.bare = bare;
+                    if later { m.later = true; m.body = crate::wait::Lower::default().block(m.body) }
+                    methods.push(m);
                 }
                 _ => break,
             }
         }
+        let rest = if matches!(self.peek(), Tok::Eof) { None } else { Some((self.t[self.i].at, self.line())) };
         let body = self.block(&[])?;
         if !matches!(self.peek(), Tok::Eof) { return self.err("конец модуля"); }
-        Ok((vars, methods, body))
+        Ok(Whole { vars, shown: std::mem::take(&mut self.shown), methods, body, parts, rest })
     }
     fn method(&mut self, func: bool) -> R<Method> {
         let name = self.ident()?;
@@ -280,7 +349,7 @@ impl Parser {
         self.eat_p(";");
         let mut locals: Vec<Sym> = params.iter().map(|p| p.name.clone()).collect();
         locals.extend(declared);
-        Ok(Method { name, params, export, func, body, locals })
+        Ok(Method { name, params, export, func, body, locals, bare: false, later: false })
     }
     fn block(&mut self, ends: &[&str]) -> R<Vec<Stmt>> {
         let mut out = vec![];
@@ -399,8 +468,7 @@ impl Parser {
                 St::Unsupported("ДобавитьОбработчик")
             }
             _ => {
-                // there is nothing to wait for: calls end before they return
-                self.eat_k("ждать");
+                if self.eat_k("ждать") { return Ok(St::Expr(crate::wait::wait_for(self.unary()?))) }
                 let e = self.postfix()?;
                 if self.eat_p("=") {
                     if !matches!(e, Expr::Name(_) | Expr::Prop(..) | Expr::Index(..)) { return self.err("переменная слева от ="); }
@@ -455,7 +523,7 @@ impl Parser {
         if self.eat_p("+") { return self.unary(); }
         if self.k() == Some("ждать") {
             self.next();
-            return self.unary();
+            return Ok(crate::wait::wait_for(self.unary()?));
         }
         self.postfix()
     }
@@ -474,7 +542,7 @@ impl Parser {
         loop {
             if self.eat_p(".") {
                 let n = self.ident()?;
-                e = if self.eat_p("(") { Expr::Method(e.into(), n, self.args()?) } else { Expr::Prop(e.into(), n) };
+                e = if self.eat_p("(") { let a = self.args()?; Expr::Method(e.into(), Spot::new(n, &a), a) } else { Expr::Prop(e.into(), Spot::new(n, &vec![])) };
             } else if self.eat_p("[") {
                 let x = self.expr()?;
                 self.need_p("]")?;
@@ -501,7 +569,7 @@ impl Parser {
         match self.peek().clone() {
             Tok::Num(n) => { self.next(); Ok(Expr::Const(Value::Num(n))) }
             // `Число("…")` says what is wrong when the line is run
-            Tok::Big(n) => { self.next(); Ok(Expr::Call(Sym::new("Число"), vec![Some(Expr::Const(Value::Str(n)))])) }
+            Tok::Big(n) => { self.next(); Ok(Expr::Call(Spot::new(Sym::new("Число"), &vec![]), vec![Some(Expr::Const(Value::Str(n)))])) }
             Tok::Date(d) => { self.next(); Ok(Expr::Const(Value::Date(d))) }
             Tok::Str(s) => {
                 self.next();
@@ -513,7 +581,7 @@ impl Parser {
                 }
                 Ok(Expr::Const(Value::str(&s)))
             }
-            Tok::Ident(s) => match kw(&s.low) {
+            Tok::Ident(s) => match self.k() {
                 Some("истина") => { self.next(); Ok(Expr::Const(Value::Bool(true))) }
                 Some("ложь") => { self.next(); Ok(Expr::Const(Value::Bool(false))) }
                 Some("неопределено") => { self.next(); Ok(Expr::Const(Value::Undefined)) }
@@ -529,7 +597,7 @@ impl Parser {
                 Some(k) if !matches!(k, "асинх" | "каждого" | "выполнить" | "по" | "из") => self.err("выражение"),
                 _ => {
                     self.next();
-                    if self.eat_p("(") { Ok(Expr::Call(s, self.args()?)) } else { Ok(Expr::Name(s)) }
+                    if self.eat_p("(") { let a = self.args()?; Ok(Expr::Call(Spot::new(s, &a), a)) } else { Ok(Expr::Name(s)) }
                 }
             },
             _ => self.err("выражение"),
@@ -538,11 +606,11 @@ impl Parser {
 }
 
 /// Makes slots of local names. `outer` = names of the module context (module variables, attributes of the object).
-struct Link<'a> { outer: &'a HashSet<Rc<str>>, slots: HashMap<Rc<str>, usize>, locals: Vec<Sym>, grow: bool }
+struct Link<'a> { outer: &'a dyn Fn(&str) -> bool, slots: Map<Text, usize>, locals: Vec<Sym>, grow: bool }
 impl Link<'_> {
     fn target(&mut self, e: &mut Expr) {
         if let Expr::Name(s) = e {
-            if self.grow && !self.slots.contains_key(&s.low) && !self.outer.contains(&s.low) {
+            if self.grow && !self.slots.contains_key(&s.low) && !(self.outer)(&s.low) {
                 self.slots.insert(s.low.clone(), self.locals.len());
                 self.locals.push(s.clone());
             }
@@ -577,48 +645,89 @@ impl Link<'_> {
         }
     }
     fn args(&self, a: &mut Args) { for x in a.iter_mut().flatten() { self.e(x) } }
-    fn e(&self, e: &mut Expr) {
+    fn e(&self, e: &mut Expr) { if self.part(e) { sum(e) } }
+    /// Whether it is made of variables, numbers and arithmetic alone.
+    fn part(&self, e: &mut Expr) -> bool {
         match e {
-            Expr::Name(s) => if let Some(i) = self.slots.get(&s.low) { *e = Expr::Local(*i) },
-            Expr::Prop(a, _) | Expr::Not(a) | Expr::Neg(a) => self.e(a),
-            Expr::Index(a, b) | Expr::Bin(_, a, b) => { self.e(a); self.e(b) }
+            Expr::Name(s) => if let Some(i) = self.slots.get(&s.low) { *e = Expr::Local(*i); return true },
+            Expr::Neg(a) => return self.part(a),
+            Expr::Bin(op, a, b) => {
+                let (x, y) = (self.part(a), self.part(b));
+                if x && y && matches!(op, Op::Add | Op::Sub | Op::Mul | Op::Div | Op::Mod) { return true }
+                if x { sum(a) }
+                if y { sum(b) }
+            }
+            Expr::Prop(a, _) | Expr::Not(a) => self.e(a),
+            Expr::Index(a, b) => { self.e(a); self.e(b) }
             Expr::Call(_, a) | Expr::New(_, a) | Expr::NewDyn(a) => self.args(a),
             Expr::Method(o, _, a) => { self.e(o); self.args(a) }
             Expr::Tern(t) => { self.e(&mut t.0); self.e(&mut t.1); self.e(&mut t.2) }
-            Expr::Const(_) | Expr::Local(_) => {}
+            Expr::Const(v) => return matches!(v, Value::Num(_)),
+            Expr::Local(_) => return true,
+            Expr::Sum(_) => {}
         }
+        false
     }
 }
+fn sum(e: &mut Expr) { if matches!(e, Expr::Bin(..) | Expr::Neg(_)) { let x = std::mem::replace(e, Expr::Local(0)); *e = Expr::Sum(Box::new(x)) } }
 
-pub fn parse_module(name: &str, text: &str, context: &HashSet<Rc<str>>) -> R<Module> {
-    let toks = preprocess(lex(text, false)?)?;
-    let (mut vars, methods, mut body) = Parser { t: toks, i: 0 }.module()?;
-    // names assigned in the module body are module variables
-    let known: HashSet<Rc<str>> = vars.iter().map(|v| v.low.clone()).chain(context.iter().cloned()).collect();
-    let mut l = Link { outer: &known, slots: HashMap::new(), locals: vec![], grow: true };
-    l.collect(&mut body);
+/// Finds the variables of a method; `outer`: names that are known in its module.
+fn link(f: &mut Method, outer: &dyn Fn(&str) -> bool) {
+    let slots = f.locals.iter().enumerate().map(|(i, s)| (s.low.clone(), i)).collect();
+    let mut l = Link { outer: if f.bare { &|_| false } else { outer }, slots, locals: std::mem::take(&mut f.locals), grow: true };
+    l.collect(&mut f.body);
+    l.block(&mut f.body);
+    f.locals = l.locals;
+}
+/// Names assigned in the module body are module variables.
+fn body_vars(vars: &mut Vec<Sym>, body: &mut [Stmt], context: &HashSet<Text>) {
+    let known: HashSet<Text> = vars.iter().map(|v| v.low.clone()).collect();
+    let mut l = Link { outer: &|n| known.contains(n) || context.contains(n), slots: Map::default(), locals: vec![], grow: true };
+    l.collect(body);
     vars.append(&mut l.locals);
-    let outer: HashSet<Rc<str>> = vars.iter().map(|v| v.low.clone()).chain(context.iter().cloned()).collect();
-    let mut m = Module { name: name.into(), vars, body, context: context.clone(), ..Default::default() };
-    for mut f in methods {
-        let slots = f.locals.iter().enumerate().map(|(i, s)| (s.low.clone(), i)).collect();
-        let mut l = Link { outer: &outer, slots, locals: std::mem::take(&mut f.locals), grow: true };
-        l.collect(&mut f.body);
-        l.block(&mut f.body);
-        f.locals = l.locals;
+}
+pub fn parse_module(name: &str, text: &str, context: &HashSet<Text>) -> R<Module> { Ok(parse_whole(name, text.into(), context)?.0) }
+/// The module, and where its parts stand in the text; `None`: they cannot be read one by one.
+pub(crate) fn parse_whole(name: &str, text: std::sync::Arc<str>, context: &HashSet<Text>) -> R<(Module, Option<Outline>)> {
+    let mut marks = vec![];
+    let t = Parser::new(preprocess(lex(&text, false)?, &mut marks)?).module()?;
+    // `#Если` and its `#КонецЕсли` are both inside of a part or both outside
+    let whole = |a: u32, b: u32| { let mut d = 0; marks.iter().filter(|m| (a..b).contains(&m.0)).all(|m| { let was = d; d += m.1 as i32; m.1 != 9 && d >= 0 && (m.1 != 0 || was > 0) }) && d == 0 };
+    let fits = text.len() < u32::MAX as usize && !marks.iter().any(|m| m.1 == 9) && t.parts.iter().all(|p| whole(p.start, p.end)) && t.rest.is_none_or(|r| whole(r.0, text.len() as u32));
+    let outline = fits.then(|| Outline { vars: t.vars.iter().map(|v| (&*v.name).into()).collect(), shown: t.shown.iter().map(|v| (&**v).into()).collect(), parts: t.parts, rest: t.rest });
+    let (mut vars, mut body) = (t.vars, t.body);
+    body_vars(&mut vars, &mut body, context);
+    let mut m = Module { name: name.into(), text, vars, shown: t.shown, body, context: context.clone(), ..Default::default() };
+    let known: HashSet<Text> = m.vars.iter().map(|v| v.low.clone()).collect();
+    for mut f in t.methods {
+        link(&mut f, &|n| known.contains(n) || context.contains(n));
         m.index.insert(f.name.low.clone(), m.methods.len());
-        m.methods.push(Rc::new(f));
+        m.methods.push(Rc::new(f).into());
     }
-    Ok(m)
+    Ok((m, outline))
+}
+/// The module by what is known of its text; its methods are read when they are called. `None`: it does not fit.
+pub(crate) fn parse_known(name: &str, text: std::sync::Arc<str>, context: &HashSet<Text>, o: &std::sync::Arc<Outline>) -> Option<Module> {
+    let mut vars: Vec<Sym> = o.vars.iter().map(|v| crate::fast::sym(v)).collect();
+    let mut body = match o.rest { Some((at, line)) => Parser::new(preprocess(lex_from(text.get(at as usize..)?, false, line).ok()?, &mut vec![]).ok()?).module().ok()?.body, None => vec![] };
+    body_vars(&mut vars, &mut body, context);
+    let mut m = Module { name: name.into(), vars, shown: o.shown.iter().map(|v| Text::from(&**v)).collect(), body, context: context.clone(), outline: Some(o.clone()), ..Default::default() };
+    m.index.reserve(o.parts.len());
+    for (k, p) in o.parts.iter().enumerate() {
+        text.get(p.start as usize..p.end as usize)?;
+        m.index.insert(crate::fast::sym(text.get(p.name as usize..p.name as usize + p.long as usize)?).low, k);
+    }
+    m.methods.resize_with(o.parts.len(), OnceCell::new);
+    m.text = text;
+    Some(m)
 }
 
 /// The text of `Выполнить`, read where the variables `locals` are seen. Gives the names of all variables, the new ones last.
 pub fn parse_code(text: &str, locals: Vec<Sym>, m: &Module) -> R<(Vec<Stmt>, Vec<Sym>)> {
-    let (vars, methods, mut body) = Parser { t: preprocess(lex(text, false)?)?, i: 0 }.module()?;
+    let Whole { vars, methods, mut body, .. } = Parser::new(preprocess(lex(text, false)?, &mut vec![])?).module()?;
     if let Some(f) = methods.first() { return Err(format!("объявление «{}» здесь недопустимо", f.name.name)); }
     astray(&body, false)?;
-    let outer: HashSet<Rc<str>> = m.vars.iter().map(|v| v.low.clone()).chain(m.context.iter().cloned()).collect();
-    let mut l = Link { outer: &outer, slots: locals.iter().enumerate().map(|(i, s)| (s.low.clone(), i)).collect(), locals, grow: true };
+    let mut l = Link { outer: &|n| m.outer(n), slots: locals.iter().enumerate().map(|(i, s)| (s.low.clone(), i)).collect(), locals, grow: true };
     for v in vars { if !l.slots.contains_key(&v.low) { l.slots.insert(v.low.clone(), l.locals.len()); l.locals.push(v); } }
     l.collect(&mut body);
     l.block(&mut body);
@@ -641,11 +750,10 @@ fn astray(b: &[Stmt], cycle: bool) -> R<()> {
 
 /// An expression on its own, read where the variables `locals` are seen.
 pub fn parse_expr(text: &str, locals: &[Sym]) -> R<Expr> {
-    let mut p = Parser { t: lex(text, false)?, i: 0 };
+    let mut p = Parser::new(lex(text, false)?);
     let mut x = p.expr()?;
     if !matches!(p.peek(), Tok::Eof) { return p.err("конец выражения"); }
-    let none = HashSet::new();
-    Link { outer: &none, slots: locals.iter().enumerate().map(|(i, s)| (s.low.clone(), i)).collect(), locals: vec![], grow: false }.e(&mut x);
+    Link { outer: &|_| false, slots: locals.iter().enumerate().map(|(i, s)| (s.low.clone(), i)).collect(), locals: vec![], grow: false }.e(&mut x);
     Ok(x)
 }
 /// Lines where statements begin: the places a run can stop at.
@@ -662,6 +770,6 @@ pub fn stop_lines(m: &Module) -> std::collections::BTreeSet<u32> {
         }
     }
     let mut out = Default::default();
-    for f in &m.methods { go(&f.body, &mut out) }
+    for f in m.all() { go(&f.body, &mut out) }
     out
 }

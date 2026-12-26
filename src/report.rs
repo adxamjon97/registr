@@ -8,7 +8,8 @@ use crate::meta::{Config, Ty};
 use crate::objects::Obj;
 use crate::sheet::{Cell, Data, Row, Style, sheet};
 use crate::ui::label;
-use crate::value::{self, DAY, Value, date_text};
+use crate::tr;
+use crate::value::{self, DAY, Value};
 use rust_decimal::Decimal;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -67,13 +68,14 @@ impl Plain {
 pub enum Unit { Day, Week, Month, Quarter, Year, /** Two dates of the person. */ Free }
 impl Unit {
     pub const ALL: [Unit; 6] = [Unit::Day, Unit::Week, Unit::Month, Unit::Quarter, Unit::Year, Unit::Free];
-    pub fn name(self) -> &'static str { ["День", "Неделя", "Месяц", "Квартал", "Год", "Другие даты"][self as usize] }
+    pub fn name(self) -> &'static str { [t!("День"), t!("Неделя"), t!("Месяц"), t!("Квартал"), t!("Год"), t!("Другие даты")][self as usize] }
     fn word(self) -> &'static str { ["день", "неделя", "месяц", "квартал", "год", ""][self as usize] }
 }
 /// Both ends belong to it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Span { pub unit: Unit, pub from: i64, pub to: i64 }
-const MONTHS: [&str; 12] = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+/// `Декабрь 2026`; months from 1.
+pub fn month(y: i64, m: i64) -> String { let (l, t) = (tr::lang(), tr::lang().months[(m as usize).clamp(1, 12) - 1]); let mut c = t.chars(); let t: String = c.next().into_iter().flat_map(char::to_uppercase).chain(c).collect(); if l.code == "uz" { format!("{y}-yil, {}", t.to_lowercase()) } else { format!("{t} {y}") } }
 impl Span {
     /// The unit that has this day.
     pub fn of(unit: Unit, day: i64) -> Span {
@@ -92,11 +94,11 @@ impl Span {
     pub fn text(&self) -> String {
         let (y, m, ..) = value::split_date(self.from);
         match self.unit {
-            Unit::Day => format!("{}, {}", date_text(self.from, "dd.MM.yyyy"), ["пн", "вт", "ср", "чт", "пт", "сб", "вс"][(value::date_part(self.from, "деньнедели") - 1).clamp(0, 6) as usize]),
-            Unit::Month => format!("{} {y}", MONTHS[(m as usize).clamp(1, 12) - 1]),
-            Unit::Quarter => format!("{} квартал {y}", (m + 2) / 3),
-            Unit::Year => format!("{y} год"),
-            _ => format!("{} – {}", date_text(self.from, "dd.MM.yyyy"), date_text(self.to, "dd.MM.yyyy")),
+            Unit::Day => format!("{}, {}", tr::lang().day(self.from), tr::lang().short_days[(value::date_part(self.from, "деньнедели") - 1).clamp(0, 6) as usize].to_lowercase()),
+            Unit::Month => month(y, m),
+            Unit::Quarter => t!("{q} квартал {y}", q = (m + 2) / 3, y),
+            Unit::Year => t!("{y} год", y),
+            _ => format!("{} – {}", tr::lang().day(self.from), tr::lang().day(self.to)),
         }
     }
 }
@@ -118,8 +120,8 @@ pub struct Setup {
     pub groups: Option<Vec<Item>>, pub fields: Vec<Item>, pub filter: Vec<Cond>, pub order: Vec<Sort>,
 }
 /// Comparisons with a value a person may choose, and those without one.
-pub const HOW: [(&str, &str); 10] = [("Равно", "равно"), ("НеРавно", "не равно"), ("Больше", "больше"), ("БольшеИлиРавно", "не меньше"), ("Меньше", "меньше"), ("МеньшеИлиРавно", "не больше"), ("ВИерархии", "в группе"), ("Содержит", "содержит"), ("Заполнено", "заполнено"), ("НеЗаполнено", "не заполнено")];
-pub fn how_text(how: &str) -> &str { HOW.iter().find(|h| h.0 == how).map_or(how, |h| h.1) }
+pub const HOW: [(&str, &str); 10] = [("Равно", words!("равно")), ("НеРавно", words!("не равно")), ("Больше", words!("больше")), ("БольшеИлиРавно", words!("не меньше")), ("Меньше", words!("меньше")), ("МеньшеИлиРавно", words!("не больше")), ("ВИерархии", words!("в группе")), ("Содержит", words!("содержит")), ("Заполнено", words!("заполнено")), ("НеЗаполнено", words!("не заполнено"))];
+pub fn how_text(how: &str) -> &str { HOW.iter().find(|h| h.0 == how).map_or(how, |h| tr::tr(h.1)) }
 pub fn needs_value(how: &str) -> bool { !matches!(how, "Заполнено" | "НеЗаполнено") }
 impl Cond { fn ready(&self) -> bool { self.on && (!needs_value(&self.how) || !self.value.empty()) } }
 
@@ -186,7 +188,7 @@ impl Report {
         Ok(Some(Report { meta, title: crate::ui::title(i, meta), variants, fields, sets, schema: schema.clone(), dates, params, types: Default::default() }))
     }
     pub fn title_of(&self, path: &str) -> String {
-        if path.is_empty() { return "Подробные записи".into() }
+        if path.is_empty() { return t!("Подробные записи").into() }
         if let Some(t) = path.strip_prefix('#') { return t.into() }
         if let Some(p) = self.params.iter().find(|p| same(&p.0, path)) { return p.1.clone() }
         self.fields.iter().find(|f| same(&f.path, path)).map_or_else(|| path.split('.').map(label).collect::<Vec<_>>().join(", "), |f| f.title.clone())
@@ -329,7 +331,7 @@ impl Report {
         *i.extra.borrow_mut() = crate::dcs_run::Extra { ask: Some((keys.to_vec(), sum.into())), ..Default::default() };
         let r = i.compose_report(&o, &to);
         // the module goes on with an empty document: what it says after that means nothing
-        match std::mem::take(&mut *i.extra.borrow_mut()).drill { Some(d) => d, None => { r?; Err("Модуль отчёта собирает документ сам: расшифровки нет".into()) } }
+        match std::mem::take(&mut *i.extra.borrow_mut()).drill { Some(d) => d, None => { r?; Err(t!("Модуль отчёта собирает документ сам: расшифровки нет").into()) } }
     }
 }
 
@@ -419,7 +421,9 @@ pub struct Dug { pub meta: usize, pub keys: Vec<Key>, pub sum: String, pub drill
 enum Order { Make(u64, usize, Setup), Drill(u64, usize, Setup, Vec<Key>, String) }
 /// Composes reports beside the window, with a connection of its own. A new order stops the one before.
 /// `waits`, `digs`: a report and a breakdown that are not taken yet; `last` and `dug` are the numbers of their last orders.
-pub struct Maker { orders: Sender<Order>, made: Receiver<(u64, Made)>, found: Receiver<(u64, Dug)>, last: Arc<AtomicU64>, dug: Arc<AtomicU64>, stop: Arc<Mutex<Option<db::Stopper>>>, waits: bool, digs: bool }
+pub struct Maker { orders: Sender<Order>, made: Receiver<(u64, Made)>, found: Receiver<(u64, Dug)>, last: Arc<AtomicU64>, dug: Arc<AtomicU64>, stop: Arc<Mutex<Option<db::Stopper>>>, waits: bool, digs: bool, outer: Outer }
+/// External reports by their numbers in the window: the session here connects them for itself.
+type Outer = Arc<Mutex<HashMap<usize, (std::path::PathBuf, Option<String>)>>>;
 impl Maker {
     /// `ready` is called when something is made.
     pub fn start(root: &std::path::Path, base: &str, ready: impl Fn() + Send + 'static) -> Maker { Self::start_as(root, base, Login::Env, ready) }
@@ -429,17 +433,19 @@ impl Maker {
         let ((out, made), (tell, found)) = (channel(), channel());
         let (last, dug, stop) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)), Arc::new(Mutex::new(None)));
         let (root, base, l, d, s) = (root.to_path_buf(), base.to_string(), last.clone(), dug.clone(), stop.clone());
+        let outer = Outer::default();
+        let known = outer.clone();
         // modules may go deep
         let _ = std::thread::Builder::new().name("reports".into()).stack_size(64 << 20).spawn(move || {
             let (mut i, mut open) = (None::<Interp>, HashMap::<usize, Report>::new());
-            fn work<T>(i: &mut Option<Interp>, make: impl FnOnce() -> Result<Interp, String>, open: &mut HashMap<usize, Report>, meta: usize, order: (&Arc<AtomicU64>, u64), f: impl Fn(&Interp, &Report) -> Res<T>) -> Result<T, String> {
+            fn work<T>(known: &Outer, i: &mut Option<Interp>, make: impl FnOnce() -> Result<Interp, String>, open: &mut HashMap<usize, Report>, meta: usize, order: (&Arc<AtomicU64>, u64), f: impl Fn(&Interp, &Report) -> Res<T>) -> Result<T, String> {
                 if i.is_none() { *i = Some(make()?) }
                 let i = i.as_ref().ok_or("нет базы")?;
                 i.db.until(Some((order.0.clone(), order.1)));
                 let mut go = || {
                     i.messages.borrow_mut().clear();
-                    if let std::collections::hash_map::Entry::Vacant(e) = open.entry(meta) { e.insert(Report::open(i, meta).map_err(|x| x.to_string())?.ok_or("У отчёта нет схемы компоновки данных")?); }
-                    f(i, &open[&meta]).map_err(|x| x.text)
+                    if let std::collections::hash_map::Entry::Vacant(e) = open.entry(meta) { let own = match known.lock().ok().and_then(|k| k.get(&meta).cloned()) { Some((p, safe)) => i.connect(true, &p, None, safe.map(Into::into)).map_err(|x| x.to_string())?, None => meta }; e.insert(Report::open(i, own).map_err(|x| x.to_string())?.ok_or(t!("У отчёта нет схемы компоновки данных"))?); }
+                    f(i, &open[&meta]).map_err(|x| x.text.clone())
                 };
                 match go() {
                     // the order to stop was for the one before
@@ -450,21 +456,28 @@ impl Maker {
             while let Ok(x) = inbox.recv() {
                 let (mut report, mut dig) = (None, None);
                 for x in std::iter::once(x).chain(std::iter::from_fn(|| inbox.try_recv().ok())) { match x { Order::Make(n, m, s) => report = Some((n, m, s)), Order::Drill(n, m, s, k, t) => dig = Some((n, m, s, k, t)) } }
-                let begin = || { let x = Interp::open_as(&root, &base, who.clone())?; if let Ok(mut s) = s.lock() { *s = Some(x.db.stopper()) } Ok(x) };
+                let begin = || { let x = Interp::open_as(&root, &base, who.clone())?; x.journal_hush(); if let Ok(mut s) = s.lock() { *s = Some(x.db.stopper()) } Ok(x) };
                 if let Some((n, meta, setup)) = report {
                     let start = std::time::Instant::now();
-                    let page = work(&mut i, begin, &mut open, meta, (&l, n), |i, r| r.compose(i, &setup).map(|p| (p, i.messages.borrow_mut().drain(..).collect())));
+                    let mut fell = true;
+                    let page = crate::jobs::unbroken(|| { let p = work(&known, &mut i, begin, &mut open, meta, (&l, n), |i, r| r.compose(i, &setup).map(|p| (p, i.messages.borrow_mut().drain(..).collect()))); fell = false; p });
+                    // what a fault has left half done is not used again
+                    if fell { open.clear(); i = None }
                     if l.load(Ordering::SeqCst) == n { if out.send((n, Made { meta, setup, page, took: start.elapsed().as_millis() })).is_err() { return } ready() }
                 }
                 if let Some((n, meta, setup, keys, sum)) = dig.filter(|x| x.0 == d.load(Ordering::SeqCst)) {
                     let start = std::time::Instant::now();
-                    let drill = work(&mut i, begin, &mut open, meta, (&d, n), |i, r| r.drill(i, &setup, &keys, &sum));
+                    let mut fell = true;
+                    let drill = crate::jobs::unbroken(|| { let x = work(&known, &mut i, begin, &mut open, meta, (&d, n), |i, r| r.drill(i, &setup, &keys, &sum)); fell = false; x });
+                    if fell { open.clear(); i = None }
                     if d.load(Ordering::SeqCst) == n { if tell.send((n, Dug { meta, keys, sum, drill, took: start.elapsed().as_millis() })).is_err() { return } ready() }
                 }
             }
         });
-        Maker { orders, made, found, last, dug, stop, waits: false, digs: false }
+        Maker { orders, made, found, last, dug, stop, waits: false, digs: false, outer }
     }
+    /// An external report is told about before it is ordered.
+    pub fn knows(&self, i: &Interp, meta: usize) { if let (Some(x), Ok(mut k)) = (i.outer_at(meta), self.outer.lock()) { k.insert(meta, x); } }
     pub fn order(&mut self, meta: usize, setup: Setup) {
         let n = self.last.fetch_add(1, Ordering::SeqCst) + 1;
         // a breakdown was of the numbers before

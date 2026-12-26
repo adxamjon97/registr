@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directories: ["/", "/studio", "/ui-iced", "/ui-win32"]
+    directories: ["/", "/studio"]
     schedule: { interval: weekly }
     groups: { rust: { patterns: ["*"], update-types: [minor, patch] } }
   - package-ecosystem: github-actions

@@ -1,5 +1,6 @@
 //! Who enters a base: a name from the list or a typed one, and a password. The mockup is `docs/kirish.html`.
 //! The base is asked and the password is checked in a thread; a password lives no longer than its check and is written nowhere.
+use registr::tr::tr;
 use crate::app::hide_password;
 use crate::{bases, icons};
 use crate::look::{self, Look, SMALL, TEXT, bold, icon, icon_button, plain_button, sans, text};
@@ -9,15 +10,15 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
-const WRONG: &str = "Неверное имя или пароль. Проверьте раскладку клавиатуры.";
-const SHUT: &str = "База не открылась";
+const WRONG: &str = words!("Неверное имя или пароль. Проверьте раскладку клавиатуры.");
+const SHUT: &str = words!("База не открылась");
 /// A server that is silent longer does not answer; the system itself may wait for minutes.
 const SILENCE: Duration = Duration::from_secs(15);
 
 #[derive(Debug)]
 pub enum Out { /** To the list of bases. */ Back, Enter(Login) }
 enum News { /** Who may be offered, `None` in a base without users; then what came of the user of the environment. */ Users(Option<Vec<String>>, Option<Option<Pass>>), Checked(Option<Pass>) }
-enum State { /** The base is asked who its users are. */ Look, Form, /** A password of so many letters is checked. */ Check(usize), /** What went wrong: title and text. */ Off(String, String) }
+enum State { /** The base is asked who its users are. */ Look, /** Modules of the configuration start their work, nobody was asked for a name. */ Work, Form, /** A password of so many letters is checked. */ Check(usize), /** What went wrong: title and text. */ Off(String, String) }
 /// The list under the name.
 #[derive(Default)]
 struct Drop { open: bool, /** The row the keyboard is at. */ at: Option<usize>, /** All the names, not only those like the typed one. */ all: bool, reveal: bool, top: f32 }
@@ -26,6 +27,7 @@ pub struct Door {
     pub xml: PathBuf, pub base: String, pub name: String, pub dark: bool, pub out: Option<Out>,
     /** Where the last users are kept. */ file: PathBuf, /** The computer of the server. */ server: Option<String>,
     state: State, news: Option<Receiver<Result<News, String>>>, since: Instant, users: Vec<String>,
+    /** Modules run when the base opens; how many times that was painted. */ begins: bool, painted: u8,
     user: String, password: String, /** The password is seen. */ seen: bool, error: String, /** Known after the first letter. */ caps: Option<bool>, list: Drop, focus: Option<Id>,
 }
 fn user_id() -> Id { Id::unique("login-user") }
@@ -42,7 +44,7 @@ impl Door {
     }
     fn at(ctx: &Context, file: PathBuf, xml: PathBuf, base: &str, name: &str, dark: bool, me: Option<(String, String)>) -> Door {
         let user = me.as_ref().map_or_else(|| bases::last_user(&file, &hide_password(base)), |m| m.0.trim().into());
-        let mut d = Door { xml, base: base.into(), name: name.into(), dark, out: None, file, server: host(base), state: State::Look, news: None, since: Instant::now(), users: vec![], user, password: String::new(), seen: false, error: String::new(), caps: None, list: Drop::default(), focus: None };
+        let mut d = Door { begins: registr::launch::begins(&xml), painted: 0, xml, base: base.into(), name: name.into(), dark, out: None, file, server: host(base), state: State::Look, news: None, since: Instant::now(), users: vec![], user, password: String::new(), seen: false, error: String::new(), caps: None, list: Drop::default(), focus: None };
         d.look(ctx, me);
         d
     }
@@ -69,7 +71,7 @@ impl Door {
     fn receive(&mut self) {
         match self.news.as_ref().map(|n| n.try_recv()) {
             Some(Ok(r)) => self.take(r),
-            Some(Err(TryRecvError::Disconnected)) => self.take(Err("Проверка прервана".into())),
+            Some(Err(TryRecvError::Disconnected)) => self.take(Err(t!("Проверка прервана").into())),
             Some(Err(TryRecvError::Empty)) if self.server.is_some() && self.since.elapsed() > SILENCE => self.silent(),
             _ => {}
         }
@@ -84,20 +86,28 @@ impl Door {
             }
             Ok(News::Checked(r)) => self.checked(r),
             Err(x) if self.server.is_some() && x.contains("connecting to server") => self.silent(),
-            Err(x) => self.off(SHUT.into(), x),
+            Err(x) => self.off(tr(SHUT).into(), x),
         }
     }
-    fn checked(&mut self, r: Option<Pass>) { match r { Some(p) => self.out = Some(Out::Enter(Login::Pass(p))), None => self.form(WRONG) } }
+    fn checked(&mut self, r: Option<Pass>) { match r { Some(p) => self.out = Some(Out::Enter(Login::Pass(p))), None => self.form(tr(WRONG)) } }
     fn form(&mut self, error: &str) {
         (self.state, self.error, self.list) = (State::Form, error.into(), Drop::default());
         self.focus = Some(if self.user.trim().is_empty() { user_id() } else { password_id() });
     }
     fn off(&mut self, title: String, x: String) { eprintln!("{title}: {x}"); (self.news, self.state) = (None, State::Off(title, x)) }
-    fn silent(&mut self) { self.off(format!("Сервер {} не отвечает", self.server.as_deref().filter(|s| !s.is_empty()).unwrap_or("базы")), "Проверьте, что компьютер в сети предприятия, и повторите.".into()) }
+    fn silent(&mut self) { self.off(t!("Сервер {server} не отвечает", server = self.server.as_deref().filter(|s| !s.is_empty()).unwrap_or(t!("базы"))), t!("Проверьте, что компьютер в сети предприятия, и повторите.").into()) }
+    /// The start of the work holds this thread: `None` until the person was shown that it goes on, then the one who enters.
+    pub fn hold(&mut self, ctx: &Context, who: Login) -> Option<Login> {
+        if !self.begins || self.painted > 1 { self.painted = 0; return Some(who) }
+        if matches!(self.state, State::Look) { self.state = State::Work }
+        self.out = Some(Out::Enter(who));
+        ctx.request_repaint();
+        None
+    }
     /// The user is known but his work did not open.
-    pub fn fail(&mut self, x: String) { if self.users.is_empty() { self.off(SHUT.into(), x) } else { eprintln!("{SHUT}: {x}"); self.form(&x) } }
+    pub fn fail(&mut self, x: String) { if self.users.is_empty() { self.off(tr(SHUT).into(), x) } else { eprintln!("{SHUT}: {x}"); self.form(&x) } }
     /// Another try would end the same.
-    pub fn broken(&self) -> bool { matches!(&self.state, State::Off(t, _) if t == SHUT) }
+    pub fn broken(&self) -> bool { matches!(&self.state, State::Off(t, _) if t == tr(SHUT)) }
     /// The name comes first the next time.
     pub fn entered(&self, user: &str) { if !user.is_empty() { if let Err(x) = bases::keep_user(&self.file, &hide_password(&self.base), user) { eprintln!("Имя пользователя не сохранено: {x}") } } }
 
@@ -145,20 +155,21 @@ impl Door {
         if !look::ready(&ctx, self.dark) { return }
         let l = look::of(self.dark);
         self.receive();
-        self.keys(&ctx);
+        if self.out.is_some() { self.painted += 1 } else { self.keys(&ctx) }
         ui.painter().rect_filled(ui.max_rect(), 0.0, l.bg);
-        Panel::top("login-top").exact_size(56.0).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin { left: 12, right: 16, top: 0, bottom: 0 })).show(ui, |ui| ui.horizontal_centered(|ui| {
-            if icon_button(ui, l, icons::ARROW_LEFT, "К списку баз Esc", false).clicked() { self.out = Some(Out::Back) }
+        Panel::top("login-top").exact_size(crate::chrome::HEIGHT).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin { left: 12, right: 16, top: 0, bottom: 0 })).show(ui, |ui| ui.horizontal_centered(|ui| {
+            crate::chrome::bar(ui, ui.max_rect());
+            if icon_button(ui, l, icons::ARROW_LEFT, t!("К списку баз Esc"), false).clicked() { self.out = Some(Out::Back) }
             let r = ui.available_rect_before_wrap();
-            let w = text(ui, r.left_center(), &self.name, bold(TEXT), l.text, r.width() - 100.0);
-            text(ui, r.left_center() + vec2(w + 8.0, 0.0), "Предприятие", sans(TEXT), l.muted, 100.0);
+            let w = text(ui, r.left_center(), &self.name, bold(TEXT), l.text, r.width() - 100.0 - crate::chrome::width());
+            text(ui, r.left_center() + vec2(w + 8.0, 0.0), t!("Предприятие"), sans(TEXT), l.muted, 100.0);
         }));
         egui::CentralPanel::default().frame(Frame::NONE).show(ui, |ui| match &self.state {
-            State::Look => {
+            State::Look | State::Work => {
                 // most bases answer at once: nothing flashes
                 ctx.request_repaint_after(Duration::from_millis(250));
-                if self.since.elapsed() < Duration::from_millis(250) { return }
-                let t = match self.server.as_deref() { Some("") => "Подключаюсь к серверу".into(), Some(s) => format!("Подключаюсь к серверу {s}"), None => "Открываю базу".into() };
+                if matches!(self.state, State::Look) && self.since.elapsed() < Duration::from_millis(250) { return }
+                let t = match self.server.as_deref() { Some("") => t!("Подключаюсь к серверу").into(), Some(s) => t!("Подключаюсь к серверу {s}", s), None => t!("Открываю базу").into() };
                 middle(ui, 56.0, |ui| { let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover()); spin(ui, r.center(), 32.0, l.muted); ui.add_space(12.0); ui.label(RichText::new(t).font(bold(TEXT))); });
             }
             State::Off(title, x) => {
@@ -171,7 +182,7 @@ impl Door {
                     ui.add_space(12.0);
                     ui.scope(|ui| { ui.set_max_width(480.0f32.min(ui.available_width() - 48.0)); ui.label(RichText::new(x).color(l.muted)) });
                     ui.add_space(12.0);
-                    let b = plain_button(ui, l, "", "Повторить", "Enter");
+                    let b = plain_button(ui, l, "", t!("Повторить"), "Enter");
                     if ui.memory(|m| m.focused().is_none()) { b.request_focus() }
                     again = b.clicked();
                 });
@@ -194,7 +205,7 @@ impl Door {
         let w = 320.0f32.min(ui.available_width() - 32.0);
         let mut said = vec![];
         if !self.error.is_empty() { said.push((self.error.clone(), l.err)) }
-        if self.caps == Some(true) && wait.is_none() { said.push(("Включён Caps Lock".into(), l.warn)) }
+        if self.caps == Some(true) && wait.is_none() { said.push((t!("Включён Caps Lock").into(), l.warn)) }
         let said: Vec<_> = said.into_iter().map(|(t, c)| { let h = ui.painter().layout(t.clone(), sans(13.0), c, w - 22.0).rows.len() as f32 * 19.0; (t, c, h) }).collect();
         let tall = 268.0 + said.iter().map(|s| s.2 + 6.0).sum::<f32>();
         let mut go = false;
@@ -205,29 +216,29 @@ impl Door {
             let x = all.center().x - w / 2.0;
             let mut part = |gap: f32, h: f32| { let r = Rect::from_min_size(pos2(x, y + gap), vec2(w, h)); y += gap + h; r };
             let r = part(0.0, 29.0);
-            text(ui, r.left_center(), "Вход в базу", bold(20.0), l.text, w);
+            text(ui, r.left_center(), t!("Вход в базу"), bold(20.0), l.text, w);
             let r = part(2.0, 19.0);
-            let place = match self.server.as_deref() { Some("") => "сервер PostgreSQL".into(), Some(s) => format!("сервер {s}"), None => "на этом компьютере".into() };
+            let place = match self.server.as_deref() { Some("") => t!("сервер PostgreSQL").into(), Some(s) => t!("сервер {s}", s), None => t!("на этом компьютере").into() };
             text(ui, r.left_center(), &format!("{}, {place}", self.name), sans(13.0), l.muted, w);
 
-            text(ui, part(34.0, 17.0).left_center(), "Пользователь", sans(SMALL), l.muted, w);
+            text(ui, part(34.0, 17.0).left_center(), t!("Пользователь"), sans(SMALL), l.muted, w);
             let field = part(4.0, 36.0);
             frame(ui, l, field, user_id(), false);
             icon(ui, pos2(field.left() + 19.0, field.center().y), icons::USER, 16.0, l.muted);
             let e = ui.put(inner(field, 35.0), edit(&mut self.user, user_id()).interactive(wait.is_none()));
-            e.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Пользователь"));
+            e.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, t!("Пользователь")));
             if e.changed() { self.list = Drop { open: true, ..Default::default() } }
             // Tab goes from the name to the password: the list is opened by an arrow
-            if mini(ui, l, field, icons::CHEVRON_DOWN, "Показать список", Sense::CLICK).clicked() && wait.is_none() { if self.list.open { self.list.open = false } else { self.unfold() } self.focus = Some(user_id()) }
+            if mini(ui, l, field, icons::CHEVRON_DOWN, t!("Показать список"), Sense::CLICK).clicked() && wait.is_none() { if self.list.open { self.list.open = false } else { self.unfold() } self.focus = Some(user_id()) }
 
-            text(ui, part(14.0, 17.0).left_center(), "Пароль", sans(SMALL), l.muted, w);
+            text(ui, part(14.0, 17.0).left_center(), t!("Пароль"), sans(SMALL), l.muted, w);
             let secret = part(4.0, 36.0);
             frame(ui, l, secret, password_id(), !self.error.is_empty());
             match wait {
                 Some(n) => { let r = inner(secret, 11.0); let g = ui.painter().layout_no_wrap("•".repeat(n.min(64)), sans(TEXT), l.text); ui.painter().with_clip_rect(r).galley(pos2(r.left(), r.center().y - g.size().y / 2.0), g, l.text); }
-                None => { ui.put(inner(secret, 11.0), edit(&mut self.password, password_id()).password(!self.seen)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, true, "Пароль")); }
+                None => { ui.put(inner(secret, 11.0), edit(&mut self.password, password_id()).password(!self.seen)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, true, t!("Пароль"))); }
             }
-            if mini(ui, l, secret, if self.seen { icons::EYE_OFF } else { icons::EYE }, if self.seen { "Скрыть пароль" } else { "Показать пароль" }, Sense::click()).clicked() && wait.is_none() { self.seen = !self.seen; self.focus = Some(password_id()) }
+            if mini(ui, l, secret, if self.seen { icons::EYE_OFF } else { icons::EYE }, if self.seen { t!("Скрыть пароль") } else { t!("Показать пароль") }, Sense::click()).clicked() && wait.is_none() { self.seen = !self.seen; self.focus = Some(password_id()) }
             for (t, c, h) in &said {
                 let r = part(6.0, *h);
                 icon(ui, pos2(r.left() + 8.0, r.top() + 9.0), icons::TRIANGLE_ALERT, 16.0, *c);
@@ -249,7 +260,7 @@ impl Door {
         let mut chosen = None;
         let a = egui::Area::new(Id::unique("login-names")).order(egui::Order::Foreground).fixed_pos(at).show(ctx, |ui| Frame::NONE.fill(l.side).stroke(Stroke::new(1.0, l.ctl)).corner_radius(8.0).inner_margin(Margin { bottom: if full > high { 0 } else { 4 }, ..Margin::same(4) }).show(ui, |ui| {
             ui.set_width(field.width() - 10.0);
-            if found.is_empty() { let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover()); text(ui, r.left_center() + vec2(8.0, 0.0), "В списке нет. Можно войти по имени.", sans(SMALL), l.muted, r.width() - 16.0); return }
+            if found.is_empty() { let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover()); text(ui, r.left_center() + vec2(8.0, 0.0), t!("В списке нет. Можно войти по имени."), sans(SMALL), l.muted, r.width() - 16.0); return }
             let mut area = ScrollArea::vertical().id_salt("login-names").max_height(high).min_scrolled_height(high).auto_shrink([false, true]);
             if let (true, Some(k)) = (std::mem::take(&mut self.list.reveal), self.list.at) { let y = k as f32 * 32.0; if y < self.list.top { area = area.vertical_scroll_offset(y) } else if y + 32.0 > self.list.top + high { area = area.vertical_scroll_offset(y + 32.0 - high) } }
             let out = area.show_rows(ui, 32.0, found.len(), |ui, rows| for k in rows {
@@ -304,7 +315,7 @@ fn enter(ui: &Ui, l: &Look, r: Rect, busy: bool) -> bool {
     let resp = ui.interact(r, Id::unique("login-enter"), if busy { Sense::hover() } else { Sense::click() });
     let white = Color32::WHITE.gamma_multiply(if busy { 0.75 } else { 1.0 });
     ui.painter().rect_filled(r, 6.0, if busy { l.main.gamma_multiply(0.75) } else if resp.hovered() { l.main.lerp_to_gamma(Color32::WHITE, 0.1) } else { l.main });
-    let label = if busy { "Проверяю пароль" } else { "Войти" };
+    let label = if busy { t!("Проверяю пароль") } else { t!("Войти") };
     let g = ui.painter().layout_no_wrap(label.into(), bold(TEXT), white);
     let left = r.center().x - (g.size().x + if busy { 26.0 } else { 0.0 }) / 2.0;
     if busy { spin(ui, pos2(left + 9.0, r.center().y), 18.0, white) }
@@ -359,6 +370,22 @@ mod tests {
         std::fs::write(b.data(), "это не база, а текст, и он длиннее ста байт, чтобы никто не принял его за пустой файл новой базы").unwrap();
         let d = b.door(None);
         assert!(d.out.is_none() && d.broken());
+    }
+    /// Modules that run at the start may take seconds: one frame says so before them. A configuration without them opens at once.
+    #[test]
+    fn the_start_of_modules_is_shown() {
+        let (b, ctx) = (Base::new("begin"), Context::default());
+        let mut d = b.door(None);
+        assert!(!d.begins && matches!(d.hold(&ctx, Login::Env), Some(Login::Env)));
+        std::fs::create_dir_all(b.0.join("Ext")).unwrap();
+        std::fs::write(b.0.join("Ext/ManagedApplicationModule.bsl"), "Процедура ПриНачалеРаботыСистемы()\nКонецПроцедуры").unwrap();
+        d.begins = registr::launch::begins(&b.0);
+        let mut turns = 0;
+        // the first frame has no fonts yet; what the last one painted is on the screen before the work begins
+        while { frame(&mut d, &ctx, vec![]); let Some(Out::Enter(who)) = d.out.take() else { panic!() }; d.hold(&ctx, who).is_none() } { turns += 1; assert!(matches!(d.state, State::Work) && turns < 9) }
+        assert!(turns >= 2 && d.painted == 0, "{turns}");
+        d.fail("нет".into());
+        assert!(d.broken());
     }
     #[test]
     fn the_environment_signs_in_without_the_window() {

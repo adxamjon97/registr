@@ -21,6 +21,13 @@ postgres = { version = "0.19.15", optional = true }
 fancy-regex = "0.22"
 jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 
+# TLS of our own requests and mail; certificates are those the system trusts
+rustls = { version = "0.23.49", default-features = false, features = ["std", "tls12", "ring"] }
+rustls-native-certs = "0.8.5"
+
+# pictures of the kind JPEG in a window; it is among the dependencies of the studio already
+zune-jpeg = { version = "0.5.19", default-features = false, features = ["std", "x86", "neon"] }
+
 # ports of devices: speed and waiting; Windows needs no library for it
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.192"

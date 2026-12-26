@@ -24,6 +24,8 @@ fn compiled(pattern: &str, no_case: bool, lines: bool) -> Result<Rc<Regex>, Stri
         Ok(k.last().expect("just put").1.clone())
     })
 }
+/// A facet of a schema: the whole text; a pattern we cannot read forbids nothing.
+pub(crate) fn whole(pattern: &str, text: &str) -> bool { compiled(&format!("^(?:{pattern})$"), false, false).map_or(true, |r| r.is_match(text).unwrap_or(true)) }
 fn slow(x: fancy_regex::Error) -> String { format!("Регулярное выражение не выполнено: {x}") }
 /// Counts characters up to a place, going only forward from the last one.
 struct Places<'a> { text: &'a str, byte: usize, char: i64 }

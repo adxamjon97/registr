@@ -9,7 +9,7 @@ const DENIED: &str = "Нарушение прав доступа!";
 fn root() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rights") }
 /// A base of its own for a test: a file, or with `REGISTR_PG=postgres://…` a new schema of that PostgreSQL database.
 struct Base(String, bool);
-impl Drop for Base { fn drop(&mut self) { if self.1 { let _ = std::fs::remove_file(&self.0); } } }
+impl Drop for Base { fn drop(&mut self) { if self.1 { for e in ["", ".events"] { let _ = std::fs::remove_file(format!("{}{e}", self.0)); } } } }
 fn empty() -> Base {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let s = format!("rights_{}_{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
@@ -92,7 +92,8 @@ fn a_window_asks_before_the_base_is_open() {
     assert!(ok("Администратор", "").is_none() && ok("Администратор", "пароль1").is_none() && ok("Менеджер", "x").is_none());
     let i = Interp::open_as(&root(), &b.0, Login::Pass(ok(" администратор ", "Пароль1").unwrap())).unwrap();
     assert_eq!((i.user_name(), i.user_roles()), ("Администратор".into(), vec!["Администратор".to_string()]));
-    if b.1 { assert!(offered(&std::env::temp_dir().to_string_lossy()).is_err()) }
+    // what is not a base says so; a folder holds a base inside, and in this one there is none yet
+    if b.1 { let d = std::env::temp_dir().join(format!("registr-no-base-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); assert_eq!(offered(&d.to_string_lossy()).unwrap(), None); std::fs::write(d.join("registr.db"), "это не база, а текст, и он длиннее ста байт, чтобы никто не принял его за пустой файл").unwrap(); assert!(offered(&d.to_string_lossy()).is_err()); let _ = std::fs::remove_dir_all(d); }
 }
 #[test]
 fn questions_about_rights() {
@@ -182,6 +183,17 @@ fn queries_do_not_go_around_a_restriction() {
     assert_eq!(q(&m, "ВЫБРАТЬ РАЗРЕШЕННЫЕ Т.Наименование КАК Н ПОМЕСТИТЬ ВТ ИЗ Справочник.Товары КАК Т; ВЫБРАТЬ ВТ.Н КАК Р ИЗ ВТ КАК ВТ").unwrap(), "Стол");
     // the word of an outer query holds for the inner ones, not the other way round
     denied(q(&m, "ВЫБРАТЬ В.Имя КАК Р ИЗ (ВЫБРАТЬ РАЗРЕШЕННЫЕ Т.Наименование КАК Имя ИЗ Справочник.Товары КАК Т) КАК В"));
+}
+#[test]
+fn only_what_may_be_added_is_made_on_the_basis() {
+    let b = base();
+    let made = |who: &str| { let i = as_(&b, who); let goods = i.cfg.objects.iter().position(|o| o.name == "Товары").unwrap(); i.makes(goods).into_iter().map(|m| i.cfg.objects[m].name.clone()).collect::<Vec<_>>() };
+    assert_eq!(made("Администратор"), ["Накладная", "Списание"]);
+    // he adds documents of the second kind, too, but no form shows them to him
+    assert_eq!(made("Менеджер"), ["Накладная"]);
+    assert!(made("Кладовщик").is_empty());
+    let k = as_(&b, "Кладовщик");
+    assert!(k.make(k.cfg.objects.iter().position(|o| o.name == "Накладная").unwrap(), &Value::Undefined).unwrap_err().to_string().contains(DENIED));
 }
 #[test]
 fn a_field_of_a_forbidden_object_is_not_read() {
@@ -285,6 +297,11 @@ fn posting_and_the_privileged_mode() {
     // the mode lasts until it is turned off or its method ends
     let all = "Код.ПоЗапросу(\"ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК Р ИЗ Справочник.Товары\")";
     assert_eq!(run(&m, &format!("УстановитьПривилегированныйРежим(Истина); Р = {all} + ПривилегированныйРежим() + Константы.Секрет.Получить(); УстановитьПривилегированныйРежим(Ложь); Р = Р + ПривилегированныйРежим()")).unwrap(), "3Датайна"[..].to_string() + "Нет");
+    // the mode opens data, a role stays what the person has
+    assert_eq!(run(&m, "УстановитьПривилегированныйРежим(Истина); Р = \"\" + РольДоступна(\"Администратор\") + РольДоступна(\"Менеджер\")").unwrap(), "НетДа");
+    // a card of a user may be made by anyone, kept only by an administrator
+    assert!(run(&m, "П = ПользователиИнформационнойБазы.СоздатьПользователя(); П.Имя = \"Новый\"; Р = П.Имя").is_ok());
+    denied(run(&m, "П = ПользователиИнформационнойБазы.СоздатьПользователя(); П.Имя = \"Новый\"; П.Записать()"));
     denied(run(&m, &format!("УстановитьПривилегированныйРежим(Истина); УстановитьПривилегированныйРежим(Ложь); Р = {all}")));
     denied(run(&m, &format!("Код.ВключитьИВыйти(); Р = {all}")));
     denied(run(&m, &format!("Р = {all}")));
@@ -363,4 +380,35 @@ fn a_job_has_the_rights_of_who_starts_it() {
     denied(run(&i, "Р = РегламентныеЗадания.ПолучитьРегламентныеЗадания().Количество()"));
     assert!(registr::schedule::Scheduler::start(i).err().unwrap().contains(DENIED));
     assert_eq!(run(&as_(&b, "Администратор"), "Р = РегламентныеЗадания.ПолучитьРегламентныеЗадания().Количество()").unwrap(), "0");
+}
+#[test]
+fn a_user_has_a_language() {
+    let b = base();
+    let i = as_(&b, "Администратор");
+    const T: &str = "НСтр(\"en = 'Yes'; ru = 'Да'\")";
+    assert_eq!(run(&i, &format!("Р = {T} + ТекущийЯзык().КодЯзыка + (ПользователиИнформационнойБазы.НайтиПоИмени(\"Менеджер\").Язык = Неопределено)")).unwrap(), "ДаruДа");
+    // a base made by an earlier program has no such column: it comes with the first user that is written
+    i.db.batch("ALTER TABLE \"_Пользователи\" DROP COLUMN \"Язык\"").unwrap();
+    assert_eq!(run(&as_(&b, "Менеджер"), &format!("Р = {T}")).unwrap(), "Да");
+    run(&i, "П = ПользователиИнформационнойБазы.НайтиПоИмени(\"Менеджер\"); П.Язык = Метаданные.Языки.Английский; П.Записать()").unwrap();
+    let m = as_(&b, "Менеджер");
+    assert_eq!(run(&m, &format!("Р = {T} + ТекущийЯзык().Имя + НСтр(\"uz = 'Ha'; ru = 'Да'\") + НСтр(\"en = 'Yes'; ru = 'Да'\", \"ru\") + ЧислоПрописью(5, , \"dollar, dollars, cent, cents, 2\") + Формат(Истина, \"\")")).unwrap(), "YesАнглийскийДаДаFive dollars 00 centsДа");
+    // the configuration speaks it where it can, else the main one
+    let names = |i: &Interp| { let o = &i.cfg.objects[i.cfg.find(registr::meta::Kind::Catalog, "товары").unwrap()]; let f = |n: &str| o.fields.iter().find(|f| f.low == n).unwrap().label(); [registr::ui::title(i, i.cfg.find(registr::meta::Kind::Catalog, "товары").unwrap()), f("цена"), f("организация")] };
+    assert_eq!((names(&m), names(&i), m.user_lang(), i.user_lang()), (["Goods", "Цена", "Организация"].map(Into::into), ["Товары", "Цена", "Организация"].map(Into::into), "en".into(), String::new()));
+    // others keep theirs, and a language can be taken back
+    assert_eq!(run(&as_(&b, "Администратор"), &format!("Р = {T}")).unwrap(), "Да");
+    run(&i, "П = ПользователиИнформационнойБазы.НайтиПоИмени(\"Менеджер\"); П.Язык = Неопределено; П.Записать()").unwrap();
+    assert_eq!(run(&as_(&b, "Менеджер"), &format!("Р = {T}")).unwrap(), "Да");
+    assert!(run(&i, "П = ПользователиИнформационнойБазы.НайтиПоИмени(\"Менеджер\"); П.Язык = \"en\"").unwrap_err().contains("Метаданные.Языки"));
+    // the card of the window does the same; without a word about the language it stays
+    assert_eq!(registr::metadata::languages(&i.cfg), [("ru".to_string(), "Русский".to_string()), ("en".into(), "Английский".into())]);
+    let u = || i.users().unwrap().into_iter().find(|u| u.name == "Менеджер").unwrap();
+    let keep = |l: Option<&str>| { let u = u(); i.save_user_in(Some(u.id), &u.name, &u.full, None, &u.roles, true, true, l).map_err(|x| x.to_string()) };
+    keep(Some("en")).unwrap();
+    keep(None).unwrap();
+    assert_eq!((u().lang.as_str(), run(&as_(&b, "Менеджер"), &format!("Р = {T}")).unwrap().as_str()), ("en", "Yes"));
+    assert!(keep(Some("xx")).unwrap_err().contains("нет языка"));
+    keep(Some("")).unwrap();
+    assert_eq!(u().lang, "");
 }

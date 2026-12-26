@@ -1,6 +1,7 @@
 //! Debugging over a local socket. A program started with `REGISTR_DEBUG=port:token` connects to the studio that
 //! listens on 127.0.0.1: any window or the command line can be debugged the same way.
 //! A message is a line of fields with tabs between them.
+use crate::text::Text;
 use crate::interp::{Frame, Interp, Res};
 use crate::objects::Obj;
 use crate::parser::{parse_expr, Method, Module};
@@ -145,7 +146,7 @@ impl Runtime {
         let (mut f, x) = {
             let c = self.calls.borrow();
             let c = c.iter().rev().nth(level).ok_or("Нет такого вызова")?;
-            (Frame { module: c.module.clone(), method: Some(c.method.clone()), locals: c.locals.iter().take(c.method.locals.len()).cloned().collect(), more: vec![], code: None, this: c.this.clone(), error: None }, parse_expr(text, &c.method.locals)?)
+            (Frame::new(c.module.clone(), Some(c.method.clone()), c.locals.iter().take(c.method.locals.len()).cloned().collect(), c.this.clone()), parse_expr(text, &c.method.locals)?)
         };
         self.busy.set(true);
         let r = i.eval(&mut f, &x);
@@ -153,10 +154,10 @@ impl Runtime {
         r
     }
     fn vars(&self, i: &Interp, level: usize) {
-        let vars: Vec<(Rc<str>, Value)> = {
+        let vars: Vec<(Text, Value)> = {
             let c = self.calls.borrow();
             let Some(c) = c.iter().rev().nth(level) else { return };
-            c.this.iter().map(|t| ("ЭтотОбъект".into(), Value::Obj(t.clone()))).chain(c.method.locals.iter().map(|s| s.name.clone()).zip(c.locals.iter().cloned())).collect()
+            c.this.iter().map(|t| ("ЭтотОбъект".into(), Value::Obj(t.clone()))).chain(c.method.locals.iter().map(|s| s.name.clone()).zip(c.locals.iter().cloned()).filter(|x| !x.0.starts_with('\0'))).collect()
         };
         let mut m = vec!["vars".to_string(), level.to_string()];
         let mut add = |d: &str, n: String, v: &Value| { let (ty, t) = self.show(i, v); m.extend([d.to_string(), n, ty, t]); };

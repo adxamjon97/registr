@@ -14,10 +14,10 @@ fn under(r: &Obj) -> Option<&Branch> { if let Obj::Leaf(l) = r { if let Obj::Bra
 
 /// A new row that stands nowhere yet.
 fn leaf(cols: &Cols, cells: Vec<Value>, up: Option<Up>) -> Rc<Obj> {
-    Rc::new_cyclic(|me| Obj::Leaf(Leaf { cols: cols.clone(), cells: RefCell::new(cells), up: RefCell::new(up), rows: branch(cols, Some(me.clone())) }))
+    Rc::new_cyclic(|me| Obj::Leaf(Leaf { cols: cols.clone(), cells: crate::look::Cells::new(cells), up: RefCell::new(up), rows: branch(cols, Some(me.clone())) }))
 }
-fn branch(cols: &Cols, owner: Option<Up>) -> Rc<Obj> { Rc::new(Obj::Branch(Branch { rows: Table { cols: cols.clone(), rows: Default::default() }, owner })) }
-pub(crate) fn new_tree(cols: Vec<Col>) -> Obj { let cols: Cols = Rc::new(RefCell::new(cols)); let rows = branch(&cols, None); Obj::Tree(Tree { cols, rows }) }
+fn branch(cols: &Cols, owner: Option<Up>) -> Rc<Obj> { Rc::new(Obj::Branch(Branch { rows: Table { cols: cols.clone(), ..Default::default() }, owner })) }
+pub(crate) fn new_tree(cols: Vec<Col>) -> Obj { let cols: Cols = Rc::new(crate::look::Heads::new(cols)); let rows = branch(&cols, None); Obj::Tree(Tree { cols, rows }) }
 impl Branch {
     fn put(&self, at: usize, cells: Vec<Value>) -> Rc<Obj> {
         let r = leaf(&self.rows.cols, cells, self.owner.clone());
@@ -30,12 +30,12 @@ impl Branch {
         fn go(b: &Branch, out: &mut Vec<Rc<Obj>>) { for r in b.rows.rows.borrow().iter() { out.push(r.clone()); if let Some(b) = under(r) { go(b, out) } } }
         let mut out = vec![];
         go(self, &mut out);
-        Table { cols: self.rows.cols.clone(), rows: Rc::new(RefCell::new(out)) }
+        Table { cols: self.rows.cols.clone(), rows: Rc::new(out.into()), ..Default::default() }
     }
 }
 impl Tree {
     /// Its columns with all the rows, as `Колонки` of a table needs them.
-    pub(crate) fn flat(&self) -> Table { match &*self.rows { Obj::Branch(b) => b.all(), _ => Table { cols: self.cols.clone(), rows: Default::default() } } }
+    pub(crate) fn flat(&self) -> Table { match &*self.rows { Obj::Branch(b) => b.all(), _ => Table { cols: self.cols.clone(), ..Default::default() } } }
 }
 impl Leaf {
     /// The row above; None for a top one.
@@ -59,11 +59,15 @@ impl Interp {
     }
     pub(crate) fn leaf_set(&self, l: &Leaf, i: usize, v: &Value) -> Res<()> {
         let v = db::fit(&l.cols.borrow().get(i).ok_or("Индекс за границами")?.ty, v);
-        l.cells.borrow_mut()[i] = v;
+        l.cells.change(&l.cols)[i] = v;
         Ok(())
     }
     pub(crate) fn leaf_call(&self, l: &Leaf, low: &str, a: &[Value]) -> Res<Option<Value>> {
         Ok(Some(match low {
+            // the data of a form name the same things in their own way
+            "получитьэлементы" | "getitems" => Value::Obj(l.rows.clone()),
+            "получитьродителя" | "getparent" => return self.leaf_get(l, "родитель"),
+            "свойство" | "property" => Value::Bool(self.leaf_get(l, &self.text(need(a, 0)?)?.to_lowercase())?.is_some()),
             "уровень" | "level" => Value::int(l.level()?),
             "получить" | "get" => { let i = idx(need(a, 0)?)?; l.cells.borrow().get(i).cloned().ok_or("Индекс за границами")? }
             "установить" | "set" => { self.leaf_set(l, idx(need(a, 0)?)?, need(a, 1)?)?; Value::Undefined }
@@ -71,9 +75,14 @@ impl Interp {
         }))
     }
     pub(crate) fn tree_call(&self, t: &Tree, low: &str, a: &[Value]) -> Res<Option<Value>> {
+        if matches!(low, "получитьэлементы" | "getitems") { return Ok(Some(Value::Obj(t.rows.clone()))) }
+        if matches!(low, "найтипоидентификатору" | "findbyid") {
+            fn seek(b: &Obj, id: usize) -> Option<Rc<Obj>> { let Obj::Branch(b) = b else { return None }; let all = b.rows.rows.borrow(); all.iter().find_map(|r| if crate::interp::row_id(r) == id { Some(r.clone()) } else if let Obj::Leaf(l) = &**r { seek(&l.rows, id) } else { None }) }
+            return Ok(Some(seek(&t.rows, idx(need(a, 0)?)?).map_or(Value::Undefined, Value::Obj)));
+        }
         let (only, names) = match low { "скопировать" | "copy" => (false, given(a, 1)), "скопироватьколонки" | "copycolumns" => (true, given(a, 0)), _ => return Ok(None) };
         if !only && given(a, 0).is_some_and(|v| !matches!(v, Value::Undefined)) { return Err("копирование отдельных строк дерева пока не поддерживается".into()); }
-        let keep = self.cols(&Table { cols: t.cols.clone(), rows: Default::default() }, names)?;
+        let keep = self.cols(&Table { cols: t.cols.clone(), ..Default::default() }, names)?;
         let n = new_tree(keep.iter().map(|i| t.cols.borrow()[*i].clone()).collect());
         fn go(from: &Obj, to: &Obj, keep: &[usize]) {
             let (Obj::Branch(from), Obj::Branch(to)) = (from, to) else { return };

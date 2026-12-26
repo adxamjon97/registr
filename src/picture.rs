@@ -1,4 +1,4 @@
-//! Pictures of a spreadsheet document: PNG and JPEG files as they are, their sizes, and the pixels of a PNG for a window. No library is needed.
+//! Pictures of a spreadsheet document: PNG and JPEG files as they are, their sizes, and the pixels of a PNG for a window. A JPEG is read by `zune-jpeg`.
 use crate::zlib::inflate;
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -6,12 +6,14 @@ use std::rc::Rc;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind { Png, Jpeg }
 /// A file of a picture. `rgba` is read once, when a window asks for it.
-pub struct Image { pub kind: Kind, pub bytes: Vec<u8>, pub width: u32, pub height: u32, rgba: OnceCell<Result<Vec<u8>, String>> }
+pub struct Image { pub kind: Kind, pub bytes: Vec<u8>, pub width: u32, pub height: u32, rgba: OnceCell<Result<Vec<u8>, String>>, /** A bar code, if this is one of ours. */ bars: OnceCell<Option<crate::barcode::Drawing>> }
 impl std::fmt::Debug for Image { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f, "{:?} {}x{}", self.kind, self.width, self.height) } }
 impl PartialEq for Image { fn eq(&self, o: &Image) -> bool { self.bytes == o.bytes } }
 impl Image {
-    /// Any PNG or JPEG. The size comes from the header.
+    /// Any PNG, JPEG or SVG. The size comes from the header.
     pub fn new(bytes: Vec<u8>) -> Result<Image, String> {
+        // a drawing becomes a PNG: whoever takes a picture need not know of it
+        let bytes = match drawing(&bytes) { Some(t) => { let (w, h, p) = crate::svg::render(t)?; to_png(w, h, &p) } None => bytes };
         let (kind, width, height) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
             if bytes.len() < 24 || &bytes[12..16] != b"IHDR" { return Err("PNG: нет заголовка".into()) }
             (Kind::Png, be(&bytes[16..20]), be(&bytes[20..24]))
@@ -20,17 +22,39 @@ impl Image {
             (Kind::Jpeg, w, h)
         } else { return Err("Картинка: нужен файл PNG или JPEG".into()) };
         if width == 0 || height == 0 || width > 30_000 || height > 30_000 { return Err("Картинка: неверный размер".into()) }
-        Ok(Image { kind, bytes, width, height, rgba: OnceCell::new() })
+        Ok(Image { kind, bytes, width, height, rgba: OnceCell::new(), bars: OnceCell::new() })
     }
-    pub fn read(path: &std::path::Path) -> Result<Image, String> { Image::new(std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?) }
-    /// Pixels in rows, four bytes each, not premultiplied. A JPEG has none yet.
-    pub fn rgba(&self) -> Result<&[u8], String> { self.rgba.get_or_init(|| match self.kind { Kind::Png => png(&self.bytes), Kind::Jpeg => Err("JPEG в окне пока не рисуется".into()) }).as_deref().map_err(Clone::clone) }
+    pub fn read(path: &std::path::Path) -> Result<Image, String> { crate::allow::read(path)?; Image::new(std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?) }
+    /// Pixels in rows, four bytes each, not premultiplied.
+    pub fn rgba(&self) -> Result<&[u8], String> { self.rgba.get_or_init(|| match self.kind { Kind::Png => png(&self.bytes), Kind::Jpeg => jpeg(&self.bytes, self.width, self.height) }).as_deref().map_err(Clone::clone) }
+    /// Boxes and texts to draw instead of the pixels: only our bar codes have them.
+    pub fn bars(&self) -> Option<&crate::barcode::Drawing> { self.bars.get_or_init(|| crate::barcode::Code::read(chunk(&self.bytes, b"rgBC")?)?.draw().ok()).as_ref() }
     /// `data:` for a page of HTML.
     pub fn data_url(&self) -> String { format!("data:image/{};base64,{}", if self.kind == Kind::Png { "png" } else { "jpeg" }, base64(&self.bytes)) }
     /// How many colour components a JPEG has: 1 or 3.
     pub fn components(&self) -> u8 { if self.kind == Kind::Jpeg { jpeg_head(&self.bytes).map_or(3, |h| h.2) } else { 3 } }
 }
+/// The pixels of a JPEG, a progressive one and one of four inks, too.
+fn jpeg(d: &[u8], w: u32, h: u32) -> Result<Vec<u8>, String> {
+    use zune_jpeg::zune_core::{bytestream::ZCursor, colorspace::ColorSpace, options::DecoderOptions};
+    let o = DecoderOptions::default().set_max_width(30_000).set_max_height(30_000).jpeg_set_out_colorspace(ColorSpace::RGBA);
+    let out = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(d), o).decode().map_err(|e| format!("JPEG: {e:?}"))?;
+    if out.len() != w as usize * h as usize * 4 { return Err("JPEG: размер не тот, что в заголовке".into()) }
+    Ok(out)
+}
+/// The text of an SVG.
+fn drawing(b: &[u8]) -> Option<&str> { let t = std::str::from_utf8(b).ok()?.trim_start_matches('\u{feff}').trim_start(); (t.starts_with('<') && t.contains("<svg")).then_some(t) }
 fn be(b: &[u8]) -> u32 { u32::from_be_bytes([b[0], b[1], b[2], b[3]]) }
+/// The body of a chunk of a PNG that stands before its pixels.
+fn chunk<'a>(d: &'a [u8], name: &[u8; 4]) -> Option<&'a [u8]> {
+    let mut at = if d.starts_with(b"\x89PNG") { 8 } else { return None };
+    while at + 8 <= d.len() && &d[at + 4..at + 8] != b"IDAT" {
+        let n = be(&d[at..]) as usize;
+        if &d[at + 4..at + 8] == name { return d.get(at + 8..at + 8 + n) }
+        at += 12 + n;
+    }
+    None
+}
 /// Width, height and components from the frame header of a JPEG.
 fn jpeg_head(d: &[u8]) -> Result<(u32, u32, u8), String> {
     let mut at = 2;
@@ -108,11 +132,13 @@ fn png(d: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 fn gray16(row: &[u8], x: usize, depth: u8) -> u16 { match depth { 16 => u16::from_be_bytes([row[x * 2], row[x * 2 + 1]]), 8 => row[x] as u16, _ => { let per = 8 / depth as usize; (row[x / per] >> (8 - depth as usize * (x % per + 1)) & ((1u16 << depth) - 1) as u8) as u16 } } }
-/// A file of rows of RGB. Rows are written as they differ from the row above: tables have many equal ones.
-pub fn to_png(w: usize, h: usize, rgb: &[u8]) -> Vec<u8> {
+/// A file of rows of RGB or RGBA. Rows are written as they differ from the row above: tables have many equal ones.
+pub fn to_png(w: usize, h: usize, rgb: &[u8]) -> Vec<u8> { to_png_with(w, h, rgb, None) }
+/// The same with one chunk of our own.
+pub(crate) fn to_png_with(w: usize, h: usize, rgb: &[u8], more: Option<(&[u8; 4], &[u8])>) -> Vec<u8> {
     static CRC: std::sync::OnceLock<[u32; 256]> = std::sync::OnceLock::new();
     let t = CRC.get_or_init(|| std::array::from_fn(|i| (0..8).fold(i as u32, |c, _| if c & 1 == 1 { c >> 1 ^ 0xEDB8_8320 } else { c >> 1 })));
-    let line = w * 3;
+    let line = rgb.len() / h.max(1);
     let mut raw = Vec::with_capacity((line + 1) * h);
     for y in 0..h {
         raw.push(if y == 0 { 0 } else { 2 });
@@ -129,8 +155,9 @@ pub fn to_png(w: usize, h: usize, rgb: &[u8]) -> Vec<u8> {
         out.extend(crc.to_be_bytes());
     };
     let mut head = [w as u32, h as u32].map(u32::to_be_bytes).concat();
-    head.extend([8, 2, 0, 0, 0]);
+    head.extend([8, if line == w * 4 { 6 } else { 2 }, 0, 0, 0]);
     put(b"IHDR", &head);
+    if let Some((name, body)) = more { put(name, body) }
     put(b"IDAT", &crate::zlib::deflate(&raw));
     put(b"IEND", &[]);
     out

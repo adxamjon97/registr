@@ -1,5 +1,5 @@
 //! Order in the base: two changes of one object put together, where an object is used, what is marked for deletion.
-use crate::access::{ago, plural};
+use crate::access::ago;
 use crate::icons;
 use crate::look::{self, Look, SMALL, TEXT, bold, icon, icon_button, main_button, plain_button, sans, text};
 use crate::object::tick;
@@ -39,22 +39,22 @@ pub struct Merge { pub clash: Clash, pub theirs: Vec<bool>, name: String }
 pub enum Answer { Write, Back }
 impl Merge {
     pub fn new(clash: Clash, name: String) -> Merge { Merge { theirs: vec![false; clash.points.len()], clash, name } }
-    fn whom(&self) -> &str { if !self.clash.who.is_empty() { &self.clash.who } else if !self.clash.computer.is_empty() { &self.clash.computer } else { "Другой" } }
+    fn whom(&self) -> &str { if !self.clash.who.is_empty() { &self.clash.who } else if !self.clash.computer.is_empty() { &self.clash.computer } else { t!("Другой") } }
     pub fn draw(&mut self, ctx: &Context, l: &Look) -> Option<Answer> {
         let mut said = None;
         let m = egui::Modal::new(Id::unique("clash")).frame(Frame::popup(&ctx.global_style()).inner_margin(20)).show(ctx, |ui| {
             let screen = ctx.content_rect();
             ui.set_width(720.0f32.min(screen.width() - 64.0));
-            ui.add(egui::Label::new(RichText::new(format!("Пока вы работали, изменили «{}»", self.name)).font(bold(18.0))).wrap());
+            ui.add(egui::Label::new(RichText::new(t!("Пока вы работали, изменили «{name}»", name = self.name)).font(bold(18.0))).wrap());
             let c = &self.clash;
             let by: Vec<String> = [c.who.clone(), c.computer.clone(), c.when.map(|t| ago(t, registr::value::now())).unwrap_or_default()].into_iter().filter(|t| !t.is_empty()).collect();
-            ui.label(RichText::new(format!("{}{}Выберите, что оставить.", by.join(", "), if by.is_empty() { "" } else { ". " })).color(l.muted));
+            ui.label(RichText::new(format!("{}{}{}", by.join(", "), if by.is_empty() { "" } else { ". " }, t!("Выберите, что оставить."))).color(l.muted));
             ui.add_space(12.0);
             let (w, first) = (ui.available_width(), 150.0);
             let side = (w - first - 12.0) / 2.0;
             let cell = |r: egui::Rect, k: usize| egui::Rect::from_min_size(pos2(r.left() + first + (side + 12.0) * k as f32, r.top()), vec2(side, r.height()));
             let (r, _) = ui.allocate_exact_size(vec2(w, 22.0), Sense::hover());
-            for (k, t) in ["У вас".to_string(), format!("{}, уже в базе", self.whom())].iter().enumerate() { text(ui, cell(r, k).left_center(), t, sans(SMALL), l.muted, side); }
+            for (k, t) in [t!("У вас").to_string(), t!("{whom}, уже в базе", whom = self.whom())].iter().enumerate() { text(ui, cell(r, k).left_center(), t, sans(SMALL), l.muted, side); }
             let h = (screen.height() - 330.0).max(120.0);
             ScrollArea::vertical().id_salt("clash-points").max_height(h).auto_shrink([false, true]).show(ui, |ui| for (n, p) in self.clash.points.iter().enumerate() {
                 let noted = !p.mine.1.is_empty() || !p.theirs.1.is_empty();
@@ -72,7 +72,7 @@ impl Merge {
                     let dy = if note.is_empty() { 0.0 } else { 9.0 };
                     text(ui, pos2(c.left() + 36.0, c.center().y - dy), t, sans(TEXT), l.text, side - 46.0);
                     if !note.is_empty() { text(ui, pos2(c.left() + 36.0, c.center().y + dy), note, sans(SMALL), l.muted, side - 46.0); }
-                    let name = format!("{}: {}, {t} {note}", p.label, if k == 0 { "у вас" } else { "в базе" });
+                    let name = format!("{}: {}, {t} {note}", p.label, if k == 0 { t!("у вас") } else { t!("в базе") });
                     let e = if note.is_empty() { e } else { e.on_hover_text(note) };
                     e.widget_info(move || egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, &name));
                     if e.clicked() { self.theirs[n] = k == 1 }
@@ -81,12 +81,12 @@ impl Merge {
             });
             if let Some(t) = took(&self.clash, self.whom()) {
                 ui.add_space(8.0);
-                Frame::NONE.fill(l.hover).corner_radius(6).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| { ui.set_width(ui.available_width()); ui.add(egui::Label::new(RichText::new(format!("Возьмём сами, это менял только один из вас. {t}")).size(13.0)).wrap()); });
+                Frame::NONE.fill(l.hover).corner_radius(6).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| { ui.set_width(ui.available_width()); ui.add(egui::Label::new(RichText::new(t!("Возьмём сами, это менял только один из вас. {t}", t)).size(13.0)).wrap()); });
             }
             ui.add_space(20.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if main_button(ui, l, icons::CHECK, "Записать", "").clicked() { said = Some(Answer::Write) }
-                let b = plain_button(ui, l, "", "Вернуться к правке", "Esc");
+                if main_button(ui, l, icons::CHECK, t!("Записать"), "").clicked() { said = Some(Answer::Write) }
+                let b = plain_button(ui, l, "", t!("Вернуться к правке"), "Esc");
                 // a key pressed by habit must not choose for the person
                 if ui.memory(|m| m.focused().is_none()) { b.request_focus() }
                 if b.clicked() { said = Some(Answer::Back) }
@@ -98,7 +98,7 @@ impl Merge {
 }
 /// What goes in without a question.
 pub fn took(c: &Clash, whom: &str) -> Option<String> {
-    let v: Vec<String> = [("Ваше", &c.mine), (whom, &c.theirs)].iter().filter(|x| !x.1.is_empty()).map(|(w, v)| format!("{w}: {}", v.join(", "))).collect();
+    let v: Vec<String> = [(t!("Ваше"), &c.mine), (whom, &c.theirs)].iter().filter(|x| !x.1.is_empty()).map(|(w, v)| format!("{w}: {}", v.join(", "))).collect();
     (!v.is_empty()).then(|| v.join(". "))
 }
 
@@ -116,12 +116,12 @@ impl Uses {
     pub fn draw(&mut self, ui: &mut Ui, l: &Look, i: &Interp) -> (bool, Option<Obj>) {
         let (mut back, mut go, mut turn) = (false, None, None);
         ui.horizontal(|ui| {
-            back = icon_button(ui, l, icons::ARROW_LEFT, "Назад Esc", false).clicked();
-            ui.label(RichText::new("Где используется").font(bold(20.0)));
+            back = icon_button(ui, l, icons::ARROW_LEFT, t!("Назад Esc"), false).clicked();
+            ui.label(RichText::new(t!("Где используется")).font(bold(20.0)));
             ui.add(egui::Label::new(RichText::new(&self.name).color(l.muted)).truncate());
         });
         ui.add_space(8.0);
-        if self.groups.is_empty() { ui.label(RichText::new("Нигде").font(bold(TEXT))); ui.label(RichText::new("Ни один документ, справочник или регистр на него не ссылается.").color(l.muted)); return (back, None) }
+        if self.groups.is_empty() { ui.label(RichText::new(t!("Нигде")).font(bold(TEXT))); ui.label(RichText::new(t!("Ни один документ, справочник или регистр на него не ссылается.")).color(l.muted)); return (back, None) }
         let opened = &self.open;
         let rows: Vec<(usize, Option<&Place>)> = self.groups.iter().enumerate().flat_map(|(n, g)| std::iter::once((n, None)).chain(g.1.iter().filter(move |_| opened.contains(&n)).map(move |p| (n, Some(p))))).collect();
         ScrollArea::vertical().id_salt("uses").auto_shrink(false).show_rows(ui, 40.0, rows.len(), |ui, seen| for (n, p) in &rows[seen] {
@@ -158,26 +158,27 @@ impl Bin {
     pub fn again(&mut self, i: &Interp) { match i.marked_objects() { Ok(m) => { self.all = m; self.error.clear() } Err(x) => self.error = x.to_string() } }
     fn chosen(&self) -> Vec<Obj> { self.all.free.iter().map(|x| x.0).filter(|x| !self.off.contains(x)).collect() }
     /// The object that the person wants to open.
-    pub fn draw(&mut self, ui: &mut Ui, l: &Look, i: &Interp, find: &str) -> Option<Obj> {
+    pub fn draw(&mut self, ui: &mut Ui, l: &Look, i: &Interp, find: &mut String) -> Option<Obj> {
         let n = self.chosen().len();
         let mut go = None;
         if self.all.free.is_empty() && self.all.held.is_empty() && self.error.is_empty() {
-            ui.horizontal(|ui| { ui.label(RichText::new("Удаление помеченных").font(bold(20.0))); ui.with_layout(Layout::right_to_left(Align::Center), |ui| if icon_button(ui, l, icons::REFRESH_CW, "Проверить заново F5", false).clicked() { self.again(i) }) });
+            ui.horizontal(|ui| { ui.label(RichText::new(t!("Удаление помеченных")).font(bold(20.0))); ui.with_layout(Layout::right_to_left(Align::Center), |ui| if icon_button(ui, l, icons::REFRESH_CW, t!("Проверить заново F5"), false).clicked() { self.again(i) }) });
             self.done(ui, l);
             ui.add_space(48.0);
             ui.vertical_centered(|ui| {
                 ui.set_max_width(480.0);
-                ui.label(RichText::new("Помеченных объектов нет").font(bold(18.0)));
+                ui.label(RichText::new(t!("Помеченных объектов нет")).font(bold(18.0)));
                 ui.add_space(8.0);
-                ui.add(egui::Label::new(RichText::new("Чтобы удалить товар или документ, сначала пометьте его в списке клавишей Del. Он появится здесь.").color(l.muted)).wrap());
+                ui.add(egui::Label::new(RichText::new(t!("Чтобы удалить товар или документ, сначала пометьте его в списке клавишей Del. Он появится здесь.")).color(l.muted)).wrap());
             });
             return None
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Удаление помеченных").font(bold(20.0)));
+            ui.label(RichText::new(t!("Удаление помеченных")).font(bold(20.0)));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add_enabled_ui(n > 0, |ui| if main_button(ui, &red(l), icons::TRASH_2, &if n > 0 { format!("Удалить {n}") } else { "Удалить".into() }, "").clicked() { self.ask = true });
-                if icon_button(ui, l, icons::REFRESH_CW, "Проверить заново F5", false).clicked() { self.gone = None; self.again(i) }
+                ui.add_enabled_ui(n > 0, |ui| if main_button(ui, &red(l), icons::TRASH_2, &if n > 0 { t!("Удалить {n}", n) } else { t!("Удалить").into() }, "").clicked() { self.ask = true });
+                if icon_button(ui, l, icons::REFRESH_CW, t!("Проверить заново F5"), false).clicked() { self.gone = None; self.again(i) }
+                look::search(ui, l, find);
             });
         });
         ui.add_space(4.0);
@@ -187,8 +188,8 @@ impl Bin {
         let f = find.trim().to_lowercase();
         let fit = |t: &str| f.is_empty() || t.to_lowercase().contains(&f);
         let mut rows = vec![];
-        if !self.all.free.is_empty() { rows.push(Line::Head("Можно удалить", self.all.free.len())); rows.extend(self.all.free.iter().filter(|x| fit(&x.1)).map(Line::Free)) }
-        if !self.all.held.is_empty() { rows.push(Line::Head("Останутся, они используются", self.all.held.len())); for x in self.all.held.iter().filter(|x| fit(&x.1)) { rows.push(Line::Held(x)); if self.open.contains(&x.0) { rows.extend(x.2.iter().map(Line::At)) } } }
+        if !self.all.free.is_empty() { rows.push(Line::Head(t!("Можно удалить"), self.all.free.len())); rows.extend(self.all.free.iter().filter(|x| fit(&x.1)).map(Line::Free)) }
+        if !self.all.held.is_empty() { rows.push(Line::Head(t!("Останутся, они используются"), self.all.held.len())); for x in self.all.held.iter().filter(|x| fit(&x.1)) { rows.push(Line::Held(x)); if self.open.contains(&x.0) { rows.extend(x.2.iter().map(Line::At)) } } }
         let (mut flip, mut unfold) = (None, None);
         ScrollArea::vertical().id_salt("bin").auto_shrink(false).show_rows(ui, 40.0, rows.len(), |ui, seen| for x in &rows[seen] {
             let named = |ui: &Ui, r: egui::Rect, x: &Obj, t: &str| {
@@ -206,15 +207,15 @@ impl Bin {
                     if tick(ui, l, b, Id::unique(("bin", x)), !self.off.contains(x), "", t) { flip = Some(*x) }
                     named(ui, r, x, t);
                     let name = egui::Rect::from_min_max(pos2(r.left() + 46.0, r.top()), r.max);
-                    if ui.interact(name, Id::unique(("bin-open", x)), Sense::click()).on_hover_text("Открыть").clicked() { go = Some(*x) }
+                    if ui.interact(name, Id::unique(("bin-open", x)), Sense::click()).on_hover_text(t!("Открыть")).clicked() { go = Some(*x) }
                 }
                 Line::Held((x, t, p)) => {
-                    let w = plural(p.len() as i64, ["месте", "местах", "местах"]);
-                    let (r, e) = row(ui, l, &format!("{t}, используется в {w}"));
+                    let n = p.len();
+                    let (r, e) = row(ui, l, &t!("{t}, используется в {n} {n|месте|местах|местах}", t, n));
                     named(ui, r, x, t);
                     let at = r.left() + r.width() * 0.8;
                     icon(ui, pos2(at + 8.0, r.center().y), if self.open.contains(x) { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT }, 14.0, l.acc);
-                    text(ui, pos2(at + 22.0, r.center().y), &format!("в {w}"), sans(TEXT), l.acc, r.right() - at - 24.0);
+                    text(ui, pos2(at + 22.0, r.center().y), &t!("в {n} {n|месте|местах|местах}", n), sans(TEXT), l.acc, r.right() - at - 24.0);
                     if e.clicked() { unfold = Some(*x) }
                 }
                 Line::At(p) => if let Some(x) = place(ui, l, p, 72.0) { go = Some(x) }
@@ -227,20 +228,20 @@ impl Bin {
     }
     fn done(&self, ui: &mut Ui, l: &Look) {
         let Some(n) = self.gone else { return };
-        Frame::NONE.fill(l.sel).corner_radius(6).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| { ui.set_width(ui.available_width()); ui.label(format!("Удалено: {n}")) });
+        Frame::NONE.fill(l.sel).corner_radius(6).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| { ui.set_width(ui.available_width()); ui.label(t!("Удалено: {n}", n)) });
         ui.add_space(8.0);
     }
     fn question(&mut self, ctx: &Context, l: &Look, i: &Interp, n: usize) {
         let (mut ok, mut no) = (false, false);
         let m = egui::Modal::new(Id::unique("bin-ask")).frame(Frame::popup(&ctx.global_style()).inner_margin(20)).show(ctx, |ui| {
             ui.set_width(440.0);
-            ui.label(RichText::new(format!("Удалить {}?", plural(n as i64, ["объект", "объекта", "объектов"]))).font(bold(18.0)));
+            ui.label(RichText::new(t!("Удалить {n} {n|объект|объекта|объектов}?", n)).font(bold(18.0)));
             ui.add_space(8.0);
-            ui.add(egui::Label::new(RichText::new("Вернуть их можно будет только из копии базы. Перед удалением ещё раз проверим, что их никто не использует.").color(l.muted)).wrap());
+            ui.add(egui::Label::new(RichText::new(t!("Вернуть их можно будет только из копии базы. Перед удалением ещё раз проверим, что их никто не использует.")).color(l.muted)).wrap());
             ui.add_space(20.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ok = main_button(ui, &red(l), icons::TRASH_2, "Удалить", "").clicked();
-                let b = plain_button(ui, l, "", "Отмена", "Esc");
+                ok = main_button(ui, &red(l), icons::TRASH_2, t!("Удалить"), "").clicked();
+                let b = plain_button(ui, l, "", t!("Отмена"), "Esc");
                 if ui.memory(|m| m.focused().is_none()) { b.request_focus() }
                 no = b.clicked();
             });
@@ -250,7 +251,7 @@ impl Bin {
         self.ask = false;
         let r = i.delete_marked(&self.chosen());
         self.again(i);
-        match r { Ok(n) => { self.gone = Some(n); self.off.clear() } Err(x) => { self.gone = None; self.error = format!("Ничего не удалено. {x}") } }
+        match r { Ok(n) => { self.gone = Some(n); self.off.clear() } Err(x) => { self.gone = None; self.error = t!("Ничего не удалено. {x}", x) } }
         // a handler of the configuration may have said something
         i.messages.borrow_mut().clear();
         ctx.request_repaint();

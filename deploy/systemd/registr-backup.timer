@@ -1,0 +1,11 @@
+[Unit]
+Description=Registr, a copy of the base every night
+
+[Timer]
+OnCalendar=*-*-* 02:30
+RandomizedDelaySec=10m
+# the computer was off at night: the copy is made when it is on again
+Persistent=yes
+
+[Install]
+WantedBy=timers.target
