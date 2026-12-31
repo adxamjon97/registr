@@ -98,7 +98,7 @@ impl App {
         }
 
         let head = known.filter(|k| k.stamp == stamp).and_then(|k| Some(k.blame.as_ref()?.head.clone()));
-        let (text, disk) = (Disk { text: d.text.text(), bom: d.disk.bom, crlf: d.disk.crlf }, d.disk.text.clone());
+        let (text, disk) = (Disk { text: d.file_text(), bom: d.disk.bom, crlf: d.disk.crlf }, d.disk.text.clone());
         let (file, wake) = (path.clone(), self.wake());
         let way = ask(wake, move || {
             if head.is_some() && file.parent().and_then(blame::head) == head { return Answer::Same }

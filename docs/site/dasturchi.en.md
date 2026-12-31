@@ -1,6 +1,6 @@
 From an empty folder to a configuration that works. Each chapter has only what you need, and code that runs.
 
-## The first configuration
+Qoldiqlar The first configuration
 
 Registr has no format of its own. A configuration is a plain folder: objects in XML, code in `.bsl` files. 1C, Git and any editor read it.
 
@@ -16,11 +16,11 @@ registr check examples/savdo              # errors of code and queries
 registr check examples/savdo --standards  # places that do not keep the standards
 ```
 
-### A configuration from 1C
+Qoldiqlar# A configuration from 1C
 
 Both a `.cf` file and a folder of XML open. Open only what you have the right to use. What works the same and what is missing: [differences from 1C](/diff.html).
 
-## Which object to choose
+Qoldiqlar Which object to choose
 
 First the question, then the object.
 
@@ -33,13 +33,13 @@ First the question, then the object.
 | A short list that does not change? | Enumeration | The kind of payment |
 | One value for the whole base? | Constant | The name of the company |
 
-### Three rules
+Qoldiqlar# Three rules
 
 - Take quantities and money from a register, not from documents: [M-2](/standards/m-2.html).
 - Do not keep what can be counted. The exception is the sum of a document, lists show it all the time.
 - Index an attribute people search by: an article, a barcode, an outer number.
 
-## Posting a document
+Qoldiqlar Posting a document
 
 A document says what has happened, a register keeps the outcome. `ОбработкаПроведения` stands between them.
 
@@ -67,7 +67,7 @@ The whole example, with the lock and the cost: `examples/savdo/Documents/Реа�
 
 > !Do not mend a base by hand. `registr check <configuration> <base>` shows whether the totals agree with the records, `--repair` counts them anew.
 
-## Queries
+Qoldiqlar Queries
 
 The language of queries is that of 1C. The text stands inside `Новый Запрос("`, one step to the right, and the editor gives it the colours of a query.
 
@@ -83,13 +83,13 @@ The language of queries is that of 1C. The text stands inside `Новый Зап
 Выборка = Запрос.Выполнить().Выбрать();
 ```
 
-### To keep it fast
+Qoldiqlar# To keep it fast
 
 - No query in a loop: [S-1](/standards/s-1.html).
 - The filter of a virtual table stands in its brackets: [S-2](/standards/s-2.html).
 - Only the fields you need: [S-4](/standards/s-4.html).
 
-### Measure it
+Qoldiqlar# Measure it
 
 ```sh
 registr fill    examples/savdo trial.db --rows 100000   # made-up data
@@ -98,7 +98,7 @@ registr measure examples/savdo trial.db                 # time of lists, search,
 
 Everything is fast in an empty base. A query that was not measured on much data is not ready.
 
-## Forms
+Qoldiqlar Forms
 
 A form has two parts: the window at the client and the data at the server. Each procedure says where it works.
 
@@ -122,7 +122,7 @@ Forms are checked without a window:
 registr forms --press examples/savdo trial.db   # opens each form and presses its buttons
 ```
 
-## Rights
+Qoldiqlar Rights
 
 A role says what is allowed. A user may have several, and their rights add up.
 
@@ -137,7 +137,7 @@ REGISTR_USER=Лола registr forms examples/savdo savdo.db
 
 Rights hold in `НаСервереБезКонтекста` and in an HTTP service, too: code does not see a row that its user may not see, unless it turned on `УстановитьПривилегированныйРежим`. Turn it on for a short while and write why.
 
-## Tests
+Qoldiqlar Tests
 
 A test is a plain exported procedure. Each runs in a transaction that is rolled back at the end, so the base keeps no trace.
 
@@ -168,7 +168,51 @@ registr test examples/savdo --junit result.xml   # for CI
 
 Four commands are enough for each push: `check`, `check --standards`, `test`, `forms --press`. After an error the exit code is 1.
 
-## A team and Git
+Qoldiqlar Code in Uzbek
+
+Code may be written in Uzbek from the start: nothing has to be turned on, Registr understands Russian, English and Uzbek words alike. Modules in three languages may lie in one folder.
+
+```bsl
+Funksiya OmbordagiQoldiq(Tovar, Ombor) Eksport
+  Sorov = Yangi Sörov("
+    |TANLA
+    |  Qoldiqlar.КоличествоОстаток DEB Qoldiq
+    |MANBA
+    |  JamğarmaRegistri.ОстаткиТоваров.Qoldiqlar(, Товар = &Tovar VA Склад = &Ombor) DEB Qoldiqlar");
+  Sorov.ParametrQöy("Tovar", Tovar);
+  Sorov.ParametrQöy("Ombor", Ombor);
+  Tanlov = Sorov.Bajar().Tanla();
+  Agar Tanlov.Keyingi() Unda
+    Natija = Tanlov.Qoldiq;
+  AksHolda
+    Natija = 0;
+  AgarTamom;
+
+  Qaytar Natija;
+FunksiyaTamom
+```
+
+| Uzbek | English |
+|---|---|
+| `Agar … Unda … AksHolda … AgarTamom` | `If … Then … Else … EndIf` |
+| `Uçun Har … Içida … Sikl … SiklTamom` | `For Each … In … Do … EndDo` |
+| `Amal … AmalTamom`, `Funksiya … FunksiyaTamom` | `Procedure … EndProcedure`, `Function … EndFunction` |
+| `Qaytar`, `Eksport`, `Yangi` | `Return`, `Export`, `New` |
+| `TANLA … MANBA … QAYERDA` | `SELECT … FROM … WHERE` |
+| `GURUHLA BÖYIÇA`, `TARTIBLA BÖYIÇA` | `GROUP BY`, `ORDER BY` |
+
+Names, strings and remarks are not translated. If a name of yours is the same as a word of the language, put `@` before it: `@Agar`.
+
+1C does not know the Uzbek words, so translate before you give it a configuration: «More», «Export for 1C» in the designer, or a command:
+
+```sh
+registr translate savdo ru savdo-1c   # a copy in Russian, your folder stays as it is
+registr translate savdo uz            # the modules themselves become Uzbek
+```
+
+When a piece of a query stands in a string of its own (`" QAYERDA …"`), the command names the place: you translate it yourself.
+
+Qoldiqlar A team and Git
 
 A configuration is a folder of text, so Git works with it as it is.
 
@@ -183,7 +227,7 @@ registr compare savdo-old savdo --report difference.html
 
 You are asked only when both have changed the same place. A link to an object that will not be there stops the merge.
 
-## An AI helper
+Qoldiqlar An AI helper
 
 A program with a language model (Claude and others) reads a base through MCP with the rights of a user you choose.
 

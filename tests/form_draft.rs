@@ -185,11 +185,11 @@ fn a_procedure_of_an_event() {
     let name = method_name(&code, "Склад", e);
     assert_eq!(name, "СкладПриИзменении");
     let p = put_method(&code, &name, e.at, e.params, "ОбработчикиСобытийЭлементовШапкиФормы");
-    assert!(p.code.contains("ШапкиФормы\n\n&НаКлиенте\nПроцедура СкладПриИзменении(Элемент)\n\t\nКонецПроцедуры\n\n#КонецОбласти"), "{}", p.code);
-    assert_eq!(p.code.lines().nth(p.line - 1), Some("\t"));
+    assert!(p.code.contains("ШапкиФормы\n\n&НаКлиенте\nПроцедура СкладПриИзменении(Элемент)\n  \nКонецПроцедуры\n\n#КонецОбласти"), "{}", p.code);
+    assert_eq!(p.code.lines().nth(p.line - 1), Some("  "));
     // no region: after the last procedure; an empty module; the name is taken
     let q = put_method("Процедура А()\nКонецПроцедуры\n", "Б", "НаСервере", "Отказ", "Нет");
-    assert_eq!((q.code.as_str(), q.line), ("Процедура А()\nКонецПроцедуры\n\n&НаСервере\nПроцедура Б(Отказ)\n\t\nКонецПроцедуры\n", 6));
+    assert_eq!((q.code.as_str(), q.line), ("Процедура А()\nКонецПроцедуры\n\n&НаСервере\nПроцедура Б(Отказ)\n  \nКонецПроцедуры\n", 6));
     assert_eq!(put_method("", "Б", "НаКлиенте", "", "").line, 3);
     assert_ne!(method_name(&p.code, "Склад", e), name);
     let (_c, d, _) = dumped("region");

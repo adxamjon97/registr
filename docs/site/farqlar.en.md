@@ -22,3 +22,4 @@ Registr runs a 1C configuration without the 1C platform. This page tells what wo
 - The same on Windows and Linux, macOS is planned. A small shop keeps its base in one SQLite file, a large one in PostgreSQL.
 - Bar codes, receipt printers and COM ports are in the platform, without external components.
 - The window speaks Uzbek, Russian and English.
+- Code may be written in Uzbek, too; for 1C `registr translate` turns it into Russian or English.

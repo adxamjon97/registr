@@ -68,7 +68,7 @@ fn closes(v: W, k: usize) -> usize { let mut d = 0; for (n, x) in v.iter().enume
 
 struct Out { lines: Vec<String> }
 impl Out {
-    fn line(&mut self, deep: usize, t: &str) { self.lines.push("\t".repeat(deep) + t) }
+    fn line(&mut self, deep: usize, t: &str) { self.lines.push("  ".repeat(deep) + t) }
     fn add(&mut self, t: &str) { if let Some(l) = self.lines.last_mut() { l.push_str(t) } }
     /// Words one after another; `ВЫБОР` and a query in brackets take lines of their own.
     fn flat(&mut self, deep: usize, v: W) {
@@ -77,7 +77,7 @@ impl Out {
         let mut unary = false;
         while k < v.len() {
             let x = &v[k];
-            let fresh = self.lines.last().is_none_or(|l| l.trim_start_matches('\t').is_empty()) || (k == 0 && self.lines.last().is_some_and(|l| l.ends_with(['(', ' '])));
+            let fresh = self.lines.last().is_none_or(|l| l.trim_start().is_empty()) || (k == 0 && self.lines.last().is_some_and(|l| l.ends_with(['(', ' '])));
             let tight = fresh || match (was.map(|w| w.text.as_str()), x.text.as_str()) {
                 (_, "," | ")" | "." | ";") | (Some("(" | "." | "&"), _) => true,
                 (Some(p), "(") => was.is_some_and(|w| w.name) && !(KEYS.contains(&p.to_lowercase().as_str()) && !CALLS.contains(&p.to_lowercase().as_str())),
@@ -94,7 +94,7 @@ impl Out {
             }
             if x.text == "(" && v.get(k + 1).is_some_and(|n| n.low == "выбрать") {
                 let end = closes(v, k);
-                let start = self.lines.last().is_none_or(|l| l.trim_start_matches('\t').is_empty());
+                let start = self.lines.last().is_none_or(|l| l.trim_start().is_empty());
                 let d = if start { deep } else { deep + 1 };
                 if !start { self.line(d, "") }
                 self.add("(");
@@ -288,11 +288,13 @@ pub fn query(text: &str) -> Option<String> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hint { pub line: usize, /** Letters from 1; 0, 0: the whole line. */ pub from: usize, pub to: usize, pub text: String }
 
-/// A module written by the rules: queries laid out, `=` of neighbours one under another, no empty lines at the edges of a method, brackets after `Новый`. What cannot be read stays as it is.
+/// A module written by the rules: two spaces for a step, queries laid out, `=` of neighbours one under another, no empty lines at the edges of a method, brackets after `Новый`. What cannot be read stays as it is.
 pub fn module(text: &str) -> String {
+    use crate::tongue::{Tongue::{Russian, Uzbek}, translate, uzbek};
+    if let Some(own) = uzbek(text) { return translate(&module(&translate(text, Uzbek, Russian, &own)), Russian, Uzbek, &own) }
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let was = text.replace("\r\n", "\n");
-    let Some(t) = queries(&was).and_then(|t| brackets(&t)) else { return text.into() };
+    let Some(t) = queries(&spaces(&was)).and_then(|t| brackets(&t)) else { return text.into() };
     let mut lines: Vec<String> = t.split('\n').map(String::from).collect();
     let inside = strings(&lines);
     edges(&mut lines, &inside);
@@ -303,7 +305,16 @@ pub fn module(text: &str) -> String {
     t.replace('\n', eol)
 }
 /// The first line, from 1, that `module` would write in another way.
-pub fn differs(text: &str) -> Option<usize> { let now = module(text); (now != text).then(|| text.lines().zip(now.lines()).position(|(a, b)| a != b).map_or(1, |k| k + 1)) }
+/// Tabs alone are no reason: modules of 1C have them.
+pub fn differs(text: &str) -> Option<usize> { let (text, now) = (&spaces(text), module(text)); (now != *text).then(|| text.lines().zip(now.lines()).position(|(a, b)| a != b).map_or(1, |k| k + 1)) }
+/// Edges of lines in spaces: two for a tab.
+pub(crate) fn spaces(text: &str) -> String {
+    let line = |line: &str| {
+        let body = line.trim_start_matches([' ', '\t']);
+        line[..line.len() - body.len()].replace('\t', "  ") + body
+    };
+    text.split_inclusive('\n').map(line).collect()
+}
 /// Lines that begin inside a string.
 fn strings(l: &[String]) -> Vec<bool> {
     let mut open = false;
@@ -330,8 +341,8 @@ fn queries(text: &str) -> Option<String> {
         let Some(q) = query(s) else { continue };
         let line = &text[text[..at].rfind('\n').map_or(0, |n| n + 1)..];
         let pad: String = line.chars().take_while(|c| matches!(c, ' ' | '\t')).collect();
-        // the text of a query stands one step deeper than its statement
-        let pad = format!("{pad}{}", if text.starts_with('\t') || text.contains("\n\t") { "\t" } else { "  " });
+        // the text of a query stands two spaces deeper than its statement, in modules with tabs, too
+        let pad = format!("{pad}  ");
         out.push_str(&text[from..at]);
         out.push('"');
         for l in q.split('\n') { out.push_str(&format!("\n{pad}|{}", l.replace('"', "\"\""))) }
@@ -357,7 +368,7 @@ fn brackets(text: &str) -> Option<String> {
     let low = |k: usize| match t.get(k).map(|x| &x.tok) { Some(Tok::Ident(s)) => s.low.to_string(), Some(Tok::P(p)) => p.to_string(), _ => String::new() };
     for k in (0..t.len()).rev() {
         if low(k) != "новый" || (k > 0 && low(k - 1) == ".") || !matches!(t.get(k + 1).map(|x| &x.tok), Some(Tok::Ident(_))) || !matches!(low(k + 2).as_str(), ";" | ")" | ",") { continue }
-        if let Some(Tok::Ident(s)) = t.get(k + 1).map(|x| &x.tok) { out.insert_str(t[k + 1].at as usize + s.name.len(), "()") }
+        if let Some(name) = t.get(k + 1).filter(|x| matches!(x.tok, Tok::Ident(_))) { out.insert_str((name.at + name.long) as usize, "()") }
     }
     Some(out)
 }
@@ -406,14 +417,14 @@ fn align(l: &mut [String], inside: &[bool]) {
 
 /// How long a line may be, in columns.
 pub const WIDE: usize = 120;
-/// Lines that go past this column; the remark is on what is past it. A tab goes to its next stop of four.
+/// Lines that go past this column; the remark is on what is past it. A tab goes to its next stop of two.
 pub fn long(text: &str, wide: usize) -> Vec<Hint> {
     let mut out = vec![];
     for (n, l) in text.lines().enumerate().filter(|(_, l)| l.len() > wide || l.contains('\t')) {
         let (mut col, mut past, mut letters) = (0, None, 0);
         for c in l.trim_end().chars() {
             letters += 1;
-            col = if c == '\t' { (col / 4 + 1) * 4 } else { col + 1 };
+            col = if c == '\t' { (col / 2 + 1) * 2 } else { col + 1 };
             if col > wide { past.get_or_insert(letters); }
         }
         if let Some(from) = past { out.push(Hint { line: n + 1, from, to: letters + 1, text: t!("Строка длиннее {n} знаков", n = wide) }) }

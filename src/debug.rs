@@ -513,7 +513,8 @@ fn serve(l: &TcpListener, token: &str, out: &Mutex<Link>, closed: &AtomicBool, t
         let (mut r, mut m) = (BufReader::new(c), String::new());
         let t = Instant::now();
         if r.read_line(&mut m).is_err() || t.elapsed() > Duration::from_secs(3) || unpack(&m) != ["hello", token] { continue; }
-        let _ = s.set_read_timeout(None);
+        // Windows keeps the patience of each copy of a connection apart: this has to be the copy that is read
+        let _ = r.get_ref().set_read_timeout(None);
         let Ok(mut o) = out.lock() else { return };
         let mut s = s;
         let first = if o.measure { pack(&["measure", "true"]) } else { String::new() };

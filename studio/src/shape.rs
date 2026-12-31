@@ -24,18 +24,18 @@ enum Word { Open(Kind), Close(Kind), /** The head of a loop, before its word «�
 impl Word {
     /// Most words are passed by their length and the first letter.
     fn of(w: &str) -> Option<Self> {
-        if !matches!(w.len(), 2..=12 | 14 | 18 | 20 | 24 | 28) || !w.starts_with(['Е', 'е', 'К', 'к', 'Ц', 'ц', 'П', 'п', 'Д', 'д', 'Ф', 'ф', 'Т', 'т', 'И', 'и', 'В', 'в', 'i', 'I', 'e', 'E', 'd', 'D', 't', 'T', 'f', 'F', 'w', 'W', 'p', 'P', 'r', 'R']) { return None }
+        if !matches!(w.len(), 2..=14 | 18 | 20 | 24 | 28) || !w.starts_with(['Е', 'е', 'К', 'к', 'Ц', 'ц', 'П', 'п', 'Д', 'д', 'Ф', 'ф', 'Т', 'т', 'И', 'и', 'В', 'в', 'i', 'I', 'e', 'E', 'd', 'D', 't', 'T', 'f', 'F', 'w', 'W', 'p', 'P', 'r', 'R', 'a', 'A', 'u', 'U', 's', 'S', 'y', 'Y', 'q', 'Q']) { return None }
         Some(match w.to_lowercase().as_str() {
-            "если" | "if" => Self::Open(Kind::If),
-            "конецесли" | "endif" => Self::Close(Kind::If),
-            "для" | "пока" | "for" | "while" => Self::Ahead,
-            "цикл" | "do" => Self::Open(Kind::Loop),
-            "конеццикла" | "enddo" => Self::Close(Kind::Loop),
-            "попытка" | "try" => Self::Open(Kind::Try),
-            "конецпопытки" | "endtry" => Self::Close(Kind::Try),
-            "процедура" | "функция" | "procedure" | "function" => Self::Open(Kind::Method),
-            "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" => Self::Close(Kind::Method),
-            "тогда" | "иначе" | "иначеесли" | "возврат" | "then" | "else" | "elsif" | "return" => Self::Cut,
+            "если" | "if" | "agar" => Self::Open(Kind::If),
+            "конецесли" | "endif" | "agartamom" => Self::Close(Kind::If),
+            "для" | "пока" | "for" | "while" | "uçun" | "toki" => Self::Ahead,
+            "цикл" | "do" | "sikl" => Self::Open(Kind::Loop),
+            "конеццикла" | "enddo" | "sikltamom" => Self::Close(Kind::Loop),
+            "попытка" | "try" | "urin" => Self::Open(Kind::Try),
+            "конецпопытки" | "endtry" | "urintamom" => Self::Close(Kind::Try),
+            "процедура" | "функция" | "procedure" | "function" | "amal" | "funksiya" => Self::Open(Kind::Method),
+            "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" | "amaltamom" | "funksiyatamom" => Self::Close(Kind::Method),
+            "тогда" | "иначе" | "иначеесли" | "возврат" | "then" | "else" | "elsif" | "return" | "unda" | "aksholda" | "yokiagar" | "qaytar" => Self::Cut,
             _ => return None,
         })
     }
@@ -46,10 +46,10 @@ impl Word {
         let end = rest.find(|c: char| !c.is_alphabetic()).unwrap_or(rest.len());
 
         Some(match rest[..end].to_lowercase().as_str() {
-            "область" | "region" => Self::Open(Kind::Area),
-            "конецобласти" | "endregion" => Self::Close(Kind::Area),
-            "если" | "if" => Self::Open(Kind::When),
-            "конецесли" | "endif" => Self::Close(Kind::When),
+            "область" | "region" | "soha" => Self::Open(Kind::Area),
+            "конецобласти" | "endregion" | "sohatamom" => Self::Close(Kind::Area),
+            "если" | "if" | "agar" => Self::Open(Kind::When),
+            "конецесли" | "endif" | "agartamom" => Self::Close(Kind::When),
             _ => return None,
         })
     }
@@ -225,9 +225,14 @@ mod tests {
     fn depths(text: &str) -> Vec<(usize, bool)> { shape(text).brackets.iter().map(|b| (b.depth, b.mate.is_some())).collect() }
 
     #[test]
-    fn a_tab_or_four_spaces_is_a_level() {
+    fn words_in_uzbek_open_and_close_blocks() {
+        assert_eq!(blocks("Amal А()\n  Agar Б Unda\n    Toki В Sikl\n      Г();\n    SiklTamom;\n  AgarTamom;\nAmalTamom"), [(0, 6), (1, 5), (2, 4)]);
+        assert_eq!(blocks("#Soha А\nFunksiya Б()\n  Qaytar 1;\nFunksiyaTamom\n#SohaTamom"), [(0, 4), (1, 3)]);
+    }
+    #[test]
+    fn a_tab_or_two_spaces_is_a_level() {
         let s = shape("А\n\tБ\n    В\n  \t Г\n\t\t// д\n  Е");
-        assert_eq!((0..6).map(|n| s.level(n)).collect::<Vec<_>>(), [0, 1, 1, 1, 2, 0]);
+        assert_eq!((0..6).map(|n| s.level(n)).collect::<Vec<_>>(), [0, 1, 2, 2, 2, 1]);
     }
     #[test]
     fn empty_lines_keep_the_level_of_their_block() {

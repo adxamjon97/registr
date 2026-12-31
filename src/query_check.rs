@@ -84,6 +84,7 @@ pub(crate) fn is_query(text: &str) -> bool {
     let Some(first) = lines.next() else { return false };
     let mut words = first.split(|c: char| !crate::fast::letter_or_digit(c));
     let first = words.next().unwrap_or("").to_lowercase();
+    if crate::tongue::is_uzbek_query(text) { return text.contains(['\n', '.']) && crate::tongue::translate_query(text, crate::tongue::Tongue::Russian).is_some_and(|text| is_query(&text)) }
     if !matches!(first.as_str(), "выбрать" | "select") { return false }
     text.split(|c: char| !crate::fast::letter_or_digit(c)).any(|w| matches!(w.to_lowercase().as_str(), "из" | "from" | "поместить" | "into")) && text.contains(['\n', '.'])
 }
@@ -157,7 +158,7 @@ impl<'a> Checker<'a> {
 
     /// Faults of all queries of a module, in the order of its lines.
     pub fn module(&mut self, text: &str) -> Vec<Fault> {
-        let words = ["выбрать", "Выбрать", "ВЫБРАТЬ", "select", "Select", "SELECT"];
+        let words = ["выбрать", "Выбрать", "ВЫБРАТЬ", "select", "Select", "SELECT", "tanla", "Tanla", "TANLA"];
         if !words.iter().any(|w| text.contains(w)) { return vec![] }
         let Ok(tokens) = lex(text, false) else { return vec![] };
         let queries: Vec<_> = (0..tokens.len()).filter(|&i| matches!(&tokens[i].tok, Tok::Str(s) if is_query(s))).collect();

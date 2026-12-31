@@ -1,6 +1,8 @@
 //! Registr: an open runtime for configurations written in BSL (prototype).
 #[macro_use]
 pub mod tr;
+pub mod tongue;
+pub mod tongue_files;
 pub mod text;
 pub mod allow;
 pub mod agent;

@@ -63,7 +63,7 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
     if app.leave { app.end(); ctx.send_viewport_cmd(ViewportCommand::Close) }
     let l = look::of(app.dark);
     if app.project.is_none() { return start(app, l, ui) }
-    if app.ask == Ask::No && app.object.is_none() && !app.palette.open && !app.helper.asking() && !app.extends.open() {
+    if app.ask == Ask::No && app.object.is_none() && !app.palette.open && !app.helper.asking() && !app.extends.open() && !app.tongue_ask.is_open() {
         if app.helper.escape(&ctx) || app.book.panel.escape(&ctx) { app.focus = Some("code") }
         shortcuts(app, &ctx)
     }
@@ -91,6 +91,7 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
     // while a question is on the screen nothing under it takes the keyboard
     if app.ask != Ask::No { question(app, l, &ctx); if app.ask == Ask::No { ctx.request_repaint() } return }
     if app.extends_window(l, &ctx) { return }
+    if app.tongue_window(l, &ctx) { return }
     if app.helper.asking() { let v = app.helper.questions(&ctx, l); app.aided(v); return }
     if let Some(f) = app.focus.take() { ctx.memory_mut(|m| m.request_focus(if f == "code" { edit::id() } else { Id::unique(f) })); ctx.request_repaint() }
 }
@@ -134,7 +135,7 @@ fn top(app: &mut App, l: &Look, ui: &mut Ui) {
             ui.add_space(crate::chrome::width());
             let m = icon_button(ui, l, icons::ELLIPSIS, t!("Ещё"), false);
             egui::Popup::menu(&m).width(280.0).show(|ui| {
-                for c in [Some(Cmd::Save), Some(Cmd::SaveAll), Some(Cmd::Reload), None, Some(Cmd::FindHere), Some(Cmd::FindAll), Some(Cmd::Definition), Some(Cmd::Usages), Some(Cmd::Reference), None, Some(Cmd::Query), Some(Cmd::Tidy), Some(Cmd::Style), None, Some(Cmd::When), Some(Cmd::Until), Some(Cmd::Faults), Some(Cmd::Measure), None, Some(Cmd::Compare), Some(Cmd::Publish), Some(Cmd::Endpoints), Some(Cmd::Extensions), Some(Cmd::Panel), Some(Cmd::Theme), Some(Cmd::Commands), Some(Cmd::Quit)] {
+                for c in [Some(Cmd::Save), Some(Cmd::SaveAll), Some(Cmd::Reload), None, Some(Cmd::FindHere), Some(Cmd::FindAll), Some(Cmd::Definition), Some(Cmd::Usages), Some(Cmd::Reference), None, Some(Cmd::Query), Some(Cmd::Tidy), Some(Cmd::Style), None, Some(Cmd::When), Some(Cmd::Until), Some(Cmd::Faults), Some(Cmd::Measure), None, Some(Cmd::Compare), Some(Cmd::Publish), Some(Cmd::Endpoints), Some(Cmd::Export), Some(Cmd::Extensions), Some(Cmd::Panel), Some(Cmd::Theme), Some(Cmd::Commands), Some(Cmd::Quit)] {
                     let Some(c) = c else { ui.separator(); continue };
                     if c == Cmd::Panel { view_menu(app, l, ui) }
                     let r = row(c);
@@ -225,6 +226,17 @@ fn status(app: &mut App, l: &Look, ui: &mut Ui) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if let Some(s) = app.scheme() { scheme::zoom(ui, l, s) }
             if let Some((_, d)) = app.doc() { let (a, b) = d.text.place(); ui.label(egui::RichText::new(t!("Стр. {a}, кол. {b}", a, b)).size(SMALL).color(l.muted)); }
+            if let Some(now) = app.shown_tongue() {
+                ui.add_space(8.0);
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (tongue, name) in crate::tongues::ALL.into_iter().rev() {
+                    let is_on = tongue == now;
+                    let text = egui::RichText::new(name).size(SMALL).color(if is_on { l.text } else { l.muted });
+                    let button = egui::Button::new(text).fill(if is_on { l.sel } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).corner_radius(5);
+                    if ui.add(button).on_hover_text(t!("Язык, на котором показан код")).clicked() { app.set_tongue(tongue) }
+                }
+                ui.add_space(8.0);
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 if let Some(t) = app.author_here() { ui.label(egui::RichText::new(t).size(SMALL).color(l.muted)); ui.add_space(8.0) }
                 ui.add(egui::Label::new(egui::RichText::new(app.built_for().as_ref().unwrap_or(&app.status)).size(SMALL).color(l.muted)).truncate())

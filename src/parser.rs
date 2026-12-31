@@ -98,14 +98,18 @@ pub struct Module {
     pub(crate) held: OnceCell<Box<[std::ops::Range<u32>]>>,
     /// Where its methods work when nothing before them says it.
     pub(crate) side: OnceCell<crate::sides::Side>,
+    /// What it declares, when it is written in Uzbek.
+    pub(crate) uzbek: Option<Rc<crate::tongue::Own>>,
     /// Where it was read from; empty: from no file.
     pub(crate) file: std::path::PathBuf,
     /// Its place among the counters of `profile.rs`: the mark of the table and the number there.
     pub(crate) counted: Cell<(u32, u32)>,
 }
 impl Module {
+    /// The number of a method. A module in Uzbek may have one that is called as a word of the language: then its callers say that word in Russian.
+    pub fn place(&self, low: &str) -> Option<usize> { self.index.get(low).copied().or_else(|| self.index.get(&*crate::tongue::uzbek_name(low)?).copied()) }
     pub fn method(&self, low: &str) -> Option<Rc<Method>> {
-        self.index.get(low).map(|i| self.at(*i).clone())
+        self.place(low).map(|k| self.at(k).clone())
     }
     /// The method number `k`.
     #[inline]
@@ -119,7 +123,7 @@ impl Module {
     fn read(&self, k: usize) -> Rc<Method> {
         let one = || -> Option<Method> {
             let p = self.outline.as_ref()?.parts.get(k)?;
-            let mut m = Parser::new(preprocess(lex_from(self.text.get(p.start as usize..p.end as usize)?, false, p.line).ok()?, &mut vec![]).ok()?).module().ok()?.methods;
+            let mut m = Parser::new(preprocess(lex_from(self.text.get(p.start as usize..p.end as usize)?, false, p.line, self.uzbek.as_deref()).ok()?, &mut vec![]).ok()?).module().ok()?.methods;
             if m.len() != 1 { return None }
             link(&mut m[0], &|n| self.outer(n));
             m.pop()
@@ -321,7 +325,7 @@ impl Parser {
                     // the word that ends it, with or without `;` after it
                     let mut last = self.i.saturating_sub(1);
                     if self.w[last].is_none() { last = last.saturating_sub(1) }
-                    let end = self.t[last].at + if let Tok::Ident(s) = &self.t[last].tok { s.name.len() as u32 } else { 0 };
+                    let end = self.t[last].at + if let Tok::Ident(_) = &self.t[last].tok { self.t[last].long } else { 0 };
                     parts.push(Part { start: self.t[first].at, end, line: self.t[first].line, name, long: m.name.name.len() as u32 });
                     (m.bare, m.side) = (bare, side);
                     if later { m.later = true; m.body = crate::wait::Lower::default().block(m.body) }
@@ -737,9 +741,10 @@ pub(crate) fn parse_whole(name: &str, text: std::sync::Arc<str>, context: &HashS
 /// The module by what is known of its text; its methods are read when they are called. `None`: it does not fit.
 pub(crate) fn parse_known(name: &str, text: std::sync::Arc<str>, context: &HashSet<Text>, o: &std::sync::Arc<Outline>) -> Option<Module> {
     let mut vars: Vec<Sym> = o.vars.iter().map(|v| crate::fast::sym(v)).collect();
-    let mut body = match o.rest { Some((at, line)) => Parser::new(preprocess(lex_from(text.get(at as usize..)?, false, line).ok()?, &mut vec![]).ok()?).module().ok()?.body, None => vec![] };
+    let uzbek = crate::tongue::uzbek(&text).map(Rc::new);
+    let mut body = match o.rest { Some((at, line)) => Parser::new(preprocess(lex_from(text.get(at as usize..)?, false, line, uzbek.as_deref()).ok()?, &mut vec![]).ok()?).module().ok()?.body, None => vec![] };
     body_vars(&mut vars, &mut body, context);
-    let mut m = Module { name: name.into(), vars, shown: o.shown.iter().map(|v| Text::from(&**v)).collect(), body, context: context.clone(), outline: Some(o.clone()), ..Default::default() };
+    let mut m = Module { name: name.into(), vars, shown: o.shown.iter().map(|v| Text::from(&**v)).collect(), body, context: context.clone(), outline: Some(o.clone()), uzbek, ..Default::default() };
     m.index.reserve(o.parts.len());
     for (k, p) in o.parts.iter().enumerate() {
         text.get(p.start as usize..p.end as usize)?;

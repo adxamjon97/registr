@@ -56,6 +56,7 @@ pub fn paint(code: &str, lang: &str) -> String {
     let mut put = |class: &str, t: String| if class.is_empty() { o += &esc(&t) } else { o += &format!("<span class=\"{class}\">{}</span>", esc(&t)) };
     // `bsl!`: how a function is called, its name in colour
     let bsl = lang.starts_with("bsl");
+    let is_uzbek = bsl && crate::tongue::uzbek(code).is_some();
     while k < c.len() {
         let from = k;
         if (bsl && c[k] == '/' && c.get(k + 1) == Some(&'/')) || (!bsl && c[k] == '#' && (k == 0 || c[k - 1].is_whitespace())) {
@@ -71,7 +72,7 @@ pub fn paint(code: &str, lang: &str) -> String {
             while k < c.len() && (c[k].is_alphanumeric() || c[k] == '_') { k += 1 }
             let w: String = c[from..k].iter().collect();
             // a property may be called as a word of the language
-            let key = (lang == "bsl!" && from == 0) || bsl && !(from > 0 && c[from - 1] == '.') && WORDS.contains(&format!(" {} ", w.to_lowercase()));
+            let key = (lang == "bsl!" && from == 0) || bsl && !(from > 0 && c[from - 1] == '.') && (WORDS.contains(&format!(" {} ", w.to_lowercase())) || is_uzbek && crate::tongue::is_word('k', &w));
             put(if key { "k" } else { "" }, w);
         } else { k += 1; put("", c[from].to_string()) }
     }
@@ -82,13 +83,14 @@ const QUERY_WORDS: &str = " выбрать разрешенные различн
 fn paint_query(text: &str, put: &mut dyn FnMut(&str, String)) {
     let letters: Vec<char> = text.chars().collect();
     let (mut at, mut is_line_start) = (0, false);
+    let is_uzbek = crate::tongue::is_uzbek_query(text.trim_matches(|letter: char| letter == '"' || letter == '|' || letter.is_whitespace()));
     while at < letters.len() {
         let from = at;
         let letter = letters[at];
         let takes = |until: &dyn Fn(char) -> bool| letters[from + 1..].iter().position(|letter| until(*letter)).map_or(letters.len(), |length| from + 1 + length);
         at = if letter == '/' && letters.get(at + 1) == Some(&'/') { takes(&|letter| letter == '\n') } else if letter.is_alphanumeric() || matches!(letter, '_' | '&') { takes(&|letter| !letter.is_alphanumeric() && letter != '_') } else { at + 1 };
         let piece: String = letters[from..at].iter().collect();
-        let is_word = !(from > 0 && letters[from - 1] == '.') && QUERY_WORDS.contains(&format!(" {} ", piece.to_lowercase()));
+        let is_word = !(from > 0 && letters[from - 1] == '.') && (QUERY_WORDS.contains(&format!(" {} ", piece.to_lowercase())) || is_uzbek && crate::tongue::is_query_word(&piece));
         put(if letter == '"' || is_line_start && letter == '|' { "s" } else if piece.starts_with("//") { "c" } else if is_word { "k" } else { "" }, piece);
         is_line_start = letter == '\n' || is_line_start && letter.is_whitespace();
     }

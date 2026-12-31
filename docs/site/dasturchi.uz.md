@@ -1,6 +1,6 @@
 Noldan işlaydigan konfiguratsiyagaça. Har bobda faqat kerakli narsa va işlaydigan kod.
 
-## Birinçi konfiguratsiya
+Qoldiqlar Birinçi konfiguratsiya
 
 Registr'da öz formatimiz yöq. Konfiguratsiya oddiy papka: obyektlar XML'da, kod `.bsl` faylda. Uni 1C ham, Git ham, matn muharriri ham öqiydi.
 
@@ -16,11 +16,11 @@ registr check examples/savdo              # kod va sörov xatolari
 registr check examples/savdo --standards  # standartga mos emas joylar
 ```
 
-### 1C'dan kelgan konfiguratsiya
+Qoldiqlar# 1C'dan kelgan konfiguratsiya
 
 `.cf` fayl ham, XML papka ham oçiladi. Faqat özingiz işlatişga huquqi bor konfiguratsiyani oçing. Nima bir xil va nima hali yöqligi: [1C bilan farqlar](/diff.html).
 
-## Obyektni tanlaş
+Qoldiqlar Obyektni tanlaş
 
 Avval savolni bering, keyin obyektni tanlang.
 
@@ -33,13 +33,13 @@ Avval savolni bering, keyin obyektni tanlang.
 | Özgarmas qisqa röyxatmi? | Sanab ötiş | Tölov turi |
 | Butun baza uçun bitta qiymatmi? | Konstanta | Taşkilot nomi |
 
-### Uçta qoida
+Qoldiqlar# Uçta qoida
 
 - Miqdor va pulni hujjatdan emas, registrdan oling: [M-2](/standards/m-2.html).
 - Hisoblanadigan narsani saqlamang. Istisno: hujjat summasi, uni röyxatda köp körsatadi.
 - Qidiriladigan rekvizitga indeks qöying: artikul, ştrix-kod, taşqi raqam.
 
-## Hujjatni ötkaziş
+Qoldiqlar Hujjatni ötkaziş
 
 Hujjat nima bölganini yozadi, registr esa natijani saqlaydi. Orada `ОбработкаПроведения` turadi.
 
@@ -67,7 +67,7 @@ Töliq misol, qulf va özi tuşgan narx bilan: `examples/savdo/Documents/Реа�
 
 > !Bazani qölda tuzatmang. Jami summalar yozuvlarga mosligini `registr check <konfiguratsiya> <baza>` körsatadi, `--repair` qayta hisoblaydi.
 
-## Sörovlar
+Qoldiqlar Sörovlar
 
 Sörov tili 1C'niki bilan bir xil. Matni `Новый Запрос("` içida, bir qadam içkarida turadi, muharrir uni sörov ranglarida körsatadi.
 
@@ -83,13 +83,13 @@ Sörov tili 1C'niki bilan bir xil. Matni `Новый Запрос("` içida, bir
 Выборка = Запрос.Выполнить().Выбрать();
 ```
 
-### Tez işlaşi uçun
+Qoldiqlar# Tez işlaşi uçun
 
 - Siklda sörov yöq: [S-1](/standards/s-1.html).
 - Virtual jadval şarti qavs içida: [S-2](/standards/s-2.html).
 - Faqat kerakli ustunlar: [S-4](/standards/s-4.html).
 
-### Ölçaş
+Qoldiqlar# Ölçaş
 
 ```sh
 registr fill    examples/savdo sinov.db --rows 100000   # öylab topilgan ma'lumot
@@ -98,7 +98,7 @@ registr measure examples/savdo sinov.db                 # röyxat, qidiruv, hiso
 
 Boş bazada hamma narsa tez. Köp ma'lumotda ölçanmagan sörovni tayyor deb hisoblamang.
 
-## Formalar
+Qoldiqlar Formalar
 
 Forma ikki qismdan iborat: mijozda oyna, serverda ma'lumot. Har protsedura qayerda işlaşi yozib qöyiladi.
 
@@ -122,7 +122,7 @@ Formani sinaş uçun oyna şart emas:
 registr forms --press examples/savdo sinov.db   # har formani oçadi va tugmalarini bosadi
 ```
 
-## Huquqlar
+Qoldiqlar Huquqlar
 
 Rol nima qilişga ruxsat borligini aytadi. Foydalanuvçida bir neça rol bölişi mumkin, huquqlar qöşiladi.
 
@@ -137,7 +137,7 @@ REGISTR_USER=Лола registr forms examples/savdo savdo.db
 
 `НаСервереБезКонтекста` va HTTP servisda ham huquq tekşiriladi: şu foydalanuvçi köra olmaydigan qatorni kod ham körmaydi, `УстановитьПривилегированныйРежим` yozilgan joydan taşqari. Uni qisqa va sababi bilan işlating.
 
-## Sinovlar
+Qoldiqlar Sinovlar
 
 Sinov oddiy eksport protsedura. Har biri tranzaksiyada işlaydi, u oxirida bekor qilinadi, şuning uçun bazada iz qolmaydi.
 
@@ -168,7 +168,51 @@ registr test examples/savdo --junit natija.xml   # CI uçun
 
 Har yuborişda şu tört buyruq yetadi: `check`, `check --standards`, `test`, `forms --press`. Xato bölsa çiqiş kodi 1.
 
-## Jamoa va Git
+Qoldiqlar Özbekça kod
+
+Kodni boşidan özbekça yozsa böladi: heç narsani yoqiş kerak emas, Registr rusça, inglizça va özbekça sözlarni bir xil tuşunadi. Bitta papkada uç tildagi modullar yonma-yon turaveradi.
+
+```bsl
+Funksiya OmbordagiQoldiq(Tovar, Ombor) Eksport
+  Sorov = Yangi Sörov("
+    |TANLA
+    |  Qoldiqlar.КоличествоОстаток DEB Qoldiq
+    |MANBA
+    |  JamğarmaRegistri.ОстаткиТоваров.Qoldiqlar(, Товар = &Tovar VA Склад = &Ombor) DEB Qoldiqlar");
+  Sorov.ParametrQöy("Tovar", Tovar);
+  Sorov.ParametrQöy("Ombor", Ombor);
+  Tanlov = Sorov.Bajar().Tanla();
+  Agar Tanlov.Keyingi() Unda
+    Natija = Tanlov.Qoldiq;
+  AksHolda
+    Natija = 0;
+  AgarTamom;
+
+  Qaytar Natija;
+FunksiyaTamom
+```
+
+| Özbekça | Rusça |
+|---|---|
+| `Agar … Unda … AksHolda … AgarTamom` | `Если … Тогда … Иначе … КонецЕсли` |
+| `Uçun Har … Içida … Sikl … SiklTamom` | `Для Каждого … Из … Цикл … КонецЦикла` |
+| `Amal … AmalTamom`, `Funksiya … FunksiyaTamom` | `Процедура … КонецПроцедуры`, `Функция … КонецФункции` |
+| `Qaytar`, `Eksport`, `Yangi` | `Возврат`, `Экспорт`, `Новый` |
+| `TANLA … MANBA … QAYERDA` | `ВЫБРАТЬ … ИЗ … ГДЕ` |
+| `GURUHLA BÖYIÇA`, `TARTIBLA BÖYIÇA` | `СГРУППИРОВАТЬ ПО`, `УПОРЯДОЧИТЬ ПО` |
+
+Nomlar, satrlar va izohlar tarjima qilinmaydi. Nomingiz til sözi bilan bir xil bölsa, oldiga `@` qöying: `@Agar`.
+
+1C özbekça sözlarni tuşunmaydi, unga berişdan oldin tarjima qiling: konfiguratorda «Yana» menyusidan «1C uçun çiqariş», yoki buyruq bilan:
+
+```sh
+registr translate savdo ru savdo-1c   # nusxa rusça, öz papkangiz özgarmaydi
+registr translate savdo uz            # modullar joyida özbekçaga ötadi
+```
+
+Sörov bölagi alohida satrda tursa (`" QAYERDA …"`), buyruq uning joyini aytadi: uni özingiz tarjima qilasiz.
+
+Qoldiqlar Jamoa va Git
 
 Konfiguratsiya matnli papka bölgani uçun Git bilan özi işlaydi.
 
@@ -183,7 +227,7 @@ registr compare savdo-eski savdo --report farq.html
 
 Bir joyni ikkalasi özgartirgan bölsagina savol beriladi. Yöq obyektga havola qolsa, birlaştiriş töxtaydi.
 
-## AI yordamçi
+Qoldiqlar AI yordamçi
 
 AI dasturi (Claude va boşqalar) bazani MCP orqali öqiydi, tanlangan foydalanuvçining huquqlari bilan.
 

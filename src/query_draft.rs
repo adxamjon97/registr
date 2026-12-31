@@ -206,7 +206,7 @@ impl Item {
     pub fn fresh() -> Item { Item { query: Query { parts: vec![Part { all: true, ..Part::default() }], ..Query::default() }, was: None } }
     pub fn changed(&self) -> bool { self.was.as_ref().is_none_or(|w| w.query != self.query) }
     /// As it was written, or laid out by the rules of `style` when it was changed.
-    pub fn text(&self) -> R<String> { match &self.was { Some(w) if w.query == self.query => Ok(w.text.clone()), _ => self.query.text().map(|t| crate::style::query(&t).unwrap_or(t)) } }
+    pub fn text(&self) -> R<String> { match &self.was { Some(w) if w.query == self.query => Ok(w.text.clone()), _ => self.query.text().map(|t| crate::style::query(&t).unwrap_or_else(|| crate::style::spaces(&t))) } }
     /// The query was changed, and remarks inside its old text have no place in the new one.
     pub fn loses(&self) -> bool { self.changed() && self.was.as_ref().is_some_and(|w| remarks(&w.text)) }
 }
@@ -279,7 +279,7 @@ impl Query {
     pub fn text(&self) -> R<String> {
         if let Some(n) = &self.drop { return Ok(format!("УНИЧТОЖИТЬ {n}")) }
         if self.parts.iter().all(|p| p.fields.is_empty()) { return Ok(String::new()) }
-        self.full().text(0)
+        self.full().text(0).map(|text| crate::style::spaces(&text))
     }
     /// An index as it is written, also one of sets.
     pub fn index_shown(&self) -> String { if self.index_text.is_empty() { self.index.join(", ") } else { self.index_text.clone() } }

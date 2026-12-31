@@ -224,7 +224,7 @@ mod tests {
         pub fn new(dir: PathBuf) -> Self {
             std::fs::create_dir_all(&dir).unwrap();
             let r = Self { dir };
-            for a in [&["init", "-q", "-b", "main"][..], &["config", "commit.gpgsign", "false"], &["config", "user.name", "Т"], &["config", "user.email", "t@example.ru"], &["config", "core.autocrlf", "false"]] { r.run(a) }
+            for a in [&["init", "-q", "-b", "main"][..], &["config", "commit.gpgsign", "false"], &["config", "user.name", "Т"], &["config", "user.email", "t@example.ru"], &["config", "core.autocrlf", "false"], &["config", "gc.auto", "0"], &["config", "maintenance.auto", "false"]] { r.run(a) }
             r
         }
         pub fn run(&self, a: &[&str]) { assert!(Command::new("git").arg("-C").arg(&self.dir).args(a).env("GIT_CONFIG_GLOBAL", "/dev/null").status().unwrap().success(), "{a:?}") }

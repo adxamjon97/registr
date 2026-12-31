@@ -671,7 +671,7 @@ impl Interp {
         n.at.set((u32::MAX, 0));
         let Obj::Module(i) = &*o else { return None };
         let m = self.module(*i).ok()?;
-        let k = *m.index.get(&n.low)?;
+        let k = m.place(&n.low)?;
         let g = m.at(k);
         if n.parts || !g.export || a.len() > g.params.len() || g.func && !self.never_reused(*i) { return None }
         n.at.set((*i as u32, k as u32));

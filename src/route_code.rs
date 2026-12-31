@@ -34,7 +34,7 @@ impl Val {
     }
 }
 impl Test {
-    pub fn code(&self) -> String { format!("\tРезультат = {};", self.terms.iter().map(|t| format!("{} {} {}", t.field, t.sign, t.value.code())).collect::<Vec<_>>().join(if self.any { " ИЛИ " } else { " И " })) }
+    pub fn code(&self) -> String { format!("  Результат = {};", self.terms.iter().map(|t| format!("{} {} {}", t.field, t.sign, t.value.code())).collect::<Vec<_>>().join(if self.any { " ИЛИ " } else { " И " })) }
     /// The body of a procedure, if it is as simple as that. A remark in it is not lost: such a body is code.
     pub fn read(body: &str) -> Option<Test> {
         let mut c = Cursor::new(body)?;
@@ -60,9 +60,9 @@ const DOC: &str = "ПроводимыйДокумент";
 impl Act {
     pub fn code(&self) -> String {
         match self {
-            Act::Post(f) => format!("\t{DOC} = {f}.ПолучитьОбъект();\n\t{DOC}.Записать(РежимЗаписиДокумента.Проведение);"),
-            Act::Set(f, v) => format!("\t{f} = {};\n\tЗаписать();", v.code()),
-            Act::Call(m) => format!("\t{m}();"),
+            Act::Post(f) => format!("  {DOC} = {f}.ПолучитьОбъект();\n  {DOC}.Записать(РежимЗаписиДокумента.Проведение);"),
+            Act::Set(f, v) => format!("  {f} = {};\n  Записать();", v.code()),
+            Act::Call(m) => format!("  {m}();"),
         }
     }
     pub fn read(body: &str) -> Option<Act> {
@@ -116,8 +116,8 @@ impl Cursor {
 /// A method in the text of a module: its first line, from 1, and the place of its body.
 pub struct Method { pub line: usize, pub body: Range<usize> }
 fn starts(line: &str, words: &[&str]) -> bool { let l = line.trim_start().to_lowercase(); words.iter().any(|w| l.strip_prefix(w).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))) }
-const BEGIN: [&str; 4] = ["процедура", "функция", "procedure", "function"];
-const END: [&str; 4] = ["конецпроцедуры", "конецфункции", "endprocedure", "endfunction"];
+const BEGIN: [&str; 6] = ["процедура", "функция", "procedure", "function", "amal", "funksiya"];
+const END: [&str; 6] = ["конецпроцедуры", "конецфункции", "endprocedure", "endfunction", "amaltamom", "funksiyatamom"];
 pub fn find(text: &str, name: &str) -> Option<Method> {
     let (mut at, mut open) = (0, None);
     for (n, l) in text.split_inclusive('\n').enumerate() {
@@ -127,7 +127,7 @@ pub fn find(text: &str, name: &str) -> Option<Method> {
                 if own.to_lowercase() == name.to_lowercase() {
                     let close = at + text[at..].find(')')? + 1;
                     let rest = text[close..].trim_start_matches([' ', '\t']);
-                    let word = ["Экспорт", "Export"].iter().find(|w| rest.starts_with(**w)).map_or(0, |w| text[close..].len() - rest.len() + w.len());
+                    let word = ["Экспорт", "Export", "Eksport"].iter().find(|w| rest.starts_with(**w)).map_or(0, |w| text[close..].len() - rest.len() + w.len());
                     open = Some((n + 1, close + word));
                 }
             }
@@ -143,7 +143,7 @@ pub fn body<'a>(text: &'a str, m: &Method) -> &'a str { text[m.body.clone()].tri
 /// The module with this body of a procedure; a new procedure comes after the last one.
 pub fn put(text: &str, name: &str, params: &str, body: &str) -> String {
     if let Some(m) = find(text, name) { return format!("{}\n{body}\n{}", &text[..m.body.start], &text[m.body.end..]) }
-    let new = format!("Процедура {name}({params})\n{body}\nКонецПроцедуры\n");
+    let new = crate::tongue::like(text, format!("Процедура {name}({params})\n{body}\nКонецПроцедуры\n"));
     let (mut at, mut last, mut close) = (0, None, None);
     for l in text.split_inclusive('\n') {
         if starts(l, &END) { last = Some(at + l.len()) }

@@ -25,7 +25,13 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-pub struct Doc { pub text: Text, disk: Disk, pub dirty: bool, lines: usize, /** The edit that was checked last. */ checked: u64, pub touched: Instant }
+pub struct Doc { pub text: Text, disk: Disk, /** The file is shown in another language. */ pub seen: Option<Box<crate::tongues::Seen>>, pub dirty: bool, lines: usize, /** The edit that was checked last. */ checked: u64, pub touched: Instant }
+impl Doc {
+    pub fn plain(disk: Disk) -> Doc { Doc { text: Text::new(&disk.text), lines: disk.text.matches('\n').count(), disk, seen: None, dirty: false, checked: 0, touched: Instant::now() } }
+    pub fn disk(&self) -> &Disk { &self.disk }
+    /// Another text in the editor, without a history.
+    pub fn show(&mut self, text: &str) { (self.text, self.lines, self.checked, self.dirty) = (Text::new(text), text.matches('\n').count(), 0, false) }
+}
 pub enum Page { Module(usize, Box<Doc>), /** `None`: it can only be looked at. */ Object(usize, Option<Box<Sheet>>), /** The map of a business process. */ Scheme(usize, Box<Scheme>), /** The editor of a form, by its module. */ Form(usize, Box<FormEdit>), /** The rights of a role. */ Role(Box<crate::role::RolePage>), /** How fast the code runs. */ Tempo, /** Another configuration beside this one. */ Compare, /** How others reach the base. */ Publish, /** The table of HTTP services. */ Endpoints, /** The builder of a query, with the module it goes to. */ Query(usize, Box<crate::builder::Builder>) }
 
 enum News {
@@ -64,7 +70,7 @@ pub enum Cmd {
     Helper, HelperSettings, Reference, Hint, Tree, Panel, Outline, Theme, Run, Over, Into, Out, Pause, Stop, Point, When, Until, Faults, Quit,
     Blanks, Levels, Brackets, Ruler, Wide, Fold, Unfold, FoldAll, UnfoldAll, Back, Ahead, Author, Authors, Past,
     Measure, OpenMeasured, Numbers,
-    Extensions, Compare, Publish, Endpoints,
+    Extensions, Compare, Publish, Endpoints, Export,
 }
 type Row = (Cmd, &'static str, &'static str, Option<(Modifiers, Key)>);
 const CTRL: Modifiers = Modifiers::COMMAND;
@@ -97,6 +103,7 @@ pub const COMMANDS: &[Row] = words!(&[
     (Cmd::Compare, icons::GIT_COMPARE, "Сравнение и объединение", None),
     (Cmd::Publish, icons::GLOBE, "Публикация на веб-сервере", None),
     (Cmd::Endpoints, icons::LINK, "HTTP-сервисы", None),
+    (Cmd::Export, icons::UPLOAD, "Выгрузка для 1С", None),
     (Cmd::Quit, icons::LOG_OUT, "Выход", None),
 ]);
 pub fn row(c: Cmd) -> &'static Row { COMMANDS.iter().find(|x| x.0 == c).unwrap_or(&COMMANDS[0]) }
@@ -117,7 +124,7 @@ pub struct Palette { pub open: bool, pub text: String, pub at: usize, pub rows: 
 pub struct Complete { pub rows: Vec<(String, String)>, pub at: usize, back: usize }
 
 pub struct App {
-    pub ctx: Context, /** The window of extensions of the base. */ pub extends: exts::Exts, /** The page of the comparison. */ pub compare: Option<crate::compare::Panel>, /** The page «Публикация»; its server lives as long as it. */ pub publication: Option<crate::publication::Panel>, /** The table of HTTP services. */ pub endpoints: Option<crate::endpoints::Panel>,
+    pub ctx: Context, /** The window of extensions of the base. */ pub extends: exts::Exts, /** Questions about the language of code. */ pub tongue_ask: crate::tongue_ask::TongueAsk, /** The page of the comparison. */ pub compare: Option<crate::compare::Panel>, /** The page «Публикация»; its server lives as long as it. */ pub publication: Option<crate::publication::Panel>, /** The table of HTTP services. */ pub endpoints: Option<crate::endpoints::Panel>,
     pub dark: bool, /** Nothing is told of the style of code. */ pub unstyled: bool, /** What the editor of code shows. */ pub sight: crate::sight::Sight, /** Ctrl+K was pressed: one more key makes a command. */ chord: bool, places: crate::places::Places, /** The language that was chosen for the window. */ pub lang: &'static str,
     run: Option<PathBuf>,
     pub cfg_path: String, pub base: String, pub failure: String,
@@ -178,7 +185,7 @@ impl Page { pub fn dirty(&self) -> bool { match self { Page::Module(_, d) => d.d
 impl App {
     pub fn new(ctx: Context, run: Option<PathBuf>) -> App {
         App {
-            ctx, dark: true, unstyled: false, sight: Default::default(), chord: false, places: Default::default(), lang: "", run, cfg_path: String::new(), base: String::new(), failure: String::new(), project: None, tree: vec![], unfolded: HashSet::from(["Документы".to_string()]), pages: vec![], cur: 0,
+            ctx, tongue_ask: Default::default(), dark: true, unstyled: false, sight: Default::default(), chord: false, places: Default::default(), lang: "", run, cfg_path: String::new(), base: String::new(), failure: String::new(), project: None, tree: vec![], unfolded: HashSet::from(["Документы".to_string()]), pages: vec![], cur: 0,
             methods: vec![], problems: vec![], exports: Exports::new(), points: BTreeMap::new(), marking: None, faults: false, fault_text: String::new(), fault: None, until: None, query: String::new(), found: vec![], usages: vec![], usages_of: String::new(), asked: 0, indexed: 0, side: Some(Side::Tree), bottom: None,
             palette: Palette::default(), complete: Complete::default(), ask: Ask::No, git: None, message: String::new(), session: None, vars: Default::default(), output: vec![], eval: String::new(), status: String::new(), news: channel(), focus: None, reveal: false, leave: false, object: None, later: None, reads: 0, reading: false, checking: false, said: String::new(), moved: None, renamed: None, starts: false, drafts: Drafts::new(crate::bases::drafts()), left: vec![],
             helper: crate::helper::Panel::new(crate::helper::About::Code, "configurator".into()), setting: None, setting_seen: false, asked_of: Default::default(), shown_change: None, book: Default::default(), past: Default::default(), tempo: Default::default(), beside: None, ended_at: None, extends: Default::default(), compare: None, publication: None, endpoints: None,
@@ -244,7 +251,7 @@ impl App {
         }
         self.project = Some(p);
         self.book.panel.renew();
-        if first { self.look_for_left() }
+        if first { self.look_for_left(); if !cfg!(test) { self.look_at_tongue() } }
         self.show_tree();
         self.index();
         self.look_at_git(None);
@@ -294,7 +301,7 @@ impl App {
             let Some(f) = p.files.iter().position(|x| x.path == d.path) else { continue };
             self.go(f, 0, 0);
             if self.doc().is_none_or(|x| x.0 != f) { continue }
-            if let Some(x) = self.doc_mut() { x.text.act(Do::All, false); x.text.insert(&d.text); x.text.go(d.caret.0, d.caret.1) }
+            if let Some(x) = self.doc_mut() { x.put_file_text(&d.text); x.text.go(d.caret.0, d.caret.1) }
             self.edited();
             self.complete.rows.clear();
             self.reveal = true;
@@ -310,7 +317,7 @@ impl App {
         for x in &self.pages {
             let Page::Module(f, d) = x else { continue };
             let path = &p.files[*f].path;
-            if d.dirty && self.drafts.late(path, d.text.edits) { ok &= self.drafts.keep(&Draft { path: path.clone(), was: crash::sum(&d.disk.text), caret: d.text.place(), text: d.text.text() }, d.text.edits).is_ok() }
+            if d.dirty && self.drafts.late(path, d.text.edits) { ok &= self.drafts.keep(&Draft { path: path.clone(), was: crash::sum(&d.disk.text), caret: d.text.place(), text: d.file_text() }, d.text.edits).is_ok() }
         }
         ok
     }
@@ -479,11 +486,14 @@ impl App {
         let docs: HashMap<usize, usize> = self.pages.iter().enumerate().filter_map(|(i, p)| if let Page::Module(f, _) = p { Some((*f, i)) } else { None }).collect();
         for i in 0..self.pages.len() {
             let Page::Scheme(_, s) = &mut self.pages[i] else { continue };
+            let file = s.file;
             let Some(at) = docs.get(&s.file).copied() else {
                 // the page is closed: what was not saved there is gone
                 if s.linked.take().is_some() { if let Some(p) = &self.project { if let Ok(t) = Disk::read(&p.files[s.file].path) { (s.code, s.code_was) = (t.clone(), t); s.check() } } }
                 continue
             };
+            if matches!(&self.pages[at], Page::Module(_, d) if d.seen.is_some()) { self.plain_code(file) }
+            let Page::Scheme(_, s) = &mut self.pages[i] else { continue };
             let (typed, linked) = (s.code.text.clone(), s.linked);
             let own = linked.is_none() && s.code_dirty();
             let Page::Module(_, d) = &mut self.pages[at] else { continue };
@@ -577,13 +587,13 @@ impl App {
     /// Modules on the screen that were changed on the disk by us.
     fn fresh(&mut self) {
         let Some(p) = self.project.clone() else { return };
+        let own = self.own_names();
         for x in &mut self.pages {
             let Page::Module(f, d) = x else { continue };
             let Some(t) = Disk::read(&p.files[*f].path).ok().filter(|t| !d.dirty && p.files[*f].path.exists() && t.text != d.disk.text) else { continue };
             let at = d.text.caret;
-            (d.text, d.lines, d.checked) = (Text::new(&t.text), t.text.matches('\n').count(), 0);
+            **d = Doc::open(t, self.sight.tongue.filter(|_| d.seen.is_some()), &own);
             d.text.go(at.0 + 1, at.1);
-            d.disk = t;
         }
     }
     pub fn answer_object(&mut self, a: object::Answer) {
@@ -645,7 +655,7 @@ impl App {
             Some(i) => i,
             None => {
                 let disk = match Disk::read(&p.files[file].path) { Ok(t) => t, Err(x) => { self.status = x; return } };
-                self.pages.push(Page::Module(file, Box::new(Doc { text: Text::new(&disk.text), lines: disk.text.matches('\n').count(), disk, dirty: false, checked: 0, touched: Instant::now() })));
+                self.pages.push(Page::Module(file, Box::new(Doc::open(disk, self.sight.tongue, &self.own_names()))));
                 self.pages.len() - 1
             }
         };
@@ -703,8 +713,9 @@ impl App {
             (Ask::Close(i), Some(false)) => self.close(i, true),
             (Ask::Overwrite(i), Some(true)) => { self.save(i, true); }
             (Ask::Overwrite(i), Some(false)) => {
+                let own = self.own_names();
                 let (Some(p), Some(Page::Module(f, d))) = (self.project.clone(), self.pages.get_mut(i)) else { return };
-                match Disk::read(&p.files[*f].path) { Ok(t) => { (d.text, d.lines, d.disk, d.dirty) = (Text::new(&t.text), t.text.matches('\n').count(), t, false); self.check(i) } Err(x) => self.status = x }
+                match Disk::read(&p.files[*f].path) { Ok(t) => { **d = Doc::open(t, self.sight.tongue.filter(|_| d.seen.is_some()), &own); self.check(i) } Err(x) => self.status = x }
             }
             (Ask::Left, Some(true)) => self.take_left(),
             (Ask::Left, Some(false)) => for (f, _) in self.left.drain(..) { let _ = std::fs::remove_file(f); },
@@ -769,9 +780,10 @@ impl App {
         let f = &p.files[*f];
         if !sure && Disk::read(&f.path).is_ok_and(|n| n.text != d.disk.text) { self.ask = Ask::Overwrite(i); return false }
         let new = !f.path.exists();
-        let t = Disk { text: d.text.text(), ..d.disk.clone() };
+        let t = Disk { text: d.file_text(), ..d.disk.clone() };
         if let Err(x) = t.write(&f.path).and_then(|_| f.dump.as_ref().map_or(Ok(()), |d| t.write(d))) { self.status = t!("Не сохранено: {x}", x); return false }
-        (d.disk, d.dirty) = (t, false);
+        d.disk = t;
+        d.saved();
         self.check(i);
         self.status = t!("Сохранено: {title}", title = f.shown());
         // other modules call the methods of a common one
@@ -787,7 +799,7 @@ impl App {
         let Some(d) = self.doc_mut() else { return };
         let (lines, at) = (d.text.lines().len() - 1, d.text.caret.0 + 1);
         let old = std::mem::replace(&mut d.lines, lines);
-        d.dirty = !d.text.is(&d.disk.text);
+        d.dirty = !d.text.is(d.kept());
         d.touched = Instant::now();
         if old != lines { self.move_points(at, old, lines) }
         self.move_authors(at, old, lines);
@@ -931,6 +943,7 @@ impl App {
             Cmd::Compare => self.ask_compare_page(),
             Cmd::Publish => self.ask_publish_page(),
             Cmd::Endpoints => self.ask_endpoints_page(),
+            Cmd::Export => self.ask_export(),
             Cmd::Measure => self.measure(),
             Cmd::OpenMeasured => self.open_tempo(crate::tempo::Why::Opened),
             Cmd::Numbers => self.switch_numbers(),
@@ -1040,8 +1053,22 @@ impl App {
         let rows = self.candidates(before).into_iter().filter(|(name, _)| { let n = name.to_lowercase(); n.starts_with(&low) && n != low && seen.insert(n) }).take(50).collect();
         self.complete = Complete { rows, at: 0, back: prefix.chars().count() };
     }
-    /// Names that fit after `before`, the likely ones first.
+    /// Names that fit after `before`, the likely ones first; in a module in Uzbek those of the language are in Uzbek.
     fn candidates(&self, before: &str) -> Vec<(String, String)> {
+        use registr::tongue::{Tongue::Uzbek, in_uzbek, uzbek, words};
+        let mut names = self.known_names(before);
+        let is_after_dot = before.ends_with('.');
+        let is_uzbek = self.doc().is_some_and(|(_, doc)| uzbek(&doc.text.text()).is_some());
+        if is_uzbek {
+            let kinds = if is_after_dot { "m" } else { "ktfg" };
+            names.iter_mut().filter(|(_, what)| *what != t!("метод модуля")).for_each(|(name, _)| if let Some(word) = in_uzbek(kinds, name) { *name = word.into() });
+        } else if !is_after_dot && !before.to_lowercase().ends_with("новый") {
+            // the first words of a module that is going to be in Uzbek
+            names.extend(words('k', Uzbek).into_iter().map(|word| (word.to_string(), String::new())));
+        }
+        names
+    }
+    fn known_names(&self, before: &str) -> Vec<(String, String)> {
         let (Some(p), Some((file, d))) = (&self.project, self.doc()) else { return vec![] };
         let own = |s: &[&str], n: &str| s.iter().map(|x| (x.to_string(), n.to_string())).collect::<Vec<_>>();
         let object = p.files[file].object.map(|o| &p.cfg.objects[o]);
@@ -1050,7 +1077,7 @@ impl App {
         if let Some(b) = before.strip_suffix('.') {
             let (owner, up) = bsl::word_at(b, b.chars().count() + 1);
             if let Some(f) = up.is_none().then(|| self.common(&owner)).flatten() { return self.methods[f].iter().filter(|m| m.export).map(|m| (m.name.clone(), if m.func { t!("функция") } else { t!("процедура") }.into())).collect() }
-            let kind = |w: &str| { let w = w.to_lowercase(); Kind::ALL.into_iter().find(|k| k.plural() == w || k.ru().to_lowercase() == w) };
+            let kind = |w: &str| { let w = registr::tongue::russian("go", w).unwrap_or(w).to_lowercase(); Kind::ALL.into_iter().find(|k| k.plural() == w || k.ru().to_lowercase() == w) };
             if let Some(k) = kind(&owner) { return p.cfg.objects.iter().filter(|o| o.kind == k).map(|o| (o.name.clone(), k.ru().into())).collect() }
             if let Some(o) = up.and_then(|u| kind(&u)).and_then(|k| p.cfg.find(k, &owner.to_lowercase())).map(|i| &p.cfg.objects[i]) {
                 let mut v: Vec<(String, String)> = o.values.iter().map(|v| (v.0.clone(), if o.kind == Kind::Enum { t!("значение") } else { t!("предопределённый") }.into())).collect();
@@ -1063,7 +1090,7 @@ impl App {
             let after: BTreeSet<&str> = d.text.lines().iter().flat_map(|l| l.split('.').skip(1)).map(|s| &s[..s.find(|c| !bsl::is_word(c)).unwrap_or(s.len())]).filter(long).collect();
             return after.into_iter().map(|s| (s.to_string(), String::new())).collect();
         }
-        if before.to_lowercase().ends_with("новый") { return book::types().into_iter().chain(own(bsl::TYPES, t!("тип"))).collect() }
+        if before.to_lowercase().ends_with("новый") || before.to_lowercase().ends_with("yangi") { return book::types().into_iter().chain(own(bsl::TYPES, t!("тип"))).collect() }
         let mut v: Vec<(String, String)> = self.methods[file].iter().map(|m| (m.name.clone(), t!("метод модуля").into())).collect();
         if let Some(o) = object.filter(|o| !o.kind.register()) { v.extend(o.fields.iter().map(|f| (f.name.clone(), t!("реквизит").into())).chain(o.tabs.iter().map(|t| (t.name.clone(), t!("табличная часть").into())))) }
         v.extend(own(bsl::KEYWORDS, ""));
@@ -1269,7 +1296,7 @@ mod tempo;
 #[cfg(test)]
 pub use tests::{Stand, stand_of};
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use eframe::egui::{self, Event as In, RawInput, Rect, Vec2, pos2, vec2};
 
@@ -1283,6 +1310,8 @@ mod tests {
     pub fn stand_of(name: &str, cfg: &str) -> Stand {
         let dir = std::env::temp_dir().join(format!("registr-studio-{name}-{}", std::process::id()));
         copy(Path::new(cfg), &dir.join("cfg"));
+        // the folder of temporary files may have two names, and the program knows a file by the whole one
+        let dir = registr::source::plain(dir.canonicalize().unwrap());
         let ctx = Context::default();
         let mut app = App::new(ctx.clone(), None);
         app.drafts = Drafts::new(dir.join("drafts"));
@@ -1449,9 +1478,9 @@ mod tests {
         s.open("Тест Продать");
         let there = (s.app.name(), s.line());
         assert_ne!(there.0, first);
-        s.key(Modifiers::ALT, Key::ArrowLeft);
+        s.key(BACK.0, BACK.1);
         assert_eq!((s.app.name(), s.line()), (first.clone(), 18));
-        s.key(Modifiers::ALT, Key::ArrowRight);
+        s.key(AHEAD.0, AHEAD.1);
         assert_eq!((s.app.name(), s.line()), there);
         // the side button of a mouse; lines above have come
         s.app.go(s.app.project.as_ref().unwrap().file(first.as_ref().unwrap()).unwrap(), 1, 1);
@@ -1500,7 +1529,7 @@ mod tests {
         s.turn();
         s.write("100");
         s.press(Key::Enter);
-        assert_eq!((s.app.sight.wide, told(&s)), (100, vec![(1, 101), (37, 96)]));
+        assert_eq!((s.app.sight.wide, told(&s)), (100, vec![(1, 101), (37, 100)]));
         s.app.command(Cmd::Ruler);
         assert_eq!(told(&s), []);
     }

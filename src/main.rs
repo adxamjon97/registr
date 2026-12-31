@@ -72,6 +72,8 @@ registr mcp   <конфигурация> <база>         сервер MCP д�
                                             вход: REGISTR_USER и REGISTR_PASSWORD или REGISTR_PASSWORD_FILE; время одного вызова: REGISTR_MCP_TIME (секунд, 30)
 registr docs  <папка> [конфигурация] …      сайт документации из обычных файлов: справочник языка с примерами, установка, отличия от 1С и страницы каждой конфигурации
                                             на трёх языках, открывается с диска и с любого веб-сервера. Свои тексты: docs/site/<папка конфигурации>/<объект>.<ru|uz|en>.md
+registr translate <конфигурация> <ru|en|uz> [новая папка]  слова языка в модулях и запросах на другом языке: код на узбекском отдают в 1С на русском или английском. Имена, строки и пояснения не меняются;
+                                            с новой папкой: туда идет вся конфигурация, а своя остается как есть; без нее меняются сами модули. Места, которые нужно посмотреть, печатаются
 registr agent <команда>                     связь с центром своей компании, обновления, обратная связь; без команды: список
 registr sign  <…>                           выпуск обновления с подписью Ed25519; без слов: как
 registr latest <…> | version                запустить платформу, которую поставил агент | номер версии
@@ -305,6 +307,14 @@ fn run() -> Result<(), String> {
             let start = std::time::Instant::now();
             let b = registr::docs::build(Path::new(out), &cfgs.iter().map(Path::new).collect::<Vec<_>>())?;
             println!("Сайт готов: {out}/index.html, страниц {}, файлов {}, {} КБ, {:.1} с", b.pages, b.files, b.bytes.div_ceil(1024), start.elapsed().as_secs_f64());
+            Ok(())
+        }
+        ["translate", folder, code, ref copy @ ..] if copy.len() < 2 => {
+            let to = registr::tongue::Tongue::named(code).ok_or(format!("Язык «{code}»: бывает ru, en или uz"))?;
+            if !Path::new(folder).join("Configuration.xml").is_file() { return Err(format!("{folder}: это не папка конфигурации, в ней нет Configuration.xml")) }
+            let done = registr::tongue_files::translate(Path::new(folder), to, copy.first().map(Path::new)).map_err(|error| format!("{folder}: {error}"))?;
+            done.doubts.iter().for_each(|doubt| println!("{}:{} {}", doubt.file.display(), doubt.line, doubt.text));
+            println!("Модулей {}, изменено файлов {}, посмотреть мест {}", done.modules, done.changed, done.doubts.len());
             Ok(())
         }
         ["agent", ref rest @ ..] => registr::agent::command(rest),

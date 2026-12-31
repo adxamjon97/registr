@@ -231,8 +231,8 @@ pub(crate) fn rows(a: &Answer, most: usize) -> (String, usize) {
 // ---- a module
 
 fn begins(l: &str, words: &[&str]) -> bool { let l = l.trim_start().to_lowercase(); let l = l.strip_prefix("асинх ").or_else(|| l.strip_prefix("async ")).unwrap_or(&l).trim_start(); words.iter().any(|w| l.strip_prefix(w).is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))) }
-fn head(l: &str) -> bool { begins(l, &["процедура", "функция", "procedure", "function"]) }
-fn tail(l: &str) -> bool { begins(l, &["конецпроцедуры", "конецфункции", "endprocedure", "endfunction"]) }
+fn head(l: &str) -> bool { begins(l, &["процедура", "функция", "procedure", "function", "amal", "funksiya"]) }
+fn tail(l: &str) -> bool { begins(l, &["конецпроцедуры", "конецфункции", "endprocedure", "endfunction", "amaltamom", "funksiyatamom"]) }
 /// Lines of the module that the model sees and may change, from 0: the method around the caret with its remarks, else what is near. `most`: characters.
 pub(crate) fn part(lines: &[&str], c: &Code, most: usize) -> (usize, usize) {
     let n = lines.len();

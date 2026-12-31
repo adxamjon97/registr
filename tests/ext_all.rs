@@ -1,7 +1,7 @@
 //! An extension that does everything at once over `examples/savdo`, and a second one over the same document and form: put into a base and worked with as people do.
 #[path = "shared/gone.rs"]
 mod gone;
-use andoza::bsl_text;
+use andoza::{bsl_text, text};
 use registr::form::{form, Ask};
 use registr::interp::Interp;
 use registr::objects::Obj;
@@ -169,7 +169,7 @@ impl Shop {
         put(d.join("CommonModules/Торговля.xml"), &file(&thing("CommonModule", "Торговля", 8, true, "", "")));
         let module = self.read("CommonModules/Торговля/Ext/Module.bsl");
         let last = &module[module.rfind("Функция ").unwrap()..];
-        let changed = last.replace("ЦенаПоследнегоПоступления", "ДД_Цена").replace("\tВозврат ?(Выборка.Следующий(), Выборка.Цена, 0);", bsl_text! {
+        let changed = last.replace("ЦенаПоследнегоПоступления", "ДД_Цена").replace("  Возврат ?(Выборка.Следующий(), Выборка.Цена, 0);", text! {
             |#Удаление
             |  Возврат ?(Выборка.Следующий(), Выборка.Цена, 0);
             |#КонецУдаления

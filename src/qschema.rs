@@ -313,8 +313,8 @@ fn block(x: &str, tabs: usize) -> String { x.replace('\n', &format!("\n{}", "\t"
 /// Lines that began under other lines keep their distance.
 fn even(x: &str) -> String {
     if !x.contains('\n') { return x.into() }
-    let least = x.lines().skip(1).filter(|l| !l.trim().is_empty()).map(|l| l.chars().take_while(|c| *c == '\t').count()).min().unwrap_or(0);
-    x.lines().enumerate().map(|(k, l)| if k == 0 { l.trim_end().to_string() } else { l.chars().skip(least.min(l.chars().take_while(|c| *c == '\t').count())).collect::<String>().trim_end().to_string() }).collect::<Vec<_>>().join("\n")
+    let least = x.lines().skip(1).filter(|l| !l.trim().is_empty()).map(|l| l.chars().take_while(|c| matches!(c, ' ' | '\t')).count()).min().unwrap_or(0);
+    x.lines().enumerate().map(|(k, l)| if k == 0 { l.trim_end().to_string() } else { l.chars().skip(least.min(l.chars().take_while(|c| matches!(c, ' ' | '\t')).count())).collect::<String>().trim_end().to_string() }).collect::<Vec<_>>().join("\n")
 }
 impl Schema {
     fn text(&self) -> R<String> {

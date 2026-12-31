@@ -58,11 +58,21 @@ pub fn disk(p: &Path) -> (u64, u64) {
     if unsafe { GetDiskFreeSpaceExW(w.as_ptr(), &mut mine, &mut all, &mut free) } == 0 { (0, 0) } else { (all >> 20, mine >> 20) }
 }
 /// All and used megabytes of memory; zeros when the system does not tell.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn memory() -> (u64, u64) {
     let t = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
     let n = |k: &str| t.lines().find_map(|l| l.strip_prefix(k)?.trim().split(' ').next()?.parse::<u64>().ok()).unwrap_or(0) >> 10;
     (n("MemTotal:"), n("MemTotal:").saturating_sub(n("MemAvailable:")))
+}
+#[cfg(target_os = "macos")]
+pub fn memory() -> (u64, u64) {
+    let number = |name: &std::ffi::CStr| {
+        let (mut value, mut size) = (0_u64, size_of::<u64>());
+        // SAFETY: the name ends with zero, the system writes no more than `size` bytes to the number
+        if unsafe { libc::sysctlbyname(name.as_ptr(), (&raw mut value).cast(), &raw mut size, std::ptr::null_mut(), 0) } == 0 { value } else { 0 }
+    };
+    let (all, free) = (number(c"hw.memsize"), number(c"vm.page_free_count") * number(c"hw.pagesize"));
+    (all >> 20, all.saturating_sub(free) >> 20)
 }
 #[cfg(windows)]
 pub fn memory() -> (u64, u64) {

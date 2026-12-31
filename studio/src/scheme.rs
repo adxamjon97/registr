@@ -101,10 +101,10 @@ fn suffix(s: Step) -> &'static str { match s { Step::Condition => "Провер�
 /// The event a person writes code for, the parameters of its procedure and what stands in a new one.
 fn coded(x: &Point) -> Option<(&'static str, &'static str, String)> {
     Some(match x.step {
-        Step::Condition => (main_event(x.step)?, TEST, "\tРезультат = Истина;".into()),
-        Step::Switch => (main_event(x.step)?, TEST, format!("\tРезультат = \"{}\";", x.ports.first().map_or("", |p| &p.0))),
-        Step::Action => (main_event(x.step)?, ACT, "\t".into()),
-        Step::Task => ("OnCreateTask", "ТочкаМаршрутаБизнесПроцесса, ФормируемыеЗадачи, Отказ", "\tДля Каждого Задача Из ФормируемыеЗадачи Цикл\n\t\t\n\tКонецЦикла;".into()),
+        Step::Condition => (main_event(x.step)?, TEST, "  Результат = Истина;".into()),
+        Step::Switch => (main_event(x.step)?, TEST, format!("  Результат = \"{}\";", x.ports.first().map_or("", |p| &p.0))),
+        Step::Action => (main_event(x.step)?, ACT, "  ".into()),
+        Step::Task => ("OnCreateTask", "ТочкаМаршрутаБизнесПроцесса, ФормируемыеЗадачи, Отказ", "  Для Каждого Задача Из ФормируемыеЗадачи Цикл\n    \n  КонецЦикла;".into()),
         _ => return None,
     })
 }
@@ -394,7 +394,7 @@ fn written(ui: &mut Ui, l: &Look, s: &Scheme, x: &Point, title: &str, turns: &mu
         Frame::NONE.fill(l.side).stroke(egui::Stroke::new(1.0, l.line)).corner_radius(6).inner_margin(Margin::symmetric(10, 8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let (mut state, lines) = (0, b.split('\n').collect::<Vec<_>>());
-            let tab = lines.iter().filter(|x| !x.trim().is_empty()).map(|x| x.chars().take_while(|c| *c == '\t').count()).min().unwrap_or(0);
+            let tab = lines.iter().filter(|x| !x.trim().is_empty()).map(|x| x.len() - x.trim_start_matches(['\t', ' ']).len()).min().unwrap_or(0);
             for t in lines.iter().take(14) {
                 let mut spans = vec![];
                 let t = t.get(tab.min(t.len())..).unwrap_or("").replace('\t', "  ");

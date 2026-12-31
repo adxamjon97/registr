@@ -79,7 +79,7 @@ impl Place {
         let above = lines[..caret.0].iter().rev().find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('|'));
         let first = |l: &str| l.trim_start().split(|c: char| !crate::bsl::is_word(c)).next().unwrap_or("").to_lowercase();
         let opens = |l: &str| matches!(first(l).as_str(), "процедура" | "функция" | "если" | "иначеесли" | "иначе" | "для" | "пока" | "попытка" | "исключение" | "procedure" | "function" | "if" | "elsif" | "else" | "for" | "while" | "try" | "except") && !l.trim_end().ends_with(';');
-        let pad = match above { _ if !line.is_empty() => line.clone(), Some(l) => format!("{}{}", indent(l), if opens(l) { "\t" } else { "" }), None => String::new() };
+        let pad = match above { _ if !line.is_empty() => line.clone(), Some(l) => format!("{}{}", indent(l), if opens(l) { "  " } else { "" }), None => String::new() };
         Place { from: (caret.0, 0), to: (caret.0, line.len()), raw: String::new(), text: String::new(), pad, remarks: false, bare: true }
     }
     /// What the builder opens at the caret: a query, an empty string, an empty line, or a place in a statement where a text is waited for.
@@ -91,19 +91,19 @@ impl Place {
         let waits = !head.contains("//") && !head.trim_start().starts_with('|') && head.trim_end().ends_with(['=', '(', ',', '+']) && !tail.starts_with(crate::bsl::is_word);
         waits.then(|| Self::new(lines, caret))
     }
-    /// The text as a string of the module, its lines under the same edge as before.
+    /// The text as a string of the module, its lines under the same edge as before; those of a new one stand two spaces deeper than the statement.
     pub fn written(&self, text: &str) -> String {
         let new = self.text.trim().is_empty();
         // a new query is laid out as `style` does it: it begins and ends on lines of its own
         let text = if new { format!("\n{}\n", text.trim()) } else { text.to_string() };
-        let string = format!("\"{}\"", text.replace('"', "\"\"").replace('\n', &format!("\n{}|", self.pad)));
+        let string = format!("\"{}\"", text.replace('"', "\"\"").replace('\n', &format!("\n{}{}|", self.pad, if new { "  " } else { "" })));
         if self.bare { format!("{pad}Запрос = Новый Запрос();\n{pad}Запрос.Текст =\n{pad}{string};", pad = self.pad) } else { string }
     }
     /// The first words of the string say that it is a query.
     pub fn is_query(&self) -> bool {
         let first = self.text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with("//")).unwrap_or("");
         let word = first.split(|c: char| !crate::bsl::is_word(c)).next().unwrap_or("").to_lowercase();
-        matches!(word.as_str(), "выбрать" | "уничтожить" | "select" | "drop")
+        matches!(word.as_str(), "выбрать" | "уничтожить" | "select" | "drop" | "tanla" | "yöqot")
     }
     /// Its place in lines that have changed since; `None`: it is not there any more, or not alone.
     pub fn find(&self, lines: &[String]) -> Option<Place> {

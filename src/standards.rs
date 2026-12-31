@@ -146,7 +146,7 @@ impl Look<'_> {
         let mut pieces = vec![];
         pieces_of(sum, &mut pieces);
         let texts: Vec<Option<&str>> = pieces.iter().map(|piece| match piece { Expr::Const(Value::Str(text)) => Some(&**text), _ => None }).collect();
-        let is_query = texts.iter().flatten().any(|text| { let low = crate::fast::low(text); let start = low.trim_start(); start.starts_with("выбрать") || start.starts_with("select") });
+        let is_query = texts.iter().flatten().any(|text| { let low = crate::fast::low(text); let start = low.trim_start(); start.starts_with("выбрать") || start.starts_with("select") || crate::tongue::is_uzbek_query(start) });
         let is_value = |text: &str| { let end = text.trim_end(); end.ends_with(['=', '<', '>', '"']) || crate::fast::low(end).ends_with("подобно") };
         if is_query && texts.windows(2).any(|pair| matches!(pair, [Some(text), None] if is_value(text))) { self.tell(line, "X-2") }
     }

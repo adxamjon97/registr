@@ -2823,3 +2823,36 @@ https://… или общая папка вашей компании	https://…
 Когда закрыто последнее окно	Oxirgi oyna yopilganda	When the last window is closed
 С 2 до 5 часов, если окно открыто и ничего не вводят; иначе при закрытии	Soat 2 dan 5 gaça, oyna oçiq va heç narsa yozilmayotgan bölsa; aks holda yopilganda	From 2 to 5, if the window is open and nobody types; otherwise on closing
 Только кнопкой под списком баз	Faqat bazalar röyxati ostidagi tugma bilan	Only by the button under the list of bases
+Папка не пуста: {copy}	Papka böş emas: {copy}	The folder is not empty: {copy}
+Папка для копии лежит внутри конфигурации	Nusxa papkasi konfiguratsiya içida turibdi	The folder for the copy is inside the configuration
+Часть запроса в отдельной строке: {word}. Переведите её сами	Sörovning alohida satrdagi bölagi: {word}. Uni özingiz tarjima qiling	A piece of a query in a string of its own: {word}. Translate it yourself
+Имя {name}: 1С может не принять буквы Ş, Ç, Ö, Ğ	{name} nomi: 1C Ş, Ç, Ö, Ğ harflarini qabul qilmasligi mumkin	The name {name}: 1C may refuse the letters Ş, Ç, Ö, Ğ
+Файл остаётся на своём языке, меняется только вид	Fayl öz tilida qoladi, faqat körinişi özgaradi	The file keeps its language, only the view changes
+Язык, на котором показан код	Kod körsatiladigan til	The language the code is shown in
+Перевести слова кода?	Kod sözlarini tarjima qilaymi?	Translate the words of the code?
+Модули написаны на русском или английском: {count}. Имена, строки и пояснения не меняются.	Modullar rusça yoki inglizça yozilgan: {count} ta. Nomlar, satrlar va izohlar özgarmaydi.	Modules written in Russian or English: {count}. Names, strings and remarks do not change.
+Нет, оставить как есть	Yöq, borligiça qolsin	No, leave it as it is
+Код показывается и хранится на своём языке	Kod öz tilida körinadi va şunday saqlanadi	The code is shown and kept in its own language
+По-узбекски только на экране	Faqat ekranda özbekça	In Uzbek only on the screen
+Файл остаётся прежним, 1С его читает	Fayl avvalgidek qoladi, 1C uni öqiyveradi	The file stays as it was, 1C reads it
+По-узбекски и в файлах	Fayllarda ham özbekça	In Uzbek in the files, too
+Перед передачей в 1С понадобится перевод	1C'ga berişdan oldin tarjima kerak böladi	It has to be translated before it is given to 1C
+Перевожу модули…	Modullar tarjima qilinyapti…	Translating the modules…
+Переведено модулей: {count}	Tarjima qilingan modullar: {count} ta	Modules translated: {count}
+Укажите папку целиком	Papkaning töliq yölini yozing	Give the whole path of the folder
+Считаю модули…	Modullar sanalyapti…	Counting the modules…
+Записываю копию…	Nusxa yozilyapti…	Writing the copy…
+Выгрузка для 1С	1C uçun çiqariş	Export for 1C
+1С прочтёт все модули ({count}): переводить нечего.	Hamma modulni ({count} ta) 1C öqiydi, tarjima kerak emas.	1C reads all modules ({count}): there is nothing to translate.
+Модулей на узбекском: {count}. 1С их не читает, перевести?	Özbekça modullar: {count} ta. 1C ularni öqimaydi, tarjima qilaymi?	Modules in Uzbek: {count}. 1C does not read them, translate?
+Да, на русский	Ha, rusçaga	Yes, into Russian
+Да, на английский	Ha, inglizçaga	Yes, into English
+Нет, как есть	Yöq, borligiça	No, as it is
+1С покажет ошибки в модулях на узбекском	1C özbekça modullarda xato beradi	1C will show errors in modules in Uzbek
+В какую папку	Qaysi papkaga	To which folder
+Выбрать…	Tanlaş…	Choose…
+Ваши файлы не меняются: для 1С пишется отдельная копия.	Özingizning fayllaringiz özgarmaydi, 1C uçun alohida nusxa çiqadi.	Your files do not change: a copy of its own is written for 1C.
+Открыть папку	Papkani oçiş	Open the folder
+Выгрузить	Çiqariş	Export
+Готово: модулей {all}, переведено файлов {changed}	Tayyor: {all} ta modul, {changed} ta fayl tarjima qilindi	Done: modules {all}, files translated {changed}
+Проверьте сами: {count}	Özingiz tekşiring: {count} ta	Check yourself: {count}

@@ -93,7 +93,7 @@ impl Layout {
 
 fn low(t: &Token) -> &str { if let Tok::Ident(s) = &t.tok { &s.low } else { "" } }
 fn is(t: &Token, p: &str) -> bool { matches!(t.tok, Tok::P(x) if x == p) }
-fn end_of(t: &Token) -> usize { t.at as usize + if let Tok::Ident(s) = &t.tok { s.name.len() } else { 1 } }
+fn end_of(t: &Token) -> usize { t.at as usize + if let Tok::Ident(_) = &t.tok { t.long as usize } else { 1 } }
 
 /// Where the methods stand in a text; branches of `#Если` that never work are not looked at.
 fn layout(text: &str) -> Result<Layout, String> {

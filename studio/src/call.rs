@@ -20,11 +20,11 @@ static NAMES: LazyLock<HashMap<String, usize>> = LazyLock::new(|| {
 });
 
 /// The number of an entry by either of its names.
-pub fn entry(name: &str) -> Option<usize> { NAMES.get(&name.to_lowercase()).copied() }
+pub fn entry(name: &str) -> Option<usize> { NAMES.get(&name.to_lowercase()).or_else(|| NAMES.get(&registr::tongue::russian("ftga", name)?.to_lowercase())).copied() }
 
 /// The number of a member of an entry by either of its names.
 pub fn member(n: usize, name: &str) -> Option<usize> {
-    let low = name.to_lowercase();
+    let low = registr::tongue::russian("m", name).unwrap_or(name).to_lowercase();
     BOOK[n].1.members.iter().position(|m| m.name.to_lowercase() == low || m.en.to_lowercase() == low)
 }
 
@@ -40,8 +40,8 @@ fn head(lines: &[String], line: usize) -> usize {
     let first = |l: &str| { let t = l.trim_start(); t[..t.find(|c| !is_word(c)).unwrap_or(t.len())].to_lowercase() };
     for n in (0..=line.min(lines.len().saturating_sub(1))).rev() {
         match first(&lines[n]).as_str() {
-            "процедура" | "функция" | "асинх" | "procedure" | "function" | "async" => return n,
-            "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" if n < line => return n + 1,
+            "процедура" | "функция" | "асинх" | "procedure" | "function" | "async" | "amal" | "funksiya" => return n,
+            "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" | "amaltamom" | "funksiyatamom" if n < line => return n + 1,
             _ => {}
         }
     }
@@ -53,7 +53,7 @@ fn said(before: &str, name: &str) -> Name {
     let (before, name) = (before.trim_end(), name.to_string());
     if let Some(left) = before.strip_suffix('.') { return Name::Of { owner: chain(left).to_string(), name } }
     let last = before[before.trim_end_matches(is_word).len()..].to_lowercase();
-    if matches!(last.as_str(), "новый" | "new") { Name::New { name } } else { Name::Plain { name } }
+    if matches!(last.as_str(), "новый" | "new" | "yangi") { Name::New { name } } else { Name::Plain { name } }
 }
 
 /// The call the caret stands in: the innermost bracket that has a name before it.
@@ -89,7 +89,7 @@ pub fn call(lines: &[String], caret: Pos) -> Option<Call> {
         let start = text.trim_end_matches(is_word).len();
         let name = &text[start..];
         let before = text[..start].trim_end();
-        let of_head = ["процедура", "функция", "procedure", "function"].contains(&before[before.trim_end_matches(is_word).len()..].to_lowercase().as_str());
+        let of_head = ["процедура", "функция", "procedure", "function", "amal", "funksiya"].contains(&before[before.trim_end_matches(is_word).len()..].to_lowercase().as_str());
         if name.is_empty() || of_head || !before.ends_with('.') && bsl::is_keyword(name) { return None }
         Some(Call { name: said(before, name), open: b.at, start: (b.at.0, start), arg: b.arg })
     })
@@ -129,7 +129,7 @@ fn chain(text: &str) -> &str {
     }
     let before = text[..at].trim_end();
     let new = before.trim_end_matches(is_word).len();
-    if matches!(before[new..].to_lowercase().as_str(), "новый" | "new") { &text[new..] } else { &text[at..] }
+    if matches!(before[new..].to_lowercase().as_str(), "новый" | "new" | "yangi") { &text[new..] } else { &text[at..] }
 }
 
 /// The text after a closed bracket that `text` begins with.
@@ -164,7 +164,7 @@ fn typed(lines: &[String], line: usize, text: &str, depth: usize) -> Option<usiz
     let (first, rest) = text.split_at(split(text));
     if first.is_empty() { return None }
 
-    let (mut now, mut rest) = if matches!(first.to_lowercase().as_str(), "новый" | "new") {
+    let (mut now, mut rest) = if matches!(first.to_lowercase().as_str(), "новый" | "new" | "yangi") {
         let rest = rest.trim_start();
         let (name, rest) = rest.split_at(split(rest));
         (object(name)?, if rest.trim_start().starts_with('(') { after(rest)? } else { rest })

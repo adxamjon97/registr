@@ -49,14 +49,14 @@ impl Base {
 #[cfg(unix)]
 fn without_a_window_a_program_has_to_be_named() {
     let b = base("closed");
-    let x = b.run("ЗапуститьПриложение(\"/bin/true\")").unwrap_err();
-    assert!(x.contains("program /bin/true"), "{x}");
-    assert!(b.run("КомандаСистемы(\"/bin/true\")").is_err());
-    assert!(b.run("НачатьЗапускПриложения(Новый ОписаниеОповещения, \"/bin/true\")").is_ok());
+    let x = b.run("ЗапуститьПриложение(\"/usr/bin/true\")").unwrap_err();
+    assert!(x.contains("program /usr/bin/true"), "{x}");
+    assert!(b.run("КомандаСистемы(\"/usr/bin/true\")").is_err());
+    assert!(b.run("НачатьЗапускПриложения(Новый ОписаниеОповещения, \"/usr/bin/true\")").is_ok());
     assert!(b.i.ended_all().is_err());
-    b.allow("/bin/true");
-    b.run("ЗапуститьПриложение(\"/bin/true\")").unwrap();
-    assert!(b.run("ЗапуститьПриложение(\"/bin/false\")").is_err());
+    b.allow("/usr/bin/true");
+    b.run("ЗапуститьПриложение(\"/usr/bin/true\")").unwrap();
+    assert!(b.run("ЗапуститьПриложение(\"/usr/bin/false\")").is_err());
 }
 #[test]
 #[cfg(unix)]
@@ -95,7 +95,7 @@ fn in_a_window_a_handler_waits_and_the_rules_hold() {
     let t = Instant::now();
     while !file.exists() { b.i.app_idle(Instant::now()); b.i.ended_all().unwrap(); assert!(t.elapsed() < Duration::from_secs(10)); std::thread::sleep(Duration::from_millis(20)); }
     assert_eq!(std::fs::read_to_string(&file).unwrap().trim_start_matches('\u{feff}'), "Число6");
-    let x = b.run("УстановитьБезопасныйРежим(Истина); ЗапуститьПриложение(\"/bin/true\")").unwrap_err();
+    let x = b.run("УстановитьБезопасныйРежим(Истина); ЗапуститьПриложение(\"/usr/bin/true\")").unwrap_err();
     assert!(x.contains("безопасном режиме"), "{x}");
     assert!(b.run("ЗапуститьПриложение(\"/нет/такой\")").unwrap_err().contains("Не удалось запустить"));
 }

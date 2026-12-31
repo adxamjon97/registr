@@ -112,13 +112,13 @@ fn header(line: &str) -> Option<String> {
     let mut word = words.next()?.to_lowercase();
     let mut rest = words.next()?.trim_start();
     if word == "асинх" || word == "async" { let (w, r) = rest.split_once([' ', '\t'])?; (word, rest) = (w.to_lowercase(), r.trim_start()) }
-    if !matches!(word.as_str(), "процедура" | "функция" | "procedure" | "function") { return None }
+    if !matches!(word.as_str(), "процедура" | "функция" | "procedure" | "function" | "amal" | "funksiya") { return None }
     let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
     Some(name).filter(|n| !n.is_empty())
 }
 fn ends(line: &str) -> bool {
     let word: String = line.trim_start().chars().take_while(|c| c.is_alphabetic()).collect::<String>().to_lowercase();
-    matches!(word.as_str(), "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction")
+    matches!(word.as_str(), "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" | "amaltamom" | "funksiyatamom")
 }
 /// A method with what is said above it, or a line outside of methods: then the name is empty.
 struct Unit<'a> { name: String, key: String, lines: Vec<&'a str> }

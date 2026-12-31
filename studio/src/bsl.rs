@@ -39,7 +39,7 @@ pub const TYPES: &[&str] =
 pub fn is_word(c: char) -> bool { c.is_alphanumeric() || c == '_' }
 
 thread_local! {
-    static WORDS: HashSet<String> = KEYWORDS.iter().map(|w| w.to_lowercase()).chain(KEYWORDS_EN.iter().map(|w| w.to_string())).collect();
+    static WORDS: HashSet<String> = KEYWORDS.iter().map(|w| w.to_lowercase()).chain(KEYWORDS_EN.iter().map(|w| w.to_string())).chain(registr::tongue::words('k', registr::tongue::Tongue::Uzbek).into_iter().map(str::to_lowercase)).collect();
 }
 pub fn is_keyword(w: &str) -> bool { let w = w.to_lowercase(); WORDS.with(|k| k.contains(&w)) }
 
@@ -83,7 +83,7 @@ pub fn highlight(line: &str, state: u32, out: &mut Vec<(usize, usize, u8)>) -> u
                 else if new { Some(TYP) }
                 else if rest[n..].trim_start().starts_with('(') { Some(FN) }
                 else { None };
-            new = kind == Some(KW) && matches!(w.to_lowercase().as_str(), "новый" | "new");
+            new = kind == Some(KW) && matches!(w.to_lowercase().as_str(), "новый" | "new" | "yangi");
             if let Some(k) = kind { out.push((i, i + n, k)) }
             i += n;
         } else { i += c.len_utf8() }
@@ -112,7 +112,7 @@ pub fn paint(line: &str, state: u32, out: &mut Vec<(usize, usize, u8)>) -> u32 {
         let text = line[begin..end].trim_start();
         if now == UNTOLD && !text.is_empty() {
             let word = text.split(|letter| !is_word(letter)).next().unwrap_or("").to_lowercase();
-            now = if matches!(word.as_str(), "выбрать" | "уничтожить" | "select" | "drop") { IN_QUERY } else { PLAIN };
+            now = if matches!(word.as_str(), "выбрать" | "уничтожить" | "select" | "drop" | "tanla" | "yöqot") { IN_QUERY } else { PLAIN };
         }
         if now != IN_QUERY { out.push((from, to, STR)); continue }
         if begin > from { out.push((from, begin, STR)) }
@@ -143,7 +143,8 @@ pub fn query(line: &str, out: &mut Vec<(usize, usize, u8)>) {
         else if is_word(c) {
             i += rest.find(|x| !is_word(x)).unwrap_or(rest.len());
             let after_dot = line[..from].ends_with('.');
-            if !after_dot && QUERY.contains(&line[from..i].to_lowercase().as_str()) { out.push((from, i, KW)) } else if !after_dot && line[i..].starts_with('(') { out.push((from, i, FN)) }
+            let low = line[from..i].to_lowercase();
+            if !after_dot && (QUERY.contains(&low.as_str()) || registr::tongue::is_word('q', &low)) { out.push((from, i, KW)) } else if !after_dot && line[i..].starts_with('(') { out.push((from, i, FN)) }
         } else { i += c.len_utf8() }
     }
 }
@@ -168,7 +169,7 @@ pub fn methods(text: &str) -> Vec<Method> {
     for (n, l) in text.split('\n').enumerate() {
         let mut t = l.trim_start();
         // most lines are of no interest: a cheap look at the first letter
-        if !head && !t.starts_with(['П', 'п', 'Ф', 'ф', 'К', 'к', 'А', 'а', 'P', 'p', 'F', 'f', 'E', 'e', 'A']) { continue; }
+        if !head && !t.starts_with(['П', 'п', 'Ф', 'ф', 'К', 'к', 'А', 'а', 'P', 'p', 'F', 'f', 'E', 'e', 'A', 'a']) { continue; }
         if head {
             if let Some(m) = out.last_mut() {
                 m.params = format!("{} {}", m.params, cut_comment(l).trim());
@@ -180,16 +181,16 @@ pub fn methods(text: &str) -> Vec<Method> {
         let (mut w, mut k) = word(t);
         if matches!(w.as_str(), "асинх" | "async") { t = t[k..].trim_start(); (w, k) = word(t); }
         match w.as_str() {
-            "процедура" | "функция" | "procedure" | "function" => {
+            "процедура" | "функция" | "procedure" | "function" | "amal" | "funksiya" => {
                 let r = t[k..].trim_start();
                 let e = r.find(|c| !is_word(c)).unwrap_or(r.len());
                 if e == 0 { continue; }
-                let mut m = Method { name: r[..e].into(), params: cut_comment(&r[e..]).trim().into(), func: w.starts_with('ф') || w.starts_with('f'), export: false, line: n + 1, end: n + 1 };
+                let mut m = Method { name: r[..e].into(), params: cut_comment(&r[e..]).trim().into(), func: w.starts_with(['ф', 'f']), export: false, line: n + 1, end: n + 1 };
                 head = finish(&mut m);
                 out.push(m);
                 open = true;
             }
-            "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" if open => { if let Some(m) = out.last_mut() { m.end = n + 1 } open = false; }
+            "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" | "amaltamom" | "funksiyatamom" if open => { if let Some(m) = out.last_mut() { m.end = n + 1 } open = false; }
             _ => {}
         }
     }
@@ -206,7 +207,7 @@ fn finish(m: &mut Method) -> bool {
                 depth -= 1;
                 if depth == 0 {
                     let tail = m.params[i + 1..].to_lowercase();
-                    m.export = tail.split(|c| !is_word(c)).any(|w| w == "экспорт" || w == "export");
+                    m.export = tail.split(|c| !is_word(c)).any(|w| w == "экспорт" || w == "export" || w == "eksport");
                     m.params.truncate(i + 1);
                     return false;
                 }
@@ -350,5 +351,14 @@ mod tests {
         assert_eq!(word_at("\tТест.Продать(1)", 9), ("Продать".into(), Some("Тест".into())));
         assert_eq!(word_at("\tТест.Продать(1)", 3), ("Тест".into(), None));
         assert_eq!(word_at("", 1), ("".into(), None));
+    }
+    #[test]
+    fn uzbek_words_have_their_colours() {
+        assert_eq!(colours("Agar Цена > 1 Unda", 0).0.iter().filter(|x| x.1 == KW).map(|x| x.0).collect::<Vec<_>>(), ["Agar", "Unda"]);
+        let (line, mut spans) = ("А = Yangi Sörov(\"TANLA Т.Имя MANBA Hujjat.Т\");", vec![]);
+        paint(line, 0, &mut spans);
+        assert_eq!(spans.iter().filter(|span| span.2 == KW).map(|span| &line[span.0..span.1]).collect::<Vec<_>>(), ["Yangi", "TANLA", "MANBA"]);
+        let found = methods("Amal А()\nAmalTamom\nFunksiya Б(В) Eksport\nFunksiyaTamom");
+        assert_eq!(found.iter().map(|m| (m.name.as_str(), m.func, m.export, m.end)).collect::<Vec<_>>(), [("А", false, false, 2), ("Б", true, true, 4)]);
     }
 }

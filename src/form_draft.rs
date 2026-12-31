@@ -752,22 +752,22 @@ pub fn region(all: &[Element], id: i64) -> String {
 }
 /// A new procedure in its region, or after the last one when the module has no such region.
 pub fn put_method(code: &str, name: &str, at: &str, params: &str, region: &str) -> Put {
-    let new = format!("&{at}\nПроцедура {name}({params})\n\t\nКонецПроцедуры\n");
+    let new = crate::tongue::like(code, format!("&{at}\nПроцедура {name}({params})\n  \nКонецПроцедуры\n"));
     let first = |l: &str| l.trim_start().split(|c: char| c.is_whitespace()).next().unwrap_or("").to_lowercase();
     let (mut from, mut deep, mut end) = (0, None, None);
     for l in code.split_inclusive('\n') {
         let word = first(l);
         match deep {
-            None if matches!(word.as_str(), "#область" | "#region") && l.trim_start().split_whitespace().nth(1).is_some_and(|n| n.to_lowercase() == region.to_lowercase()) => deep = Some(1),
-            Some(d) if matches!(word.as_str(), "#область" | "#region") => deep = Some(d + 1),
-            Some(d) if matches!(word.as_str(), "#конецобласти" | "#endregion") => { if d == 1 { end = Some(from); break } deep = Some(d - 1) }
+            None if matches!(word.as_str(), "#область" | "#region" | "#soha") && l.trim_start().split_whitespace().nth(1).is_some_and(|n| n.to_lowercase() == region.to_lowercase()) => deep = Some(1),
+            Some(d) if matches!(word.as_str(), "#область" | "#region" | "#soha") => deep = Some(d + 1),
+            Some(d) if matches!(word.as_str(), "#конецобласти" | "#endregion" | "#sohatamom") => { if d == 1 { end = Some(from); break } deep = Some(d - 1) }
             _ => {}
         }
         from += l.len();
     }
     let mut last = 0;
     let mut to = 0;
-    for l in code.split_inclusive('\n') { to += l.len(); if matches!(first(l).split(['/', ';']).next().unwrap_or(""), "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction") { last = to } }
+    for l in code.split_inclusive('\n') { to += l.len(); if matches!(first(l).split(['/', ';']).next().unwrap_or(""), "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" | "amaltamom" | "funksiyatamom") { last = to } }
     let at = end.unwrap_or(if last > 0 { last } else { code.len() });
     let (a, b) = (code[..at].trim_end(), &code[at..]);
     let gap = if a.is_empty() { "" } else { "\n\n" };

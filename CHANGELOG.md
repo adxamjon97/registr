@@ -4,10 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com), versions foll
 
 ## 0.3.3 (unreleased)
 
+- **Code in Uzbek**: `Agar … Unda`, `TANLA … MANBA` are read beside Russian and English words in modules and queries. `registr translate <configuration> <ru|en|uz> [new folder]` gives a configuration to 1C:Enterprise in Russian or English; names, strings and remarks stay. The editor colours and offers these words and shows a module in any of the three languages while the file keeps its own.
+- The designer asks once, when it speaks Uzbek and opens a configuration of 1C, whether words of the code are to be in Uzbek: no, on the screen only, or in the files. «Export for 1C» writes a copy in Russian or English and names the places to look at.
+- A step of code is two spaces: in the editor, in the layout and in code that Registr writes. The `|` of a query stands two spaces deeper than its statement in modules with tabs, too.
 - The editor shows standards that are not kept, at their lines: a query in a cycle, a password in the text and ten more. They go away together with the hints of style.
 - The documentation says what agrees with 1C:Enterprise by the count of the bench: 186 of 202 questions.
 - A connection by a name with several addresses tries the next one after a quarter of a second: a dead first address does not take the time of the others. On Windows mail by the name `localhost` ended with a time-out.
-- The debugger on Windows gets the last messages of a program that ends.
+- The debugger on Windows does not lose a program that says nothing for two seconds, and gets the last messages of one that ends.
+- `СистемнаяИнформация.ОперативнаяПамять` is known on macOS.
 
 ## 0.3.2 (2026-12-31)
 

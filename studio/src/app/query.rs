@@ -114,7 +114,7 @@ mod tests {
         let now = s.code();
         // the first query keeps every letter, the lines keep their edge
         assert!(now.contains("\t\"ВЫБРАТЬ РАЗЛИЧНЫЕ\n\t|\tСтроки.Товар КАК Товар\n\t|ПОМЕСТИТЬ ВТ_Товары\n\t|ИЗ\n\t|\tДокумент.Продажа.Товары КАК Строки\n\t|ГДЕ\n\t|\tСтроки.Ссылка = &Ссылка\n\t|;\n\t|ВЫБРАТЬ\n"), "{now}");
-        assert!(now.contains("КАК НеХватает,\n\t|\tО.Товар КАК Товар\n") && now.contains("О.Товар <> &Кроме") && now.contains("УПОРЯДОЧИТЬ ПО\n\t|\tИмя УБЫВ\";\n\tЗапрос.УстановитьПараметр(\"Ссылка\""), "{now}");
+        assert!(now.contains("КАК НеХватает,\n\t|  О.Товар КАК Товар\n") && now.contains("О.Товар <> &Кроме") && now.contains("УПОРЯДОЧИТЬ ПО\n\t|  Имя УБЫВ\";\n\tЗапрос.УстановитьПараметр(\"Ссылка\""), "{now}");
         assert!(s.app.pages.len() == 1 && s.app.pages[0].dirty());
         s.key(CTRL, Key::Z);
         assert_eq!(s.code(), was);
@@ -170,7 +170,7 @@ mod tests {
         x.edit(|q, p| { q.parts[p].links[0].kind = Join::Left; let r = q.rows(p)[1].clone(); q.set_row(p, &r, &r.expr, Some(Sum::Sum)) });
         put(&mut s);
         let now = s.code();
-        assert!(now.contains("\tДвижения.Записать();\n\tЗапрос = Новый Запрос();\n\tЗапрос.Текст =\n\t\"\n\t|ВЫБРАТЬ\n") && now.contains("СГРУППИРОВАТЬ ПО\n") && now.contains("\n\t|\";\n"), "{now}");
+        assert!(now.contains("\tДвижения.Записать();\n\tЗапрос = Новый Запрос();\n\tЗапрос.Текст =\n\t\"\n\t  |ВЫБРАТЬ\n") && now.contains("СГРУППИРОВАТЬ ПО\n") && now.contains("\n\t  |\";\n"), "{now}");
         // the module is laid out by the same rules: nothing is left to do
         assert!(s.app.status.contains("Ctrl+Z"));
         s.key(CTRL, Key::Z);

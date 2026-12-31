@@ -1,7 +1,7 @@
 //! Text of a module being edited: caret, selection, history. No window here. Taken from our `CodeEditor` of Weft.
 use crate::bsl::{paint, is_word};
 
-pub const TAB: usize = 4;
+pub const TAB: usize = 2;
 /// Line and byte in it.
 pub type Pos = (usize, usize);
 
@@ -237,6 +237,8 @@ impl Text {
     }
     fn change(&mut self, d: Do, sel: Option<(Pos, Pos)>) {
         let old = self.caret;
+        // a step is two spaces; a module of 1C keeps its tabs, but the text of a query never has them
+        let step = if self.lines.iter().any(|line| line.starts_with('\t')) && !self.lines[old.0].trim_start().starts_with('|') { "\t" } else { "  " };
         match d {
             Do::Undo => if let Some(e) = self.undo.pop() { self.splice(e.at, end_of(e.at, &e.inserted), &e.removed); (self.caret, self.anchor) = e.before; self.redo.push(e) },
             Do::Redo => if let Some(e) = self.redo.pop() { self.caret = self.splice(e.at, end_of(e.at, &e.removed), &e.inserted); self.anchor = None; self.undo.push(e) },
@@ -250,8 +252,8 @@ impl Text {
                 self.insert(&new);
                 self.join = false;
             }
-            Do::Indent if sel.is_some_and(|(a, b)| a.0 != b.0) => self.change_lines(|l| if l.is_empty() { String::new() } else { format!("\t{l}") }),
-            Do::Indent => { self.insert("\t"); self.join = false }
+            Do::Indent if sel.is_some_and(|(a, b)| a.0 != b.0) => self.change_lines(|l| if l.is_empty() { String::new() } else { format!("{step}{l}") }),
+            Do::Indent => { self.insert(step); self.join = false }
             Do::Unindent => self.change_lines(|l| l.strip_prefix('\t').unwrap_or_else(|| &l[TAB.min(l.len() - l.trim_start_matches(' ').len())..]).to_string()),
             Do::Comment => {
                 let (a, b) = self.block();
@@ -273,7 +275,7 @@ impl Text {
             _ => {}
         }
     }
-    /// What a new line begins with when `at` is inside a string: `|`, one step deeper than the statement, and the step of the line before.
+    /// What a new line begins with when `at` is inside a string: `|`, two spaces deeper than the statement, and the step of the line before.
     fn in_string(&mut self, at: Pos) -> Option<String> {
         self.colours(at.0);
         let (line, state) = (&self.lines[at.0], self.states[at.0]);
@@ -282,8 +284,7 @@ impl Text {
         let margin = indent(line);
         if let Some(text) = left.trim_start().strip_prefix('|').filter(|_| state != 0) { return Some(format!("\n{margin}|{}", indent(text))) }
         if state != 0 { return None }
-        let step = if margin.starts_with(' ') || margin.is_empty() && self.lines.iter().any(|line| line.starts_with("  ")) { "  " } else { "\t" };
-        Some(format!("\n{margin}{step}|"))
+        Some(format!("\n{margin}  |"))
     }
     /// Colours of a line: first byte, end, number of the colour.
     pub fn colours(&mut self, line: usize) -> Vec<(usize, usize, u8)> {
@@ -350,13 +351,28 @@ mod tests {
         t.act(Do::Undo, false);
         t.go(1, 7);
         t.act(Do::Down(1), false);
-        // letter 7 stands at column 6, a tab takes four
-        assert_eq!(t.place(), (2, 4));
+        // letter 7 stands at column 6, a tab takes two
+        assert_eq!(t.place(), (2, 6));
         t.act(Do::Up(1), false);
         assert_eq!(t.place(), (1, 7), "the column is kept");
         assert_eq!(t.copy(false), "Тест.Продать(1);\n");
         t.act(Do::DocEnd, false);
         t.complete(2, "ли Тогда");
         assert_eq!(t.lines()[1], "\tЕсли Тогда");
+    }
+    #[test]
+    fn a_step_is_two_spaces() {
+        let mut t = Text::new("А = 1;");
+        t.act(Do::Indent, false);
+        assert_eq!(t.text(), "  А = 1;");
+        t.act(Do::Unindent, false);
+        assert_eq!(t.text(), "А = 1;");
+        let mut t = Text::new("\tЗапрос = Новый Запрос(\"\n");
+        t.go(1, 25);
+        t.act(Do::End, false);
+        t.act(Do::Enter, false);
+        assert_eq!(t.lines()[1], "\t  |", "a query stands two spaces deeper, in a module with tabs, too");
+        t.act(Do::Indent, false);
+        assert_eq!(t.lines()[1], "\t  |  ", "and has no tabs");
     }
 }

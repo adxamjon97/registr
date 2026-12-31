@@ -372,7 +372,8 @@ mod tests {
         for (_, is_open) in &mut panel.services { *is_open = false }
         panel.ask();
         assert!(matches!(panel.note, Some(Note::Bad(_))), "nothing is chosen");
-        std::thread::sleep(Duration::from_millis(400));
-        std::fs::remove_dir_all(&folder).unwrap();
+        // Windows does not remove files that the server still holds
+        let is_free = (0..250).any(|_| std::fs::remove_dir_all(&folder).is_ok() || { std::thread::sleep(Duration::from_millis(40)); false });
+        assert!(is_free, "the server let the base go");
     }
 }

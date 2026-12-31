@@ -49,7 +49,7 @@ struct FormOf { attrs: HashMap<String, T>, items: Vec<(String, T)> }
 struct Scan<'a> { cfg: &'a Config, goals: &'a [Goal], text: &'a str, form: Option<&'a FormOf>, own: Option<(usize, bool)>, out: Vec<Found> }
 struct Found { sure: bool, edits: Vec<(Range<usize>, String)> }
 
-const QUERY: [&str; 2] = ["выбрать", "select"];
+const QUERY: [&str; 3] = ["выбрать", "select", "tanla"];
 /// Words of a query that are never names of tables.
 const STOP: [&str; 34] = ["из", "from", "где", "where", "сгруппировать", "group", "упорядочить", "order", "имеющие", "having", "итоги", "totals", "объединить", "union", "левое", "left", "правое", "right", "полное", "full", "внутреннее", "inner", "соединение", "join", "по", "on", "by", "для", "for", "индексировать", "index", "поместить", "into", "автоупорядочивание"];
 const LATE: [&str; 22] = ["Остаток", "Оборот", "Приход", "Расход", "НачальныйОстаток", "КонечныйОстаток", "ОстатокДт", "ОстатокКт", "ОборотДт", "ОборотКт", "РазвернутыйОстатокДт", "РазвернутыйОстатокКт", "НачальныйОстатокДт", "НачальныйОстатокКт", "КонечныйОстатокДт", "КонечныйОстатокКт", "Balance", "Turnover", "Receipt", "Expense", "OpeningBalance", "ClosingBalance"];
@@ -253,11 +253,11 @@ impl Scan<'_> {
         // methods: name, parameters, whether others may call it, its tokens
         let mut i = 0;
         while i < t.len() {
-            if matches!(low[i].as_str(), "процедура" | "функция" | "procedure" | "function") && i + 2 < t.len() && t[i + 2].k == K::P('(') {
+            if matches!(low[i].as_str(), "процедура" | "функция" | "procedure" | "function" | "amal" | "funksiya") && i + 2 < t.len() && t[i + 2].k == K::P('(') {
                 let (mut j, mut args) = (i + 3, vec![]);
                 let mut start = true;
                 while j < t.len() && t[j].k != K::P(')') { if t[j].k == K::P(',') { start = true } else if start && t[j].k == K::Word && !matches!(low[j].as_str(), "знач" | "val") { args.push(low[j].clone()); start = false } j += 1 }
-                let end = (j..t.len()).find(|e| matches!(low[*e].as_str(), "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction")).unwrap_or(t.len());
+                let end = (j..t.len()).find(|e| matches!(low[*e].as_str(), "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" | "amaltamom" | "funksiyatamom")).unwrap_or(t.len());
                 m.methods.push((low[i + 1].clone(), args, low.get(j + 1).is_some_and(|x| x == "экспорт" || x == "export"), j + 1..end));
                 i = end;
             } else {
@@ -327,7 +327,7 @@ impl Scan<'_> {
             "цикл" | "do" => { m.ways.push(Way { start: i, was: m.now.clone(), over: vec![], all: false }); if let Some(b) = m.back.get(&i) { let b = b.clone(); meet(&mut m.now, &b) } }
             "иначеесли" | "elsif" | "иначе" | "else" | "исключение" | "except" => if let Some(w) = m.ways.last_mut() { w.over.push(std::mem::replace(&mut m.now, w.was.clone())); w.start = i; if matches!(m.low[i].as_str(), "иначе" | "else") { w.all = true } },
             "тогда" | "then" => if let Some((x, o)) = m.ways.last().and_then(|w| self.typed(m, w.start + 1..i)) { m.now.insert(x, T::One(o, None)); },
-            "конецесли" | "endif" | "конецпопытки" | "endtry" | "конеццикла" | "enddo" => if let Some(w) = m.ways.pop() {
+            "конецесли" | "endif" | "agartamom" | "конецпопытки" | "endtry" | "urintamom" | "конеццикла" | "enddo" | "sikltamom" => if let Some(w) = m.ways.pop() {
                 if m.low[i].starts_with("конеццикла") || m.low[i] == "enddo" { m.back.insert(w.start, m.now.clone()); }
                 for o in &w.over { meet(&mut m.now, o) }
                 if !w.all { meet(&mut m.now, &w.was) }
@@ -373,7 +373,7 @@ impl Scan<'_> {
         let l = m.low[i].clone();
         let mut at;
         let mut i = i;
-        if matches!(l.as_str(), "новый" | "new") {
+        if matches!(l.as_str(), "новый" | "new" | "yangi") {
             let made = m.low.get(i + 1).cloned().unwrap_or_default();
             at = if matches!(made.as_str(), "запрос" | "query" | "структура" | "structure" | "таблицазначений" | "valuetable" | "деревозначений" | "valuetree" | "фиксированнаяструктура" | "fixedstructure") { T::Other } else { T::Unknown };
             if m.t.get(i + 1).is_some_and(|t| t.k == K::Word) { i += 1 }
@@ -500,8 +500,16 @@ pub fn places(root: &Path, cfg: &Config, moved: &[Moved]) -> R<Vec<Place>> {
         let mut found = if p.extension().is_some_and(|e| e == "bsl") {
             let form = p.ends_with("Ext/Form/Module.bsl").then(|| p.parent().and_then(|d| d.parent()).map(|d| d.join("Form.xml"))).flatten().and_then(|f| read_raw(&f).ok()).and_then(|t| Some(form_of(cfg, &roxmltree::Document::parse(t.trim_start_matches('\u{feff}')).ok()?)));
             let own = p.parent().and_then(|e| e.parent()).and_then(|d| cfg.objects.iter().position(|o| o.dir == d)).filter(|_| p.ends_with("Ext/ObjectModule.bsl") || p.ends_with("Ext/RecordSetModule.bsl")).map(|o| (o, p.ends_with("Ext/RecordSetModule.bsl")));
-            let mut s = Scan { cfg, goals: &goals, text: &t, form: form.as_ref(), own, out: vec![] };
+            // a module in Uzbek is looked through in Russian: names stand there as they are, only their places move
+            let edits = crate::tongue::uzbek(&t).map(|own| crate::tongue::edits(&t, crate::tongue::Tongue::Uzbek, crate::tongue::Tongue::Russian, &own)).unwrap_or_default();
+            let read = crate::tongue::apply(&t, &edits);
+            let mut s = Scan { cfg, goals: &goals, text: &read, form: form.as_ref(), own, out: vec![] };
             s.module();
+            let place = |at| crate::tongue::place_before(&edits, at);
+            s.out.iter_mut().flat_map(|found| &mut found.edits).for_each(|(range, name)| {
+                *range = place(range.start)..place(range.start) + range.len();
+                if !edits.is_empty() { *name = name.replace(" КАК ", " DEB ") }
+            });
             s.out
         } else { xml(p, cfg, &goals, moved, &t)? };
         found.sort_by_key(|f| (f.edits[0].0.start, !f.sure));

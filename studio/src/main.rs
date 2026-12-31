@@ -75,6 +75,8 @@ mod signs;
 mod stops;
 mod tempo;
 mod text;
+mod tongue_ask;
+mod tongues;
 mod typeface;
 mod typefaces;
 mod view;

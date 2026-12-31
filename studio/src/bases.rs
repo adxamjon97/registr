@@ -12,7 +12,7 @@ impl Base {
     pub fn server(&self) -> bool { self.data.contains("://") }
 }
 #[derive(Default)]
-pub struct Bases { file: PathBuf, pub list: Vec<Base>, pub light: bool, /** What the window of a user looks like. */ pub taste: crate::work::Taste }
+pub struct Bases { file: PathBuf, pub list: Vec<Base>, pub light: bool, /** What the window of a user looks like. */ pub taste: crate::work::Taste, /** Configurations whose person was asked about the language of code. */ pub asked: Vec<String> }
 
 /// The language of the whole window: what the person chose, else that of the user of the base, else that of the system. Tests stay with Russian.
 pub fn speak(chosen: &str, user: &str) {
@@ -80,7 +80,8 @@ impl Bases {
         let list = t.lines().filter_map(|l| { let mut c = l.split('\t'); Some(Base { name: c.next()?.into(), path: c.next()?.into(), data: c.next()?.into(), used: c.next()?.parse().ok()?, manner: Manner::from_text(c.next().unwrap_or_default()) }) }).collect();
         let has = |w: &str| t.lines().any(|l| l == w);
         let taste = crate::work::Taste { auto: has("auto"), names: has("names"), signs: has("signs"), unstyled: has("unstyled"), sight: crate::sight::Sight::read(&t), lang: t.lines().find_map(|l| l.strip_prefix("lang ")).and_then(|c| tr::LANGS.iter().find(|x| x.0 == c)).map_or("", |x| x.0), zoom: t.lines().find_map(|l| l.strip_prefix("zoom ")?.parse().ok()).filter(|z| (0.5..=3.0).contains(z)).unwrap_or(1.0) };
-        Bases { file: file.into(), list, light: has("light"), taste }
+        let asked = t.lines().filter_map(|line| line.strip_prefix("tongue-asked ")).map(String::from).collect();
+        Bases { file: file.into(), list, light: has("light"), taste, asked }
     }
     /// Dark or light, as the person or the system says.
     pub fn dark(&self, ctx: &eframe::egui::Context) -> bool { match ctx.system_theme() { Some(t) if self.taste.auto => t == eframe::egui::Theme::Dark, _ => !self.light } }
@@ -94,6 +95,7 @@ impl Bases {
         if self.taste.signs { t.push_str("signs\n") }
         if self.taste.unstyled { t.push_str("unstyled\n") }
         self.taste.sight.write(&mut t);
+        for path in &self.asked { t.push_str(&format!("tongue-asked {}\n", clean(path))) }
         if !self.taste.lang.is_empty() { t.push_str(&format!("lang {}\n", self.taste.lang)) }
         if self.taste.zoom != 1.0 { t.push_str(&format!("zoom {}\n", self.taste.zoom)) }
         keep(&self.file, &t).map_err(|e| t!("Список баз не сохранён: {e}", e))
@@ -131,10 +133,12 @@ mod tests {
         assert!(b.list.is_empty() && !b.light);
         b.list = vec![Base { name: "Склад\tи касса".into(), path: "/т/у".into(), data: "postgres://u:p@h/b".into(), used: 5, manner: Manner { idle_seconds: 30, ..Manner::default() } }, Base::default()];
         (b.light, b.taste.lang, b.taste.signs) = (true, "uz", true);
+        b.asked = vec!["/т/у моя".into()];
         b.save().unwrap();
         let r = Bases::read(&d.join("a/bases.txt"));
         assert_eq!((r.list[0].name.as_str(), r.list[0].used, r.list[0].server(), r.list.len(), r.light), ("Склад и касса", 5, true, 2, true));
         assert_eq!((r.taste.lang, r.taste.signs), ("uz", true));
+        assert_eq!(r.asked, ["/т/у моя"], "the question does not come again");
         // a language this version does not have is none
         std::fs::write(d.join("b.txt"), "lang xx\n").unwrap();
         assert_eq!(Bases::read(&d.join("b.txt")).taste.lang, "");

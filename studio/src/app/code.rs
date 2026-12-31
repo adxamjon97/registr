@@ -46,7 +46,7 @@ impl App {
     }
 
     /// The remarks on long lines go with the ruler.
-    fn keep_sight(&mut self) {
+    pub fn keep_sight(&mut self) {
         for i in 0..self.pages.len() { self.check(i) }
         self.focus = Some("code");
         if cfg!(test) { return }

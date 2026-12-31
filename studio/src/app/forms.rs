@@ -59,7 +59,7 @@ impl App {
         let Some(d) = self.doc_mut() else { return };
         d.text.act(Do::All, false);
         d.text.insert(&new.code);
-        (d.dirty, d.lines, d.touched) = (!d.text.is(&d.disk.text), d.text.lines().len() - 1, Instant::now());
+        (d.dirty, d.lines, d.touched) = (!d.text.is(d.kept()), d.text.lines().len() - 1, Instant::now());
         self.go(f, new.line, 1);
     }
     /// `None`: the page is not a form.
@@ -156,7 +156,7 @@ mod tests {
         s.app.formed(f, vec![Asks::Handler(who, e)]);
         s.turn();
         let (_, d) = s.app.doc().unwrap();
-        assert!(d.dirty && d.text.text().contains("&НаКлиенте\nПроцедура СкладПриИзменении(Элемент)\n\t\nКонецПроцедуры"));
+        assert!(d.dirty && d.text.text().contains("&НаКлиенте\nПроцедура СкладПриИзменении(Элемент)\n  \nКонецПроцедуры"));
         let line = d.text.place().0;
         assert_eq!(d.text.text().lines().nth(line - 2), Some("Процедура СкладПриИзменении(Элемент)"));
         // one saving of the form writes both

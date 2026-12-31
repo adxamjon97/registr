@@ -22,3 +22,4 @@ Registr 1C konfiguratsiyasini 1C platformasisiz işlatadi. Bu sahifa nima bir xi
 - Windows va Linux'da bir xil, macOS rejada. Kiçik iş uçun baza bitta SQLite fayl, kattasiga PostgreSQL.
 - Ştrix-kod, çek printeri va COM-port platformaning özida, taşqi komponentasiz.
 - Oyna özbek, rus va ingliz tilida.
+- Kod özbekça ham yoziladi; 1C uçun `registr translate` uni rusçaga yoki inglizçaga ögiradi.
