@@ -38,6 +38,8 @@ impl Profile {
 pub(crate) struct Jail { pub profile: Profile, pub safe: bool }
 thread_local! { static NOW: RefCell<Option<Rc<Jail>>> = const { RefCell::new(None) }; }
 pub(crate) fn put(j: Option<Rc<Jail>>) -> Option<Rc<Jail>> { NOW.with(|n| n.replace(j)) }
+/// The rule of this thread, to be put into another one that works for the same code.
+pub(crate) fn rule() -> Option<(Profile, bool)> { NOW.with(|n| n.borrow().as_ref().map(|j| (j.profile.clone(), j.safe))) }
 fn ask(ok: impl FnOnce(&Profile) -> bool, what: &str) -> Result<(), String> {
     let Some(j) = NOW.with(|n| n.borrow().clone()) else { return Ok(()) };
     if ok(&j.profile) { Ok(()) } else { Err(format!("{}: {what}", if j.safe { UNSAFE } else { CLOSED })) }
@@ -75,6 +77,21 @@ pub(crate) fn net(host: &str, port: u16) -> Result<(), String> {
 pub(crate) fn run(command: &str) -> Result<(), String> {
     let c = command.trim().trim_start_matches('"');
     ask(|a| a.programs.as_ref().is_none_or(|l| l.iter().any(|p| c.strip_prefix(p.trim().trim_matches('"')).is_some_and(|r| r.is_empty() || r.starts_with([' ', '"'])))), command)
+}
+
+/// A program with its words. The name has to be the same as in the list, and words that stand there after it come first; `*` in the list: any.
+pub(crate) fn program(line: &[String]) -> Result<(), String> {
+    let fits = |entry: &String| { let w = crate::programs::words(entry); w == ["*"] || !w.is_empty() && line.starts_with(&w) || line.first().is_some_and(|p| p == entry.trim()) };
+    ask(|a| a.programs.as_ref().is_none_or(|l| l.iter().any(fits)), &line.join(" "))
+}
+/// An address that a browser or another program of the system opens: a server is looked for among the addresses.
+pub(crate) fn link(url: &str) -> Result<(), String> {
+    let low = url.trim().to_lowercase();
+    let port = if low.starts_with("https://") { 443 } else if low.starts_with("http://") { 80 } else { return run(url) };
+    // «https://a.example.ru@b.example» goes to the second one
+    let host = low.split("://").nth(1).unwrap_or("").split(['/', '?', '#', '\\']).next().unwrap_or("");
+    let (host, own) = server(host.rsplit('@').next().unwrap_or(""));
+    net(&host, own.unwrap_or(port))
 }
 
 fn texts(l: &[Value]) -> Vec<String> { l.iter().map(Value::text).collect() }
@@ -217,6 +234,9 @@ mod tests {
         with(p, || {
             assert!(net("API.example.ru", 443).is_ok() && net("a.shop.example.ru", 80).is_ok() && net("127.0.0.1", 8080).is_ok());
             assert!(net("shop.example.ru", 80).is_err() && net("evilshop.example.ru", 80).is_err() && net("127.0.0.1", 81).is_err() && net("api.example.ru.evil.example", 443).is_err());
+            let line = |t: &str| program(&crate::programs::words(t));
+            assert!(line("/usr/bin/scan -q").is_ok() && line("\"/usr/bin/scan\" -q").is_ok() && line("/usr/bin/scanner").is_err() && line("\"/usr/bin/scan evil\"").is_err() && line("").is_err());
+            assert!(link("https://api.example.ru/x?y").is_ok() && link("https://api.example.ru@evil.example/").is_err() && link("https://evil.example\\@api.example.ru/").is_err() && link("mailto:a@example.ru").is_err());
             assert!(run("/usr/bin/scan -q").is_ok() && run("/usr/bin/scanner").is_err() && run("").is_err());
         });
     }

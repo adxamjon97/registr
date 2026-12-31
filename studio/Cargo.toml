@@ -1,6 +1,6 @@
 [package]
 name = "registr-studio"
-version = "0.2.0"
+version = "0.3.2"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Window of Registr: list of bases, studio with a debugger, work of a user (egui)"
@@ -12,6 +12,24 @@ registr = { path = "..", features = ["postgres"] }
 eframe = { version = "=0.38.1", default-features = false, features = ["glow", "clipboard", "wayland", "x11", "accesskit"] }
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 
+# keys held while a module works; the window uses the same crate
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"
+
+# Direct3D 12 for computers without OpenGL 2: a virtual machine, a video card without its driver
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "=0.38.1", default-features = false, features = ["wgpu_no_default_features"] }
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl", "dx12"] }
+
 [profile.release]
 strip = true
 lto = "thin"
+
+# macros of the tests that are shared with the core
+[dev-dependencies]
+andoza = { path = "../third_party/andoza/crates/andoza" }
+
+# modules of BSL in bsl_text! of tests mix Russian and Latin names of one letter
+[lints.rust]
+confusable_idents = "allow"
+mixed_script_confusables = "allow"

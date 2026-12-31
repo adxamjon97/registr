@@ -20,7 +20,7 @@ pub fn base() -> Base {
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rights"), &dir);
     #[cfg(feature = "postgres")]
     if let Ok(url) = std::env::var("REGISTR_PG") {
-        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("CREATE SCHEMA {s}")).unwrap();
+        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE; CREATE SCHEMA {s}")).unwrap();
         return Base { dir, at: format!("{url}{}options=-csearch_path%3D{s}", if url.contains('?') { "&" } else { "?" }) };
     }
     let at = dir.join("base.db").to_string_lossy().into();

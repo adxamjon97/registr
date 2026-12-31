@@ -1,4 +1,5 @@
 //! Storages of settings of the platform: values, descriptions, other users, bases made before the table, and forms that keep their attributes.
+use andoza::bsl_text;
 use registr::form::form;
 use registr::interp::Interp;
 use registr::objects::Obj;
@@ -25,16 +26,18 @@ const FORM: &str = r#"<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="ht
 <Attribute name="Прочее" id="3"><Type><v8:Type>xs:decimal</v8:Type></Type></Attribute>
 <Attribute name="Сказано" id="4"><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
 </Attributes></Form>"#;
-const MODULE: &str = "
-&НаСервере
-Процедура ПриЗагрузке(Настройки)
-	Сказано = \"пришло \" + Настройки.Количество() + Настройки.Получить(\"Свое\");
-КонецПроцедуры
-&НаСервере
-Процедура ПриСохранении(Настройки)
-	Настройки.Вставить(\"Свое\", \" и свое\");
-КонецПроцедуры
-";
+const MODULE: &str = bsl_text! {
+    |
+    |&НаСервере
+    |Процедура ПриЗагрузке(Настройки)
+    |  Сказано = "пришло " + Настройки.Количество() + Настройки.Получить("Свое");
+    |КонецПроцедуры
+    |&НаСервере
+    |Процедура ПриСохранении(Настройки)
+    |  Настройки.Вставить("Свое", " и свое");
+    |КонецПроцедуры
+    |
+};
 fn base() -> Base {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let s = format!("settings_{}_{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
@@ -48,7 +51,7 @@ fn base() -> Base {
     write(f.join("Form/Module.bsl"), MODULE).unwrap();
     #[cfg(feature = "postgres")]
     if let Ok(url) = std::env::var("REGISTR_PG") {
-        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("CREATE SCHEMA {s}")).unwrap();
+        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE; CREATE SCHEMA {s}")).unwrap();
         return Base { dir, at: format!("{url}{}options=-csearch_path%3D{s}", if url.contains('?') { "&" } else { "?" }) };
     }
     let at = dir.join("base.db").to_string_lossy().into();

@@ -1,0 +1,8 @@
+# What a person sees once after an update: «icon<TAB>Russian<TAB>Uzbek<TAB>English» under the version, the newest version first.
+# The package holds this file as NEWS.txt, so a new version is read about before it is installed.
+## 0.3.2
+search	Поиск не различает большие и маленькие буквы: по слову «ЕЛЬ» найдётся и «Ель».	Qidiruv katta va kiçik harfni ajratmaydi: «EL» yozilsa, «El» ham topiladi.	The search does not tell capital letters apart: «OAK» finds «Oak», too.
+sort	В списках буква Ö стоит рядом с O, а Ş рядом с S.	Röyxatlarda Ö harfi O yonida, Ş harfi S yonida turadi.	In lists the letter Ö stands beside O, and Ş beside S.
+zap	Отчёт о непроданных товарах открывается быстрее.	Sotilmagan tovarlar hisoboti tezroq oçiladi.	The report on goods without sales opens faster.
+archive	Перед обновлением делается копия каждой базы, она лежит рядом с базой.	Yangilaşdan oldin har baza nusxasi olinadi va yonida saqlanadi.	Before an update each base is copied, the copy lies beside it.
+download	Новые версии ставятся сами, когда вы закрываете программу.	Yangi versiyalar dastur yopilganda özi örnatiladi.	New versions are installed by themselves when you close the program.

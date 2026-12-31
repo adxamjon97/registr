@@ -3,7 +3,7 @@
 //! The fields a text is made of are read for all things at once, so a page of a list costs one query and not one for each row.
 use crate::form::Found;
 use crate::interp::{struct_put, truth, Interp, Res};
-use crate::meta::{place, std_en, Kind, MetaObj};
+use crate::meta::{place, std_en, MetaObj};
 use crate::objects::Obj;
 use crate::value::Value;
 use std::cell::RefCell;
@@ -80,7 +80,7 @@ impl Interp {
             out.push((id, if own { self.text(&a[1])? } else { standard() }));
             Ok(())
         };
-        if o.kind == Kind::Enum {
+        if o.kind.listed() {
             for id in ids {
                 let Some((k, v)) = o.values.iter().enumerate().find(|v| v.1.2 == *id) else { continue };
                 let row: Vec<Value> = of.iter().map(|f| if *f == me { Value::Ref(m, *id) } else { Value::int(k as i64) }).collect();
@@ -96,7 +96,7 @@ impl Interp {
     /// The texts of all references among these values, asked for together. Empty ones are not among them.
     pub fn texts_of<'v>(&self, v: impl Iterator<Item = &'v Value>) -> Res<Texts> {
         let (mut of, mut seen, mut out): (HashMap<usize, Vec<Id>>, HashSet<(usize, Id)>, Texts) = Default::default();
-        for v in v { if let Value::Ref(m, id) = v { if *id != [0; 16] && (self.meta(*m).kind != Kind::Enum || self.has_own_text(*m)) && seen.insert((*m, *id)) { of.entry(*m).or_default().push(*id) } } }
+        for v in v { if let Value::Ref(m, id) = v { if *id != [0; 16] && (!self.meta(*m).kind.listed() || self.has_own_text(*m)) && seen.insert((*m, *id)) { of.entry(*m).or_default().push(*id) } } }
         for (m, ids) in of {
             out.extend(self.texts(m, &ids)?.into_iter().map(|(id, t)| ((m, id), t)));
             for id in ids { out.entry((m, id)).or_insert_with(|| Self::lost(&id)); }
@@ -128,5 +128,6 @@ impl Interp {
         o.own().1 && match (self.which_form(&name, &Value::Undefined), self.find_form(&name)) { (Ok((Found::Form(a, ..), _)), Ok(Found::Form(b, ..))) => a != b, (Ok((Found::Form(..), _)), _) => true, _ => false }
     }
     /// The configuration gives a form for this name.
-    pub fn has_form(&self, name: &str) -> bool { matches!(self.which_form(name, &Value::Undefined), Ok((Found::Form(..), _))) }
+    /// A module that fails to say which one gives it, too: who opens the form then gets the error and can show it.
+    pub fn has_form(&self, name: &str) -> bool { match self.which_form(name, &Value::Undefined) { Ok((f, _)) => matches!(f, Found::Form(..)), Err(_) => self.find_form(name).is_ok() } }
 }

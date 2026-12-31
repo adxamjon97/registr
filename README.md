@@ -2,7 +2,9 @@
 
 <h1 align="center">Registr</h1>
 
-<p align="center">An open runtime for business applications written in BSL: runs 1C configurations without the 1C platform.</p>
+<p align="center"><b>Open enterprise system</b></p>
+
+<p align="center">An open-source alternative to 1C:Enterprise: runs configurations written in BSL without the 1C platform.</p>
 
 <p align="center">
 <a href="https://github.com/adxamjon97/registr/actions/workflows/ci.yml"><img src="https://github.com/adxamjon97/registr/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -10,9 +12,13 @@
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
 </p>
 
+<p align="center"><a href="https://ochiqregistr.uz/en/"><b>ochiqregistr.uz</b></a> · <a href="https://github.com/adxamjon97/registr/releases/latest">Download</a> · <a href="https://ochiqregistr.uz/docs/en/index.html">Documentation</a> · <a href="https://ochiqregistr.uz/docs/en/standards/index.html">Standards</a> · <a href="https://ochiqregistr.uz/docs/en/solutions/index.html">Ready solutions</a></p>
+
 <p align="center"><b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.uz.md">Özbekça</a></p>
 
-> **Prototype.** Do not keep real accounting in it yet. Results have not been compared with the real 1C platform.
+> **Early version.** Do not keep real accounting in it yet. Of our 202 questions on arithmetic, dates, sorting, balances and sums, 186 get
+> the same answer as in 1C:Enterprise 8.5.4.2072. Eight were refused by 1C itself, six differ in the last digits of long fractions, two in
+> the order of words that differ only by a capital letter ([bench](bench/README.md)). A real company has not worked in it yet.
 
 Registr reads the XML dump of a 1C:Enterprise configuration and runs it: modules, queries, documents, registers, forms and
 reports. It is one Rust program with an SQLite file, or PostgreSQL. It is written from scratch: no 1C code is copied or decompiled.
@@ -36,14 +42,13 @@ Ready programs are on the [releases page](https://github.com/adxamjon97/registr/
 
 | System | File |
 |---|---|
-| Windows 10/11, x64 and ARM64 | `registr-<version>-windows-<arch>.zip` |
-| macOS 11+, Apple silicon and Intel | `registr-<version>-macos-<arch>.dmg` |
+| Windows 10/11, x64 | `registr-<version>-windows-<arch>-setup.exe` or `.zip` |
 | Debian, Ubuntu | `registr_<version>_<arch>.deb` |
 | Fedora, openSUSE | `registr-<version>.<arch>.rpm` |
 | Other Linux | `registr-<version>-linux-<arch>.tar.gz` |
-| Command line only, any Linux | `registr-cli-<version>-linux-<arch>-musl.tar.gz` |
 
-The programs are not signed yet, so Windows and macOS warn at the first start.
+The same files are on [ochiqregistr.uz](https://ochiqregistr.uz/en/). They have no certificate yet, so Windows warns at the first start;
+check them with `SHA256SUMS`. There is no package for macOS yet: build from source.
 
 From source, with [Rust](https://rustup.rs):
 
@@ -70,6 +75,7 @@ line program of [1Studio](https://github.com/adxamjon97/1studio/releases), renam
 
 | | |
 |---|---|
+| [Site](https://ochiqregistr.uz/docs/en/index.html) | reference of the language, guide for developers, standards, ready solutions, installation (English, Russian, Uzbek) |
 | [Guide](docs/uz/qollanma.md) | commands, files of the source, every kind of object, limits (Uzbek) |
 | [1C platform and Registr](docs/1C-ANALIZ.md) | feature by feature: done, partly, not yet (Russian) |
 | [Roadmap](TODO.md) | tasks by stages (Russian, Uzbek) |

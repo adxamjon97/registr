@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 pub(crate) const DENIED: &str = "Нарушение прав доступа!";
 /// Rights as the modules and as the files of roles name them.
-const RIGHTS: &[(&str, &str)] = &[
+pub(crate) const RIGHTS: &[(&str, &str)] = &[
     ("Чтение", "Read"), ("Добавление", "Insert"), ("Изменение", "Update"), ("Удаление", "Delete"), ("Проведение", "Posting"), ("ОтменаПроведения", "UndoPosting"),
     ("Просмотр", "View"), ("Редактирование", "Edit"), ("ВводПоСтроке", "InputByString"), ("Использование", "Use"), ("Получение", "Get"), ("Установка", "Set"), ("УправлениеИтогами", "TotalsControl"), ("Выполнение", "Execute"), ("Старт", "Start"),
     ("ИнтерактивноеДобавление", "InteractiveInsert"), ("ИнтерактивнаяПометкаУдаления", "InteractiveSetDeletionMark"), ("ИнтерактивноеСнятиеПометкиУдаления", "InteractiveClearDeletionMark"), ("ИнтерактивноеУдаление", "InteractiveDelete"), ("ИнтерактивноеУдалениеПомеченных", "InteractiveDeleteMarked"),
@@ -44,8 +44,13 @@ pub(crate) struct Role { /** `setForNewObjects`, `setForAttributesByDefault`, `i
 impl Role {
     fn load(root: &std::path::Path, name: &str) -> Result<Role, String> {
         let p = root.join("Roles").join(name).join("Ext/Rights.xml");
-        let t = crate::meta::read(&p).map_err(|x| format!("Роль «{name}»: {x}"))?;
-        let d = crate::meta::parse(&p, &t)?;
+        // a role nobody has given rights to yet has no such file
+        if !p.exists() && root.join("Roles").join(format!("{name}.xml")).is_file() { return Ok(Role::default()) }
+        Role::read(&p, &crate::meta::read(&p).map_err(|x| format!("Роль «{name}»: {x}"))?)
+    }
+    /// The same from a text that may not be on the disk yet.
+    pub(crate) fn read(p: &std::path::Path, t: &str) -> Result<Role, String> {
+        let d = crate::meta::parse(p, t)?;
         let r = d.root_element();
         let on = |t: &str| txt(r, t) == "true";
         let mut o = Role { new: on("setForNewObjects"), attrs: on("setForAttributesByDefault"), apart: on("independentRightsOfChildObjects"), ..Default::default() };
@@ -74,8 +79,8 @@ impl Role {
     /// What the role says about a right: `None` is a refusal, else its restrictions.
     fn allows(&self, right: &str, object: &str) -> Option<&[Rule]> {
         if let Some(a) = self.objects.get(object).and_then(|o| o.get(right)) { return a.value.then_some(&a.rules[..]); }
-        // a subsystem inside another one is not a part of it: it has rights of its own. So has a method of an HTTP service: what nobody spoke of is shut
-        if object.starts_with("subsystem.") || object.starts_with("httpservice.") { return self.new.then_some(&[]) }
+        // a subsystem inside another one is not a part of it: it has rights of its own. So have a method of an HTTP service and a channel of an integration service: what nobody spoke of is shut
+        if object.starts_with("subsystem.") || object.starts_with("httpservice.") || object.starts_with("integrationservice.") { return self.new.then_some(&[]) }
         let mut p = object.splitn(3, '.');
         let (Some(k), Some(n), Some(_)) = (p.next(), p.next(), p.next()) else {
             // the name of the configuration itself may differ in the file
@@ -85,6 +90,8 @@ impl Role {
         // a part of an object nobody spoke of
         (self.attrs && (self.apart || !matches!(right, "view" | "edit") || self.allows(right, &format!("{k}.{n}")).is_some())).then_some(&[])
     }
+    /// What stands for a name in restrictions, by the name in lower case.
+    pub(crate) fn template(&self, low: &str) -> Option<&str> { self.templates.get(low).map(|t| t.text.as_str()) }
     pub(crate) fn administers(&self) -> bool { self.allows("administration", "configuration.").is_some() }
 }
 /// What all the roles of a user give together. `Rows`: for each role that allows, the restrictions that hold at once.
@@ -102,6 +109,9 @@ pub struct Access {
     pub(crate) free: Cell<u32>,
     /// Queries of lists and reports drop what is forbidden, as with `РАЗРЕШЕННЫЕ`.
     pub(crate) lenient: Cell<bool>,
+    /// Queries may name only what a window would show: a field without the right to see it is refused. `most`: rows of one query, 0 for all.
+    pub(crate) eyes: Cell<bool>,
+    pub(crate) most: Cell<usize>,
     /// How deep queries run inside queries: each has temporary tables of its own.
     pub(crate) nest: Cell<usize>,
     grants: RefCell<HashMap<String, Rc<Grant>>>,
@@ -159,6 +169,18 @@ impl Interp {
         }).collect();
         v.sort_by_key(|r| r.1.to_lowercase());
         v
+    }
+    /// How many rows of an object somebody would see whose only role restricts reading it by this text, with the templates of `role`. Nothing else is asked of the rights.
+    pub(crate) fn rows_with(&self, mut role: Role, meta: usize, text: &str) -> Result<u64, String> {
+        let rule = Rule { fields: vec![], text: text.into() };
+        role.objects = HashMap::from([(object_name(self.meta(meta)), HashMap::from([("read".to_string(), Allow { value: true, rules: vec![rule] })]))]);
+        let (old, free) = (self.access.roles.replace(Some(vec![Rc::new(role)])), self.access.free.replace(0));
+        let kept = std::mem::take(&mut *self.access.grants.borrow_mut());
+        let r = crate::query::access::read(self, &format!("SELECT COUNT(*) FROM \"{}\"", self.meta(meta).table()), &[], true);
+        *self.access.roles.borrow_mut() = old;
+        *self.access.grants.borrow_mut() = kept;
+        self.access.free.set(free);
+        r.map(|v| match v.first().and_then(|r| r.first()) { Some(crate::db::Sql::Int(n)) => *n as u64, _ => 0 })
     }
     /// Sections that somebody with these roles would see.
     pub fn would_see(&self, roles: &[String]) -> Result<Vec<String>, String> {
@@ -224,7 +246,7 @@ impl Interp {
         self.access.grants.borrow_mut().insert(key, g.clone());
         g
     }
-    pub(crate) fn grant(&self, right: &str, meta: usize) -> Rc<Grant> { if self.meta(meta).outer.is_some() { return Rc::new(Grant::All) } self.grant_named(right, &object_name(self.meta(meta))) }
+    pub(crate) fn grant(&self, right: &str, meta: usize) -> Rc<Grant> { if self.meta(meta).outer.is_some() || self.meta(meta).kind == Kind::Points { return Rc::new(Grant::All) } self.grant_named(right, &object_name(self.meta(meta))) }
     pub(crate) fn can(&self, right: &str, meta: usize) -> bool { !matches!(*self.grant(right, meta), Grant::No) }
     pub(crate) fn can_named(&self, right: &str, object: &str) -> bool { !matches!(*self.grant_named(right, object), Grant::No) }
     /// The refusal in the words of the platform, with what it is about.
@@ -243,6 +265,18 @@ impl Interp {
         let word = match f.role { R::Dim => "dimension", R::Res => "resource", R::Std => "standardattribute", _ => "attribute" };
         let n = if f.role == R::Std { crate::meta::std_en(&f.low).unwrap_or(&f.low) } else { &f.low };
         !matches!(*self.grant_named(right, &format!("{at}.{word}.{n}")), Grant::No)
+    }
+    /// Whether a person never sees the field: there is no right to it, or it is a password.
+    pub(crate) fn veiled(&self, meta: usize, tab: Option<&str>, f: &crate::meta::Field) -> bool {
+        if f.rule.as_ref().is_some_and(|r| r.secret == Some(true)) { return true }
+        if !self.limited() { return false }
+        let m = self.meta(meta);
+        // a reference is shown by these even where the thing itself may not be opened
+        if tab.is_none() && f.role == crate::meta::Role::Std && (!crate::ui::visible(f) || m.kind.stored() && !self.can("view", meta)) { return false }
+        // the value of a constant has no right of its own; the text of a restriction shows nothing
+        if m.kind == Kind::Constant { return !self.can("view", meta) }
+        if tab.is_some() && f.role == crate::meta::Role::Std && !crate::ui::visible(f) { return false }
+        !matches!(m.kind, Kind::Sequence | Kind::Recalc) && !self.may(false, meta, tab, Some(f))
     }
     pub(crate) fn administers(&self) -> bool { !matches!(*self.grant_named("administration", "configuration."), Grant::No) }
 

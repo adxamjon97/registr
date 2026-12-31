@@ -112,6 +112,15 @@ impl Page<'_> {
         for (q, shapes) in lay.drawings(d, 0..lay.rows()) { self.chart(&shapes, (self.x(q[0]), self.y(q[1])), PT * self.scale * lay.near) }
         // pictures lie over the cells
         for p in &d.pictures {
+            if let Some(g) = &p.gantt {
+                let q = lay.frame(p);
+                let (w, h) = (q[2] - q[0], q[3] - q[1]);
+                if w < 1.0 || h < 1.0 { continue }
+                let _ = writeln!(self.out, "q {} W n", self.rect([q[0], q[1].max(lay.top(p)), q[2], q[3]]));
+                self.chart(&g.draw(w, h), (self.x(q[0]), self.y(q[1])), PT * self.scale);
+                self.out.push_str("Q\n");
+                continue
+            }
             let (Some(i), Some(q)) = (&p.image, p.frame(lay.frame(p))) else { continue };
             if q[2] - q[0] < 0.01 || q[3] - q[1] < 0.01 { continue }
             self.picture(i, q);
@@ -246,14 +255,14 @@ fn stream(more: &str, body: &[u8]) -> Vec<u8> {
 pub fn canvas(s: &crate::sheet::Sheet, only: Option<[usize; 4]>) -> Result<crate::raster::Canvas, String> {
     let d = s.data.borrow();
     let lay = crate::pages::Lay::with_charts(&d, &s.folded.borrow());
-    let mut q = [0.0, 0.0, lay.wide.max(1.0), lay.tops[lay.rows()].max(1.0)];
+    let mut q = [0.0, 0.0, lay.wide.max(1.0), lay.deep(&d).max(1.0)];
     if let Some([t, l, b, r]) = only.filter(|_| lay.rows() > 0) {
         let b = b.min(lay.rows() - 1);
         let (one, two) = (lay.place(t.min(b), l, (0, 0)), lay.place(b, r, (0, 0)));
         q = [one[0], one[1], two[2].max(one[0] + 1.0), two[3].max(one[1] + 1.0)];
     }
     let mut fonts = [false, true].map(|b| Used { face: face(b), chars: vec![], codes: BTreeMap::new() });
-    let (high, mut images, mut thin) = ((lay.tops[lay.rows()] + 2.0 * EDGE) * PT, vec![], BTreeSet::new());
+    let (high, mut images, mut thin) = ((lay.deep(&d) + 2.0 * EDGE) * PT, vec![], BTreeSet::new());
     let mut page = Page { out: String::new(), high, edge: (EDGE, EDGE), scale: 1.0, fonts: &mut fonts, images: &mut images, thin: &mut thin };
     page.draw(&d, &lay);
     let words = page.out;
@@ -270,6 +279,8 @@ fn bare(wide: f32, high: f32, k: f32, draw: impl FnOnce(&mut Page)) -> crate::ra
 }
 /// A bar code with `k` dots in a module.
 pub(crate) fn code(d: &crate::barcode::Drawing, k: f32) -> crate::raster::Canvas { bare(d.wide, d.high, k, |p| p.bars(d, [0.0, 0.0, d.wide, d.high])) }
+/// Shapes of a chart in a place of this size, with `k` dots in a pixel.
+pub(crate) fn shapes(s: &[Shape], wide: f32, high: f32, k: f32) -> crate::raster::Canvas { bare(wide, high, k, |p| { let at = (p.x(0.0), p.y(0.0)); p.chart(s, at, PT) }) }
 /// A picture of this size.
 pub(crate) fn picture(i: &Rc<Image>, wide: f32, high: f32) -> crate::raster::Canvas { bare(wide, high, 1.0, |p| p.picture(i, [0.0, 0.0, wide, high])) }
 /// Texts on white paper: where each begins, its line, all of one size.
@@ -281,7 +292,7 @@ pub(crate) fn tape(s: &crate::sheet::Sheet, dots: f32, most: f32) -> Result<crat
     let d = s.data.borrow();
     let lay = crate::pages::Lay::with_charts(&d, &s.folded.borrow());
     // pictures may stand beside the cells
-    let (wide, high) = d.pictures.iter().filter(|p| p.image.is_some()).map(|p| lay.frame(p)).fold((lay.wide.max(1.0), lay.tops[lay.rows()].max(1.0)), |m, f| (m.0.max(f[2]), m.1.max(f[3])));
+    let (wide, high) = d.pictures.iter().filter(|p| p.seen()).map(|p| lay.frame(p)).fold((lay.wide.max(1.0), lay.tops[lay.rows()].max(1.0)), |m, f| (m.0.max(f[2]), m.1.max(f[3])));
     // a line at the edge is seen whole
     let (wide, high) = (wide + 1.0, high + 1.0);
     let k = (dots / wide).min(203.0 / 96.0);

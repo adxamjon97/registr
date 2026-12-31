@@ -6,6 +6,7 @@ use crate::interp::Interp;
 use crate::meta::Ty;
 use crate::objects::Obj;
 use crate::value::Value;
+use std::cell::RefCell;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Use { Filter, Choice, Order, Group }
@@ -38,6 +39,15 @@ fn known(s: &Part) -> Vec<Known> {
     for f in s.inside("вычисляемыеполя").iter().filter_map(part_of) { add(f) }
     r
 }
+/// Names of the fields in braces of the queries of data sets, each once.
+fn braces(sets: &[Value]) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for d in sets.iter().filter_map(part_of) {
+        let more = crate::list_text::offered_fields(&d.str("запрос")).iter().filter_map(part_of).map(|f| f.str("поле")).chain(braces(&d.inside("элементы"))).collect::<Vec<_>>();
+        for n in more { if !out.contains(&n) { out.push(n) } }
+    }
+    out
+}
 fn collection(kind: &str, schema: &Value, items: Vec<Value>) -> Value { let v = Part::new(kind); if let Some(p) = part_of(&v) { *p.home.borrow_mut() = schema.clone(); *p.items.borrow_mut() = items } v }
 fn one(u: Use, schema: &Value, f: &Known, folder: bool, up: &Value) -> Value {
     let v = Part::new(if u == Use::Filter { "ДоступноеПолеОтбораКомпоновкиДанных" } else { "ДоступноеПолеКомпоновкиДанных" });
@@ -58,7 +68,7 @@ pub(crate) fn params_of(text: &str) -> crate::interp::Res {
     Ok(collection("ОписаниеПараметровЗапроса", &Value::Undefined, names.into_iter().map(|n| { let v = Part::new("ОписаниеПараметраЗапроса"); if let Some(p) = part_of(&v) { p.put("имя", Value::str(&n)); p.put("типзначения", types(Ty { any: true, ..Default::default() })) } v }).collect()))
 }
 impl Interp {
-    fn schema_of(&self, v: &Value) -> Value {
+    pub(crate) fn schema_of(&self, v: &Value) -> Value {
         // `ИсточникДоступныхНастроек` may hold an address
         if let Value::Str(_) = v { return self.builtin("получитьизвременногохранилища", &mut [v.clone()]).and_then(|r| r.ok()).unwrap_or(Value::Undefined) }
         v.clone()
@@ -73,11 +83,22 @@ impl Interp {
             "доступныеполяпорядка" | "orderavailablefields" if whole || list == "ПорядокКомпоновкиДанных" => Use::Order,
             "доступныеполягруппировок" | "groupavailablefields" if whole => Use::Group,
             "доступныеполяполейгруппировок" | "groupfieldsavailablefields" if whole || list == "ПоляГруппировкиКомпоновкиДанных" => Use::Group,
-            "доступныеполяполей" | "fieldsavailablefields" if list == "ОформляемыеПоляКомпоновкиДанных" => Use::Choice,
+            "доступныеполяполей" | "доступныеполяоформляемыхполей" | "fieldsavailablefields" | "appearancefieldsavailablefields" if list == "ОформляемыеПоляКомпоновкиДанных" => Use::Choice,
+            // the filters inside of the structure know the same fields as the whole
+            "доступныеполяотбораэлементовструктуры" | "structureitemsfilteravailablefields" if whole => Use::Filter,
             "доступныепараметры" | "availableparameters" if list == "ЗначенияПараметровДанныхКомпоновкиДанных" => return Some(self.avail_params(&schema)),
+            "доступныепараметры" | "availableparameters" if list == "ОформлениеКомпоновкиДанных" => {
+                let items = crate::dcs::LOOKS.iter().map(|x| { let v = Part::new("ДоступныйПараметрКомпоновкиДанных"); if let Some(a) = part_of(&v) { a.put("параметр", sys("ПараметрКомпоновкиДанных", x.0)); a.put("заголовок", Value::str(&crate::ui::label(x.0))) } v }).collect();
+                return Some(collection("ДоступныеПараметрыКомпоновкиДанных", &schema, items));
+            }
+            // the parameters of the output that are known here
+            "доступныепараметры" | "availableparameters" if list == "ЗначенияПараметровВыводаКомпоновкиДанных" => {
+                let items = p.list().iter().filter_map(part_of).map(|x| { let v = Part::new("ДоступныйПараметрКомпоновкиДанных"); if let Some(a) = part_of(&v) { a.put("параметр", x.at("параметр")); a.put("заголовок", Value::str(&crate::ui::label(&x.str("параметр")))) } v }).collect();
+                return Some(collection("ДоступныеПараметрыКомпоновкиДанных", &schema, items));
+            }
             "типзначения" | "valuetype" if list.starts_with("ДоступноеПоле") => {
                 let v = p.at("типзначения");
-                if matches!(v, Value::Undefined) && !p.on("папка") { if let Some(t) = path_of(&p.at("поле")).and_then(|f| self.field_type(&schema, &Part::new("НастройкиКомпоновкиДанных"), &f)) { p.put("типзначения", types(t)) } }
+                if matches!(v, Value::Undefined) && !p.on("папка") { p.put("типзначения", types(path_of(&p.at("поле")).and_then(|f| self.field_type(&schema, &Part::new("НастройкиКомпоновкиДанных"), &f)).unwrap_or_default())); }
                 return Some(p.at("типзначения"));
             }
             "элементы" | "items" if list.starts_with("ДоступноеПоле") => {
@@ -89,6 +110,11 @@ impl Interp {
         };
         let Some(s) = part_of(&schema) else { return Some(collection("ДоступныеПоляКомпоновкиДанных", &schema, vec![])) };
         let mut items: Vec<Value> = known(s).iter().filter(|f| u != Use::Group || !f.sum).map(|f| one(u, &schema, f, false, &Value::Undefined)).collect();
+        // `{ГДЕ … КАК …}` in the queries: fields that only a filter may use
+        if u == Use::Filter {
+            let there: Vec<String> = known(s).iter().map(|f| crate::fast::low(&f.path)).collect();
+            items.extend(braces(&s.inside("наборыданных")).into_iter().filter(|p| !there.contains(&crate::fast::low(p))).map(|p| one(u, &schema, &Known { title: crate::ui::label(&p), path: p, ty: Value::Undefined, sum: false }, false, &Value::Undefined)));
+        }
         if matches!(u, Use::Filter | Use::Choice) {
             let of: Vec<(String, String, Value)> = s.inside("параметры").iter().filter_map(part_of).map(|x| (x.str("имя"), title(x, &x.str("имя")), x.at("типзначения"))).collect();
             if !of.is_empty() {
@@ -140,10 +166,25 @@ impl Interp {
         let want = |v: &Value| match v { Value::Sys(k, t) if &**k == "ПолеКомпоновкиДанных" || &**k == "ПараметрКомпоновкиДанных" => Ok(t.to_lowercase()), v => self.text(v).map(|t| t.to_lowercase()) };
         let first = || a.first().ok_or("Недостаточно фактических параметров");
         Ok(Some(match (p.kind, low) {
+            // the choices of a parameter or of a field of a schema: `СписокЗначений` or nothing
+            (k, "установитьдоступныезначения" | "setavailablevalues") if k.ends_with("СхемыКомпоновкиДанных") && k.starts_with(['П', 'В']) => {
+                let mut v = vec![];
+                let from = first()?;
+                if !matches!(from, Value::Undefined) { for n in 0.. { let Some(x) = self.nth(from, n)? else { break }; v.push(Value::obj(Obj::KeyValue(self.get(&x, "значение")?, Value::str(&self.text(&self.get(&x, "представление")?)?)))) } }
+                p.put("доступныезначения", if v.is_empty() { Value::Undefined } else { Value::obj(Obj::Array(RefCell::new(v))) });
+                Value::Undefined
+            }
+            (k, "получитьдоступныезначения" | "getavailablevalues") if k.ends_with("СхемыКомпоновкиДанных") && k.starts_with(['П', 'В']) => {
+                let l = self.create("списокзначений", &[])?;
+                if let Value::Obj(o) = p.at("доступныезначения") { if let Obj::Array(a) = &*o { for x in a.borrow().iter() { if let Value::Obj(x) = x { if let Obj::KeyValue(v, t) = &**x { self.call_method(&l, "Добавить", vec![v.clone(), t.clone()])?; } } } } }
+                l
+            }
             ("ДоступныеПараметрыКомпоновкиДанных", "найтипараметр" | "findparameter" | "найти" | "find") => { let n = want(first()?)?; p.param(&n).unwrap_or(Value::Undefined) }
-            ("ДоступныеПоляКомпоновкиДанных", "найтиполе" | "findfield") => { let n = want(first()?)?; self.find_field(&p.list(), &n).unwrap_or(Value::Undefined) }
+            ("ДоступныеПоляКомпоновкиДанных", "найтиполе" | "findfield" | "найти" | "find") => { let n = want(first()?)?; self.find_field(&p.list(), &n).unwrap_or(Value::Undefined) }
             (k, "количество" | "count") if k.starts_with("Доступные") || k == "ОписаниеПараметровЗапроса" => Value::int(p.list().len() as i64),
             (k, "получить" | "get") if k.starts_with("Доступные") || k == "ОписаниеПараметровЗапроса" => { let n: usize = self.text(first()?)?.parse().map_err(|_| "Индекс находится за границами массива")?; p.list().get(n).cloned().ok_or("Индекс находится за границами массива")? }
+            // what the metadata narrow a choice by is not told here
+            (k, "получитьпараметрывыбора" | "getchoiceparameters" | "получитьсвязипараметроввыбора" | "getchoiceparameterlinks") if k.starts_with("Доступн") => Value::obj(Obj::Array(Default::default())),
             ("ОписаниеПараметровЗапроса", "найти" | "find") => { let n = want(first()?)?; p.list().into_iter().find(|x| part_of(x).is_some_and(|x| x.str("имя").to_lowercase() == n)).unwrap_or(Value::Undefined) }
             _ => return Ok(None),
         }))

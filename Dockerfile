@@ -2,7 +2,7 @@
 # The server of Registr (`registr http`, `registr jobs`) without the window. docs/ornatish.md tells how to use it, compose.yaml is an example.
 #   docker build -t registr .                       from the sources
 #   docker build -t registr --target ready .        from programs that are built already: ready/amd64/registr, ready/arm64/registr, with THIRD-PARTY.txt beside
-# Debian and not Alpine: with the memory allocator of musl the same requests took 1.8 times the processor time.
+# Debian: the least processor time and memory. Dockerfile.small makes an image of a third of the size; the numbers of both are in docs/ornatish.md.
 FROM --platform=$BUILDPLATFORM buildpack-deps:trixie-curl AS files
 # what the program asks of a system besides its libraries: certificates and a user. Nothing here depends on the processor, so other processors need no emulator
 RUN install -d -m 755 /out/etc/ssl/certs && cp /etc/ssl/certs/ca-certificates.crt /out/etc/ssl/certs/ \

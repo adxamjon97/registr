@@ -1,6 +1,6 @@
 [package]
 name = "registr"
-version = "0.1.0"
+version = "0.3.2"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Open runtime for business configurations written in BSL: language, metadata, registers, queries (prototype)"
@@ -18,22 +18,43 @@ hmac = "0.13"
 
 # off by default: SQLite alone keeps the program small
 postgres = { version = "0.19.15", optional = true }
+# its connections stand on this one already; TLS of ours has to speak the same traits
+tokio = { version = "1", default-features = false, optional = true }
 fancy-regex = "0.22"
 jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 
 # TLS of our own requests and mail; certificates are those the system trusts
 rustls = { version = "0.23.49", default-features = false, features = ["std", "tls12", "ring"] }
 rustls-native-certs = "0.8.5"
+# signatures of tokens; TLS brings it already
+ring = "0.17.14"
 
 # pictures of the kind JPEG in a window; it is among the dependencies of the studio already
 zune-jpeg = { version = "0.5.19", default-features = false, features = ["std", "x86", "neon"] }
+
+# files of PDF of others: pages as pictures; their changes and passwords
+hayro = "=0.10.0"
+lopdf = { version = "=0.48.0", default-features = false }
 
 # ports of devices: speed and waiting; Windows needs no library for it
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.192"
 
+# musl gives memory slowly when several threads ask: requests to `registr http` took 1.8 times the processor time
+[target.'cfg(target_env = "musl")'.dependencies]
+mimalloc = { version = "0.1.52", default-features = false }
+
+# macros of the tests: a module of BSL is written there as it looks in 1C (third_party/andoza.sh refreshes the copy)
+[dev-dependencies]
+andoza = { path = "third_party/andoza/crates/andoza" }
+
+# speed on made-up data, for a build server
+[[example]]
+name = "perf"
+path = "tools/perf/main.rs"
+
 [features]
-postgres = ["dep:postgres", "rust_decimal/db-postgres"]
+postgres = ["dep:postgres", "dep:tokio", "rust_decimal/db-postgres"]
 
 # hashing of passwords is slow on purpose; not optimized it would take tests minutes
 [profile.dev.package.sha2]
@@ -47,3 +68,8 @@ opt-level = 3
 
 [profile.release]
 debug = 1
+
+# modules of BSL in bsl_text! of tests mix Russian and Latin names of one letter
+[lints.rust]
+confusable_idents = "allow"
+mixed_script_confusables = "allow"

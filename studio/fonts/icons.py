@@ -16,7 +16,14 @@ user eye eye-off
 chart-bar chart-line chart-area chart-pie chart-column-stacked chart-no-axes-column percent
 copy house shopping-cart package wallet truck factory users settings briefcase-business monitor key funnel folder-plus
 minus history circle-help share-2 clipboard-paste copy-plus list-checks
- scroll-text log-in lock external-link circle-alert box clock warehouse banknote boxes tag phone mail map-pin message-square building-2 weight ruler barcode id-card sigma globe image receipt-text flag text""".split()
+ scroll-text log-in lock external-link circle-alert box clock warehouse banknote boxes tag phone mail map-pin message-square building-2 weight ruler barcode id-card sigma globe image receipt-text flag text sparkles bookmark code cloud chevron-up map tablet smartphone mouse-pointer-click trending-up trending-down layout-dashboard
+lightbulb split merge circle-stop maximize
+square-function corner-down-left table binary scan-barcode app-window folder
+git-commit-horizontal git-compare gauge download
+grip-vertical palette text-align-end puzzle upload text-cursor-input columns-2
+rotate-cw panel-left maximize-2
+delete wifi-off archive credit-card banknote-arrow-up panels-top-left panel-top store
+usb ethernet-port cable""".split()
 font = sys.argv[1] + "/font/"
 codes = json.load(open(font + "codepoints.json"))
 with open(HERE + "/../src/icons.rs", "w") as f:

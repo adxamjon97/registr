@@ -1,5 +1,5 @@
 //! Text of a module being edited: caret, selection, history. No window here. Taken from our `CodeEditor` of Weft.
-use crate::bsl::{highlight, is_word};
+use crate::bsl::{paint, is_word};
 
 pub const TAB: usize = 4;
 /// Line and byte in it.
@@ -28,6 +28,7 @@ pub struct Text {
     join: bool,
     /// Grows with every change.
     pub edits: u64,
+    pub folds: crate::folds::Folding,
 }
 
 /// Column on the screen of byte `at`.
@@ -47,7 +48,7 @@ fn indent(line: &str) -> &str { &line[..line.len() - line.trim_start_matches([' 
 fn end_of(at: Pos, text: &str) -> Pos { match text.rsplit_once('\n') { Some((head, last)) => (at.0 + head.matches('\n').count() + 1, last.len()), None => (at.0, at.1 + text.len()) } }
 
 impl Text {
-    pub fn new(text: &str) -> Text { Text { lines: text.split('\n').map(String::from).collect(), states: vec![0], caret: (0, 0), anchor: None, goal: None, undo: vec![], redo: vec![], join: false, edits: 0 } }
+    pub fn new(text: &str) -> Text { Text { lines: text.split('\n').map(String::from).collect(), states: vec![0], caret: (0, 0), anchor: None, goal: None, undo: vec![], redo: vec![], join: false, edits: 0, folds: Default::default() } }
     pub fn lines(&self) -> &[String] { &self.lines }
     pub fn text(&self) -> String { self.lines.join("\n") }
     pub fn is(&self, text: &str) -> bool { let mut t = text.split('\n'); self.lines.iter().all(|l| t.next() == Some(l)) && t.next().is_none() }
@@ -82,6 +83,7 @@ impl Text {
         add[0].insert_str(0, &self.lines[a.0][..a.1]);
         let end = (a.0 + add.len() - 1, add[add.len() - 1].len());
         if let Some(l) = add.last_mut() { l.push_str(&tail) }
+        self.folds.moved(a, b, end, &self.lines);
         self.lines.splice(a.0..=b.0, add);
         self.states.truncate(a.0 + 1);
         self.edits += 1;
@@ -112,6 +114,29 @@ impl Text {
         self.join = false;
         self.replace(from, self.caret, text);
     }
+    /// Puts `new` between two places as one step of the history.
+    pub fn put(&mut self, from: Pos, to: Pos, new: &str) {
+        let (a, b) = (self.clamp(from), self.clamp(to));
+        self.join = false;
+        self.replace(a.min(b), a.max(b), new);
+        self.goal = None;
+    }
+    /// Puts `new` in place of whole lines `from..to` as one step of the history; empty `new` takes them away.
+    pub fn put_lines(&mut self, from: usize, to: usize, new: &str) {
+        let n = self.lines.len();
+        let (from, to) = (from.min(n), to.clamp(from.min(n), n));
+        self.join = false;
+        let end = self.end();
+        match (to < n, new.is_empty()) {
+            (true, _) => self.replace((from, 0), (to, 0), &if new.is_empty() { String::new() } else { format!("{new}\n") }),
+            // the last line has no end of its own: the one before it gives its end
+            (false, true) if from > 0 => { let a = (from - 1, self.lines[from - 1].len()); self.replace(a, end, "") }
+            (false, false) if from == n => self.replace(end, end, &format!("\n{new}")),
+            _ => self.replace((from, 0), end, new),
+        }
+        self.goal = None;
+        self.go(from + 1, 1);
+    }
     /// The selection, or the whole line without one; `cut` takes it away.
     pub fn copy(&mut self, cut: bool) -> String {
         let l = self.caret.0;
@@ -137,6 +162,14 @@ impl Text {
         let s = &line[p.1..];
         let rest = if s.starts_with(is_word) { s.trim_start_matches(is_word) } else { s.trim_start_matches(|c: char| !is_word(c) && !c.is_whitespace()) };
         (p.0, line.len() - rest.trim_start().len())
+    }
+    /// The name at the caret in lower case, or the selected one: other places of it are shown. A word of the language is none.
+    pub fn word_here(&self) -> Option<String> {
+        let (a, b) = self.word(self.caret);
+        if self.selection().is_some_and(|s| s != (a, b)) { return None }
+        let word = &self.lines[a.0][a.1..b.1];
+        let name = word.chars().nth(1).is_some() && !word.starts_with(|c: char| c.is_ascii_digit()) && !crate::bsl::is_keyword(word);
+        name.then(|| word.to_lowercase())
     }
     /// The word around a place.
     fn word(&self, p: Pos) -> (Pos, Pos) {
@@ -213,8 +246,7 @@ impl Text {
             }
             Do::Enter => {
                 let from = sel.map_or(old, |s| s.0);
-                let i = indent(&self.lines[from.0]);
-                let new = format!("\n{}", &i[..i.len().min(from.1)]);
+                let new = self.in_string(from).unwrap_or_else(|| { let i = indent(&self.lines[from.0]); format!("\n{}", &i[..i.len().min(from.1)]) });
                 self.insert(&new);
                 self.join = false;
             }
@@ -241,17 +273,29 @@ impl Text {
             _ => {}
         }
     }
+    /// What a new line begins with when `at` is inside a string: `|`, one step deeper than the statement, and the step of the line before.
+    fn in_string(&mut self, at: Pos) -> Option<String> {
+        self.colours(at.0);
+        let (line, state) = (&self.lines[at.0], self.states[at.0]);
+        let left = &line[..at.1];
+        if paint(left, state, &mut vec![]) == 0 || left.trim_start().starts_with("//") { return None }
+        let margin = indent(line);
+        if let Some(text) = left.trim_start().strip_prefix('|').filter(|_| state != 0) { return Some(format!("\n{margin}|{}", indent(text))) }
+        if state != 0 { return None }
+        let step = if margin.starts_with(' ') || margin.is_empty() && self.lines.iter().any(|line| line.starts_with("  ")) { "  " } else { "\t" };
+        Some(format!("\n{margin}{step}|"))
+    }
     /// Colours of a line: first byte, end, number of the colour.
     pub fn colours(&mut self, line: usize) -> Vec<(usize, usize, u8)> {
         let mut spans = vec![];
         while self.states.len() <= line {
             let l = self.states.len() - 1;
             spans.clear();
-            let s = highlight(&self.lines[l], self.states[l], &mut spans);
+            let s = paint(&self.lines[l], self.states[l], &mut spans);
             self.states.push(s);
         }
         spans.clear();
-        highlight(&self.lines[line], self.states[line], &mut spans);
+        paint(&self.lines[line], self.states[line], &mut spans);
         spans
     }
 }
@@ -259,6 +303,18 @@ impl Text {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lines_change_as_one_step() {
+        for (from, to, new, is) in [(1, 2, "x\ny", "a\nx\ny\nc"), (1, 1, "x", "a\nx\nb\nc"), (0, 2, "", "c"), (2, 3, "z", "a\nb\nz"), (1, 3, "", "a"), (3, 3, "d", "a\nb\nc\nd"), (0, 3, "", "")] {
+            let mut t = Text::new("a\nb\nc");
+            t.put_lines(from, to, new);
+            assert_eq!((t.text().as_str(), t.caret.0), (is, from.min(t.lines().len() - 1)), "{from}..{to}");
+            t.act(Do::Undo, false);
+            assert!(t.is("a\nb\nc") && !t.act(Do::Undo, false));
+            t.act(Do::Redo, false);
+            assert!(t.is(is));
+        }
+    }
     #[test]
     fn typing_undo_and_lines() {
         let mut t = Text::new("\tА = 1;\nБ = 2;");

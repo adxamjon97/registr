@@ -1,0 +1,433 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GraphicalSchema xmlns="http://v8.1c.ru/8.3/xcf/scheme" xmlns:sch="http://v8.1c.ru/8.2/data/graphscheme" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Items>
+		<Start id="1" uuid="ee5c4b8b-d281-54f8-996c-cb0716200607">
+			<Properties>
+				<Name>Старт</Name>
+				<Title/>
+				<Location top="20" left="340" bottom="80" right="460"/>
+			</Properties>
+			<Events>
+				<Event name="BeforeStart">СтартПередСтартом</Event>
+			</Events>
+		</Start>
+		<Activity id="2" uuid="6a19c337-d7e0-5b1d-97b9-2202310a5a55">
+			<Properties>
+				<Name>Проверить</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Проверить цену</v8:content></v8:item></Title>
+				<Location top="120" left="340" bottom="180" right="460"/>
+				<TaskDescription>Проверьте цену</TaskDescription>
+				<Explanation/>
+				<Group>false</Group>
+			</Properties>
+			<Events>
+				<Event name="OnCreateTask">ПроверитьПриСозданииЗадач</Event>
+				<Event name="OnExecute">ПроверитьПриВыполнении</Event>
+				<Event name="CheckExecutionProcessing">ПроверитьПроверкаВыполнения</Event>
+			</Events>
+		</Activity>
+		<Condition id="3" uuid="0dd1709b-b529-5297-88dd-973841bc6c78">
+			<Properties>
+				<Name>Много</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма большая?</v8:content></v8:item></Title>
+				<Location top="220" left="340" bottom="280" right="460"/>
+				<TruePortIndex>3</TruePortIndex>
+				<FalsePortIndex>4</FalsePortIndex>
+			</Properties>
+			<Events>
+				<Event name="ConditionCheck">МногоПроверкаУсловия</Event>
+			</Events>
+		</Condition>
+		<Activity id="4" uuid="da7d7f97-50f7-5b71-80c2-998652700338">
+			<Properties>
+				<Name>Директор</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Согласие директора</v8:content></v8:item></Title>
+				<Location top="220" left="540" bottom="280" right="660"/>
+			</Properties>
+			<Events>
+				<Event name="BeforeExecute">ДиректорПередВыполнением</Event>
+			</Events>
+		</Activity>
+		<Split id="5" uuid="52c961c8-e8eb-58f9-935f-ec159bbbce0b">
+			<Properties>
+				<Name>Разделение</Name>
+				<Title/>
+				<Location top="320" left="340" bottom="380" right="460"/>
+			</Properties>
+			<Events>
+			</Events>
+		</Split>
+		<Activity id="6" uuid="fecf8b24-ccc6-5d18-9a3a-c676b445997d">
+			<Properties>
+				<Name>Собрать</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Собрать груз</v8:content></v8:item></Title>
+				<Location top="400" left="240" bottom="460" right="360"/>
+			</Properties>
+			<Events>
+				<Event name="BeforeCreateTasks">СобратьПередСозданиемЗадач</Event>
+			</Events>
+		</Activity>
+		<Activity id="7" uuid="b82d6762-20d5-56ce-86ba-8287d2d92cd1">
+			<Properties>
+				<Name>Счет</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Выписать счёт</v8:content></v8:item></Title>
+				<Location top="400" left="440" bottom="460" right="560"/>
+			</Properties>
+			<Events>
+			</Events>
+		</Activity>
+		<Condition id="8" uuid="5930b83f-191e-59ad-a288-0dae80e06067">
+			<Properties>
+				<Name>ВДолг</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>В долг?</v8:content></v8:item></Title>
+				<Location top="480" left="440" bottom="540" right="560"/>
+				<TruePortIndex>3</TruePortIndex>
+				<FalsePortIndex>4</FalsePortIndex>
+			</Properties>
+			<Events>
+				<Event name="ConditionCheck">ВДолгПроверкаУсловия</Event>
+			</Events>
+		</Condition>
+		<Activity id="9" uuid="ef6749b2-573e-5e9c-8cad-cd5d5653e985">
+			<Properties>
+				<Name>Кассир</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Принять деньги</v8:content></v8:item></Title>
+				<Location top="480" left="640" bottom="540" right="760"/>
+			</Properties>
+			<Events>
+			</Events>
+		</Activity>
+		<Join id="10" uuid="77196780-5bac-59bc-8b97-0f1f2772e700">
+			<Properties>
+				<Name>Слияние</Name>
+				<Title/>
+				<Location top="560" left="340" bottom="620" right="460"/>
+			</Properties>
+			<Events>
+			</Events>
+		</Join>
+		<Processing id="11" uuid="ef565087-4f8f-5aaf-aae9-bfe5e5697297">
+			<Properties>
+				<Name>Провести</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Провести продажу</v8:content></v8:item></Title>
+				<Location top="640" left="340" bottom="700" right="460"/>
+			</Properties>
+			<Events>
+				<Event name="Processing">ПровестиОбработка</Event>
+			</Events>
+		</Processing>
+		<SubBusinessProcess id="12" uuid="e9993e3d-d1e8-5cd6-8d23-db74851ff24c">
+			<Properties>
+				<Name>Контроль</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Контроль качества</v8:content></v8:item></Title>
+				<Location top="740" left="340" bottom="800" right="460"/>
+				<BusinessProcess>BusinessProcess.Контроль</BusinessProcess>
+			</Properties>
+			<Events>
+				<Event name="OnCreateSubBusinessProcesses">КонтрольПриСоздании</Event>
+			</Events>
+		</SubBusinessProcess>
+		<Switch id="13" uuid="7895f22b-6734-53f7-982b-92520e6e25bc">
+			<Properties>
+				<Name>Итог</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Что дальше</v8:content></v8:item></Title>
+				<Location top="840" left="340" bottom="900" right="460"/>
+				<Cases>
+					<Case>
+						<Name>Повтор</Name>
+						<PortIndex>5</PortIndex>
+					</Case>
+					<Case>
+						<Name>Готово</Name>
+						<PortIndex>6</PortIndex>
+					</Case>
+				</Cases>
+			</Properties>
+			<Events>
+				<Event name="SwitchProcessing">ИтогОбработкаВыбораВарианта</Event>
+			</Events>
+		</Switch>
+		<Completion id="14" uuid="337c85d5-2d22-588c-b820-af10e4302deb">
+			<Properties>
+				<Name>Завершение</Name>
+				<Title/>
+				<Location top="940" left="340" bottom="1000" right="460"/>
+			</Properties>
+			<Events>
+				<Event name="OnComplete">ЗавершениеПриЗавершении</Event>
+			</Events>
+		</Completion>
+		<ConnectionLine id="15">
+			<Properties>
+				<Name>Линия1</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Старт</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Проверить</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="16">
+			<Properties>
+				<Name>Линия2</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Проверить</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Много</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="17">
+			<Properties>
+				<Name>Линия3</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Много</Item>
+						<PortIndex>3</PortIndex>
+					</From>
+					<To>
+						<Item>Директор</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="18">
+			<Properties>
+				<Name>Линия4</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Много</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Разделение</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="19">
+			<Properties>
+				<Name>Линия5</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Директор</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Разделение</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="20">
+			<Properties>
+				<Name>Линия6</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Разделение</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Собрать</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="21">
+			<Properties>
+				<Name>Линия7</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Разделение</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Счет</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="22">
+			<Properties>
+				<Name>Линия8</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Счет</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>ВДолг</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="23">
+			<Properties>
+				<Name>Линия9</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>ВДолг</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Кассир</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="24">
+			<Properties>
+				<Name>Линия10</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>ВДолг</Item>
+						<PortIndex>3</PortIndex>
+					</From>
+					<To>
+						<Item>Слияние</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="25">
+			<Properties>
+				<Name>Линия11</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Кассир</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Слияние</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="26">
+			<Properties>
+				<Name>Линия12</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Собрать</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Слияние</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="27">
+			<Properties>
+				<Name>Линия13</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Слияние</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Провести</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="28">
+			<Properties>
+				<Name>Линия14</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Провести</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Контроль</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="29">
+			<Properties>
+				<Name>Линия15</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Контроль</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Итог</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="30">
+			<Properties>
+				<Name>Линия16</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Итог</Item>
+						<PortIndex>5</PortIndex>
+					</From>
+					<To>
+						<Item>Проверить</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="31">
+			<Properties>
+				<Name>Линия17</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Итог</Item>
+						<PortIndex>6</PortIndex>
+					</From>
+					<To>
+						<Item>Завершение</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+	</Items>
+</GraphicalSchema>

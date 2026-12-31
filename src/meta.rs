@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Kind { Catalog, Document, Enum, Accum, Info, Constant, Chart, Exchange, Process, Task, Report, Processor, Journal, Accounts, Ledger, CalcTypes, Calc, Sequence, /** A part of a calculation register, not in `ALL`: its name is `Регистр.Перерасчет`. */ Recalc }
+pub enum Kind { Catalog, Document, Enum, Accum, Info, Constant, Chart, Exchange, Process, Task, Report, Processor, Journal, Accounts, Ledger, CalcTypes, Calc, Sequence, /** A part of a calculation register, not in `ALL`: its name is `Регистр.Перерасчет`. */ Recalc, /** Points of the map of a business process, not in `ALL`: values of a hidden object with the name of the process. */ Points }
 /// Words of a kind: folder of the dump, tag, word of the query language, collection of the language, heading.
 type Words = (Kind, &'static str, &'static str, &'static str, &'static str, &'static str);
-const WORDS: [Words; 19] = [
+const WORDS: [Words; 20] = [
     (Kind::Catalog, "Catalogs", "Catalog", "Справочник", "справочники", "Справочники"),
     (Kind::Document, "Documents", "Document", "Документ", "документы", "Документы"),
     (Kind::Enum, "Enums", "Enum", "Перечисление", "перечисления", "Перечисления"),
@@ -26,6 +26,7 @@ const WORDS: [Words; 19] = [
     (Kind::Calc, "CalculationRegisters", "CalculationRegister", "РегистрРасчета", "регистрырасчета", "Регистры расчёта"),
     (Kind::Sequence, "Sequences", "Sequence", "Последовательность", "последовательности", "Последовательности"),
     (Kind::Recalc, "Recalculations", "Recalculation", "Перерасчет", "перерасчеты", "Перерасчёты"),
+    (Kind::Points, "RoutePoints", "BusinessProcessRoutePoint", "ТочкаМаршрутаБизнесПроцесса", "точкимаршрутабизнеспроцессов", "Точки маршрута"),
 ];
 impl Kind {
     pub const ALL: [Kind; 18] = [Kind::Catalog, Kind::Document, Kind::Enum, Kind::Accum, Kind::Info, Kind::Constant, Kind::Chart, Kind::Exchange, Kind::Process, Kind::Task, Kind::Report, Kind::Processor, Kind::Journal, Kind::Accounts, Kind::Ledger, Kind::CalcTypes, Kind::Calc, Kind::Sequence];
@@ -46,7 +47,9 @@ impl Kind {
     pub fn numbered(self) -> bool { matches!(self, Kind::Document | Kind::Process | Kind::Task) }
     /// Objects that are written by `Записать` and have references.
     pub fn stored(self) -> bool { self.coded() || self.numbered() }
-    pub fn has_ref(self) -> bool { self.stored() || self == Kind::Enum }
+    /// Its references are values that the configuration lists.
+    pub fn listed(self) -> bool { matches!(self, Kind::Enum | Kind::Points) }
+    pub fn has_ref(self) -> bool { self.stored() || self.listed() }
     pub fn register(self) -> bool { matches!(self, Kind::Accum | Kind::Info | Kind::Ledger | Kind::Calc | Kind::Recalc) }
 }
 /// The types a field may hold. `refs` are indexes of metadata objects. `any`: a type this version does not know.
@@ -58,6 +61,8 @@ pub struct Ty { pub num: Option<u32>, pub str: Option<u32>, pub date: bool, pub 
     pub shown: bool,
     /// `ХранилищеЗначения`: `any`, too, for it is kept as a marked value.
     pub store: bool,
+    /// A column of a query that was `Т.Ссылка.Имя` without a name of its own: it is `СсылкаИмя`, and `Имя` finds it, too.
+    pub short: bool,
     /// What is no matter for the base: digits, parts of a date, types it does not keep.
     pub fine: crate::typing::Exact }
 /// Digits after the point of a number without qualifiers.
@@ -80,7 +85,7 @@ impl Ty {
         let sys = if b.num.is_none() { self.sys } else if self.num.is_none() || self.sys == b.sys { b.sys } else { None };
         let mut refs = self.refs;
         for r in b.refs { if !refs.contains(&r) { refs.push(r) } }
-        Ty { num: self.num.max(b.num), str: match (self.str, b.str) { (Some(0), _) | (_, Some(0)) => Some(0), (a, b) => a.max(b) }, date: self.date || b.date, boolean: self.boolean || b.boolean, any: self.any || b.any, refs, sys, shown: self.shown || b.shown, store: self.store || b.store, fine }
+        Ty { num: self.num.max(b.num), str: match (self.str, b.str) { (Some(0), _) | (_, Some(0)) => Some(0), (a, b) => a.max(b) }, date: self.date || b.date, boolean: self.boolean || b.boolean, any: self.any || b.any, refs, sys, shown: self.shown || b.shown, store: self.store || b.store, short: false, fine }
     }
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -154,10 +159,14 @@ pub struct MetaObj {
     pub by_action: bool, pub schedule: Option<Schedule>, pub recalc: Option<Recalc>,
     /// The text of a reference is its code.
     pub by_code: bool,
+    /// Documents that are only written and never posted.
+    pub no_posting: bool,
     /// `InputByString`: names of fields a thing is found by.
     pub by_text: Vec<String>,
     /// Names of the main forms: of an object, a list, a choice, a folder.
     pub forms: [String; 4],
+    /// Reports: full names of the main form, of those of settings and of a variant, see `variant.rs`.
+    pub report_forms: [String; 3],
     /// A report has a schema of data composition.
     pub schema: bool,
     /// Exchange plan: the objects of its content and whether their changes are registered by themselves.
@@ -167,6 +176,8 @@ pub struct MetaObj {
     pub dir: PathBuf,
     /// What may be made on the basis of this one: `BasedOn` of those objects.
     pub makes: Vec<usize>,
+    /// What a write and a delete do besides.
+    pub manners: crate::manners::Manners,
     /// An external report or processor: it is in no configuration, see `outer.rs`.
     /// It holds the mark of its files.
     pub outer: Option<String>,
@@ -198,7 +209,15 @@ pub struct Config {
     pub subsystems: Vec<crate::sections::Subsystem>,
     /// Commands, their groups by names in lower case, and functional options of things: `catalog.товары`.
     pub actions: Vec<crate::commands::Action>, pub places: HashMap<String, crate::commands::Place>, pub optional: HashMap<String, Vec<String>>,
+    /// Maps of business processes, by the numbers of the processes.
+    pub routes: HashMap<usize, crate::route::Route>,
     pub root: PathBuf,
+    /// The configuration as its author keeps it: the same as `root` unless extensions are put over it. What changes the configuration writes here.
+    pub origin: PathBuf,
+    /// The extensions it has.
+    pub extended: Option<std::sync::Arc<crate::ext::Applied>>,
+    /// What a report has when it names no forms of its own: the main one, of settings, of a variant.
+    pub report_forms: [String; 3],
     /// The code of the main language: `ru`.
     pub lang: String,
     /// The code of the language its texts are shown in: that of the user when it is not the main one. Empty: the main one.
@@ -236,10 +255,10 @@ pub fn std_ru(low: &str) -> Option<&'static str> {
     STANDARD.iter().find(|x| x.1 == low).map(|x| x.0) }
 pub fn std_en(low: &str) -> Option<&'static str> { STANDARD.iter().find(|x| x.0 == low).map(|x| x.1) }
 /// The number of a field by its name; a standard one has an English name, too.
-pub fn place(f: &[Field], low: &str) -> Option<usize> { f.iter().position(|f| f.low == low).or_else(|| { let r = std_ru(low)?; f.iter().position(|f| f.low == r) }) }
+pub fn place(f: &[Field], low: &str) -> Option<usize> { f.iter().position(|f| f.low == low).or_else(|| { let r = std_ru(low)?; f.iter().position(|f| f.low == r) }).or_else(|| if low == "type" { f.iter().position(|f| f.low == "тип") } else { None }) }
 
 pub(crate) type N<'a, 'b> = roxmltree::Node<'a, 'b>;
-pub(crate) fn child<'a, 'b>(n: N<'a, 'b>, t: &str) -> Option<N<'a, 'b>> { n.children().find(|c| c.tag_name().name() == t) }
+pub(crate) fn child<'a, 'b>(n: N<'a, 'b>, t: &str) -> Option<N<'a, 'b>> { crate::unread::asked(n, t); n.children().find(|c| c.tag_name().name() == t) }
 pub(crate) fn txt(n: N, t: &str) -> String { child(n, t).and_then(|c| c.text()).unwrap_or("").trim().to_string() }
 /// A text in several languages: in the language of the configuration, else the first one there is.
 pub(crate) fn words(n: N, lang: &str) -> String {
@@ -254,6 +273,7 @@ pub fn uuid(s: &str) -> Option<[u8; 16]> {
     Some(o)
 }
 fn xml_files(dir: &Path) -> Vec<PathBuf> {
+    crate::unread::folder(dir);
     let mut v: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e == "xml")).collect();
     v.sort();
@@ -287,7 +307,7 @@ impl Types<'_, '_> {
                 "decimal" => { ty.num = Some(q("NumberQualifiers", "FractionDigits")); fine.digits = q("NumberQualifiers", "Digits"); fine.positive = said("NumberQualifiers", "AllowedSign") == "Nonnegative" }
                 "dateTime" => { ty.date = true; fine.part = match said("DateQualifiers", "DateFractions").as_str() { "Date" => 1, "Time" => 2, _ => 0 } }
                 w @ ("Picture" | "Type") => { ty.any = true; fine.others.push(if w == "Type" { "тип" } else { "картинка" }.into()) }
-                w @ ("UUID" | "ValueListType" | "TypeDescription" | "StandardPeriod") => { ty.any = true; fine.others.push(match w { "UUID" => "уникальныйидентификатор", "ValueListType" => "списокзначений", "TypeDescription" => "описаниетипов", _ => "стандартныйпериод" }.into()) }
+                w @ ("UUID" | "ValueListType" | "TypeDescription" | "StandardPeriod" | "ValueTable" | "ValueTree") => { ty.any = true; fine.others.push(match w { "UUID" => "уникальныйидентификатор", "ValueListType" => "списокзначений", "TypeDescription" => "описаниетипов", "ValueTable" => "таблицазначений", "ValueTree" => "деревозначений", _ => "стандартныйпериод" }.into()) }
                 "boolean" => ty.boolean = true,
                 "ValueStorage" => (ty.any, ty.store) = (true, true),
                 "AnyRef" | "AnyIBRef" => ty = ty.merge(self.all(None)),
@@ -345,10 +365,11 @@ fn fresh(cfg: &Config, kind: Kind, p: &Path, pr: N, id: [u8; 16], name: String, 
         periodic: !period.is_empty(), period,
         subordinate: txt(pr, "WriteMode") == "RecorderSubordinate",
         documents: vec![], columns: vec![], fills: txt(pr, "SequenceFilling") != "AutoFillOff", moves: txt(pr, "MoveBoundaryOnPosting") == "Move", auto_lock: match locks { "Automatic" => true, "Managed" => false, _ => txt(pr, "DataLockControlMode") == "Automatic" },
-        chart: None, subs: txt(pr, "MaxExtDimensionCount").parse().unwrap_or(0), double: txt(pr, "Correspondence") == "true", by_action: txt(pr, "DependenceOnCalculationTypes") == "OnActionPeriod", schedule: None, recalc: None, by_code: txt(pr, "DefaultPresentation") == "AsCode", by_text: crate::choice::by_text(pr, kind),
+        chart: None, subs: txt(pr, "MaxExtDimensionCount").parse().unwrap_or(0), double: txt(pr, "Correspondence") == "true", by_action: txt(pr, "DependenceOnCalculationTypes") == "OnActionPeriod", schedule: None, recalc: None, no_posting: txt(pr, "Posting") == "Deny", by_code: txt(pr, "DefaultPresentation") == "AsCode", by_text: crate::choice::by_text(pr, kind),
         schema: !txt(pr, "MainDataCompositionSchema").is_empty(),
-        content: vec![], main_filter: vec![], makes: vec![], outer: None, says: Default::default(),
+        content: vec![], main_filter: vec![], makes: vec![], outer: None, says: Default::default(), manners: pr.parent().map(|o| crate::manners::Manners::read(o, pr)).unwrap_or_default(),
         forms: [&["DefaultObjectForm", "DefaultRecordForm", "DefaultForm"][..], &["DefaultListForm"], &["DefaultChoiceForm"], &["DefaultFolderForm"]].map(|w| w.iter().map(|w| txt(pr, w)).find(|f| !f.is_empty()).and_then(|f| f.split('.').nth(3).map(String::from)).unwrap_or_default()),
+        report_forms: crate::variant::forms_of(kind, pr),
         dir: p.with_extension(""), name,
     }
 }
@@ -367,11 +388,14 @@ pub(crate) fn outer(cfg: &Config, file: &Path) -> Result<MetaObj, String> {
 pub fn load(root: &Path) -> Result<Config, String> { load_in(root, "") }
 /// The same with its texts in the language `show` where it has them.
 pub fn load_in(root: &Path, show: &str) -> Result<Config, String> {
-    let mut cfg = Config { root: root.into(), lang: language(root).unwrap_or("ru".into()), show: show.into(), ..Default::default() };
+    let extended = crate::ext::applied(root).map(std::sync::Arc::new);
+    let mut cfg = Config { root: root.into(), origin: extended.as_ref().map_or(root, |a| &a.origin).into(), extended, lang: language(root).unwrap_or("ru".into()), show: show.into(), report_forms: crate::variant::usual_forms(root), ..Default::default() };
     let mut texts = vec![];
     for kind in Kind::ALL { for (p, t) in read_all(root, kind.folder())? { texts.push((kind, p, t)) } }
     let registers: Vec<PathBuf> = texts.iter().filter(|x| x.0 == Kind::Calc).map(|x| x.1.with_extension("")).collect();
     for r in registers { for (p, t) in read_all(&r, Kind::Recalc.folder())? { texts.push((Kind::Recalc, p, t)) } }
+    let maps: Vec<PathBuf> = texts.iter().filter(|x| x.0 == Kind::Process).map(|x| x.1.clone()).collect();
+    for p in maps { let f = p.with_extension("").join("Ext/Flowchart.xml"); if f.exists() { texts.push((Kind::Points, p, read(&f)?)) } }
     let numerators: Numerators = read_all(root, "DocumentNumerators")?.iter().filter_map(|(p, t)| {
         let d = parse(p, t).ok()?;
         let (_, pr) = object(&d)?;
@@ -382,6 +406,20 @@ pub fn load_in(root: &Path, show: &str) -> Result<Config, String> {
     for ((kind, p, _), d) in texts.iter().zip(crate::fast::together(&texts, |(_, p, t)| parse(p, t))) {
         let (kind, tag) = (*kind, kind.tag());
         let d = d?;
+        if kind == Kind::Points {
+            let name = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
+            let Some(process) = cfg.find(Kind::Process, &name.to_lowercase()) else { return Err(format!("{}: нет бизнес-процесса этой карты", p.display())) };
+            let route = crate::route::Route::read(&cfg, d.root_element());
+            let (i, id) = (cfg.objects.len(), crate::route::points_id(&cfg.objects[process].uuid));
+            cfg.index.insert((kind.ru(), name.to_lowercase()), i);
+            cfg.by_uuid.insert(id, i);
+            let mut made = fresh(&cfg, kind, p, d.root_element(), id, name, &numerators, &locks);
+            made.synonym = cfg.objects[process].synonym.clone();
+            cfg.objects.push(made);
+            cfg.routes.insert(process, route);
+            docs.push(d);
+            continue;
+        }
         let bad = || format!("{}: нет {tag} с uuid и именем", p.display());
         let o = d.root_element().children().find(|c| c.tag_name().name() == tag).ok_or_else(bad)?;
         let id = o.attribute("uuid").and_then(uuid).ok_or_else(bad)?;
@@ -398,7 +436,7 @@ pub fn load_in(root: &Path, show: &str) -> Result<Config, String> {
     for (i, d) in docs.iter().enumerate() {
         let from: Vec<usize> = object(d).and_then(|(_, pr)| child(pr, "BasedOn")).iter().flat_map(|c| c.children()).filter_map(|x| named(&cfg, x.text()?)).collect();
         for x in from { if !cfg.objects[x].makes.contains(&i) { cfg.objects[x].makes.push(i) } }
-        let k = match cfg.objects[i].kind { Kind::Accounts => "ExtDimensionTypes", Kind::Ledger => "ChartOfAccounts", Kind::Calc => "ChartOfCalculationTypes", _ => continue };
+        let k = match cfg.objects[i].kind { Kind::Accounts => "ExtDimensionTypes", Kind::Ledger => "ChartOfAccounts", Kind::Calc => "ChartOfCalculationTypes", Kind::Process => "Task", _ => continue };
         cfg.objects[i].chart = object(d).and_then(|(_, pr)| named(&cfg, &txt(pr, k)));
         if cfg.objects[i].kind == Kind::Calc { if let Some((o, pr)) = object(d) {
             let word = |s: &str, n: usize| s.split('.').nth(n).unwrap_or("").to_string();
@@ -486,6 +524,8 @@ pub fn load_in(root: &Path, show: &str) -> Result<Config, String> {
         let of = |src: &[(usize, String)]| src.iter().filter_map(|(d, n)| { let d = &cfg.objects[*d]; d.field(&n.to_lowercase()).map(|k| d.fields[k].ty.clone()) }).fold(Ty::default(), Ty::merge);
         let mut f: Vec<Field> = ["Ссылка", "Дата", "Номер", "ПометкаУдаления", "Проведен"].iter().map(|n| std_field(n, of(&j.documents.iter().map(|d| (*d, n.to_string())).collect::<Vec<_>>()))).collect();
         f.extend(j.columns.iter().map(|(n, src)| Field { role: Role::Attr, ..std_field(n, of(src)) }));
+        // `Тип`: what kind of a document stands in the row
+        if !f.iter().any(|f| f.low == "тип") { f.push(std_field("Тип", Ty { any: true, ..Ty::default() })) }
         cfg.objects[i].fields = f;
     }
     for (p, t) in read_all(root, "CommonModules")? {
@@ -532,6 +572,11 @@ struct Built { fields: Vec<Field>, tabs: Vec<Tab>, ids: HashMap<String, [u8; 16]
 fn build(types: &Types, i: usize, m: &MetaObj, d: &roxmltree::Document, recorders: &HashMap<usize, Vec<usize>>) -> Result<Built, String> {
     let cfg = types.cfg;
     let mut b = Built::default();
+    if m.kind == Kind::Points {
+        b.fields.push(std_field("Ссылка", Ty::refs(vec![i])));
+        if let Some(r) = cfg.find(Kind::Process, &m.low).and_then(|p| cfg.routes.get(&p)) { b.values = r.points.iter().map(|p| (p.name.clone(), p.title.clone(), p.id)).collect() }
+        return Ok(b)
+    }
     let Some((o, pr)) = object(d) else { return Ok(b) };
     let me = || Ty::refs(vec![i]);
     let f = &mut b.fields;
@@ -564,7 +609,7 @@ fn build(types: &Types, i: usize, m: &MetaObj, d: &roxmltree::Document, recorder
             match m.kind {
                 Kind::Document => f.push(std_field("Проведен", Ty::boolean())),
                 Kind::Process => f.extend([std_field("ВедущаяЗадача", all(Kind::Task)), std_field("Стартован", Ty::boolean()), std_field("Завершен", Ty::boolean())]),
-                _ => f.extend([std_field("Наименование", Ty::text(txt(pr, "DescriptionLength").parse().unwrap_or(150))), std_field("БизнесПроцесс", all(Kind::Process)), std_field("ТочкаМаршрута", Ty::text(0)), std_field("Выполнена", Ty::boolean())]),
+                _ => f.extend([std_field("Наименование", Ty::text(txt(pr, "DescriptionLength").parse().unwrap_or(150))), std_field("БизнесПроцесс", all(Kind::Process)), std_field("ТочкаМаршрута", { let t = all(Kind::Points); if t.refs.is_empty() { Ty::text(0) } else { t } }), std_field("Выполнена", Ty::boolean())]),
             }
         }
         Kind::Accum => {
@@ -609,7 +654,7 @@ fn build(types: &Types, i: usize, m: &MetaObj, d: &roxmltree::Document, recorder
             b.documents = child(pr, "Documents").iter().flat_map(|r| r.children()).filter_map(|x| named(cfg, x.text()?)).collect();
             f.extend([std_field("Период", Ty::date()), std_field("Регистратор", Ty::refs(b.documents.clone()))]);
         }
-        Kind::Enum | Kind::Report | Kind::Processor | Kind::Recalc => {}
+        Kind::Enum | Kind::Report | Kind::Processor | Kind::Recalc | Kind::Points => {}
         Kind::Journal => b.documents = child(pr, "RegisteredDocuments").iter().flat_map(|r| r.children()).filter_map(|x| named(cfg, x.text()?)).collect(),
     }
     b.registers = child(pr, "RegisterRecords").iter().flat_map(|r| r.children()).filter_map(|x| named(cfg, x.text()?)).collect();

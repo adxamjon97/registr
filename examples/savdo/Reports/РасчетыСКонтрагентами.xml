@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Report uuid="d9b9c634-727b-574e-b8c8-39df6fa7bd4a">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.РасчетыСКонтрагентами" category="Object">
+				<xr:TypeId>fb331ad5-77c5-53bf-a539-404ce6d935be</xr:TypeId>
+				<xr:ValueId>ab0f4e49-65b2-52c2-9905-30e8a1d49a27</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.РасчетыСКонтрагентами" category="Manager">
+				<xr:TypeId>e5c4eee5-cbed-5e8b-b8b7-38c3ec7739e4</xr:TypeId>
+				<xr:ValueId>ef49d656-5156-5b80-8cba-5148d56ae097</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>РасчетыСКонтрагентами</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расчеты с контрагентами</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.РасчетыСКонтрагентами.Template.Основная</MainDataCompositionSchema></Properties>
 		<ChildObjects>
 			<Template>Основная</Template>

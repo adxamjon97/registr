@@ -10,6 +10,8 @@ pub struct Subsystem {
     pub name: String, pub title: String,
     /// The name in a role: `subsystem.продажи.subsystem.заказы`.
     pub path: String,
+    /// Of the panel of sections: `CommonPicture.Продажи`, `StdPicture.Report`; empty: it has none.
+    pub picture: String,
     /// «Включать в командный интерфейс», and not hidden by the command interface for everybody.
     pub shown: bool,
     /// Objects of the content in the order of its commands, those whose command to open is hidden for everybody are in `hidden`.
@@ -58,7 +60,7 @@ fn read_parts(cfg: &Config, dir: &Path, names: &[String], above: &str) -> Result
         actions.sort_by_key(|k| c.order.iter().position(|s| *s == cfg.actions[*k].path).unwrap_or(usize::MAX));
         let actions = actions.into_iter().map(|k| (k, c.groups.get(&cfg.actions[k].path).cloned().unwrap_or_default())).collect();
         let title = child(pr, "Synonym").map(|s| cfg.say(s)).filter(|s| !s.is_empty()).unwrap_or_else(|| n.clone());
-        v.push(Subsystem { name: n.clone(), title, shown: txt(pr, "IncludeInCommandInterface") != "false", items, hidden, actions, parts: read_parts(cfg, &own, &children(o), &format!("{path}."))?, path });
+        v.push(Subsystem { name: n.clone(), title, picture: child(pr, "Picture").map(|x| txt(x, "Ref")).unwrap_or_default(), shown: txt(pr, "IncludeInCommandInterface") != "false", items, hidden, actions, parts: read_parts(cfg, &own, &children(o), &format!("{path}."))?, path });
     }
     let c = commands(&dir.join("Ext/CommandInterface.xml"))?;
     for s in &mut v { s.shown &= !c.hidden.contains(&s.path) }
@@ -77,7 +79,7 @@ pub(crate) fn load(cfg: &Config) -> Result<Vec<Subsystem>, String> {
 
 /// A section of the window: what its user may open, in groups.
 #[derive(Debug, Clone)]
-pub struct Section { pub title: String, /** Of a subsystem, not of all objects of a kind. */ pub own: bool, pub groups: Vec<(String, Vec<usize>)>, /** Commands of the configuration, in groups, too. */ pub actions: Vec<(String, Vec<usize>)> }
+pub struct Section { pub title: String, /** As its subsystem has it. */ pub picture: String, /** Of a subsystem, not of all objects of a kind. */ pub own: bool, pub groups: Vec<(String, Vec<usize>)>, /** Commands of the configuration, in groups, too. */ pub actions: Vec<(String, Vec<usize>)> }
 impl Section { pub fn has(&self, m: usize) -> bool { self.groups.iter().any(|g| g.1.contains(&m)) } }
 
 /// Sections as the configuration has them, the last one is «Все объекты». Without subsystems: a section for each kind.
@@ -86,20 +88,20 @@ pub fn interface(i: &Interp) -> Vec<Section> {
     let open: HashMap<usize, usize> = kinds.iter().enumerate().flat_map(|(n, k)| k.1.iter().map(move |m| (*m, n))).collect();
     let mut v: Vec<Section> = vec![];
     for s in &i.cfg.subsystems {
-        let mut c = Section { title: s.title.clone(), own: true, groups: vec![], actions: vec![] };
+        let mut c = Section { title: s.title.clone(), picture: s.picture.clone(), own: true, groups: vec![], actions: vec![] };
         let mut all = vec![];
         collect(i, s, &open, &kinds, &mut c, &mut all, true);
         c.actions = i.placed(&all);
         if !c.groups.is_empty() || !c.actions.is_empty() { v.push(c) }
     }
-    let all = |title: &str, k: &(&'static str, Vec<usize>)| Section { title: title.into(), own: false, groups: vec![(k.0.to_string(), k.1.clone())], actions: vec![] };
+    let all = |title: &str, k: &(&'static str, Vec<usize>)| Section { title: title.into(), picture: String::new(), own: false, groups: vec![(k.0.to_string(), k.1.clone())], actions: vec![] };
     if v.is_empty() {
         // commands of objects are beside them, the common ones are in the first section
         let mut v: Vec<Section> = kinds.iter().map(|k| all(k.0, k)).collect();
         for n in 0..v.len() { let mine: Vec<(usize, String)> = i.cfg.actions.iter().enumerate().filter(|a| a.1.meta.map_or(n == 0, |m| v[n].has(m))).map(|a| (a.0, String::new())).collect(); v[n].actions = i.placed(&mine) }
         return v
     }
-    if !kinds.is_empty() { v.push(Section { title: t!("Все объекты").into(), own: false, groups: kinds.iter().map(|k| (k.0.to_string(), k.1.clone())).collect(), actions: vec![] }) }
+    if !kinds.is_empty() { v.push(Section { title: t!("Все объекты").into(), picture: String::new(), own: false, groups: kinds.iter().map(|k| (k.0.to_string(), k.1.clone())).collect(), actions: vec![] }) }
     v
 }
 /// The things of the subsystem itself go by kinds, those of each part under its title.

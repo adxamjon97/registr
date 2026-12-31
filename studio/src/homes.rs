@@ -96,6 +96,42 @@ fn the_first_page_without_settings() {
     assert_eq!((p.w.tabs.len(), p.w.at), (2, 1));
 }
 #[test]
+fn a_section_begins_with_what_is_opened_most() {
+    let (d, base) = made("home_section", "");
+    let mut p = Person::at(&d.0, &base, Login::Env);
+    let (clients, orders) = (p.meta("Клиенты"), p.meta("Заказ"));
+    // this configuration has no subsystems: a section of two groups is made here
+    p.w.parts[0].title = "Продажи".into();
+    p.w.parts[0].groups = vec![("Покупатели".into(), vec![clients]), ("Документы".into(), vec![orders])];
+    let all = 0;
+    (p.w.section, p.w.side, p.w.peek) = (all, true, true);
+    p.wait();
+    // one time says nothing yet
+    p.w.count(home::Often::Open(clients));
+    p.wait();
+    assert!(!p.has("Часто открываю"));
+    p.w.count(home::Often::Open(clients));
+    p.wait();
+    assert!(p.has("Часто открываю"));
+    assert_eq!(p.w.often_in(&p.w.parts[all]), [home::Often::Open(clients)]);
+
+    // a folded group hides its lines and opens again
+    let group = p.w.parts[all].groups[0].0.clone();
+    let lines = p.seen.len();
+    p.click(&group);
+    assert!(p.w.folded.len() == 1 && p.seen.len() < lines);
+    p.click(&group);
+    assert!(p.w.folded.is_empty() && p.seen.len() == lines);
+
+    // a thing is made without opening its list
+    let name = title(&p.w.i, clients);
+    let line = p.seen.iter().find(|x| x.0 == name && x.1.left() < 270.0).unwrap().1.center();
+    p.frame(vec![In::PointerMoved(line)]);
+    p.wait();
+    p.click(&format!("Создать: {name}"));
+    assert!(matches!(&p.w.page, Page::Form(f) if f.meta == clients) || matches!(p.w.page, Page::Own(..)), "{}", p.w.note);
+}
+#[test]
 fn forms_of_the_configuration_are_on_the_first_page() {
     let (d, base) = made("home_forms", PAGE);
     let mut p = Person::at(&d.0, &base, Login::Env);

@@ -14,7 +14,28 @@ pub struct Printer { pub name: String, pub title: String, /** Where it stands. *
 pub struct Spool { pub lp: std::path::PathBuf, pub lpstat: std::path::PathBuf }
 impl Default for Spool { fn default() -> Spool { Spool { lp: "lp".into(), lpstat: "lpstat".into() } } }
 /// Pages and how to print them. It may go to another thread.
-pub struct Job { pub title: String, /** Empty: the usual one of the system. */ pub printer: String, pub copies: usize, /** Copies go one after another, not page by page. */ pub collate: bool, /** `ЧерноБелаяПечать`. */ pub gray: bool, name: &'static str, mm: (f32, f32), wide: bool, #[cfg(not(windows))] pdf: Vec<u8>, #[cfg(windows)] plates: crate::pdf::Plates }
+pub struct Job { pub title: String, /** Empty: the usual one of the system. */ pub printer: String, pub copies: usize, /** Copies go one after another, not page by page. */ pub collate: bool, /** `ЧерноБелаяПечать`. */ pub gray: bool, name: &'static str, mm: (f32, f32), wide: bool, #[cfg(not(windows))] pdf: Vec<u8>, #[cfg(windows)] leaves: Leaves }
+/// Pages that become pixels: ours or those of a file.
+#[cfg(windows)]
+enum Leaves { Own(crate::pdf::Plates), File(std::sync::Arc<crate::pdf_doc::Paper>) }
+#[cfg(windows)]
+impl Leaves {
+    fn count(&self) -> usize { match self { Self::Own(plates) => plates.len(), Self::File(paper) => paper.count() } }
+    fn draw(&self, page: usize, dots: f32) -> Result<crate::pdf_doc::Dots, String> {
+        match self {
+            Self::Own(plates) => { let canvas = plates.draw(page, dots); Ok(crate::pdf_doc::Dots { width: canvas.width, height: canvas.height, colours: canvas.pixels }) }
+            Self::File(paper) => paper.dots(page, dots.into()),
+        }
+    }
+    /// Sides of a page in millimetres; `None`: they are those of the job.
+    fn size(&self, page: usize) -> Option<(f32, f32)> {
+        let Self::File(paper) = self else { return None };
+        let (width, height) = paper.size(page);
+        Some((millimetres(width), millimetres(height)))
+    }
+}
+/// Points of PDF as millimetres.
+fn millimetres(points: f64) -> f32 { (points * 25.4 / 72.0) as f32 }
 
 const NONE: &str = words!("В системе нет принтера. Добавьте его в настройках системы или сохраните документ в PDF");
 fn text(s: &Sheet, p: &str) -> String { match s.props.borrow().get(p) { Some(Value::Str(t)) => t.trim().to_string(), _ => String::new() } }
@@ -30,8 +51,21 @@ impl Job {
         let title = if title.is_empty() { let from = s.data.borrow().from.to_string(); if from.is_empty() { t!("Документ").into() } else { from } } else { title.to_string() };
         Job {
             printer: text(s, "имяпринтера"), copies: s.number("количествоэкземпляров").clamp(1, 999), collate: s.flag("разборпокопиям"), gray: s.flag("чернобелаяпечать"), name: p.paper.name, mm: p.paper.mm, wide: p.wide,
-            #[cfg(not(windows))] pdf: crate::pdf::write(p, &title), #[cfg(windows)] plates: crate::pdf::Plates::of(p), title,
+            #[cfg(not(windows))] pdf: crate::pdf::write(p, &title), #[cfg(windows)] leaves: Leaves::Own(crate::pdf::Plates::of(p)), title,
         }
+    }
+    /// A file of PDF; the paper is that of its first page.
+    pub fn of_file(paper: &std::sync::Arc<crate::pdf_doc::Paper>, title: &str) -> Result<Job, String> {
+        if paper.count() == 0 { return Err(t!("В документе нет страниц").into()) }
+        let (width, height) = paper.size(0);
+        let (width, height) = (millimetres(width), millimetres(height));
+        let wide = width > height;
+        let near = |known: f32, side: f32| (known - side).abs() < 2.0;
+        let name = crate::pages::SIZES.iter().find(|size| near(size.1, width.min(height)) && near(size.2, width.max(height))).map_or("Custom", |size| size.0);
+        Ok(Job {
+            title: if title.is_empty() { t!("Документ").into() } else { title.into() }, printer: String::new(), copies: 1, collate: true, gray: false, name, mm: (width, height), wide,
+            #[cfg(not(windows))] pdf: paper.plain()?, #[cfg(windows)] leaves: Leaves::File(paper.clone()),
+        })
     }
     /// Gives the pages to the system; the answer is the name of the printer.
     pub fn send(&self, spool: &Spool) -> Result<String, String> {
@@ -124,6 +158,14 @@ mod cups {
         }
         pub(super) fn stopped(&self, name: &str) -> Option<String> { self.about(Some(name)).into_iter().find(|p| p.name == name)?.stopped }
     }
+    impl Spool {
+        /// Commands of the printer itself: no filter touches them.
+        pub fn raw(&self, to: &str, commands: &[u8]) -> Result<(), String> {
+            let args = ["-d", to, "-o", "raw", "-t", "Registr"].map(String::from);
+            let (ok, _, bad) = run(&self.lp, &args, commands, Duration::from_secs(30))?;
+            if ok { Ok(()) } else { Err(t!("Принтер «{to}» не принял документ: {lp}", to, lp = bad.trim().trim_start_matches("lp:").trim())) }
+        }
+    }
     impl Job {
         pub(super) fn give(&self, spool: &Spool, to: &str) -> Result<(), String> {
             let media = match self.name { "Custom" => { let (w, h) = if self.wide { (self.mm.1, self.mm.0) } else { self.mm }; format!("Custom.{w}x{h}mm") } n => n.to_string() };
@@ -206,6 +248,39 @@ mod gdi {
             if !ok { None } else if state[0] & 0x10 != 0 { Some(t!("нет бумаги").into()) } else if state[0] & 0x80 != 0 { Some(t!("не на связи").into()) } else { (state[0] & 1 != 0).then(String::new) }
         }
     }
+    #[repr(C)]
+    struct RawDoc { name: *const u16, output: *const u16, kind: *const u16 }
+    #[link(name = "winspool")]
+    unsafe extern "system" {
+        fn StartDocPrinterW(h: H, level: u32, about: *const RawDoc) -> u32;
+        fn WritePrinter(h: H, from: *const u8, size: u32, written: *mut u32) -> i32;
+        fn EndDocPrinter(h: H) -> i32;
+    }
+    impl Spool {
+        /// Commands of the printer itself: the driver does not touch them.
+        pub fn raw(&self, to: &str, commands: &[u8]) -> Result<(), String> {
+            let (name, title, kind) = (wide(to), wide("Registr"), wide("RAW"));
+            let mut h: H = null_mut();
+            if unsafe { OpenPrinterW(name.as_ptr(), &mut h, null()) } == 0 { return Err(failed(&t!("Принтер «{to}» не отвечает", to))) }
+            let about = RawDoc { name: title.as_ptr(), output: null(), kind: kind.as_ptr() };
+            // SAFETY: the handle is open until `ClosePrinter`, texts and bytes live through the calls
+            let result = unsafe {
+                if StartDocPrinterW(h, 1, &about) == 0 { Err(failed(&t!("Принтер «{to}» не принял документ", to))) } else {
+                    let mut rest = commands;
+                    let mut result = Ok(());
+                    while !rest.is_empty() {
+                        let mut n = 0;
+                        if WritePrinter(h, rest.as_ptr(), rest.len().min(1 << 20) as u32, &mut n) == 0 || n == 0 { result = Err(failed(&t!("Принтер «{to}» остановил печать", to))); break }
+                        rest = &rest[(n as usize).min(rest.len())..];
+                    }
+                    if EndDocPrinter(h) == 0 && result.is_ok() { result = Err(failed(&t!("Принтер «{to}» не закончил печать", to))) }
+                    result
+                }
+            };
+            unsafe { ClosePrinter(h) };
+            result
+        }
+    }
     struct Dc(H);
     impl Drop for Dc { fn drop(&mut self) { unsafe { DeleteDC(self.0); } } }
     impl Job {
@@ -246,23 +321,24 @@ mod gdi {
             // dots in an inch, and where the printer can begin to print
             let ((dx, dy), (left, top)) = ((cap(88).max(1) as f32, cap(90).max(1) as f32), (cap(112), cap(113)));
             let dots = dx.min(300.0);
-            let n = self.plates.len();
+            let n = self.leaves.count();
             let order: Vec<usize> = if self.collate { (0..self.copies).flat_map(|_| 0..n).collect() } else { (0..n).flat_map(|p| std::iter::repeat_n(p, self.copies)).collect() };
             let mut last: Option<(usize, usize, usize, Vec<u8>)> = None;
             for p in order {
                 if last.as_ref().is_none_or(|l| l.0 != p) {
-                    let c = self.plates.draw(p, dots);
+                    let c = match self.leaves.draw(p, dots) { Ok(c) => c, Err(x) => { unsafe { AbortDoc(dc.0) }; return Err(x) } };
                     // rows of a bitmap: blue goes first, the length is a multiple of four
                     let line = (c.width * 3).div_ceil(4) * 4;
                     let mut b = vec![0; line * c.height];
-                    for (to, from) in b.chunks_mut(line).zip(c.pixels.chunks(c.width * 3)) { for (t, f) in to.chunks_mut(3).zip(from.chunks(3)) { t.copy_from_slice(&[f[2], f[1], f[0]]) } }
+                    for (to, from) in b.chunks_mut(line).zip(c.colours.chunks(c.width * 3)) { for (t, f) in to.chunks_mut(3).zip(from.chunks(3)) { t.copy_from_slice(&[f[2], f[1], f[0]]) } }
                     last = Some((p, c.width, c.height, b));
                 }
                 let Some((_, w, h, bits)) = &last else { continue };
                 let about = Bitmap { size: size_of::<Bitmap>() as u32, width: *w as i32, height: -(*h as i32), planes: 1, bits: 24, compression: 0, image: 0, xdots: 0, ydots: 0, used: 0, important: 0, colors: 0 };
+                let mm = self.leaves.size(p).unwrap_or(self.mm);
                 let size = |mm: f32, dots: f32| (mm / 25.4 * dots).round() as i32;
                 const COPY: u32 = 0x00CC_0020;
-                let ok = unsafe { StartPage(dc.0) > 0 && StretchDIBits(dc.0, -left, -top, size(self.mm.0, dx), size(self.mm.1, dy), 0, 0, *w as i32, *h as i32, bits.as_ptr(), &about, 0, COPY) != 0 && EndPage(dc.0) > 0 };
+                let ok = unsafe { StartPage(dc.0) > 0 && StretchDIBits(dc.0, -left, -top, size(mm.0, dx), size(mm.1, dy), 0, 0, *w as i32, *h as i32, bits.as_ptr(), &about, 0, COPY) != 0 && EndPage(dc.0) > 0 };
                 if !ok { let x = failed(&t!("Принтер «{to}» остановил печать", to)); unsafe { AbortDoc(dc.0) }; return Err(x) }
             }
             if unsafe { EndDoc(dc.0) } <= 0 { return Err(failed(&t!("Принтер «{to}» не закончил печать", to))) }

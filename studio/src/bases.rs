@@ -1,13 +1,14 @@
 //! The list of bases a person works with: one text file, a line for a base.
 use crate::app::default_base;
+use crate::manner::Manner;
 use registr::{source::Source, tr};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Base { pub name: String, /** A folder of XML, a project of EDT or .cf. */ pub path: String, /** A file or an address of PostgreSQL. */ pub data: String, /** When it was opened last, by the core's count of seconds; 0: never. */ pub used: i64 }
+pub struct Base { pub name: String, /** A folder of XML, a project of EDT or .cf. */ pub path: String, /** A file or an address of PostgreSQL. */ pub data: String, /** When it was opened last, by the core's count of seconds; 0: never. */ pub used: i64, /** How it opens on this computer. */ pub manner: Manner }
 impl Base {
     /// A base for a configuration, with its name and a file of data beside it.
-    pub fn of(s: &Source) -> Base { Base { name: s.path.file_stem().unwrap_or_default().to_string_lossy().into_owned(), path: s.path.to_string_lossy().into_owned(), data: default_base(s), used: 0 } }
+    pub fn of(s: &Source) -> Base { Base { name: s.path.file_stem().unwrap_or_default().to_string_lossy().into_owned(), path: s.path.to_string_lossy().into_owned(), data: default_base(s), used: 0, manner: Manner::default() } }
     pub fn server(&self) -> bool { self.data.contains("://") }
 }
 #[derive(Default)]
@@ -27,11 +28,24 @@ pub fn languages(ui: &mut eframe::egui::Ui, l: &crate::look::Look, now: &str) ->
     for (c, t) in std::iter::once(("", t!("Как в системе"))).chain(tr::LANGS) { if line(ui, l, Line { icon: if c == now { crate::icons::CHECK } else { " " }, label: t, on: c == now, ..Default::default() }).clicked() { hit = Some(c) } }
     hit
 }
+/// The mode that was asked for in the command line: it is stronger than that of the list.
+pub static ASKED_MODE: std::sync::OnceLock<registr::window_mode::WindowMode> = std::sync::OnceLock::new();
+/// How a base with this place of data opens on this computer.
+pub fn manner(data: &str) -> Manner {
+    if cfg!(test) { return Manner::default() }
+    let mut manner = Bases::load().list.into_iter().find(|base| base.data == data).map(|base| base.manner).unwrap_or_default();
+    manner.window = ASKED_MODE.get().copied().or(manner.window);
+    manner
+}
 /// Where earlier versions of the window kept what a person chose in reports: it goes to the base when the report is opened. Lists of what was opened are beside it.
 pub fn reports() -> PathBuf { place().with_file_name("reports") }
 /// The report of the last fall, and texts that were not saved.
 pub fn crash() -> PathBuf { place().with_file_name("crash.txt") }
 pub fn drafts() -> PathBuf { place().with_file_name("drafts") }
+/// When and from where new versions come.
+pub fn update() -> PathBuf { place().with_file_name("update.txt") }
+/// How wide the helper is, and to which places a person has agreed to send words.
+pub fn helper() -> PathBuf { place().with_file_name("helper.txt") }
 /// Who entered which base the last time: only names.
 pub fn users() -> PathBuf { place().with_file_name("users.txt") }
 /// `base`: an address without its password. Empty: nobody has entered it from here.
@@ -63,9 +77,9 @@ impl Bases {
     pub fn load() -> Bases { Bases::read(&place()) }
     pub fn read(file: &Path) -> Bases {
         let t = std::fs::read_to_string(file).unwrap_or_default();
-        let list = t.lines().filter_map(|l| { let mut c = l.split('\t'); Some(Base { name: c.next()?.into(), path: c.next()?.into(), data: c.next()?.into(), used: c.next()?.parse().ok()? }) }).collect();
+        let list = t.lines().filter_map(|l| { let mut c = l.split('\t'); Some(Base { name: c.next()?.into(), path: c.next()?.into(), data: c.next()?.into(), used: c.next()?.parse().ok()?, manner: Manner::from_text(c.next().unwrap_or_default()) }) }).collect();
         let has = |w: &str| t.lines().any(|l| l == w);
-        let taste = crate::work::Taste { auto: has("auto"), names: has("names"), lang: t.lines().find_map(|l| l.strip_prefix("lang ")).and_then(|c| tr::LANGS.iter().find(|x| x.0 == c)).map_or("", |x| x.0), zoom: t.lines().find_map(|l| l.strip_prefix("zoom ")?.parse().ok()).filter(|z| (0.5..=3.0).contains(z)).unwrap_or(1.0) };
+        let taste = crate::work::Taste { auto: has("auto"), names: has("names"), signs: has("signs"), unstyled: has("unstyled"), sight: crate::sight::Sight::read(&t), lang: t.lines().find_map(|l| l.strip_prefix("lang ")).and_then(|c| tr::LANGS.iter().find(|x| x.0 == c)).map_or("", |x| x.0), zoom: t.lines().find_map(|l| l.strip_prefix("zoom ")?.parse().ok()).filter(|z| (0.5..=3.0).contains(z)).unwrap_or(1.0) };
         Bases { file: file.into(), list, light: has("light"), taste }
     }
     /// Dark or light, as the person or the system says.
@@ -73,10 +87,13 @@ impl Bases {
     /// An address may hold a password: only the person can read the file.
     pub fn save(&self) -> Result<(), String> {
         let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
-        let mut t: String = self.list.iter().map(|b| format!("{}\t{}\t{}\t{}\n", clean(&b.name), clean(&b.path), clean(&b.data), b.used)).collect();
+        let mut t: String = self.list.iter().map(|b| format!("{}\t{}\t{}\t{}\t{}\n", clean(&b.name), clean(&b.path), clean(&b.data), b.used, b.manner.to_text())).collect();
         if self.light { t.push_str("light\n") }
         if self.taste.auto { t.push_str("auto\n") }
         if self.taste.names { t.push_str("names\n") }
+        if self.taste.signs { t.push_str("signs\n") }
+        if self.taste.unstyled { t.push_str("unstyled\n") }
+        self.taste.sight.write(&mut t);
         if !self.taste.lang.is_empty() { t.push_str(&format!("lang {}\n", self.taste.lang)) }
         if self.taste.zoom != 1.0 { t.push_str(&format!("zoom {}\n", self.taste.zoom)) }
         keep(&self.file, &t).map_err(|e| t!("Список баз не сохранён: {e}", e))
@@ -112,12 +129,12 @@ mod tests {
         let d = std::env::temp_dir().join(format!("registr-bases-{}", std::process::id()));
         let mut b = Bases::read(&d.join("a/bases.txt"));
         assert!(b.list.is_empty() && !b.light);
-        b.list = vec![Base { name: "Склад\tи касса".into(), path: "/т/у".into(), data: "postgres://u:p@h/b".into(), used: 5 }, Base::default()];
-        (b.light, b.taste.lang) = (true, "uz");
+        b.list = vec![Base { name: "Склад\tи касса".into(), path: "/т/у".into(), data: "postgres://u:p@h/b".into(), used: 5, manner: Manner { idle_seconds: 30, ..Manner::default() } }, Base::default()];
+        (b.light, b.taste.lang, b.taste.signs) = (true, "uz", true);
         b.save().unwrap();
         let r = Bases::read(&d.join("a/bases.txt"));
         assert_eq!((r.list[0].name.as_str(), r.list[0].used, r.list[0].server(), r.list.len(), r.light), ("Склад и касса", 5, true, 2, true));
-        assert_eq!(r.taste.lang, "uz");
+        assert_eq!((r.taste.lang, r.taste.signs), ("uz", true));
         // a language this version does not have is none
         std::fs::write(d.join("b.txt"), "lang xx\n").unwrap();
         assert_eq!(Bases::read(&d.join("b.txt")).taste.lang, "");

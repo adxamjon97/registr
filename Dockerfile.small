@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1
+# The smallest server of Registr: one static program and nothing else, no shell and no packages. `Dockerfile` makes the image with Debian.
+#   docker build -t registr:small -f Dockerfile.small .
+#   docker build -t registr:small -f Dockerfile.small --target ready .    from a static program that is built already: ready/amd64/registr
+#   docker build -t registr:alpine -f Dockerfile.small --target alpine .  the same with Alpine around it, when a shell inside is wanted
+FROM rust:1-alpine AS files
+RUN apk add --no-cache musl-dev gcc make python3 ca-certificates \
+ && install -d -m 755 /out/etc/ssl/certs && cp /etc/ssl/certs/ca-certificates.crt /out/etc/ssl/certs/ \
+ && install -d -m 750 -o 10001 -g 10001 /out/data && install -d -m 1777 /out/tmp \
+ && echo 'registr:x:10001:10001::/data:/sbin/nologin' > /out/etc/passwd && echo 'registr:x:10001:' > /out/etc/group
+
+FROM files AS build
+WORKDIR /src
+COPY . .
+ENV CARGO_PROFILE_RELEASE_STRIP=true
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target cargo build --release --locked --features postgres --bin registr \
+ && cp target/release/registr /registr && python3 packaging/third-party.py "$(rustc -vV | sed -n 's/^host: //p')" Cargo.toml > /THIRD-PARTY.txt
+
+FROM scratch AS base
+COPY --from=files /out/ /
+USER 10001:10001
+WORKDIR /data
+VOLUME /data
+ENV HOME=/data TMPDIR=/tmp LANG=C.UTF-8 PATH=/
+EXPOSE 8080
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s CMD ["/registr", "health"]
+ENTRYPOINT ["/registr"]
+CMD ["http", "/conf", "/data/registr.db", "0.0.0.0:8080"]
+
+FROM base AS ready
+ARG TARGETARCH
+COPY --chmod=755 ready/${TARGETARCH}/registr /registr
+COPY LICENSE-MIT LICENSE-APACHE ready/${TARGETARCH}/THIRD-PARTY.txt /licenses/
+
+FROM alpine:3 AS alpine
+COPY --from=ready / /
+USER 10001:10001
+WORKDIR /data
+VOLUME /data
+ENV HOME=/data TMPDIR=/tmp LANG=C.UTF-8
+EXPOSE 8080
+ENTRYPOINT ["/registr"]
+CMD ["http", "/conf", "/data/registr.db", "0.0.0.0:8080"]
+
+FROM base
+COPY --from=build /registr /registr
+COPY LICENSE-MIT LICENSE-APACHE /licenses/
+COPY --from=build /THIRD-PARTY.txt /licenses/

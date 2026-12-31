@@ -229,7 +229,7 @@ impl Log {
         let (ctx, title, name) = (ctx.clone(), t!("Сохранить журнал").to_string(), format!("{} {}", t!("Журнал"), date_text(value::now(), "yyyy-MM-dd")));
         let kinds = [(t!("Журнал XML").to_string(), "xml"), (t!("Таблица CSV для Excel").to_string(), "csv")];
         std::thread::spawn(move || {
-            let mut d = rfd::FileDialog::new().set_title(&title).set_file_name(format!("{name}.xml"));
+            let mut d = crate::saving::dialog().set_title(&title).set_file_name(format!("{name}.xml"));
             for (n, k) in &kinds { d = d.add_filter(n, &[*k]) }
             let _ = tx.send(d.save_file());
             ctx.request_repaint()

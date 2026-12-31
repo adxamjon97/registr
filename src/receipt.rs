@@ -5,7 +5,6 @@ use crate::files::{Code, decode, encode};
 use crate::interp::{Interp, Res, idx, truth};
 use crate::jobs::{given, need};
 use crate::objects::Obj;
-use crate::port::Port;
 use crate::raster::Canvas;
 use crate::value::Value;
 use std::cell::RefCell;
@@ -27,7 +26,7 @@ const DARK: u32 = 160;
 #[derive(Clone, Copy, PartialEq)]
 enum Side { Left, Middle, Right }
 /// `code`: letters of the printer and the number of their table; `None`: every text is drawn. `out`: commands that wait for `Отправить`.
-pub struct Receipt { name: String, speed: u32, dots: usize, code: Option<(Code, u8)>, out: Vec<u8> }
+pub struct Receipt { name: String, speed: u32, dots: usize, code: Option<(Code, u8)>, out: Vec<u8>, /** The set up printer has a knife and a drawer. */ is_cut: bool, is_drawer: bool }
 
 /// Signs that code pages lack, by those that look the same.
 fn plain(t: &str) -> String {
@@ -46,7 +45,7 @@ fn fold(t: &str, most: usize) -> Vec<String> {
     o
 }
 impl Receipt {
-    fn new(name: &str, speed: u32, dots: usize, code: Option<(Code, u8)>) -> Receipt { let mut r = Receipt { name: name.trim().into(), speed, dots, code, out: vec![] }; r.begin(); r }
+    fn new(name: &str, speed: u32, dots: usize, code: Option<(Code, u8)>) -> Receipt { let mut r = Receipt { name: name.trim().into(), speed, dots, code, out: vec![], is_cut: true, is_drawer: true }; r.begin(); r }
     fn begin(&mut self) {
         self.out = vec![0x1B, b'@'];
         if let Some((_, n)) = self.code { self.out.extend([0x1B, b't', n]) }
@@ -119,19 +118,54 @@ impl Receipt {
     }
     /// A document as wide as the paper, but not bigger than it is on other paper.
     fn sheet(&mut self, s: &crate::sheet::Sheet) -> R<()> { let c = crate::pdf::tape(s, self.dots as f32, LONG)?; self.dots(&c, Side::Left); Ok(()) }
-    fn send(&mut self) -> R<()> {
-        let mut p = Port::printer(&self.name, self.speed)?;
-        p.write(&self.out)?;
-        p.finish();
+    pub(crate) fn send(&mut self) -> R<()> {
+        crate::devices::deliver(&self.name, self.speed, &self.out)?;
         self.begin();
         Ok(())
     }
+    /// From edge to edge: our own hyphens are narrower than those of the printer.
+    fn rule(&mut self) {
+        if self.code.is_some() { return self.text(&"-".repeat(self.dots / LETTER), Side::Left, false, 1) }
+        let mut canvas = Canvas { width: self.dots, height: LINE as usize, pixels: vec![255; self.dots * LINE as usize * 3] };
+        let middle = LINE as usize / 2;
+        for y in middle..middle + 2 { for x in (0..self.dots).filter(|x| x % LETTER < 8) { canvas.pixels[(y * self.dots + x) * 3..][..3].fill(0) } }
+        self.dots(&canvas, Side::Left);
+    }
+    /// The paper goes to the knife first.
+    fn cut(&mut self) { if self.is_cut { self.out.extend([0x1D, b'V', 66, 0]) } }
+    fn drawer(&mut self, number: u8) { if self.is_drawer { self.out.extend([0x1B, b'p', number - 1, 25, 250]) } }
+    /// The printer that is set up on this computer.
+    fn of(set: &crate::devices::ReceiptPrinter) -> Receipt {
+        use crate::devices::Letters;
+        let code = match set.letters { Letters::Drawn => None, Letters::Dos => Some((Code::Oem, 17)), Letters::Windows => Some((Code::Ansi, 46)) };
+        Receipt { is_cut: set.is_cut, is_drawer: set.is_drawer, ..Receipt::new(&set.place.target(), set.place.speed, if set.paper == 58 { 384 } else { 576 }, code) }
+    }
+}
+/// Letters of all alphabets we have, both edges of the paper, a code for a scanner, the knife.
+pub(crate) fn sample(set: &crate::devices::ReceiptPrinter) -> R<Receipt> {
+    let mut r = Receipt::of(set);
+    r.text("Registr", Side::Middle, true, 2);
+    r.text(t!("Пробный чек"), Side::Middle, false, 1);
+    r.rule();
+    r.columns("Чай чёрный, 2 × 15 000", "30 000", false, 1);
+    r.columns("Şakar, 1 kg", "14 000", false, 1);
+    r.columns("Қаҳва, Ўзбекистон", "8 500", false, 1);
+    r.rule();
+    r.columns(t!("ИТОГО"), "52 500", true, 2);
+    r.bars(&Bars::new(crate::barcode::Kind::Ean13, "4780012345677"), None, Side::Middle)?;
+    r.text("\n\n", Side::Left, false, 1);
+    r.cut();
+    Ok(r)
 }
 
 impl Interp {
     /// The device, the width of the paper (58 or 80), the encoding, the speed of a port, the number of the table of letters.
     pub(crate) fn receipt_new(&self, a: &[Value]) -> Res<Obj> {
         let some = |i: usize| given(a, i).filter(|v| !matches!(v, Value::Undefined));
+        if some(0).is_none() {
+            let set = crate::devices::Devices::here().receipt.ok_or_else(|| t!("Принтер чеков не настроен: откройте «Настройки», «Устройства»").to_string())?;
+            return Ok(Obj::Receipt(RefCell::new(Receipt::of(&set))))
+        }
         let dots = match some(1).map_or(Ok(80), idx)? { 58 => 384, 80 => 576, n => return Err(format!("Ширина ленты {n}: нужно 58 или 80 мм").into()) };
         let name = some(2).map_or(Ok("cp866".into()), |v| if matches!(v, Value::Str(_)) { self.text(v) } else { Ok(String::new()) })?;
         let code = if matches!(name.trim().to_lowercase().as_str(), "растр" | "raster") { None } else {
@@ -153,7 +187,7 @@ impl Interp {
         match low {
             "добавитьстроку" | "addline" => { let t = some(0).map_or(Ok(String::new()), |v| self.text(v))?; r.text(&t, side(1, Side::Left)?, bold(2)?, size(3)?) }
             "добавитьколонки" | "addcolumns" => { let (x, y) = (self.text(need(a, 0)?)?, self.text(need(a, 1)?)?); r.columns(&x, &y, bold(2)?, size(3)?) }
-            "добавитьлинию" | "addrule" => { let n = r.dots / LETTER; r.text(&"-".repeat(n), Side::Left, false, 1) }
+            "добавитьлинию" | "addrule" => r.rule(),
             "добавитьштрихкод" | "addbarcode" => {
                 let own = match some(2) { Some(Value::Obj(o)) => match &**o { Obj::Struct(s) => s.borrow().iter().any(|f| matches!(&*f.low, "модуль" | "module")), _ => false }, _ => false };
                 let b = self.barcode(a)?;
@@ -168,9 +202,8 @@ impl Interp {
                 r.dots(&c, side(1, Side::Middle)?)
             }
             "добавитьтабличныйдокумент" | "addspreadsheet" => { let Value::Obj(o) = need(a, 0)? else { return Err("Нужен табличный документ".into()) }; r.sheet(crate::sheet::sheet(o).ok_or("Нужен табличный документ")?)? }
-            // the paper goes to the knife first
-            "отрезать" | "cut" => r.out.extend([0x1D, b'V', 66, 0]),
-            "открытьящик" | "opendrawer" => { let n = some(0).map_or(Ok(1), idx)?; if !(1..=2).contains(&n) { return Err("Номер денежного ящика: 1 или 2".into()) } r.out.extend([0x1B, b'p', n as u8 - 1, 25, 250]) }
+            "отрезать" | "cut" => r.cut(),
+            "открытьящик" | "opendrawer" => { let n = some(0).map_or(Ok(1), idx)?; if !(1..=2).contains(&n) { return Err("Номер денежного ящика: 1 или 2".into()) } r.drawer(n as u8) }
             "отправить" | "send" => r.send()?,
             "очистить" | "clear" => r.begin(),
             "получитьдвоичныеданные" | "getbinarydata" => return Ok(Some(Value::obj(Obj::Bytes(Rc::new(r.out.clone()))))),
@@ -218,6 +251,15 @@ mod tests {
         // the same in the other table of the printer
         let r = Receipt::new("x", 9600, 576, Some((Code::Ansi, 46)));
         assert_eq!((&r.out[..], r.bytes("Ї").unwrap()), (&[0x1B, b'@', 0x1B, b't', 46][..], vec![0xAF]));
+    }
+    #[test]
+    fn a_rule_goes_from_edge_to_edge() {
+        let mut r = Receipt::new("x", 9600, 384, None);
+        r.out.clear();
+        r.rule();
+        let row = &r.out[11 + 48 * 15..][..48];
+        assert_eq!((row[0], row[47]), (0xFF, 0xF0), "the first dash begins at the edge and the last one ends near the other");
+        assert!(row.windows(2).all(|pair| pair != [0, 0]), "there are no holes");
     }
     #[test]
     fn a_picture_goes_in_bands() {

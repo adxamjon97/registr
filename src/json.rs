@@ -433,6 +433,7 @@ impl Interp {
         Ok(Some(match low {
             "установитьстроку" | "setstring" => { *r = Reader::new(Src::text(&self.text(need(a, 0)?)?)); Value::Undefined }
             "открытьфайл" | "openfile" => { let c = self.code(given(a, 1))?; *r = Reader::new(Src::file(&self.text(need(a, 0)?)?, |_| Ok(c))?); Value::Undefined }
+            "открытьпоток" | "openstream" => { let code = self.code(given(a, 1))?; let bytes = self.bytes_of(need(a, 0)?)?; *r = Reader::new(Src::text(&crate::files::decode(&bytes, code))); Value::Undefined }
             "прочитать" | "read" => Value::Bool(r.read()?),
             "пропустить" | "skip" => { r.skip()?; Value::Bool(r.now != Tok::None) }
             "закрыть" | "close" => { *r = Reader::default(); Value::Undefined }
@@ -446,6 +447,7 @@ impl Interp {
             "установитьстроку" | "setstring" => *w = Writer { free: w.free, ..Writer::new(Out::default(), self.json_look(given(a, 0), false)?) },
             // name, encoding, whether the mark of the encoding goes first, how it looks
             "открытьфайл" | "openfile" => { let c = self.code(given(a, 1))?; let mark = given(a, 2).filter(|v| !matches!(v, Value::Undefined)).map_or(Ok(false), truth)?; let look = self.json_look(given(a, 3), true)?; *w = Writer { free: w.free, ..Writer::new(Out::file(&self.text(need(a, 0)?)?, if c == Code::Utf8 { Code::Utf8Bare } else { c }, mark)?, look) } }
+            "открытьпоток" | "openstream" => { let c = self.code(given(a, 1))?; let mark = given(a, 2).filter(|v| !matches!(v, Value::Undefined)).map_or(Ok(false), truth)?; let look = self.json_look(given(a, 3), true)?; *w = Writer { free: w.free, ..Writer::new(Out::stream(self.source(need(a, 0)?)?.0, if c == Code::Utf8 { Code::Utf8Bare } else { c }, mark)?, look) } }
             "записатьначалообъекта" | "writestartobject" => w.start(true)?, "записатьконецобъекта" | "writeendobject" => w.end(true)?,
             "записатьначаломассива" | "writestartarray" => w.start(false)?, "записатьконецмассива" | "writeendarray" => w.end(false)?,
             "записатьимясвойства" | "writepropertyname" => w.name(&self.text(need(a, 0)?)?)?,

@@ -3,6 +3,7 @@
 //!
 //! The totals of a million rows take a second. The query is made here, where the rights of the user are known, and is run by a
 //! thread with a connection of its own, so that nothing in the window waits for it.
+use super::shared::{Kept, around, said_value, words};
 use super::*;
 use crate::db::{Db, Sql, Stopper};
 use crate::interp::struct_put;
@@ -34,7 +35,7 @@ pub struct Calc { pub name: String, pub a: String, pub op: char, pub b: String }
 pub const OPS: [char; 4] = ['×', '÷', '+', '−'];
 impl Calc {
     /// Digits after the point: hundredths, or as many as the terms of a sum have.
-    fn digits(&self, a: &Ty, b: &Ty) -> u32 { let most = a.num.unwrap_or(0).max(b.num.unwrap_or(0)); if matches!(self.op, '×' | '÷') { 2 } else { most.min(10) } }
+    pub(super) fn digits(&self, a: &Ty, b: &Ty) -> u32 { let most = a.num.unwrap_or(0).max(b.num.unwrap_or(0)); if matches!(self.op, '×' | '÷') { 2 } else { most.min(10) } }
     /// The same as the database makes, for a sample. Nothing is divided by zero.
     pub fn of(&self, a: Decimal, b: Decimal, digits: u32) -> Option<Decimal> {
         let x = match self.op { '×' => a.checked_mul(b), '÷' => if b.is_zero() { Some(Decimal::ZERO) } else { a.checked_div(b) }, '+' => a.checked_add(b), _ => a.checked_sub(b) }?;
@@ -138,8 +139,7 @@ impl Feed {
         let Some(c) = self.calc.as_ref().filter(|_| k == self.own()) else { return format!("Т.{}", self.fields[k].name) };
         let name = |n: &str| self.fields.iter().find(|f| f.low == *n).map_or("NULL".into(), |f| format!("Т.{}", f.name));
         let (a, b) = (name(&c.a), name(&c.b));
-        let x = match c.op { '×' => format!("{a} * {b}"), '÷' => format!("ВЫБОР КОГДА {b} = 0 ТОГДА 0 ИНАЧЕ {a} / {b} КОНЕЦ"), '+' => format!("{a} + {b}"), _ => format!("{a} - {b}") };
-        format!("ВЫРАЗИТЬ({x} КАК ЧИСЛО(31, {}))", self.fields[k].ty.num.unwrap_or(2))
+        c.text(&a, &b, self.fields[k].ty.num.unwrap_or(2))
     }
     /// Columns that hold numbers and may be counted with.
     pub fn numbers(&self) -> Vec<usize> { (0..self.own()).filter(|k| { let f = &self.fields[*k]; f.ty.num.is_some() && f.ty.count() == 1 && f.ty.sys.is_none() && !matches!(f.low.as_str(), "код" | "номер") }).collect() }
@@ -170,7 +170,7 @@ impl Feed {
         if self.ask.sort.0 >= n { let by = if self.doc { "дата" } else { "наименование" }; self.ask.sort = (self.fields.iter().position(|f| f.low == by).unwrap_or(0), self.doc) }
     }
     /// Whether the person sees only a part of the rows.
-    pub fn narrowed(&self) -> bool { self.ask.span.is_some() || self.ask.posted.is_some() || !self.ask.only.is_empty() || !self.ask.find.trim().is_empty() }
+    pub fn narrowed(&self) -> bool { self.ask.span.is_some() || self.ask.posted.is_some() || !self.ask.only.is_empty() || self.ask.more.iter().any(Cond::works) || !self.ask.find.trim().is_empty() }
 
     fn tally_texts(&self, i: &Interp) -> [(String, Vec<Named>); 2] {
         let cols = self.summed();
@@ -178,7 +178,7 @@ impl Feed {
         let marked = if self.mark { "СУММА(ВЫБОР КОГДА Т.ПометкаУдаления ТОГДА 1 ИНАЧЕ 0 КОНЕЦ)" } else { "0" };
         let sums = if cols.is_empty() { String::new() } else { format!(", {}", self.what(&cols)) };
         // the same list with nothing asked of it
-        let bare = Feed { meta: self.meta, title: String::new(), fields: vec![], ask: Ask::default(), count: 0, fixed: self.fixed.clone(), tree: self.tree, calc: None, said: HashMap::new(), posts: false, doc: self.doc, mark: self.mark, pages: RefCell::default(), whole: RefCell::default(), slow: Cell::new(false) };
+        let bare = Feed { meta: self.meta, title: String::new(), fields: vec![], ask: Ask::default(), count: 0, fixed: self.fixed.clone(), tree: self.tree, calc: None, said: HashMap::new(), posts: false, doc: self.doc, mark: self.mark, pages: RefCell::default(), whole: RefCell::default(), slow: Cell::new(false), heads: RefCell::default() };
         let (all, q) = bare.cond(i);
         let t = self.table(i);
         [(format!("ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК К, {marked} КАК П{sums} ИЗ {t} КАК Т{c}"), p), (format!("ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК К ИЗ {t} КАК Т{all}"), q)]
@@ -191,67 +191,54 @@ impl Feed {
     pub fn sum_text(&self, i: &Interp, k: usize, v: Decimal) -> String { show_field(i, &Value::Num(v), &self.fields[k].ty) }
 
     // ---- between visits
-    fn kept_under(&self, i: &Interp) -> String { let o = &i.cfg.objects[self.meta]; format!("{}.{}", o.kind.ru(), o.name) }
+    pub fn place_name(&self, i: &Interp) -> String { let o = &i.cfg.objects[self.meta]; format!("{}.{}", o.kind.ru(), o.name) }
     /// Keeps the filters, the period, the column of the person and the choice of totals for the user who works.
     pub fn keep(&self, i: &Interp, span: Option<Span>) -> Result<(), String> {
-        let make = |all: Vec<(&str, Value)>| -> Result<Value, String> { let s = RefCell::new(vec![]); for (n, v) in all { struct_put(&s, n, v).map_err(|x| x.to_string())? } Ok(Value::obj(Obj::Struct(s))) };
-        let mut all = vec![];
-        if let Some(s) = span { all.push(("Период", pack_span(s)?)) }
-        if let Some(y) = self.ask.posted { all.push(("Проведен", Value::Bool(y))) }
-        let only = self.ask.only.iter().filter(|o| o.field < self.own()).map(|o| make(vec![("Поле", Value::str(&self.fields[o.field].low)), ("Значение", o.value.clone())])).collect::<Result<Vec<_>, _>>()?;
-        if !only.is_empty() { all.push(("Отбор", Value::obj(Obj::Array(RefCell::new(only))))) }
-        if let Some(c) = &self.calc { all.push(("Расчет", make(vec![("Имя", Value::str(&c.name)), ("А", Value::str(&c.a)), ("Действие", Value::str(&c.op.to_string())), ("Б", Value::str(&c.b))])?)) }
-        let mut said: Vec<_> = self.said.iter().collect();
-        said.sort();
-        if !said.is_empty() { all.push(("Итоги", Value::obj(Obj::Array(RefCell::new(said.into_iter().map(|(n, y)| make(vec![("Поле", Value::str(n)), ("Да", Value::Bool(*y))])).collect::<Result<Vec<_>, _>>()?))))) }
-        let v = if all.is_empty() { None } else { Some(make(all)?) };
-        i.keep_settings(&[(Store::System, &self.kept_under(i), KEY, v)]).map_err(|x| x.to_string())
+        let only = self.ask.only.iter().filter(|o| o.field < self.own()).map(|o| (self.fields[o.field].low.clone(), o.value.clone())).collect();
+        let v = Kept { span, posted: self.ask.posted, only, calc: self.calc.clone(), said: self.said.clone(), more: self.ask.more.clone(), order: self.order_kept(), groups: (!self.ask.groups.is_empty()).then(|| self.ask.groups.clone()), paints: self.ask.paints.clone() }.pack()?;
+        i.keep_settings(&[(Store::System, &self.place_name(i), KEY, v)]).map_err(|x| x.to_string())
     }
     /// Takes what was kept; what does not suit any more is left out. Gives the period. The rows are to be read again when the answer is `true`.
     pub fn recall(&mut self, i: &Interp) -> (bool, Option<Span>) {
-        let Some(v) = i.settings(Store::System, &self.kept_under(i)).unwrap_or_default().into_iter().find(|x| x.0 == KEY).map(|x| x.1) else { return (false, None) };
-        let get = |v: &Value, n: &str| if has(v, n) { i.get(v, n).ok() } else { None };
-        let text = |v: &Value, n: &str| match get(v, n) { Some(Value::Str(t)) => t.to_string(), _ => String::new() };
-        let list = |n: &str| match get(&v, n) { Some(Value::Obj(o)) => if let Obj::Array(a) = &*o { a.borrow().clone() } else { vec![] }, _ => vec![] };
-        if let Some(c) = get(&v, "расчет") { self.count_by(Some(Calc { name: text(&c, "имя"), a: text(&c, "а"), op: text(&c, "действие").chars().next().unwrap_or(' '), b: text(&c, "б") })) }
-        self.said = list("итоги").iter().map(|x| (text(x, "поле"), matches!(get(x, "да"), Some(Value::Bool(true))))).collect();
-        for x in list("отбор") {
-            let Some(field) = self.fields.iter().position(|f| f.low == text(&x, "поле")) else { continue };
-            let Some(value) = get(&x, "значение") else { continue };
-            let t = if matches!(value, Value::Bool(_)) { show(i, &value) } else { show_field(i, &value, &self.fields[field].ty) };
-            // a thing that is gone has no name
-            if matches!(value, Value::Ref(_, id) if id != ROOT) && (t.is_empty() || t.starts_with('<')) { continue }
-            self.ask.only.push(Only { field, value, text: t });
+        let (known, span) = self.recall_last(i);
+        let pins = i.pinned_filters(&self.place_name(i), &|n| self.type_of(n));
+        for h in &pins { self.narrow(h) }
+        (known || !pins.is_empty(), span)
+    }
+    /// The type of a column by its name in lower case.
+    pub fn type_of(&self, low: &str) -> Option<Ty> { self.fields[..self.own()].iter().find(|f| f.low == low).map(|f| f.ty.clone()) }
+    /// Leaves the rows with this value. The rows are to be read again.
+    pub fn narrow(&mut self, h: &Habit) {
+        let Some(field) = self.fields.iter().position(|f| f.low == h.field) else { return };
+        self.ask.only.retain(|o| o.field != field);
+        self.ask.only.push(Only { field, value: h.value.clone(), text: h.text.clone() })
+    }
+    fn recall_last(&mut self, i: &Interp) -> (bool, Option<Span>) {
+        let Some(v) = i.settings(Store::System, &self.place_name(i)).unwrap_or_default().into_iter().find(|x| x.0 == KEY).map(|x| x.1) else { return (false, None) };
+        let k = Kept::read(i, &v);
+        if k.calc.is_some() { self.count_by(k.calc) }
+        self.said = k.said;
+        for (n, value) in k.only {
+            let Some(field) = self.fields.iter().position(|f| f.low == n) else { continue };
+            if let Some(text) = said_value(i, &value, &self.fields[field].ty) { self.ask.only.push(Only { field, value, text }) }
         }
-        if let (true, Some(Value::Bool(y))) = (self.posts, get(&v, "проведен")) { self.ask.posted = Some(y) }
-        let span = if self.doc { get(&v, "период") } else { None }.and_then(|p| span_of(i, &p));
+        if self.posts && k.posted.is_some() { self.ask.posted = k.posted }
+        let span = k.span.filter(|_| self.doc);
         self.ask.span = span.map(|s| (s.from, s.to));
+        self.recall_setup(i, k.more, k.order, k.groups.unwrap_or_default(), k.paints);
         (true, span)
     }
 
     /// What the rows are chosen by, in words.
     pub fn words(&self, span: Option<Span>) -> Vec<String> {
-        let mut w = vec![];
-        if let Some(s) = span { w.push(t!("Период: {t}", t = s.text())) }
-        if let Some(y) = self.ask.posted { w.push(if y { t!("Проведён") } else { t!("Не проведён") }.to_string()) }
-        w.extend(self.ask.only.iter().map(|o| format!("{}: {}", self.fields[o.field].label(), if o.text.trim().is_empty() { t!("пусто") } else { &o.text })));
-        if !self.ask.find.trim().is_empty() { w.push(t!("Найти: {t}", t = self.ask.find.trim())) }
-        w
+        words(span, self.ask.posted, self.ask.only.iter().map(|o| (self.fields[o.field].label(), o.text.as_str())), &self.ask.find)
     }
     /// These rows on paper with the totals under them. `base`: whose data it is. `of`: how many rows there are, when not all of them are here.
     pub fn sheet(&self, i: &Interp, ids: &[Id], base: &str, span: Option<Span>, t: &Tally) -> Result<Rc<Obj>, String> {
         let mut lines = vec![];
         for x in ids.chunks(PORTION) { lines.extend(self.lines(i, x)?.into_iter().map(|l| l.cells)) }
-        let w = self.words(span);
-        let mut foot: Vec<(usize, String)> = t.sums.iter().map(|(k, v)| (*k, self.sum_text(i, *k, *v))).collect();
-        let n = t.count.to_string();
-        let word = t!("Итого: {n}", n);
-        if foot.iter().all(|f| f.0 != 0) { foot.push((0, word)) }
-        let mut after = vec![];
-        if ids.len() < t.count { after.push(t!("Напечатаны первые {n} {n|строка|строки|строк} из {all}. Итоги посчитаны по всем", n = ids.len(), all = t.count)) }
-        if t.marked > 0 { after.push(t!("Помеченные на удаление не входят в итоги: {n}", n = t.marked)) }
-        let under = vec![if w.is_empty() { t!("Без отборов").to_string() } else { w.join(" · ") }, format!("{}{}", if base.is_empty() { String::new() } else { format!("{base}, ") }, crate::value::date_text(crate::value::now(), "dd.MM.yyyy HH:mm"))];
-        Ok(paper(&self.title, &self.fields.iter().map(|f| (f.label(), f.ty.num.is_some())).collect::<Vec<_>>(), lines, &super::Around { under, foot, after: after.join(". ") }))
+        let foot = t.sums.iter().map(|(k, v)| (*k, self.sum_text(i, *k, *v))).collect();
+        Ok(paper(&self.title, &self.fields.iter().map(|f| (f.label(), f.ty.num.is_some())).collect::<Vec<_>>(), lines, &around(&self.words(span).into_iter().chain(self.others(i).into_iter().map(|(_, n, t)| format!("{n}: {t}"))).collect::<Vec<_>>(), base, ids.len(), t, foot)))
     }
 }
 const KEY: &str = "СписокОкна";

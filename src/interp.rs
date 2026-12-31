@@ -44,7 +44,7 @@ pub(crate) struct Frame { pub module: Rc<Module>, pub method: Option<Rc<Method>>
 pub(crate) type Link = (usize, Value, Sym);
 impl Frame {
     pub fn new(module: Rc<Module>, method: Option<Rc<Method>>, locals: Vec<Value>, this: Option<Rc<Obj>>) -> Frame { Frame { module, method, locals, more: vec![], code: None, this, error: None, ret: Value::Undefined, links: vec![] } }
-    fn names(&self) -> Vec<Sym> { self.method.iter().flat_map(|m| m.locals.iter()).chain(&self.more).cloned().collect() }
+    pub(crate) fn names(&self) -> Vec<Sym> { self.method.iter().flat_map(|m| m.locals.iter()).chain(&self.more).cloned().collect() }
 }
 
 /// An expression that may be counted twice: it calls nothing.
@@ -57,8 +57,14 @@ pub struct Interp {
     /// Sessions of one program share it.
     pub cfg: std::sync::Arc<Config>,
     pub db: Db,
+    /// Forms are only drawn here, see `form_design.rs`: no module runs and references have texts of a sample.
+    pub(crate) drawn: Cell<bool>,
     /// What the next query gives of its rows; taken away by a query that can do it.
     pub(crate) window: Cell<Option<crate::query::Window>>,
+    /// Business processes that go along their maps just now, and points whose last task was executed meanwhile.
+    pub(crate) leading: RefCell<Vec<([u8; 16], Vec<usize>)>>,
+    /// Where the next query gives its rows in parts.
+    pub(crate) sink: RefCell<Option<crate::query::Sink>>,
     /// Whether that query could.
     pub(crate) parted: Cell<bool>,
     modules: RefCell<Vec<Option<Rc<Module>>>>,
@@ -80,6 +86,8 @@ pub struct Interp {
     pub asks: RefCell<Vec<crate::form::Ask>>,
     /// `ИсторияРаботыПользователя` of this visit: links with dates, the last first.
     pub(crate) seen: RefCell<Vec<(String, i64)>>,
+    /// `ЗаписьИсторииДанных` of objects that were asked for it.
+    told: RefCell<Vec<(std::rc::Weak<Obj>, Value)>>,
     /// The dialog of the system for `ДиалогВыбораФайла.Выбрать()`, which waits for its answer. The window gives it.
     pub picks: Cell<Option<fn(crate::later::Files) -> Vec<String>>>,
     /// Where `Напечатать` sends pages.
@@ -100,6 +108,8 @@ pub struct Interp {
     pub(crate) jobs: crate::jobs::Here,
     /// `Журнал регистрации`, and who speaks in it.
     pub(crate) journal: crate::journal::Here,
+    /// What people use, see `usage.rs`.
+    pub(crate) usage: crate::usage::Here,
     /// Files of the configuration that modules have asked about.
     pub(crate) described: crate::meta_xml::Cache,
     /// What modules want to be written above the main window.
@@ -119,6 +129,8 @@ pub struct Interp {
     pub(crate) holds: Rc<crate::holds::Holds>,
     /// What devices have said and a form has not heard yet.
     pub(crate) ears: crate::scan::Ears,
+    /// What the second screen shows to the customer.
+    pub(crate) customer: RefCell<Option<crate::customer::Bill>>,
     /// Kinds of things whose texts their modules are giving now.
     pub(crate) telling: RefCell<Vec<usize>>,
     /// `ФабрикаXDTO`: packages are read when somebody asks for them.
@@ -127,8 +139,8 @@ pub struct Interp {
 const EVENTS_DEPTH: u32 = 400;
 
 /// Types whose names people read as several words.
-const TYPES: [(&str, &str); 22] = [
-    ("хранилищезначения", "Хранилище значения"), ("последовательныйпорт", "Последовательный порт"), ("принтерчеков", "Принтер чеков"), ("чтениетекста", "Чтение текста"), ("записьтекста", "Запись текста"),
+const TYPES: [(&str, &str); 23] = [
+    ("хранилищезначения", "Хранилище значения"), ("последовательныйпорт", "Последовательный порт"), ("принтерчеков", "Принтер чеков"), ("принтерэтикеток", "Принтер этикеток"), ("чтениетекста", "Чтение текста"), ("записьтекста", "Запись текста"),
     ("фиксированныймассив", "Фиксированный массив"), ("фиксированнаяструктура", "Фиксированная структура"), ("фиксированноесоответствие", "Фиксированное соответствие"),
     ("таблицазначений", "Таблица значений"), ("деревозначений", "Дерево значений"), ("списокзначений", "Список значений"), ("строкатаблицызначений", "Строка таблицы значений"),
     ("табличныйдокумент", "Табличный документ"), ("текстовыйдокумент", "Текстовый документ"), ("уникальныйидентификатор", "Уникальный идентификатор"), ("двоичныеданные", "Двоичные данные"),
@@ -145,34 +157,50 @@ impl Interp {
     }
     /// The texts of the configuration in the language of the user who has entered, when it is not the main one and the configuration has it.
     pub(crate) fn speak(mut self) -> R<Interp> {
+        self.tell_extensions();
         let l = self.lang();
         if l.eq_ignore_ascii_case(&self.cfg.lang) || crate::metadata::language(&self.cfg.root, &l).is_none() { return Ok(self) }
         let cfg = crate::meta::load_in(&self.cfg.root, &l)?;
         // forms and descriptions that were read on the way in have the texts of the main language
+        // which extensions work without the safe mode is known from the base, not from the files
+        let cfg = Config { extended: self.cfg.extended.clone(), ..cfg };
         (self.cfg, self.described, self.forms, self.sheets) = (std::sync::Arc::new(cfg), Default::default(), Default::default(), Default::default());
         Ok(self)
     }
     /// A base with its tables, open for nobody yet: `sign_in` says for whom. The window of entry keeps it while a person types.
     pub(crate) fn prepare(root: &std::path::Path, db_path: &str) -> R<Interp> {
         let db_path = &*crate::keep::place(db_path);
-        let cfg = crate::meta::load(root)?;
+        // a configuration that does not read leaves no empty base behind
+        let first = if db_path.contains("://") || std::path::Path::new(db_path).is_file() { None } else { Some(crate::ext::applied(root).map_or(root.into(), |a| a.origin)) };
+        let first = first.map(|r: std::path::PathBuf| crate::meta::load(&r)).transpose()?;
         let c = Db::open(db_path)?;
+        let cfg = match first { Some(x) => x, None => crate::ext::config(root, &c)? };
         crate::fast::tidy();
         let new = !c.is_pg() && matches!(c.rows("SELECT count(*) FROM sqlite_master WHERE type = 'table'", &[])?.first().map(|r| &r[..]), Some([db::Sql::Int(0)]));
         let plan = crate::shape::plan(&c, &cfg)?;
         let moves = plan.moves();
-        if moves { crate::shape::backup(&c, db_path)?; }
-        c.atomic(|| { c.lock("migrate")?; db::migrate_by(&c, &cfg, crate::shape::plan_again(&c, &cfg, plan)?)?; crate::journal::number(&c, db_path, new) })?;
+        let origin = crate::origin::Origin::of(&c)?;
+        origin.admit()?;
+        let is_older = !new && (origin.is_older() || origin.is_unsorted());
+        // data that are rewritten must have a copy; for a new release that only adds, a full disk does not keep people from their work
+        let copied = if moves { crate::shape::backup(&c, db_path).map(|_| ()) } else if is_older { crate::origin::copy_before_update(&c, db_path) } else { Ok(()) };
+        if moves { copied.clone()? }
+        if !new && origin.is_unsorted() { crate::resort::texts(&c)? }
+        c.atomic(|| { c.lock("migrate")?; db::migrate_by(&c, &cfg, crate::shape::plan_again(&c, &cfg, plan)?)?; if new || is_older { crate::origin::note(&c)? } crate::journal::number(&c, db_path, new) })?;
         let i = Interp::around(std::sync::Arc::new(cfg), c, crate::jobs::Here::new(db_path), crate::debug::Runtime::from_env()?);
-        i.atomic(|| i.first_rows()).map_err(|x| x.to_string())?;
+        i.atomic(|| i.first_rows(false)).map_err(|x| x.to_string())?;
         i.patience()?;
         if moves { i.journal_note("_$InfoBase$_.DBConfigUpdate", String::new(), String::new()) }
+        if let Err(reason) = copied { i.journal_note("_$InfoBase$_.DBConfigUpdate", format!("Копия базы перед обновлением не сделана: {reason}"), String::new()) }
         Ok(i)
     }
     /// A session of a base that has its tables.
     pub(crate) fn around(cfg: std::sync::Arc<Config>, db: Db, jobs: crate::jobs::Here, debug: Option<crate::debug::Runtime>) -> Interp {
         let module_index = cfg.modules.iter().enumerate().map(|(i, m)| (m.0.to_lowercase().into(), i)).collect();
-        Interp { cfg, db, picks: Cell::new(None), seen: Default::default(), journal: crate::journal::Here::new(jobs.file()), caption: Default::default(), described: Default::default(), spool: Default::default(), window: Cell::new(None), parted: Cell::new(false), jobs, debug, links: Default::default(), temps: Default::default(), drafts: Default::default(), extra: Default::default(), access: Default::default(), zone: Default::default(), seat: Default::default(), holds: Default::default(), ears: Default::default(), telling: Default::default(), xdto: Default::default(), forms: Default::default(), opened: Default::default(), asks: Default::default(), sheets: Default::default(), session: Default::default(), session_module: Default::default(), known: Default::default(), spare: Default::default(), profile: Default::default(), outlines: Default::default(), modules: Default::default(), objects: Default::default(), managers: Default::default(), module_index, messages: Default::default(), marks: Default::default(), trans: Cell::new((0, false)), depth: Cell::new(0), modes: Default::default() }
+        let zone = RefCell::new(crate::words::zone_of(&db));
+        let i = Interp { cfg, db, drawn: Cell::new(false), leading: Default::default(), picks: Cell::new(None), seen: Default::default(), told: Default::default(), journal: crate::journal::Here::new(jobs.file()), usage: crate::usage::Here::new(jobs.file()), caption: Default::default(), described: Default::default(), spool: Default::default(), window: Cell::new(None), sink: Default::default(), parted: Cell::new(false), jobs, debug, links: Default::default(), temps: Default::default(), drafts: Default::default(), extra: Default::default(), access: Default::default(), zone, seat: Default::default(), holds: Default::default(), ears: Default::default(), customer: Default::default(), telling: Default::default(), xdto: Default::default(), forms: Default::default(), opened: Default::default(), asks: Default::default(), sheets: Default::default(), session: Default::default(), session_module: Default::default(), known: Default::default(), spare: Default::default(), profile: Default::default(), outlines: Default::default(), modules: Default::default(), objects: Default::default(), managers: Default::default(), module_index, messages: Default::default(), marks: Default::default(), trans: Cell::new((0, false)), depth: Cell::new(0), modes: Default::default() };
+        i.watch_extensions();
+        i
     }
     /// Twenty seconds, as in 1C; other programs may be busy with the tables longer only while a base opens.
     pub(crate) fn patience(&self) -> R<()> {
@@ -187,7 +215,11 @@ impl Interp {
         let m = self.session_module.borrow().clone().flatten();
         let Some(m) = m.filter(|m| m.method("установкапараметровсеанса").is_some()) else { return Ok(()) };
         let names = Value::obj(Obj::Array(RefCell::new(vec![Value::str(name)])));
-        self.freely(|| self.call_module(m, "установкапараметровсеанса", &mut vec![names], None)).map(|_| ())
+        // a query that is only checked may be the first to ask for a parameter: the module needs real rows
+        let dry = self.db.dry.replace(false);
+        let r = self.freely(|| self.call_module(m, "установкапараметровсеанса", &mut vec![names], None)).map(|_| ());
+        self.db.dry.set(dry);
+        r
     }
     pub(crate) fn module(&self, i: usize) -> Res<Rc<Module>> {
         if let Some(Some(m)) = self.modules.borrow().get(i) { return Ok(m.clone()); }
@@ -199,11 +231,15 @@ impl Interp {
         Ok(m)
     }
     pub(crate) fn meta_module(&self, i: usize, manager: bool) -> Res<Option<Rc<Module>>> {
+        if self.drawn.get() { return Ok(None) }
         let cache = if manager { &self.managers } else { &self.objects };
         if let Some(m) = cache.borrow().get(&i) { return Ok(m.clone()); }
         let o = &self.cfg.objects[i];
         let file = if manager { "ManagerModule" } else if o.kind.register() { "RecordSetModule" } else if o.kind == Kind::Constant { "ValueManagerModule" } else { "ObjectModule" };
         let mut ctx: HashSet<Text> = ["этотобъект", "движения", "дополнительныесвойства", "обменданными", "thisobject"].map(Text::from).into();
+        // reports and processors keep nothing, so these are plain variables of theirs
+        if matches!(o.kind, Kind::Report | Kind::Processor) { for n in ["движения", "дополнительныесвойства", "обменданными"] { ctx.remove(n); } }
+        if o.kind == Kind::Report { ctx.extend(["схемакомпоновкиданных", "datacompositionschema"].map(Text::from)) }
         // a manager has none of what an object has
         if manager { ctx = ["этотобъект", "thisobject"].map(Text::from).into() } else if o.kind.register() { ctx.insert("отбор".into()); } else { ctx.extend(o.fields.iter().map(|f| Text::from(&*f.low)).chain(o.tabs.iter().map(|t| Text::from(&*t.low)))); if o.field("имяпредопределенныхданных").is_some() || matches!(o.kind, Kind::Catalog | Kind::Chart | Kind::Accounts | Kind::CalcTypes) { ctx.extend(["предопределенный", "predefined"].map(Text::from)) } }
         let name = format!("{}.{}.{file}", o.word(), o.name);
@@ -259,7 +295,7 @@ impl Interp {
         for (i, p) in f.params.iter().enumerate() {
             let there = i < given && !matches!(&fr.locals[i], Value::Sys(a, _) if &**a == "\0omitted");
             if there { continue }
-            let v = match &p.default { Some(Expr::Const(v)) => v.clone(), Some(d) => self.eval(fr, d)?, None => return Err(format!("Недостаточно параметров: {}.{}", f.name.name, p.name.name).into()) };
+            let v = match &p.default { Some(Expr::Const(v)) => v.clone(), Some(d) => { let modes = self.begin_module(&fr.module, &f.body); let v = self.eval(fr, d); self.end_module(modes); v? } None => return Err(format!("Недостаточно параметров: {}.{}", f.name.name, p.name.name).into()) };
             if i < given { fr.locals[i] = v } else { fr.locals.push(v) }
         }
         if fr.locals.len() < f.locals.len() { fr.locals.resize(f.locals.len(), Value::Undefined) }
@@ -273,14 +309,16 @@ impl Interp {
         }
         self.depth.set(self.depth.get() + 1);
         if let Some(d) = &self.debug { if let Some(m) = &fr.method { d.enter(fr, m) } }
-        let modes = self.begin_module(&fr.module);
-        let watch = crate::profile::method(&fr.module.name, &f.name.name);
+        let modes = self.begin_module(&fr.module, &f.body);
+        let watch = crate::profile::method(&fr.module, &f.name.name, true);
+        let side = self.modes.client.replace(self.side_of(&fr.module, f));
         let r = self.block(fr, &f.body);
+        self.modes.client.set(side);
         drop(watch);
         self.end_module(modes);
         if let Some(d) = &self.debug { d.leave(); }
         self.depth.set(self.depth.get() - 1);
-        if self.depth.get() == 0 { self.modes.reuse.clear(false) }
+        if self.depth.get() == 0 { self.modes.reuse.clear(false); self.modes.app.broken.set(false) }
         match r { Ok(_) => Ok(()), Err(mut x) => { x.leaves(); if self.depth.get() == 0 { self.journal_fault(&x) } Err(x) } }
     }
     /// The same for a method that is run from outside the modules, so it must be exported.
@@ -291,10 +329,26 @@ impl Interp {
         Ok(n)
     }
     /// Statements of a module outside its methods.
-    pub(crate) fn run_body(&self, m: &Rc<Module>, this: &Rc<Obj>) -> Res<()> { let modes = self.begin_module(m); let r = self.block(&mut Frame::new(m.clone(), None, vec![], Some(this.clone())), &m.body).map(|_| ()); self.end_module(modes); r }
+    pub(crate) fn run_body(&self, m: &Rc<Module>, this: Option<&Rc<Obj>>) -> Res<()> { let mut f = Frame::new(m.clone(), None, vec![], this.cloned()); if let Some(d) = &self.debug { d.enter(&f, &m.start()) } let watch = crate::profile::method(m, "(модуль)", true); let r = self.by_owner(m, |part| self.block(&mut f, part)); drop(watch); if let Some(d) = &self.debug { d.leave() } r }
     /// What is done before each statement.
     pub(crate) fn step_on(&self, f: &mut Frame, line: u32) -> Res<()> { if let Some(j) = &self.jobs.me { j.alive()? } if let Some(d) = &self.debug { d.step(self, f, line)? } Ok(()) }
-    pub(crate) fn block(&self, f: &mut Frame, b: &[Stmt]) -> Res<Flow> {
+    #[inline]
+    pub(crate) fn block(&self, f: &mut Frame, b: &[Stmt]) -> Res<Flow> { if crate::profile::on() { self.block_measured(f, b) } else { self.block_plain(f, b) } }
+    /// Each statement tells `profile.rs` when it begins and ends. The usual way has nothing to ask between its statements.
+    #[cold]
+    fn block_measured(&self, f: &mut Frame, b: &[Stmt]) -> Res<Flow> {
+        // the lines of a text that `Выполнить` runs are not lines of the module
+        if b.is_empty() || f.code.is_some() { return self.block_plain(f, b) }
+        let mut past = 0;
+        for s in b {
+            let mark = crate::profile::line(s.line, std::mem::replace(&mut past, s.line));
+            let r = self.block_plain(f, std::slice::from_ref(s));
+            if let Some(m) = mark { crate::profile::line_end(m) }
+            match r { Ok(Flow::Next) => {} r => return r }
+        }
+        Ok(Flow::Next)
+    }
+    fn block_plain(&self, f: &mut Frame, b: &[Stmt]) -> Res<Flow> {
         // a loop may have nothing inside
         if let (Some(j), true) = (&self.jobs.me, b.is_empty()) { j.alive()? }
         for s in b {
@@ -303,7 +357,7 @@ impl Interp {
             match self.stmt(f, s) {
                 Ok(Flow::Next) => {}
                 Ok(x) => return Ok(x),
-                Err(mut x) => { x.at(|| match f.code { Some(l) => format!("{}({l}), Выполнить({})", f.module.name, s.line), None => format!("{}({})", f.module.name, s.line) }, &f.module.text, f.code.unwrap_or(s.line)); return Err(x); }
+                Err(mut x) => { if let Some(d) = &self.debug { if x.place.is_empty() { d.fault(self, f, &x.text)? } } x.at(|| match f.code { Some(l) => format!("{}({l}), Выполнить({})", f.module.name, s.line), None => format!("{}({})", f.module.name, s.line) }, &f.module.text, f.code.unwrap_or(s.line)); return Err(x); }
             }
         }
         Ok(Flow::Next)
@@ -347,6 +401,7 @@ impl Interp {
                 }
             }
             St::Try(a, b) => match self.block(f, a) {
+                Err(x) if self.broken() => return Err(x),
                 Err(x) => { let old = f.error.replace(x); let r = self.block(f, b); f.error = old; return r; }
                 r => return r,
             },
@@ -370,7 +425,9 @@ impl Interp {
         f.locals.resize(names.len(), Value::Undefined);
         f.more.extend(names.drain(had..));
         f.code = code.or(Some(line));
+        if let Some(d) = &self.debug { d.enter_code(f, "Выполнить", text) }
         let r = self.given_text(|| self.deeper(|| self.block(f, &body)));
+        if let Some(d) = &self.debug { d.leave() }
         f.code = code;
         f.more.truncate(more);
         f.locals.truncate(had);
@@ -540,6 +597,8 @@ impl Interp {
         for (i, x) in a.iter().enumerate() { if let Some(Expr::Prop(o, n)) = x { if plain(o) { let o = self.eval(f, o)?; if matches!(&o, Value::Obj(o) if !matches!(**o, Obj::Module(_) | Obj::Manager(_) | Obj::Managers(_) | Obj::SysEnum(_))) { self.links.borrow_mut().push((i, o, n.sym.clone())) } } } }
         Ok(())
     }
+    /// A variable was changed from outside the code.
+    pub(crate) fn var_changed(&self, f: &mut Frame, slot: usize) -> Res<()> { self.link_set(f, &Expr::Local(slot)) }
     /// After an assignment: the parameter goes to its property, a changed property comes to its parameter. What can only be read stays as it is.
     fn link_set(&self, f: &mut Frame, t: &Expr) -> Res<()> {
         for k in 0..f.links.len() {
@@ -576,7 +635,12 @@ impl Interp {
             "вычислить" | "eval" => {
                 let Some(Value::Str(t)) = a.first() else { return Err("Вычислить: нужна строка с выражением".into()) };
                 let x = parse_expr(t, &f.names()).map_err(|x| format!("Вычислить: {x}"))?;
-                return self.given_text(|| self.deeper(|| self.eval(f, &x)));
+                let run = |f: &mut Frame| self.given_text(|| self.deeper(|| self.eval(f, &x)));
+                let Some(d) = &self.debug else { return run(f) };
+                d.enter_code(f, "Вычислить", t);
+                let r = d.step(self, f, 1).and_then(|_| match run(f) { Err(x) if x.place.is_empty() => { d.fault_code(self, f, &x.text)?; Err(x) } r => r });
+                d.leave();
+                return r
             }
             "описаниеошибки" | "errordescription" => return Ok(Value::str(&f.error.as_ref().map(|x| x.to_string()).unwrap_or_default())),
             "информацияобошибке" | "errorinfo" => return Ok(match &f.error { Some(x) => Value::obj(Obj::Error(x.clone())), None => Value::Undefined }),
@@ -589,6 +653,7 @@ impl Interp {
         if let Some(r) = self.file_function(&n.low, a) { return r.map_err(|x| named(x, &n.name)); }
         if let Some(r) = self.wire_function(&n.low, a) { return r.map_err(|x| named(x, &n.name)) }
         if let Some(r) = self.port_function(&n.low) { return r }
+        if let Some(r) = self.device_function(&n.low, a) { return r.map_err(|x| named(x, &n.name)) }
         if let Some(r) = self.barcode_function(&n.low, a) { return r.map_err(|x| named(x, &n.name)) }
         for (i, _) in self.cfg.modules.iter().enumerate().filter(|m| m.1.2) {
             let m = self.module(i)?;
@@ -632,7 +697,7 @@ impl Interp {
         }
         // a common module as an object: for `ОписаниеОповещения`
         if matches!(&*s.low, "этотобъект" | "thisobject") { if let Some(i) = f.module.name.strip_prefix("ОбщийМодуль.").and_then(|n| self.module_index.get(&*n.to_lowercase())) { return Ok(Some(Value::obj(Obj::Module(*i)))) } }
-        if f.module.vars.iter().any(|v| v.low == s.low) { return Ok(Some(self.app_get(&s.low).unwrap_or(Value::Undefined))); }
+        if f.module.vars.iter().any(|v| v.low == s.low) { return Ok(Some(self.app_own(&f.module, &s.low).unwrap_or(Value::Undefined))); }
         Ok(None)
     }
     /// What is known everywhere: `Справочники`, `ПараметрыСеанса`, `Символы`, enumerations of the system.
@@ -642,18 +707,18 @@ impl Interp {
         if let Some(s) = crate::settings::Store::by_name(low) { return Some(Value::obj(Obj::Settings(s))); }
         if matches!(low, "параметрысеанса" | "sessionparameters") { return Some(Value::obj(Obj::Session)); }
         if matches!(low, "фабрикаxdto" | "xdtofactory") { return Some(self.xdto_root()) }
-        crate::builtins::global(low).or_else(|| crate::own::root(low)).or_else(|| if matches!(low, "параметрзапуска" | "launchparameter") { Some(Value::str(&self.start_text())) } else { self.app_get(low) })
+        crate::builtins::global(low).or_else(|| crate::own::root(low)).or_else(|| if matches!(low, "параметрзапуска" | "launchparameter") { Some(Value::str(&self.start_text())) } else { self.app_get(low) }).or_else(|| crate::bsl_assert::root(low))
     }
     pub(crate) fn assign(&self, f: &mut Frame, t: &Expr, v: Value) -> Res<()> {
         match t {
             Expr::Local(i) => f.locals[*i] = v,
             Expr::Name(s) => {
-                if f.this.is_none() && self.app_put(&s.low, v.clone()) { return Ok(()) }
+                if f.this.is_none() && self.app_put(&f.module, &s.low, v.clone()) { return Ok(()) }
                 if let Some(t) = f.this.clone() {
                     if let Obj::Form(d) = &*t { if f.module.vars.iter().any(|m| m.low == s.low) { d.vars.borrow_mut().insert(s.low.clone(), v); return Ok(()); } }
                     if let Obj::RecordSet(d) = &*t { if f.module.vars.iter().any(|m| m.low == s.low) { d.vars.borrow_mut().insert(s.low.clone(), v); return Ok(()); } }
                     if let Obj::Data(d) = &*t { if f.module.vars.iter().any(|m| m.low == s.low) { d.vars.borrow_mut().insert(s.low.clone(), v); return Ok(()); } }
-                    if self.app_get(&s.low).is_some() && self.prop(&t, &s.low)?.is_none() { self.app_put(&s.low, v); return Ok(()) }
+                    if self.app_get(&s.low).is_some() && self.prop(&t, &s.low)?.is_none() { self.app_put(&f.module, &s.low, v); return Ok(()) }
                     return self.set(&Value::Obj(t), &s.low, v).map_err(|x| named(x, &s.name));
                 }
                 return Err(format!("Переменная не определена ({})", s.name).into());
@@ -696,7 +761,7 @@ impl Interp {
             (Op::Lt | Op::Le | Op::Gt | Op::Ge, ..) => {
                 let o = match (a, b) {
                     (Num(x), Num(y)) => x.cmp(y), (Date(x), Date(y)) => x.cmp(y), (Bool(x), Bool(y)) => x.cmp(y),
-                    (Str(x), Str(y)) => crate::fast::order(x, y),
+                    (Str(x), Str(y)) => crate::collate::in_code(x, y),
                     _ => return Err("Операции сравнения на больше-меньше допустимы только для значений совпадающих примитивных типов".into()),
                 };
                 Bool(match op { Op::Lt => o.is_lt(), Op::Le => o.is_le(), Op::Gt => o.is_gt(), _ => o.is_ge() })
@@ -711,7 +776,7 @@ impl Interp {
         let r = match op {
             Op::Add => x.checked_add(y), Op::Sub => x.checked_sub(y), Op::Mul => x.checked_mul(y),
             _ if y.is_zero() => return Err("Деление на 0".into()),
-            Op::Div => x.checked_div(y), _ => x.checked_rem(y),
+            Op::Div => crate::value::quotient(x, y), _ => x.checked_rem(y),
         };
         Ok(r.ok_or("Переполнение числа")?)
     }
@@ -730,11 +795,13 @@ impl Interp {
     pub fn text(&self, v: &Value) -> Res<String> {
         if let Value::Type(t) = v { return Ok(self.type_text(t)); }
         if let Value::Obj(o) = v { if let Obj::Types(t) = &**o { return Ok(self.type_names(t).iter().map(|n| self.type_text(n)).collect::<Vec<_>>().join(", ")) } }
+        if let Some(t) = crate::dcs::period_text(v) { return Ok(t) }
         let Value::Ref(m, id) = v else { return crate::extra::text_of(self, v) };
         let o = &self.cfg.objects[*m];
         if *id == [0; 16] { return Ok(String::new()); }
+        if self.drawn.get() && !o.kind.listed() { return Ok(crate::form_design::sample_text(o, id)) }
         if self.has_own_text(*m) { return Ok(self.own_texts(*m, &[*id])?.pop().map_or_else(|| Self::lost(id), |t| t.1)); }
-        if o.kind == Kind::Enum { return Ok(o.values.iter().find(|x| x.2 == *id).map(|x| if x.1.is_empty() { x.0.clone() } else { x.1.clone() }).unwrap_or_default()); }
+        if o.kind.listed() { return Ok(o.values.iter().find(|x| x.2 == *id).map(|x| if x.1.is_empty() { x.0.clone() } else { x.1.clone() }).unwrap_or_default()); }
         // to one who may not see it, it is not there
         let f = Self::named_by(o);
         let Some(v) = self.leniently(|| self.fetch(*m, id, &f))? else { return Ok(Self::lost(id)) };
@@ -754,6 +821,7 @@ impl Interp {
     }
     /// The texts of many references of one kind; those that are not there are left out.
     pub(crate) fn texts(&self, m: usize, ids: &[[u8; 16]]) -> Res<Vec<([u8; 16], String)>> {
+        if self.drawn.get() && !self.meta(m).kind.listed() { return Ok(ids.iter().map(|id| (*id, crate::form_design::sample_text(self.meta(m), id))).collect()) }
         if self.has_own_text(m) { return self.own_texts(m, ids) }
         let o = &self.cfg.objects[m];
         Ok(self.rows_of(m, ids, Self::named_by(o))?.into_iter().map(|(id, r)| (id, Self::name_of(o, &r))).collect())
@@ -821,7 +889,7 @@ impl Interp {
         let Some(m) = self.meta_module(meta, false)?.filter(|m| !m.body.is_empty()) else { return Ok(()) };
         let vars = match &**o { Obj::Data(d) => &d.vars, Obj::RecordSet(s) if s.tab.is_none() => &s.vars, _ => return Ok(()) };
         if vars.borrow_mut().insert("\0born".into(), Value::Undefined).is_some() { return Ok(()) }
-        self.run_body(&m, o)
+        self.run_body(&m, Some(o))
     }
     pub(crate) fn bare_data(&self, meta: usize, id: Option<[u8; 16]>) -> Res<Rc<Obj>> {
         let m = self.meta(meta);
@@ -829,7 +897,7 @@ impl Interp {
         if matches!(m.kind, Kind::Report | Kind::Processor) { self.need("use", meta)?; }
         // first of all: what changes while the rest is read is noticed when it is written
         let version = match &id { Some(i) if m.kind.stored() => self.version(meta, i)?.map(|v| [v, v]), _ => None };
-        let fields = match &id { Some(i) => self.fetch(meta, i, &m.fields)?.ok_or("Объект не найден")?, None if m.kind == Kind::Constant => vec![if self.can("read", meta) { self.constant_seen(meta)? } else { db::default(&m.fields[0].ty) }], None => m.fields.iter().map(|f| db::default(&f.ty)).collect() };
+        let fields = match &id { Some(i) => self.fetch(meta, i, &m.fields)?.ok_or("Объект не найден")?, None if m.kind == Kind::Constant => vec![if self.can("read", meta) { self.constant_seen(meta)? } else { db::default(&m.fields[0].ty) }], None => m.fields.iter().map(|f| if m.kind == Kind::Chart && f.low == "типзначения" { Value::obj(Obj::Types(Default::default())) } else { db::default(&f.ty) }).collect() };
         if let Some(i) = &id {
             for (t, s) in m.tabs.iter().zip(&tabs) {
                 let Obj::RecordSet(s) = &**s else { continue };
@@ -912,6 +980,7 @@ impl Interp {
                 match low {
                     "движения" | "registerrecords" if m.kind == Kind::Document => Some(Value::obj(Obj::Movements(o.clone()))),
                     "дополнительныесвойства" | "additionalproperties" => Some(Value::Obj(d.extra.clone())),
+                    "записьисторииданных" | "datahistorywrite" if m.kind.stored() => Some(self.history_word(o)?),
                     "обменданными" | "dataexchange" => Some(Value::Obj(d.exchange.clone())),
                     "ссылка" | "ref" if m.kind.stored() => Some(Value::Ref(d.meta, if d.is_new.get() { [0; 16] } else { d.id.get() })),
                     _ if m.kind == Kind::Report && matches!(low, "схемакомпоновкиданных" | "datacompositionschema" | "компоновщикнастроек" | "settingscomposer") => self.report_prop(d, low)?,
@@ -927,6 +996,7 @@ impl Interp {
                 "блокироватьдляизменения" | "lockforupdate" if s.tab.is_none() => Some(Value::Bool(s.for_change.get())),
                 "отбор" | "filter" if s.tab.is_none() => Some(Value::obj(Obj::Filter(o.clone()))),
                 "дополнительныесвойства" | "additionalproperties" => Some(Value::Obj(s.extra.clone())),
+                "записьисторииданных" | "datahistorywrite" if s.tab.is_none() => Some(self.history_word(o)?),
                 "обменданными" | "dataexchange" => Some(Value::Obj(s.exchange.clone())),
                 _ => self.shared(o, low)?,
             },
@@ -942,6 +1012,7 @@ impl Interp {
                 if let Some(i) = o.field(low) { return Ok(if *id == [0; 16] { db::default(&o.fields[i].ty) } else { self.fetch(*m, id, &o.fields[i..i + 1])?.map(|mut f| f.remove(0)).unwrap_or(Value::Undefined) }); }
                 if matches!(low, "этогруппа" | "isfolder") && matches!(o.kind, Kind::Catalog | Kind::Chart) { return Ok(Value::Bool(false)) }
                 if matches!(low, "версияданных" | "dataversion" | "предопределенный" | "predefined") && o.kind.stored() { return if *id == [0; 16] { Ok(if low.starts_with('в') || low.starts_with("da") { Value::str("") } else { Value::Bool(false) }) } else { self.get(&Value::Obj(self.new_data(*m, Some(*id))?), low) }; }
+                if o.kind == Kind::Points { return self.point_get(*m, id, low).ok_or_else(miss) }
                 if o.tabs.iter().any(|t| t.low == low) { return self.prop(&self.bare_data(*m, Some(*id))?, low)?.ok_or_else(miss); }
                 return Err(miss());
             }
@@ -971,6 +1042,7 @@ impl Interp {
             Obj::Notify { method, target, extra, .. } => match low { "имяпроцедуры" | "procedurename" => Ok(Value::str(method)), "модуль" | "module" => Ok(target.clone()), "дополнительныепараметры" | "additionalparameters" => Ok(extra.clone()), _ => Err(miss()) },
             Obj::Managers(k) => self.cfg.find(*k, low).map(|i| Value::obj(Obj::Manager(i))).ok_or_else(miss),
             Obj::Manager(i) if self.meta(*i).kind == Kind::Calc && matches!(low, "перерасчеты" | "recalculations") => Ok(Value::obj(Obj::Recalcs(*i))),
+            Obj::Manager(i) if self.meta(*i).kind == Kind::Process && matches!(low, "точкимаршрута" | "routepoints") => self.route(*i).map(|r| Value::obj(Obj::Manager(r.1))).ok_or_else(miss),
             Obj::Recalcs(i) => self.cfg.find(Kind::Recalc, &format!("{}.{low}", self.meta(*i).low)).map(|i| Value::obj(Obj::Manager(i))).ok_or_else(miss),
             Obj::Manager(i) => { let m = self.meta(*i); m.values.iter().find(|v| crate::fast::is(&v.0, low)).map(|v| Value::Ref(*i, v.2)).ok_or_else(miss) }
             Obj::Movements(d) => { let Obj::Data(d) = &**d else { return Err(miss()) }; let r = self.meta(d.meta).registers.iter().find(|r| self.meta(**r).low == low).ok_or_else(miss)?; Ok(Value::Obj(self.record_set(d, *r))) }
@@ -995,7 +1067,8 @@ impl Interp {
             Obj::Fixed(x) => self.get(&Value::Obj(x.clone()), low),
             Obj::Described(x) => self.get(&Value::Obj(x.clone()), &crate::settings::part_ru(low)),
             Obj::Say(x) => self.get(&Value::Obj(x.clone()), crate::builtins::say_ru(low)),
-            Obj::Props(k, x) => match crate::builtins::prop_ru(low) { p if p == low && crate::plain::known(k).is_some() => self.get(&Value::Obj(x.clone()), &crate::plain::prop_ru(low).unwrap_or_else(|| low.into())), p => self.get(&Value::Obj(x.clone()), p) },
+            Obj::Props(crate::ext::KIND | crate::ext::ISSUE, x) => self.get(&Value::Obj(x.clone()), crate::ext::prop_ru(low)),
+            Obj::Props(k, x) => match crate::modes::prop_ru(k, low) { p if p == low && crate::plain::known(k).is_some() => self.get(&Value::Obj(x.clone()), &crate::plain::prop_ru(k, low).unwrap_or_else(|| low.into())), p => self.get(&Value::Obj(x.clone()), p) },
             Obj::JsonReader(r) => self.json_get(r, low)?.ok_or_else(miss),
             Obj::JsonWriter(w) if matches!(low, "проверятьструктуру" | "validatestructure") => Ok(Value::Bool(self.json_checks(w, None))),
             Obj::XmlWriter(_) => self.xml_get(o, low)?.ok_or_else(miss),
@@ -1004,7 +1077,7 @@ impl Interp {
             Obj::Result(r) if matches!(low, "колонки" | "columns") => Ok(Value::obj(Obj::Array(RefCell::new(r.cols.iter().map(|c| Value::obj(Obj::Column(Box::new(crate::table::Column::free(&c.0, &c.1))))).collect())))),
             Obj::Column(c) => c.get(low).ok_or_else(miss),
             Obj::Picture(p) if matches!(low, "вид" | "type") => Ok(Value::Sys("ВидКартинки".into(), if p.is_some() { "Абсолютная" } else { "Пустая" }.into())),
-            Obj::Selection { rows, list, at } => { let i = rows.cols.iter().position(|c| crate::fast::is(&c.0, low)).ok_or_else(miss)?; Ok(list.get(at.get().wrapping_sub(1)).map_or(Value::Undefined, |k| rows.rows[*k][i].clone())) }
+            Obj::Selection { rows, list, at } => { let i = rows.cols.iter().position(|c| crate::fast::is(&c.0, low)).or_else(|| rows.cols.iter().position(|c| c.1.short && crate::query::shortly(&c.0.to_lowercase(), &c.1, low))).ok_or_else(miss)?; Ok(list.get(at.get().wrapping_sub(1)).map_or(Value::Undefined, |k| rows.rows[*k][i].clone())) }
             Obj::Row(c, v) => { let i = col_at(&c.borrow(), low).ok_or_else(miss)?; Ok(v.borrow()[i].clone()) }
             Obj::Table(t) if matches!(low, "индексы" | "indexes") => Ok(Value::obj(Obj::Own(crate::own::Own::Indexes(t.indexes.clone())))),
             Obj::Table(t) if matches!(low, "колонки" | "columns") => Ok(Value::obj(Obj::Columns(t.clone()))),
@@ -1029,6 +1102,8 @@ impl Interp {
         let Value::Obj(o) = v else { return Err("Поле объекта недоступно для записи".into()) };
         match &**o {
             Obj::Data(_) | Obj::RecordSet(_) if self.shared_set(o, low, &x)? => {}
+            // a module of a report puts another schema: the report is made by it
+            Obj::Data(d) if self.meta(d.meta).kind == Kind::Report && matches!(low, "схемакомпоновкиданных" | "datacompositionschema") => { self.report_prop(d, low)?; d.vars.borrow_mut().insert("схемакомпоновкиданных".into(), x); }
             Obj::Data(d) => {
                 let m = self.meta(d.meta);
                 let i = m.field(low).filter(|_| low != "ссылка").ok_or("Поле объекта не обнаружено")?;
@@ -1060,12 +1135,14 @@ impl Interp {
             Obj::Row(c, v) => { let (i, x) = { let c = c.borrow(); let i = col_at(&c, low).ok_or("Поле объекта не обнаружено")?; (i, db::fit(&c[i].ty, &x)) }; v.put(c, o, i, x); }
             Obj::Query { text, .. } if matches!(low, "текст" | "text") => *text.borrow_mut() = self.text(&x)?.into(),
             Obj::Described(d) => self.set(&Value::Obj(d.clone()), &crate::settings::part_ru(low), x)?,
-            Obj::Props(k, m) => match crate::builtins::prop_ru(low) { p if p == low && crate::plain::known(k).is_some() => self.set(&Value::Obj(m.clone()), &crate::plain::prop_ru(low).unwrap_or_else(|| low.into()), x)?, p => self.set(&Value::Obj(m.clone()), p, x)? },
+            Obj::Props(crate::ext::KIND, m) => self.set(&Value::Obj(m.clone()), crate::ext::prop_ru(low), x)?,
+            Obj::Props(k, m) => match crate::modes::prop_ru(k, low) { p if p == low && crate::plain::known(k).is_some() => self.set(&Value::Obj(m.clone()), &crate::plain::prop_ru(k, low).unwrap_or_else(|| low.into()), x)?, p => self.set(&Value::Obj(m.clone()), p, x)? },
             Obj::JsonWriter(w) if matches!(low, "проверятьструктуру" | "validatestructure") => { self.json_checks(w, Some(truth(&x)?)); }
             Obj::XmlWriter(w) if matches!(low, "отступ" | "indent") => w.borrow_mut().pretty = truth(&x)?,
             Obj::Say(m) => self.set(&Value::Obj(m.clone()), crate::builtins::say_ru(low), x)?,
             Obj::Query { temps, .. } if matches!(low, "менеджервременныхтаблиц" | "temptablesmanager") => *temps.borrow_mut() = match x { Value::Undefined => None, Value::Obj(m) if matches!(&*m, Obj::Temps(_)) => Some(m), _ => return Err("Нужен МенеджерВременныхТаблиц".into()) },
             Obj::Recipients(..) if self.exchange_set(o, low, x.clone())? => {}
+            Obj::Own(crate::own::Own::Plot(p)) => self.board_set(p, low, x)?,
             Obj::Column(c) => c.set(low, &x)?,
             Obj::Choice(t) if matches!(low, "типзначения" | "valuetype") => crate::form::choice_type(t, &x)?,
             _ => return Err("Поле объекта недоступно для записи".into()),
@@ -1102,7 +1179,7 @@ impl Interp {
             Obj::Items(f) => self.nth_item(f, i),
             Obj::Commands(f) => self.nth_command(f, i),
             // the values of an enumeration in their order
-            Obj::Manager(m) if self.meta(*m).kind == Kind::Enum => self.meta(*m).values.get(i).map(|v| Value::Ref(*m, v.2)),
+            Obj::Manager(m) if self.meta(*m).kind.listed() => self.meta(*m).values.get(i).map(|v| Value::Ref(*m, v.2)),
             Obj::SysEnum(t) if crate::builtins::enum_nth(t, 0).is_some() => crate::builtins::enum_nth(t, i).map(|v| Value::Sys(t.clone(), v.into())),
             Obj::Drawings(s) => self.drawings_nth(s, i),
             Obj::Wire(t) => return self.wire_nth(t, i),
@@ -1154,7 +1231,7 @@ match o {
                 "метаданные" | "metadata" => Ok(self.meta_value(*m)),
                 "моментвремени" | "pointintime" if self.meta(*m).kind == Kind::Document => self.moment(&self.get(v, "дата")?, v),
                 "уникальныйидентификатор" | "uuid" => Ok(value::uuid(id)),
-                _ => Err(miss()),
+                low => self.above_call(v, *m, low, a)?.ok_or_else(miss),
             },
             Value::Sys(k, t) if &**k == crate::metadata::META => return self.meta_call(t, &n.low, a)?.ok_or_else(miss),
             Value::Sys(k, _) if matches!(&**k, "Цвет" | "Шрифт") && matches!(&*n.low, "получитьабсолютный" | "getabsolute") => return Ok(v.clone()),
@@ -1170,13 +1247,14 @@ match o {
             (Obj::Part(_), low) => return self.part_call(o, low, a)?.ok_or_else(miss),
             (Obj::Session, "очистить" | "clear") => { let l = crate::jobs::need(a, 0)?; for i in 0.. { let Some(n) = self.nth(l, i)? else { break }; let n = self.text(&n)?.to_lowercase(); self.session_right(&n, "set")?; self.session.borrow_mut().remove(&*n); } Value::Undefined }
             (Obj::Managers(k), "типвсессылки" | "allrefstype") => Value::obj(Obj::Types(Ty { refs: self.cfg.objects.iter().enumerate().filter(|o| o.1.kind == *k).map(|o| o.0).collect(), ..Default::default() })),
-            // points of a route have no type of their own here
-            (Obj::Managers(Kind::Process), "типвсессылкиточекмаршрутабизнеспроцессов" | "allroutepointsrefstype") => Value::obj(Obj::Types(Ty::default())),
+            (Obj::Managers(Kind::Process), "типвсессылкиточекмаршрутабизнеспроцессов" | "allroutepointsrefstype") => Value::obj(Obj::Types(Ty::refs((0..self.cfg.objects.len()).filter(|i| self.meta(*i).kind == Kind::Points).collect()))),
+            (Obj::Manager(i), "получитькартумаршрута" | "getroutemap") => self.route_map(*i, None)?,
             (Obj::Manager(i), "пустойключ" | "emptykey") if self.meta(*i).kind.register() => self.record_key(*i, &Value::Undefined)?,
             (Obj::Manager(i), "создатьключзаписи" | "createrecordkey") if self.meta(*i).kind.register() => self.record_key(*i, crate::jobs::need(a, 0)?)?,
             (Obj::Manager(i), "получитьименапредопределенных" | "getpredefinednames") => Value::obj(Obj::Array(RefCell::new(self.meta(*i).values.iter().map(|v| Value::str(&v.0)).collect()))),
             (Obj::Own(x), low) => return self.own_call(x, low, a)?.ok_or_else(miss),
             (Obj::Props("СеансИнформационнойБазы", _), "получитьфоновоезадание" | "getbackgroundjob") => self.get(&Value::Obj(o.clone()), "фоновоезадание")?,
+            (Obj::Props(crate::ext::KIND, _), low) => return self.extension_call(o, low, a)?.ok_or_else(miss),
             (Obj::Props(k, _), low) if crate::plain::known(k).is_some() => return self.plain_call(k, o, low, a)?.ok_or_else(miss),
             (Obj::Props("ОкноКлиентскогоПриложения", _), low) => return self.window_call(o, low)?.ok_or_else(miss),
             (Obj::Job(t), low) => return self.job_call(o, t, low, a)?.ok_or_else(miss),
@@ -1198,10 +1276,13 @@ match o {
             (Obj::TextIn(r), low) => return self.reader_call(r, low, a)?.ok_or_else(miss),
             (Obj::Port(p), low) => return self.port_call(p, low, a)?.ok_or_else(miss),
             (Obj::Receipt(r), low) => return self.receipt_call(r, low, a)?.ok_or_else(miss),
+            (Obj::Label(r), low) => return self.label_call(r, low, a)?.ok_or_else(miss),
             (Obj::TextOut(w), low) => return self.writer_call(w, low, a)?.ok_or_else(miss),
             (Obj::Wire(t), low) => return self.wire_call(o, t, low, a)?.ok_or_else(miss),
             (Obj::Bytes(b), low) => return self.bytes_call(b, low, a)?.ok_or_else(miss),
+            (Obj::Text(t), "показать" | "show") => { let title = arg(0).map_or(Ok(String::new()), |v| self.text(v))?; self.show_words(&t.borrow(), &title)?; Value::Undefined }
             (Obj::Text(t), low) => return self.text_call(t, low, a)?.ok_or_else(miss),
+            (Obj::Manager(i), "получитьформу" | "getform") => return self.form_of_manager(*i, a),
             (Obj::Manager(i), "получитьмакет" | "gettemplate") => return self.template(Some(*i), &self.text(need(0)?)?),
             // the data of a form that hold an object know the names of its fields
             (Obj::Data(_) | Obj::Record(_) | Obj::Row(..), "свойство" | "property") => { let x = self.get(v, &self.text(need(0)?)?.to_lowercase()); let there = Value::Bool(x.is_ok()); if let (Ok(x), Some(to)) = (x, a.get_mut(1)) { *to = x } there }
@@ -1303,6 +1384,7 @@ match o {
                     *s.rows.borrow_mut() = rows;
                     Value::Undefined
                 }
+                "свернуть" | "groupby" => { let t = self.call_method(&Value::Obj(o.clone()), "Выгрузить", vec![])?; self.call_method(&t, "Свернуть", std::mem::take(a))?; self.call_method(&Value::Obj(o.clone()), "Загрузить", vec![t])? }
                 "записать" | "write" if s.tab.is_none() && self.meta(s.meta).kind == Kind::Calc => {
                     let on = |i: usize, z: bool| arg(i).map_or(Ok(z), truth);
                     self.write_set_as(o, on(0, true)?, [on(1, false)?, on(2, true)?, on(3, true)?])?;
@@ -1371,6 +1453,7 @@ match o {
                     if s.tab.is_some() { for (i, r) in s.rows.borrow().iter().enumerate() { if let Obj::Record(r) = &**r { self.row_set(r, "номерстроки", Value::int(i as i64 + 1))?; } } }
                     Value::Undefined
                 }
+                "найтипоидентификатору" | "findbyid" if matches!(arg(0), Some(Value::Undefined)) => Value::Undefined,
                 "найтипоидентификатору" | "findbyid" => { let k = idx(need(0)?)?; s.dress(); let r = { let s = s.rows.borrow(); s.iter().find(|r| row_id(r) == k).or(s.get(k)).cloned() }; r.map_or(Value::Undefined, Value::Obj) }
                 "итог" | "total" => {
                     let f = self.text(need(0)?)?.to_lowercase();
@@ -1384,10 +1467,11 @@ match o {
                     return self.call_module(m, low, a, Some(o.clone()));
                 }
             },
-            // the table of a row with its columns; the rows themselves are not reached from here
-            (Obj::Row(c, _), "владелец" | "owner") => Value::obj(Obj::Table(crate::objects::Table { cols: c.clone(), rows: Default::default(), indexes: Default::default(), titles: Default::default() })),
-            (Obj::Leaf(l), "владелец" | "owner") => Value::obj(Obj::Tree(Tree { cols: l.cols.clone(), rows: Rc::new(Obj::Branch(Branch { rows: crate::objects::Table { cols: l.cols.clone(), ..Default::default() }, owner: None })) })),
+            // a table that is gone: its columns are left
+            (Obj::Row(c, _), "владелец" | "owner") => Value::obj(Obj::Table(crate::objects::Table { cols: c.clone(), rows: c.lines().unwrap_or_default(), ..Default::default() })),
+            (Obj::Leaf(l), "владелец" | "owner") => Value::obj(Obj::Tree(Tree { cols: l.cols.clone(), rows: l.cols.top().unwrap_or_else(|| Rc::new(Obj::Branch(Branch { rows: crate::objects::Table { cols: l.cols.clone(), ..Default::default() }, owner: None }))) })),
             (Obj::Record(_) | Obj::Row(..) | Obj::Leaf(_), "получитьидентификатор" | "getid") => Value::int(row_id(o) as i64),
+            (Obj::Table(_), "найтипоидентификатору" | "findbyid") if matches!(arg(0), Some(Value::Undefined)) => Value::Undefined,
             (Obj::Table(t), "найтипоидентификатору" | "findbyid") => { let k = idx(need(0)?)?; let r = { let t = t.rows.borrow(); t.iter().find(|r| row_id(r) == k).or(t.get(k)).cloned() }; r.map_or(Value::Undefined, Value::Obj) }
             (Obj::Table(t), low) => return self.table_method(t, low, a),
             (Obj::Tree(t), low) => return self.tree_call(t, low, a)?.ok_or_else(miss),
@@ -1486,7 +1570,7 @@ match o {
             }
             (Obj::Result(r), "пустой" | "isempty") => Value::Bool(r.rows.is_empty()),
             (Obj::Selection { rows, list, at }, "следующий" | "next") => Value::Bool(at.go(&rows.rows, list, None)),
-            (Obj::Selection { rows, list, at }, "следующийпозначениюполя" | "nextbyfieldvalue") => { let f = self.text(a.first().ok_or("Недостаточно фактических параметров")?)?.trim().to_lowercase(); let c = rows.cols.iter().position(|c| crate::fast::is(&c.0, &f)).ok_or_else(|| format!("Поле выборки не найдено ({f})"))?; Value::Bool(at.go(&rows.rows, list, Some(c))) }
+            (Obj::Selection { rows, list, at }, "следующийпозначениюполя" | "nextbyfieldvalue") => { let f = self.text(a.first().ok_or("Недостаточно фактических параметров")?)?.trim().to_lowercase(); let c = rows.cols.iter().position(|c| crate::fast::is(&c.0, &f) || crate::query::shortly(&c.0.to_lowercase(), &c.1, &f)).ok_or_else(|| format!("Поле выборки не найдено ({f})"))?; Value::Bool(at.go(&rows.rows, list, Some(c))) }
             (Obj::Selection { rows, list, at }, "получитьобъект" | "getobject" | "моментвремени" | "pointintime" | "метаданные" | "metadata" | "получитьменеджерзаписи" | "getrecordmanager") if rows.of.is_some() => {
                 let (Some(m), Some(k)) = (rows.of, list.get(at.get().wrapping_sub(1))) else { return Err("Выборка не стоит на записи".into()) };
                 if self.meta(m).kind.stored() { return self.method_in(&rows.rows[*k][0].clone(), n, a) }
@@ -1496,6 +1580,7 @@ match o {
                     _ => return Err(miss()),
                 }
             }
+            (Obj::Selection { rows, list, at }, "найтиследующий" | "findnext") => Value::Bool(self.find_next(rows, list, at, need(0)?.clone(), arg(1).cloned())?),
             (Obj::Selection { list, .. }, "количество" | "count") => Value::int(list.len() as i64),
             (Obj::Selection { at, .. }, "сбросить" | "reset") => { at.set(0); Value::Undefined }
             (Obj::Random(s), "случайноечисло" | "randomnumber") => {
@@ -1527,6 +1612,16 @@ match o {
         };
         Ok(Value::obj(Obj::Selection { rows: r.clone(), list, at: Default::default() }))
     }
+    /// `ЗаписьИсторииДанных`: what a module tells of the change for the history of data. No history is kept here, but modules of one write tell each other by it.
+    fn history_word(&self, o: &Rc<Obj>) -> Res {
+        let mut all = self.told.borrow_mut();
+        all.retain(|x| x.0.strong_count() > 0);
+        if let Some(x) = all.iter().find(|x| std::ptr::eq(x.0.as_ptr(), Rc::as_ptr(o))) { return Ok(x.1.clone()) }
+        let map = || Value::obj(Obj::Map(Default::default()));
+        let v = crate::builtins::props("ЗаписьИсторииДанных", vec![("ДополнительныеДанные", Value::Undefined), ("ПредставленияПолейДополнительныхДанных", map()), ("Комментарий", Value::str(""))])?;
+        all.push((Rc::downgrade(o), v.clone()));
+        Ok(v)
+    }
     pub(crate) fn new_report(&self, meta: usize) -> Res<Rc<Obj>> { self.new_data(meta, None) }
     /// A part of the rows of a query. `false`: it cannot be read in parts, all its rows are here.
     pub(crate) fn piece(&self, text: &str, params: &Rc<Obj>, w: crate::query::Window) -> Res<(Rows, bool)> {
@@ -1549,6 +1644,8 @@ match o {
                         // a source of the query: `ИЗ &Т КАК Т`
                         Obj::Table(_) => { p.insert(n.low.to_string(), n.value.clone()); }
                         Obj::RecordSet(_) | Obj::Result(_) => { p.insert(n.low.to_string(), self.call_method(&n.value, "Выгрузить", vec![])?); }
+                        // one that the text does not ask for may be anything
+                        _ if !text.to_lowercase().match_indices(&format!("&{}", n.low)).any(|(at, w)| !text.to_lowercase()[at + w.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_')) => {}
                         x => return Err(format!("Параметр «{}»: значение типа «{}» нельзя передать в запрос", n.name, x.type_name()).into()),
                     },
                     v => { p.insert(n.low.to_string(), v.clone()); }
@@ -1556,15 +1653,18 @@ match o {
             }
         }
         let mut out = crate::query::run(self, text, &p, &l, middle, keeper)?;
-        for r in &mut out {
-            for c in 0..r.cols.len() {
-                if !r.cols[c].1.shown { continue; }
-                r.cols[c].1 = Ty::text(0);
-                let mut known: HashMap<Key, Value> = self.texts_of(r.rows.iter().map(|r| &r[c]))?.into_iter().map(|((m, id), t)| (Key::of(&Value::Ref(m, id)), Value::str(&t))).collect();
-                for row in &mut r.rows { let k = Key::of(&row[c]); row[c] = match known.get(&k) { Some(v) => v.clone(), None => { let v = Value::str(&self.text(&row[c])?); known.insert(k, v.clone()); v } } }
-            }
-        }
+        for r in &mut out { self.shown_texts(r)? }
         Ok(out)
+    }
+    /// `ПРЕДСТАВЛЕНИЕ()` in rows that have left the database.
+    pub(crate) fn shown_texts(&self, r: &mut Rows) -> Res<()> {
+        for c in 0..r.cols.len() {
+            if !r.cols[c].1.shown { continue; }
+            r.cols[c].1 = Ty::text(0);
+            let mut known: HashMap<Key, Value> = self.texts_of(r.rows.iter().map(|r| &r[c]))?.into_iter().map(|((m, id), t)| (Key::of(&Value::Ref(m, id)), Value::str(&t))).collect();
+            for row in &mut r.rows { let k = Key::of(&row[c]); row[c] = match known.get(&k) { Some(v) => v.clone(), None => { let v = Value::str(&self.text(&row[c])?); known.insert(k, v.clone()); v } } }
+        }
+        Ok(())
     }
 }
 
@@ -1579,7 +1679,7 @@ use crate::exchange::exchange;
 fn unknown(s: &Sym) -> Exc { format!("Переменная не определена ({})", s.name).into() }
 #[cold]
 fn named(mut x: Exc, n: &str) -> Exc {
-    if x.place.is_empty() && !x.text.contains('(') { x.text = format!("{} ({n})", x.text); }
+    if x.place.is_empty() && !x.text.contains('(') && !x.is_unmet() { x.text = format!("{} ({n})", x.text); }
     x
 }
 pub fn truth(v: &Value) -> Res<bool> {
@@ -1596,6 +1696,8 @@ pub fn num(v: &Value) -> Res<rust_decimal::Decimal> {
 pub fn secs(v: &Value) -> Res<i64> { rust_decimal::prelude::ToPrimitive::to_i64(&num(v)?).ok_or_else(|| "Слишком большое число".into()) }
 pub fn idx(v: &Value) -> Res<usize> { usize::try_from(secs(v)?).map_err(|_| "Индекс меньше нуля".into()) }
 pub fn struct_put(s: &RefCell<Vec<Named>>, name: &str, value: Value) -> Res<()> {
+    // blanks around a name are not a part of it
+    let name = name.trim();
     if !crate::quick::good(name) { return Err(format!("Неправильное имя свойства структуры: «{name}»").into()); }
     let k = if name.len() < 128 { crate::fast::sym(name) } else { Sym::new(name) };
     let mut s = s.borrow_mut();

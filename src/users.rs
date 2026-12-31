@@ -38,7 +38,14 @@ impl From<Refusal> for String { fn from(x: Refusal) -> String { x.to_string() } 
 /// One user as the base keeps him.
 #[derive(Clone)]
 pub struct User { pub id: [u8; 16], pub name: String, pub full: String, hash: String, pub roles: Vec<String>, /** May enter with a password. */ pub enters: bool, pub shown: bool, /** The code of the language, empty: the one of the configuration. */ pub lang: String, /** What the program does not act by, see `user_more.rs`. */ pub(crate) more: crate::user_more::More }
-impl User { pub fn has_password(&self) -> bool { !self.hash.is_empty() } }
+impl User {
+    pub fn has_password(&self) -> bool { !self.hash.is_empty() }
+    /// `АутентификацияТокеномДоступа`
+    fn by_token(&self) -> bool { self.more.iter().any(|m| m.0 == "аутентификациятокеномдоступа" && m.1 == "1") }
+    /// Whether the account of an organisation may let him in, see `provider.rs`: he enters in the usual way, or has `АутентификацияOpenIDConnect`. Without both he is shut out.
+    pub(crate) fn by_provider(&self) -> bool { self.enters || self.more.iter().any(|m| m.0 == "аутентификацияopenidconnect" && m.1 == "1") }
+    fn has_mail(&self, mail: &str) -> bool { self.more.iter().any(|m| m.0 == "адресэлектроннойпочты" && m.1.trim().eq_ignore_ascii_case(mail)) }
+}
 impl std::fmt::Debug for User { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "User({})", self.name) } }
 /// `ПользовательИнформационнойБазы`: changes are kept by `Записать`.
 pub struct UserObj { pub(crate) rec: RefCell<User>, is_new: Cell<bool> }
@@ -50,11 +57,14 @@ pub enum Login {
     Name { name: String, password: String },
     /// Someone who has entered already.
     Pass(Pass),
+    /// By the account of an organisation: only `provider::Signing` gives a proof, and the base looks at it once more.
+    Provider(crate::provider::Proof),
 }
-impl std::fmt::Debug for Login { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(match self { Login::Env => "Env", Login::Name { .. } => "Name", Login::Pass(_) => "Pass" }) } }
+impl std::fmt::Debug for Login { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(match self { Login::Env => "Env", Login::Name { .. } => "Name", Login::Pass(_) => "Pass", Login::Provider(_) => "Provider" }) } }
 /// Lets the program open the same base again for the same user: a report in its thread, a job. Only an open base gives it, and it holds no password.
 #[derive(Clone)]
 pub struct Pass(Option<[u8; 16]>);
+impl Pass { pub(crate) fn id(&self) -> Option<[u8; 16]> { self.0 } }
 
 fn pbkdf2(password: &[u8], salt: &[u8], rounds: u32) -> R<[u8; 32]> {
     let key = Hmac::<Sha256>::new_from_slice(password).map_err(|x| x.to_string())?;
@@ -76,6 +86,11 @@ fn hash(password: &str) -> R<String> {
     crate::db::random(&mut salt).map_err(|x| format!("нет источника случайных чисел: {x}"))?;
     Ok(format!("pbkdf2-sha256${ROUNDS}${}${}", value::hex(&salt), value::hex(&pbkdf2(password.as_bytes(), &salt, ROUNDS)?)))
 }
+/// A secret code as it may be kept in a file: nobody can read it back.
+pub fn sealed_code(code: &str) -> Result<String, String> { hash(code).map_err(|error| error.to_string()) }
+/// Whether this is the code that was sealed.
+#[must_use]
+pub fn is_sealed_code(code: &str, sealed: &str) -> bool { verify(code, sealed).unwrap_or(false) }
 /// Whether a text is what `hash` gives.
 fn kept_well(t: &str) -> bool { matches!(t.split('$').collect::<Vec<_>>()[..], ["pbkdf2-sha256", r, s, h] if r.parse::<u32>().is_ok_and(|r| (1..=ROUNDS * 4).contains(&r)) && bytes(s).is_some() && bytes(h).is_some_and(|h| h.len() == 32)) }
 /// How 1C before 8.3.26 writes a password: two SHA-1 in Base64, of the password and of it in capital letters.
@@ -183,6 +198,12 @@ pub fn offered(base: &str) -> R<Option<Vec<String>>> {
     let all = load(&Db::open(base)?, "1=1", &[])?;
     Ok((!all.is_empty()).then(|| all.into_iter().filter(|u| u.shown && u.enters).map(|u| u.name).collect()))
 }
+/// Lets a user in who has no password; `None`: he has one, or there is no such user. A wrong try is not counted: nobody has typed anything.
+pub fn check_open(base: &str, name: &str) -> R<Option<Pass>> {
+    let place = crate::keep::place(base);
+    let has_no_password = by_name(&Db::open(&place)?, name)?.is_some_and(|user| user.hash.is_empty() && user.enters);
+    if has_no_password { check(base, name, "") } else { Ok(None) }
+}
 /// Looks at a name and a password before the base is opened, for a thread beside a window: it takes time on purpose. `None`: one of the two is wrong, nobody says which.
 pub fn check(base: &str, name: &str, password: &str) -> R<Option<Pass>> { let base = &*crate::keep::place(base); let j = crate::journal::Journal::beside(base); match enter(&Db::open(base)?, name, password) { Ok(u) => { crate::journal::entry(&j, name, Some(u.id)); Ok(Some(Pass(Some(u.id)))) } Err(Refusal::Wrong) => { crate::journal::entry(&j, name, None); Ok(None) } Err(x) => Err(x.into()) } }
 
@@ -193,6 +214,26 @@ pub(crate) fn admit(c: &Db, j: &std::sync::Arc<crate::journal::Journal>, who: Op
     let r = enter(c, name, password);
     if !matches!(r, Err(Refusal::Wait(_))) { crate::journal::entry(j, name, r.as_ref().ok().map(|u| u.id)) }
     r.map(|u| (Pass(Some(u.id)), u.hash))
+}
+/// The one user a right token speaks for: `АутентификацияТокеномДоступа` is on, and this property of his is the value. Two such users are none.
+pub(crate) fn of_token(c: &Db, property: &str, value: &str) -> R<Option<(Pass, String)>> {
+    if value.trim().is_empty() { return Ok(None) }
+    let v = value.trim().to_lowercase();
+    let mut all = if property == "name" { load(c, "\"Ключ\" = ?1", &[key(&v)])? } else { load(c, "1=1", &[])? };
+    let n = match property { "email" => "адресэлектроннойпочты", _ => "пользовательос" };
+    all.retain(|u| property == "name" || u.more.iter().any(|m| m.0 == n && m.1.trim().to_lowercase() == v));
+    Ok(if let [u] = &all[..] { u.by_token().then(|| (Pass(Some(u.id)), u.name.clone())) } else { None })
+}
+pub(crate) fn by_id(c: &Db, id: &[u8; 16]) -> R<Option<User>> { Ok(load(c, "\"Ид\" = ?1", &[Sql::Blob(id.to_vec())])?.pop()) }
+pub(crate) fn by_name(c: &Db, name: &str) -> R<Option<User>> { Ok(load(c, "\"Ключ\" = ?1", &[key(name)])?.pop()) }
+/// The user whose rights guests of an open HTTP service have; nobody asks for his password.
+pub(crate) fn for_guests(c: &Db, name: &str) -> R<Option<Pass>> { Ok(by_name(c, name)?.filter(|user| user.enters).map(|user| Pass(Some(user.id)))) }
+/// The one user with this address of mail; two such users are none.
+pub(crate) fn by_mail(c: &Db, mail: &str) -> R<Option<User>> { let mut all = load(c, "1=1", &[])?; all.retain(|u| u.has_mail(mail)); Ok(if all.len() == 1 { all.pop() } else { None }) }
+/// A wrong token counts as a wrong password does, but for the address it has come from: names in it are only words of a stranger, and nobody else may be shut out by them.
+pub(crate) fn wrong_token(c: &Db, from: &str) -> Refusal {
+    let name = format!("\u{1}токен {from}");
+    match crate::sessions::clock(c).and_then(|now| Ok((now, waits(c, &name, now)?))) { Ok((now, 0)) => { let _ = failed(c, &name, now); Refusal::Wrong } Ok((_, n)) => Refusal::Wait(n), Err(x) => Refusal::Other(x) }
 }
 /// Whether nothing has changed since: the user is there, may enter and has the same password.
 pub(crate) fn still(c: &Db, p: &Pass, mark: &str) -> R<bool> { Ok(match p.0 { None => false, Some(id) => load(c, "\"Ид\" = ?1", &[Sql::Blob(id.to_vec())])?.first().is_some_and(|u| u.enters && u.hash == mark) }) }
@@ -205,7 +246,8 @@ impl Interp {
         let some = !load(&self.db, "1=1", &[])?.is_empty();
         let (name, password) = match who {
             Login::Pass(Pass(None)) => return if some { Err(Refusal::Nameless) } else { Ok(()) },
-            Login::Pass(Pass(Some(id))) => { let u = load(&self.db, "\"Ид\" = ?1", &[Sql::Blob(id.to_vec())])?.pop().filter(|u| u.enters).ok_or(Refusal::Wrong)?; return Ok(self.work_as(Rc::new(u))?); }
+            Login::Pass(Pass(Some(id))) => { let u = load(&self.db, "\"Ид\" = ?1", &[Sql::Blob(id.to_vec())])?.pop().filter(|u| u.by_provider() || u.by_token()).ok_or(Refusal::Wrong)?; return Ok(self.work_as(Rc::new(u))?); }
+            Login::Provider(p) => { if !some { return Ok(()) } let u = crate::provider::admit(&self.db, &self.journal.journal, &p)?; return Ok(self.work_as(Rc::new(u))?); }
             Login::Name { name, password } => (name, password),
             Login::Env => (std::env::var("REGISTR_USER").unwrap_or_default(), crate::host::secret("REGISTR_PASSWORD")?.unwrap_or_default()),
         };

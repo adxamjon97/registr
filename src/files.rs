@@ -37,7 +37,15 @@ pub fn encode(t: &str, code: Code) -> Vec<u8> {
 }
 pub(crate) fn head(code: Code) -> &'static [u8] { match code { Code::Utf8 => b"\xEF\xBB\xBF", Code::Utf16 => b"\xFF\xFE", _ => b"" } }
 
-fn fail(p: &Path) -> impl Fn(std::io::Error) -> String { let p = p.display().to_string(); move |e| format!("{p}: {e}") }
+fn fail(p: &Path) -> impl Fn(std::io::Error) -> String { let p = p.to_path_buf(); move |e| format!("{}: {}", p.display(), why(&p, e)) }
+/// Why there is no such file. A configuration keeps files of its own beside a base that is a folder; when the base is a file, their path leads through it.
+pub(crate) fn why(p: &Path, e: std::io::Error) -> String {
+    let Some(file) = p.ancestors().skip(1).find(|a| a.is_file()) else { return e.to_string() };
+    let mut head = [0; 15];
+    let base = std::fs::File::open(file).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head)).is_ok() && &head == b"SQLite format 3";
+    if !base { return format!("«{}» это файл, а не папка", file.display()) }
+    format!("«{}» это база в файле, а конфигурация хранит свои файлы рядом с базой. Задайте базу папкой: registr start <конфигурация> <папка>", file.display())
+}
 fn path(s: &str) -> R<PathBuf> { if s.trim().is_empty() { Err("Не указано имя файла".into()) } else { Ok(PathBuf::from(s)) } }
 fn show(p: &Path) -> Value { Value::str(&p.to_string_lossy()) }
 /// `*` and `?` in the name of a file, without regard to case.

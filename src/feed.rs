@@ -4,14 +4,24 @@
 //! nothing else, so the middle of a million documents costs the same milliseconds as the beginning; the columns are then
 //! read for those rows only.
 mod formed;
+mod habit;
+pub(crate) mod heads;
+mod of_form;
+mod setup;
+mod shared;
 mod tally;
-pub use formed::{Bar, Bars};
+pub use formed::{Bar, Bars, CALC};
+pub use habit::Habit;
+pub use heads::{Head, Heads, MOST, Row, View};
+pub use of_form::Set;
+pub use setup::{Avail, Cond, IN_SPAN, Paint, SAME, Settings, Setup, Sort, TONES, how_text, of_many, values};
 use crate::interp::Interp;
 use crate::meta::{Field, Kind};
 use crate::objects::{Named, Obj, Rows};
 use crate::query::Window;
 use crate::ui::{asked, show, show_among, show_field, sought, title, visible};
 use crate::value::Value;
+use setup::terms;
 use rust_decimal::Decimal;
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
@@ -48,8 +58,10 @@ pub struct Ask {
     pub span: Option<(i64, i64)>,
     /// The folder that is open; `None`: folders do not matter, everything is shown in a row.
     pub folder: Option<Id>,
+    /// Other conditions, those that are off among them; an order by several fields or through a reference, it goes before `sort`; fields of the groups; colours.
+    pub more: Vec<Cond>, pub order: Vec<Sort>, pub groups: Vec<String>, pub paints: Vec<Paint>,
 }
-pub struct Line { pub id: Id, pub cells: Vec<String>, pub values: Vec<Value>, pub marked: bool, pub posted: bool, pub folder: bool, /** The folders a found row is in, when all of them are looked through. */ pub path: String }
+pub struct Line { pub id: Id, pub cells: Vec<String>, pub values: Vec<Value>, pub marked: bool, pub posted: bool, pub folder: bool, /** The folders a found row is in, when all of them are looked through. */ pub path: String, /** Numbers of the colours whose conditions it fits. */ pub paints: Vec<usize> }
 /// The rows a person has chosen. `all`: every row of the list except `ids`.
 #[derive(Clone, Default)]
 pub struct Pick { pub all: bool, pub ids: HashSet<Id> }
@@ -73,6 +85,8 @@ pub struct Feed {
     /// The order of the whole list, 16 bytes a row, when the base gives a page of it slowly.
     whole: RefCell<Option<Vec<Id>>>,
     slow: Cell<bool>,
+    /// The groups, and whether they stand in the order of `sorted`.
+    heads: RefCell<Option<(Option<Rc<Heads>>, bool)>>,
 }
 
 fn named(n: &str, v: Value) -> Named { Named { name: n.into(), low: n.to_lowercase().into(), value: v } }
@@ -100,7 +114,7 @@ impl Feed {
         let tree = sees("родитель") && sees("этогруппа");
         let first = fields.iter().position(|f| f.low == if doc { "дата" } else { "наименование" }).unwrap_or(0);
         let posts = i.posts(m);
-        let mut f = Feed { meta: m, title: title(i, m), fields, fixed: vec![], ask: Ask { sort: (first, doc), folder: tree.then_some(ROOT), ..Ask::default() }, count: 0, calc: None, said: HashMap::new(), tree, posts, doc, mark: sees("пометкаудаления"), pages: RefCell::default(), whole: RefCell::default(), slow: Cell::new(false) };
+        let mut f = Feed { meta: m, title: title(i, m), fields, fixed: vec![], ask: Ask { sort: (first, doc), folder: tree.then_some(ROOT), ..Ask::default() }, count: 0, calc: None, said: HashMap::new(), tree, posts, doc, mark: sees("пометкаудаления"), pages: RefCell::default(), whole: RefCell::default(), slow: Cell::new(false), heads: RefCell::default() };
         f.read(i)?;
         Ok(f)
     }
@@ -109,8 +123,9 @@ impl Feed {
         self.pages.borrow_mut().clear();
         *self.whole.borrow_mut() = None;
         self.slow.set(false);
+        *self.heads.borrow_mut() = None;
         // what is looked for is found by going through the whole table: once is enough for both the number of rows and the rows
-        if !self.ask.find.trim().is_empty() || !self.ask.only.is_empty() || self.ask.posted.is_some() {
+        if !self.ask.find.trim().is_empty() || !self.ask.only.is_empty() || self.ask.posted.is_some() || self.ask.more.iter().any(Cond::works) {
             let mut all = self.sorted(i, MANY + 1)?;
             // where at least every second row fits, a page is quick to find in the order of the list
             if all.len() <= MANY || !self.dense(i, &all)? {
@@ -133,7 +148,7 @@ impl Feed {
     }
     fn table(&self, i: &Interp) -> String { let o = &i.cfg.objects[self.meta]; format!("{}.{}", o.kind.ru(), o.name) }
     /// All folders are looked through when something is looked for.
-    fn flat(&self) -> bool { self.ask.folder.is_none() || !self.ask.find.trim().is_empty() || !self.ask.only.is_empty() }
+    fn flat(&self) -> bool { self.ask.folder.is_none() || !self.ask.find.trim().is_empty() || !self.ask.only.is_empty() || !self.ask.groups.is_empty() || self.ask.more.iter().any(Cond::works) }
     fn cond(&self, i: &Interp) -> (String, Vec<Named>) {
         let (mut all, mut p) = (vec![], vec![]);
         if !self.ask.find.trim().is_empty() {
@@ -156,6 +171,8 @@ impl Feed {
                 p.extend([named(&format!("Отбор{k}"), Value::Date(day)), named(&format!("ОтборПо{k}"), Value::Date(day + 86_399))]);
             } else { all.push(format!("{by} = &Отбор{k}")); p.push(named(&format!("Отбор{k}"), x.value.clone())) }
         }
+        let mut k = 1000;
+        for c in self.ask.more.iter().filter(|c| c.works()) { all.extend(self.part_of(i, c, &mut k, &mut p)) }
         if let (true, Some(y)) = (self.posts, self.ask.posted) { all.push(if y { "Т.Проведен".into() } else if self.mark { "НЕ Т.Проведен И НЕ Т.ПометкаУдаления".into() } else { "НЕ Т.Проведен".to_string() }) }
         if let (true, Some((a, b))) = (self.doc, self.ask.span) { all.push("Т.Дата МЕЖДУ &НачалоСписка И &КонецСписка".into()); p.extend([named("НачалоСписка", Value::Date(a)), named("КонецСписка", Value::Date(b))]) }
         if self.tree {
@@ -167,16 +184,16 @@ impl Feed {
     }
     /// What the list is ordered by. The reference is the last, so that the order is the same every time.
     fn keys(&self, i: &Interp) -> Vec<Key> {
-        let (n, desc) = self.ask.sort;
-        let mut names: Vec<String> = vec![];
-        if let Some(f) = self.fields.get(n) {
-            // things are ordered by their names
-            let shown = match f.ty.refs[..] { [m] if f.ty.count() == 1 => { let o = &i.cfg.objects[m]; ["наименование", "номер", "код"].iter().find_map(|n| o.fields.iter().find(|f| f.low == *n)).map(|x| format!(".{}", x.name)) } _ => None };
-            names.push(format!("{}{}", self.by(n), shown.unwrap_or_default()));
-        }
-        for x in if self.doc { &["Дата", "Номер"][..] } else { &["Наименование"] } { if self.fields.iter().any(|f| f.name == *x) && !names.contains(&format!("Т.{x}")) { names.push(format!("Т.{x}")) } }
-        names.push("Т.Ссылка".into());
-        let mut keys: Vec<Key> = names.into_iter().map(|by| Key { by, desc }).collect();
+        let (n, mut desc) = self.ask.sort;
+        let mut keys: Vec<Key> = self.grouped(i).map(|(by, desc)| Key { by, desc }).collect();
+        // things are ordered by their names
+        if self.ask.order.is_empty() { if let Some(f) = self.fields.get(n) { keys.extend(terms(i, self.by(n), &f.ty, false).into_iter().map(|by| Key { by, desc })) } }
+        for s in &self.ask.order { keys.extend(self.terms_of(i, &s.path, false).into_iter().map(|by| Key { by, desc: s.down })); desc = s.down }
+        for x in if self.doc { &["Дата", "Номер"][..] } else { &["Наименование"] } { if self.fields.iter().any(|f| f.name == *x) { keys.push(Key { by: format!("Т.{x}"), desc }) } }
+        keys.push(Key { by: "Т.Ссылка".into(), desc });
+        // the first of two equal ones says it all
+        let mut seen = HashSet::new();
+        keys.retain(|k| seen.insert(k.by.clone()));
         if self.tree && !self.flat() { keys.insert(0, Key { by: "Т.ЭтоГруппа".into(), desc: true }) }
         keys
     }
@@ -232,7 +249,11 @@ impl Feed {
         if ids.is_empty() { return Ok(vec![]) }
         let cols: String = (0..self.fields.len()).map(|k| format!(", {}", self.by(k))).collect();
         let more: Vec<&str> = [(self.mark, "Т.ПометкаУдаления"), (self.doc, "Т.Проведен"), (self.tree, "Т.ЭтоГруппа"), (self.tree, "Т.Родитель")].iter().filter(|x| x.0).map(|x| x.1).collect();
-        let r = self.of(i, &format!("Т.Ссылка{cols}{}", more.iter().map(|m| format!(", {m}")).collect::<String>()), ids)?;
+        // whether a row fits the condition of a colour is told by the base, with the row
+        let (mut n, mut p) = (1000, vec![]);
+        let tint: Vec<(usize, String)> = self.ask.paints.iter().enumerate().filter(|x| x.1.cond.works()).map(|(k, x)| (k, setup::as_column(self.part_of(i, &x.cond, &mut n, &mut p)))).collect();
+        let r = self.of_with(i, &format!("Т.Ссылка{cols}{}{}", more.iter().map(|m| format!(", {m}")).collect::<String>(), tint.iter().map(|x| format!(", {} КАК Краска{}", x.1, x.0)).collect::<String>()), ids, p)?;
+        let last = 1 + self.fields.len() + more.len();
         let place: HashMap<Id, usize> = r.rows.iter().enumerate().filter_map(|(k, r)| Some((id_of(&r[0])?, k))).collect();
         let at = |r: &[Value], n: &str| more.iter().position(|m| *m == n).map(|k| r[1 + self.fields.len() + k].clone());
         let yes = |r: &[Value], n: &str| matches!(at(r, n), Some(Value::Bool(true)));
@@ -241,13 +262,14 @@ impl Feed {
         ids.iter().filter_map(|id| place.get(id).map(|k| (id, &r.rows[*k]))).map(|(id, r)| {
             let values = r[1..=self.fields.len()].to_vec();
             let path = if self.tree && self.flat() { match at(r, "Т.Родитель") { Some(Value::Ref(_, up)) if up != ROOT => match paths.get(&up) { Some(p) => p.clone(), None => { let p = self.path(i, up)?.iter().map(|x| x.1.as_str()).collect::<Vec<_>>().join(" / "); paths.insert(up, p.clone()); p } }, _ => String::new() } } else { String::new() };
-            Ok(Line { id: *id, cells: values.iter().zip(&self.fields).map(|(v, f)| if matches!(v, Value::Bool(_)) { show(i, v) } else { show_among(i, v, &f.ty, &texts) }).collect(), values, marked: yes(r, "Т.ПометкаУдаления"), posted: yes(r, "Т.Проведен"), folder: yes(r, "Т.ЭтоГруппа"), path })
+            Ok(Line { id: *id, cells: values.iter().zip(&self.fields).map(|(v, f)| if matches!(v, Value::Bool(_)) { show(i, v) } else { show_among(i, v, &f.ty, &texts) }).collect(), values, marked: yes(r, "Т.ПометкаУдаления"), posted: yes(r, "Т.Проведен"), folder: yes(r, "Т.ЭтоГруппа"), path, paints: tint.iter().enumerate().filter(|(k, _)| !yes(r, "Т.ЭтоГруппа") && matches!(r[last + k], Value::Bool(true))).map(|x| x.1.0).collect() })
         }).collect()
     }
     /// Something of these rows, as the right to see them allows.
-    fn of(&self, i: &Interp, what: &str, ids: &[Id]) -> Result<Rows, String> {
+    fn of(&self, i: &Interp, what: &str, ids: &[Id]) -> Result<Rows, String> { self.of_with(i, what, ids, vec![]) }
+    fn of_with(&self, i: &Interp, what: &str, ids: &[Id], mut p: Vec<Named>) -> Result<Rows, String> {
         let list = Value::obj(Obj::Array(RefCell::new(ids.iter().map(|id| Value::Ref(self.meta, *id)).collect())));
-        asked(i, &format!("ВЫБРАТЬ {what} ИЗ {} КАК Т ГДЕ Т.Ссылка В (&СтрокиСписка)", self.table(i)), vec![named("СтрокиСписка", list)])
+        asked(i, &format!("ВЫБРАТЬ {what} ИЗ {} КАК Т ГДЕ Т.Ссылка В (&СтрокиСписка)", self.table(i)), { p.push(named("СтрокиСписка", list)); p })
     }
     /// Folders from the top down to this one, with it.
     pub fn path(&self, i: &Interp, mut id: Id) -> Result<Vec<(Id, String)>, String> {
@@ -356,5 +378,5 @@ pub(crate) fn paper(title: &str, head: &[(String, bool)], mut lines: Vec<Vec<Str
 }
 impl Interp {
     /// Whether objects of this kind may be posted.
-    pub fn posts(&self, m: usize) -> bool { let o = &self.cfg.objects[m]; o.kind == Kind::Document && !crate::meta::read(&self.cfg.root.join(o.kind.folder()).join(format!("{}.xml", o.name))).is_ok_and(|t| t.contains("<Posting>Deny</Posting>")) }
+    pub fn posts(&self, m: usize) -> bool { let o = &self.cfg.objects[m]; o.kind == Kind::Document && !o.no_posting }
 }

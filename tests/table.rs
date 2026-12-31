@@ -1,4 +1,5 @@
 //! What a person does with rows of a form and with links, without a window: cells of a spreadsheet, standard commands, limits of a field.
+use andoza::bsl_text;
 use registr::form::{form, Ask};
 use registr::interp::Interp;
 use registr::links::Goal;
@@ -51,7 +52,7 @@ fn cells_of_a_spreadsheet_fill_the_rows() {
 fn two_things_of_one_name_are_not_guessed() {
     let i = base();
     let m = meta(&i, "Товары");
-    let v = i.new_with(m, &[("Наименование", Value::str("Кольцо"))]).unwrap();
+    let v = i.new_with(m, &[("Наименование", Value::str("Кольцо"))], "").unwrap();
     // there is no form of its own for goods: it is written by hand
     assert!(!v);
     i.asks.borrow_mut().clear();
@@ -129,7 +130,14 @@ fn the_form_takes_a_link_for_itself() {
     let f = d.0.join("Documents/Заказ/Forms/ФормаДокумента/Ext");
     let x = std::fs::read_to_string(f.join("Form.xml")).unwrap().replacen("<Events>", "<Events><Event name=\"URLProcessing\">Ссылка</Event>", 1);
     std::fs::write(f.join("Form.xml"), x).unwrap();
-    let m = std::fs::read_to_string(f.join("Form/Module.bsl")).unwrap() + "\n&НаКлиенте\nПроцедура Ссылка(Элемент, Адрес, СтандартнаяОбработка)\n\tЕсли Адрес = \"свой\" Тогда СтандартнаяОбработка = Ложь; Объект.Комментарий = Адрес; КонецЕсли;\nКонецПроцедуры\n";
+    let m = std::fs::read_to_string(f.join("Form/Module.bsl")).unwrap() + bsl_text! {
+        |
+        |&НаКлиенте
+        |Процедура Ссылка(Элемент, Адрес, СтандартнаяОбработка)
+        |  Если Адрес = "свой" Тогда СтандартнаяОбработка = Ложь; Объект.Комментарий = Адрес; КонецЕсли;
+        |КонецПроцедуры
+        |
+    };
     std::fs::write(f.join("Form/Module.bsl"), m).unwrap();
     let i = Interp::open(&d.0, ":memory:").unwrap();
     i.call_export("Начало.Заполнить", vec![]).unwrap();

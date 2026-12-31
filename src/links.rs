@@ -48,6 +48,13 @@ impl Interp {
     pub(crate) fn link_of(&self, v: &Value, field: &str) -> Res<String> {
         Ok(match v {
             Value::Ref(m, id) => self.link_to(*m, id, field),
+            Value::Obj(o) if matches!(&**o, Obj::Own(crate::own::Own::RecordKey(..))) => {
+                let Obj::Own(crate::own::Own::RecordKey(m, k)) = &**o else { return Ok(String::new()) };
+                let mut q = vec![];
+                let k = Value::Obj(k.0.clone());
+                for n in 0.. { let Some(x) = self.nth(&k, n)? else { break }; let v = self.get(&x, "значение")?; q.push(format!("{}={}", self.text(&self.get(&x, "ключ")?)?, match &v { Value::Ref(_, id) => ref_text(id), Value::Date(d) => crate::value::date_text(*d, "yyyyMMddHHmmss"), v => crate::http::percent(&self.text(v)?, "-_.~") })) }
+                format!("e1cib/data/{}.{}?{}", self.cfg.objects[*m].kind.ru(), self.cfg.objects[*m].name, q.join("&"))
+            }
             Value::Obj(o) => match &**o { Obj::Data(d) if self.cfg.objects[d.meta].kind.stored() => self.link_to(d.meta, &d.id.get(), field), Obj::Form(_) => self.form_link(o).unwrap_or_default(), _ => return Err(t!("У этого значения нет навигационной ссылки").into()) },
             v => { let t = self.text(v)?; match self.named_meta(&t) { Some(m) => self.link_to_list(m), None => t } }
         })
@@ -73,6 +80,8 @@ impl Interp {
         match what {
             "data" => {
                 let m = meta()?;
+                // a record of a register has no window of its own: its list
+                if self.cfg.objects[m].kind.register() { return if self.can("view", m) { Ok(Goal::Section(m)) } else { Err(t!("Нет права на просмотр: «{name}»", name = crate::ui::title(self, m))) } }
                 let r = query.split('&').find_map(|x| x.strip_prefix("ref=")).and_then(ref_of).ok_or_else(|| t!("В ссылке нет номера объекта: {t}", t))?;
                 if !self.can("view", m) { return Err(t!("Нет права на просмотр: «{name}»", name = crate::ui::title(self, m))) }
                 // links of an earlier version have the plain order

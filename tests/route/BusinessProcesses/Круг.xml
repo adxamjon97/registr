@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<BusinessProcess uuid="4382f04d-fa2f-550f-bf1b-6f0308429cc7">
+<Properties><Name>Круг</Name><NumberType>String</NumberType><NumberLength>6</NumberLength><Autonumbering>true</Autonumbering><Task>Task.Поручение</Task></Properties>
+<ChildObjects>
+</ChildObjects>
+</BusinessProcess>
+</MetaDataObject>

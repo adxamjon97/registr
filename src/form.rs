@@ -5,6 +5,7 @@ use crate::interp::{struct_put, truth, Exc, Interp, Res};
 use crate::meta::{child, place, std_en, std_ru, txt, Config, Field, Kind, Role, Ty, N};
 use crate::objects::*;
 use crate::parser::Module;
+use crate::list_text::Asked;
 use crate::query::Window;
 use crate::value::Value;
 use rust_decimal::Decimal;
@@ -56,8 +57,8 @@ pub struct ListDef { pub table: Option<usize>, pub text: String, /** `Настр
 #[derive(Clone, Debug)]
 pub struct Command { pub name: String, pub low: String, pub title: String, pub tip: String, pub action: String, /** `Shortcut`: `Ctrl+Shift+F7` */ pub keys: String, /** What a module has said of its picture and look. */ pub look: Vec<(String, Value)> }
 /// A form as the configuration keeps it.
-#[derive(Debug)]
-pub struct Def { /** The synonym of the form. */ pub title: String, /** See `aspects.rs`. */ pub more: Vec<(String, Value)>, pub name: String, pub meta: Option<usize>, pub items: Vec<Item>, pub attrs: Vec<Attr>, pub commands: Vec<Command>, pub params: Vec<(String, Ty)>, pub module: Option<Rc<Module>>, /** Attributes the form keeps by itself between visits, in lower case. */ pub saved: Vec<String>, /** Commands of the configuration the form does not show. */ pub hidden: HashSet<String> }
+#[derive(Clone, Debug)]
+pub struct Def { /** Reports: `ReportResult`, the attribute that shows the report; `ReportFormType`. */ pub result: String, pub kind: String, /** The synonym of the form. */ pub title: String, /** See `aspects.rs`. */ pub more: Vec<(String, Value)>, pub name: String, pub meta: Option<usize>, pub items: Vec<Item>, pub attrs: Vec<Attr>, pub commands: Vec<Command>, pub params: Vec<(String, Ty)>, pub module: Option<Rc<Module>>, /** Attributes the form keeps by itself between visits, in lower case. */ pub saved: Vec<String>, /** Commands of the configuration the form does not show. */ pub hidden: HashSet<String> }
 /// A form that was created. The first of `items` is the form itself.
 pub struct Form {
     pub def: Rc<Def>, pub items: RefCell<Vec<Item>>, pub attrs: RefCell<Vec<Attr>>, pub values: RefCell<Vec<Value>>, pub commands: RefCell<Vec<Command>>,
@@ -65,6 +66,8 @@ pub struct Form {
     pub id: String, pub owner: RefCell<Value>, pub notify: RefCell<Value>, pub choosing: Cell<bool>,
     /// `ПодключитьОбработчикОжидания`
     pub waits: RefCell<Vec<Wait>>,
+    /// `ПередЗакрытием` runs now.
+    pub closing: Cell<bool>, pub answer: RefCell<Option<Value>>,
     /// What the window does not show, see `aspects.rs`.
     pub more: RefCell<Vec<(String, Value)>>,
 }
@@ -72,7 +75,9 @@ const TYPED: &str = "текстредактирования";
 /// A procedure that runs when nobody touches the form: once, or again and again.
 pub struct Wait { pub method: String, pub every: Duration, pub once: bool, pub next: Instant }
 /// `ДинамическийСписок`.
-pub struct List { pub table: Cell<Option<usize>>, pub text: RefCell<String>, pub params: Value, /** `КомпоновщикНастроек`: the filter, the order, the appearance; those of `ФиксированныеНастройки` work, too. */ pub composer: Value, pub rows: RefCell<Rc<Rows>>, /** The query the rows came from. */ pub asked: RefCell<(String, Vec<Named>)>, pub stale: Cell<bool>, /** The usual order does not suit the query. */ pub unordered: Cell<u8>, /** How many rows there are; `rows` are the first of them. */ pub count: Cell<usize>, /** Other pages that were seen. */ /** `УсловноеОформление`, `Порядок` */ pub parts: RefCell<Vec<(String, Value)>>, pub more: RefCell<HashMap<usize, Rc<Rows>>>, pub slow: Cell<bool>, /** What the person looks for. */ pub find: RefCell<String>, /** What the person has chosen above the rows, and how many times they were read. */ pub bar: RefCell<crate::feed::Bar>, pub turn: Cell<u64>, /** Texts of the references that were shown. */ pub texts: RefCell<crate::called::Texts>, /** What the module has said of the rows. */ pub given: crate::list_rows::Given }
+pub struct List { pub table: Cell<Option<usize>>, pub text: RefCell<String>, pub params: Value, /** `КомпоновщикНастроек`: the filter, the order, the appearance; those of `ФиксированныеНастройки` work, too. */ pub composer: Value, pub rows: RefCell<Rc<Rows>>, /** The query the rows came from. */ pub asked: RefCell<(String, Vec<Named>)>, pub stale: Cell<bool>, /** The usual order does not suit the query. */ pub unordered: Cell<u8>, /** How many rows there are; `rows` are the first of them. */ pub count: Cell<usize>, /** Other pages that were seen. */ /** `УсловноеОформление`, `Порядок` */ pub parts: RefCell<Vec<(String, Value)>>, pub more: RefCell<HashMap<usize, Rc<Rows>>>, pub slow: Cell<bool>, /** What the person looks for. */ pub find: RefCell<String>, /** What the person has chosen above the rows, and how many times they were read. */ pub bar: RefCell<crate::feed::Bar>, pub turn: Cell<u64>, /** Texts of the references that were shown. */ pub texts: RefCell<crate::called::Texts>, /** What the module has said of the rows. */ pub given: crate::list_rows::Given, /** «Настроить список…». */ pub set: crate::feed::Set }
+pub(crate) fn made_list(l: ListDef, composer: Value) -> Value { Value::obj(Obj::List(Box::new(List { table: Cell::new(l.table), text: RefCell::new(l.text), params: crate::dcs::Part::new("ЗначенияПараметровДанныхКомпоновкиДанных"), parts: Default::default(), composer, rows: Default::default(), asked: Default::default(), unordered: Cell::new(0), stale: Cell::new(true), count: Cell::new(0), more: Default::default(), slow: Cell::new(false), find: Default::default(), bar: Default::default(), turn: Cell::new(0), texts: Default::default(), given: Default::default(), set: Default::default() }))) }
+pub(crate) fn made_form(def: &Rc<Def>, values: Vec<Value>, params: Rc<Obj>, choosing: bool) -> Rc<Obj> { Rc::new(Obj::Form(Box::new(Form { more: Default::default(), closing: Cell::new(false), answer: Default::default(), items: RefCell::new(def.items.clone()), attrs: RefCell::new(def.attrs.clone()), commands: RefCell::new(def.commands.clone()), values: RefCell::new(values), params, vars: Default::default(), dirty: Cell::new(false), open: Cell::new(false), current: Cell::new(None), id: crate::value::uuid(&db::new_id()).text(), owner: RefCell::new(Value::Undefined), notify: RefCell::new(Value::Undefined), choosing: Cell::new(choosing), waits: Default::default(), def: def.clone() }))) }
 /// What a module asks the window for.
 pub enum Ask {
     Open(Rc<Obj>), Close(Rc<Obj>),
@@ -93,6 +98,8 @@ pub enum Ask {
     Done(crate::later::Done),
     /// `Показать`, `Напечатать` of a spreadsheet document.
     Sheet { sheet: Rc<Obj>, title: String, print: bool },
+    /// The same of `ДокументPDF`; `file`: the name to save it by.
+    Paper { paper: std::sync::Arc<crate::pdf_doc::Paper>, title: String, file: String, print: bool },
     /// Pages are still on their way to a printer: its name or what went wrong comes later.
     Printing(std::sync::mpsc::Receiver<Result<String, String>>),
 }
@@ -149,7 +156,7 @@ fn read_item(cfg: &Config, n: N, w: What, parent: usize, out: &mut Vec<Item>) ->
     i.bans = child(n, "CommandSet").iter().flat_map(|c| c.children()).filter(|c| c.tag_name().name() == "ExcludedCommand").filter_map(|c| c.text()).map(|t| t.trim().to_lowercase()).collect();
     for (t, v) in [("ChangeRowSet", &ROW_SET[..]), ("ChangeRowOrder", &ROW_ORDER[..])] { if !yes(n, t, true) { i.bans.extend(v.iter().map(|x| x.to_string())) } }
     if i.what == What::Input { i.rule = crate::choice::Rule::read(n, l, true) }
-    i.look = crate::aspects::read_item(n);
+    i.look = crate::aspects::read_item(n, |c| l.say(c));
     crate::shown::read(cfg, n, &mut i.look);
     out.push(i);
     for c in n.children().filter(|c| c.is_element()) {
@@ -175,7 +182,7 @@ pub(crate) fn literal(cfg: &Config, ty: &str, t: &str) -> Value {
 /// `Enum.X.EnumValue.Y`, `Справочник.X.Y`, `Catalog.X.EmptyRef`.
 pub(crate) fn named_value(cfg: &Config, t: &str) -> Option<Value> {
     let p: Vec<String> = t.split('.').map(|s| s.trim().to_lowercase()).collect();
-    let m = cfg.find(kind(p.first()?)?, p.get(1)?)?;
+    let m = if p.len() == 4 && matches!(p[2].as_str(), "routepoint" | "точкамаршрута") { cfg.find(Kind::Points, &p[1])? } else { cfg.find(kind(p.first()?)?, p.get(1)?)? };
     let v = p.last()?;
     if matches!(v.as_str(), "emptyref" | "пустаяссылка") { return Some(Value::Ref(m, [0; 16])); }
     cfg.objects[m].values.iter().find(|x| x.0.to_lowercase() == *v).map(|x| Value::Ref(m, x.2))
@@ -213,27 +220,41 @@ fn read_attr(cfg: &Config, a: N) -> Attr {
 }
 /// Names that are properties and methods of a form, not variables of its module.
 const PROPS: [&str; 34] = ["элементы", "items", "параметры", "parameters", "команды", "commands", "заголовок", "title", "автозаголовок", "autotitle", "модифицированность", "modified", "толькопросмотр", "readonly", "имяформы", "formname", "владелецформы", "formowner", "закрыватьпривыборе", "closeonchoice", "текущийэлемент", "currentitem", "уникальныйидентификатор", "uuid", "этаформа", "thisform", "этотобъект", "thisobject", "описаниеоповещенияозакрытии", "onclosenotifydescription", "доступность", "enabled", "режимвыбора", "choicemode"];
-const METHODS: [&str; 52] = ["отключитьотметкунезаполненного", "disablemarkincomplete", "скомпоноватьрезультат", "composeresult", "установитьтекущийвариант", "setcurrentvariant", "получитьфункциональнуюопциюформы", "getformfunctionaloption", "закрыть", "close", "открыть", "open", "открыта", "isopen", "записать", "write", "прочитать", "read", "проверитьзаполнение", "checkfilling", "реквизитформывзначение", "formattributetovalue", "значениевреквизитформы", "valuetoformattribute", "данныеформывзначение", "formdatatovalue", "значениевданныеформы", "valuetoformdata", "оповеститьовыборе", "notifychoice", "обновитьотображениеданных", "refreshdatarepresentation", "активизировать", "activate", "получитьреквизиты", "getattributes", "изменитьреквизиты", "changeattributes", "установитьдействие", "setaction", "получитьдействие", "getaction", "копироватьданныеформы", "copyformdata", "подключитьобработчикожидания", "attachidlehandler", "отключитьобработчикожидания", "detachidlehandler", "этоновый", "isnew", "показатьзначение", "showvalue"];
-pub(crate) fn form_method(low: &str) -> bool { METHODS[..50].contains(&low) }
+const METHODS: [&str; 60] = ["заблокироватьданныеформыдляредактирования", "lockformdataforedit", "разблокироватьданныеформыдляредактирования", "unlockformdataforedit", "создатьэлементыформыпользовательскихнастроек", "createusersettingsformitems", "установитьтекущиепользовательскиенастройки", "setcurrentusersettings", "отключитьотметкунезаполненного", "disablemarkincomplete", "скомпоноватьрезультат", "composeresult", "установитьтекущийвариант", "setcurrentvariant", "получитьфункциональнуюопциюформы", "getformfunctionaloption", "закрыть", "close", "открыть", "open", "открыта", "isopen", "записать", "write", "прочитать", "read", "проверитьзаполнение", "checkfilling", "реквизитформывзначение", "formattributetovalue", "значениевреквизитформы", "valuetoformattribute", "данныеформывзначение", "formdatatovalue", "значениевданныеформы", "valuetoformdata", "оповеститьовыборе", "notifychoice", "обновитьотображениеданных", "refreshdatarepresentation", "активизировать", "activate", "получитьреквизиты", "getattributes", "изменитьреквизиты", "changeattributes", "установитьдействие", "setaction", "получитьдействие", "getaction", "копироватьданныеформы", "copyformdata", "подключитьобработчикожидания", "attachidlehandler", "отключитьобработчикожидания", "detachidlehandler", "этоновый", "isnew", "показатьзначение", "showvalue"];
+pub(crate) fn form_method(low: &str) -> bool { METHODS[..58].contains(&low) }
 /// Names of events in Russian and as the dump gives them.
-const EVENTS: [(&str, &str); 31] = [("проверкаперетаскивания", "dragcheck"), ("перетаскивание", "drag"), ("началоперетаскивания", "dragstart"), ("окончаниеперетаскивания", "dragend"), ("очистка", "clearing"), ("обработканавигационнойссылки", "urlprocessing"), ("присозданиинасервере", "oncreateatserver"), ("причтениинасервере", "onreadatserver"), ("приоткрытии", "onopen"), ("передзакрытием", "beforeclose"), ("призакрытии", "onclose"), ("передзаписью", "beforewrite"), ("передзаписьюнасервере", "beforewriteatserver"), ("призаписинасервере", "onwriteatserver"),
+const EVENTS: [(&str, &str); 32] = [("обработкавыбораобласти", "areaselection"), ("проверкаперетаскивания", "dragcheck"), ("перетаскивание", "drag"), ("началоперетаскивания", "dragstart"), ("окончаниеперетаскивания", "dragend"), ("очистка", "clearing"), ("обработканавигационнойссылки", "urlprocessing"), ("присозданиинасервере", "oncreateatserver"), ("причтениинасервере", "onreadatserver"), ("приоткрытии", "onopen"), ("передзакрытием", "beforeclose"), ("призакрытии", "onclose"), ("передзаписью", "beforewrite"), ("передзаписьюнасервере", "beforewriteatserver"), ("призаписинасервере", "onwriteatserver"),
     ("послезаписинасервере", "afterwriteatserver"), ("послезаписи", "afterwrite"), ("обработкапроверкизаполнениянасервере", "fillcheckprocessingatserver"), ("обработкаоповещения", "notificationprocessing"), ("обработкавыбора", "choiceprocessing"), ("внешнеесобытие", "externalevent"), ("приизменении", "onchange"), ("началовыбора", "startchoice"),
     ("нажатие", "click"), ("выбор", "selection"), ("передначаломдобавления", "beforeaddrow"), ("приначалередактирования", "onstartedit"), ("приокончанииредактирования", "onendedit"), ("передудалением", "beforedeleterow"), ("послеудаления", "afterdeleterow"), ("приактивизациистроки", "onactivaterow"), ("присменестраницы", "oncurrentpagechange")];
 
 /// Where a name of a form leads: a folder with `Ext/Form.xml`, or an object whose form is made from its metadata.
 pub enum Found { Form(std::path::PathBuf, Option<usize>, String), Plain(usize, usize) }
 
+/// The name of a form as the configuration writes it, however it was asked for: the debugger knows modules by it.
+fn folder(d: &std::path::Path) -> std::borrow::Cow<'_, str> { d.file_name().unwrap_or_default().to_string_lossy() }
 impl Interp {
     /// `Справочник.Товары.Форма.ФормаЭлемента`, `Document.Sale.ObjectForm`, `ОбщаяФорма.Настройки`.
     pub fn find_form(&self, name: &str) -> Res<Found> {
         let miss = || Exc::from(format!("Форма «{name}» не найдена"));
         let p: Vec<String> = name.split('.').map(|s| s.trim().to_lowercase()).collect();
         let at = |dir: std::path::PathBuf, n: &str| std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.is_dir() && p.file_name().is_some_and(|f| f.to_string_lossy().to_lowercase() == n) && p.join("Ext/Form.xml").exists());
-        if matches!(p[0].as_str(), "общаяформа" | "commonform") { return Ok(Found::Form(at(self.cfg.root.join("CommonForms"), p.get(1).ok_or_else(miss)?).ok_or_else(miss)?, None, name.into())); }
+        if matches!(p[0].as_str(), "общаяформа" | "commonform") { let d = at(self.cfg.root.join("CommonForms"), p.get(1).ok_or_else(miss)?).ok_or_else(miss)?; let n = format!("ОбщаяФорма.{}", folder(&d)); return Ok(Found::Form(d, None, n)); }
+        if let ("хранилищенастроек" | "settingsstorage", [_, s, _, f]) = (p[0].as_str(), &p[..]) {
+            let dir = std::fs::read_dir(self.cfg.root.join("SettingsStorages")).into_iter().flatten().flatten().map(|e| e.path()).find(|x| x.is_dir() && folder(x).to_lowercase() == *s).ok_or_else(miss)?;
+            let (d, n) = (at(dir.join("Forms"), f).ok_or_else(miss)?, folder(&dir).into_owned());
+            let n = format!("ХранилищеНастроек.{n}.Форма.{}", folder(&d));
+            return Ok(Found::Form(d, None, n))
+        }
         let m = p.get(1).and_then(|n| self.object_by(&p[0], n)).ok_or_else(miss)?;
         let o = self.meta(m);
+        // a report may have a common form, see `variant.rs`
+        if let (Kind::Report, true, Some(w)) = (o.kind, p.len() < 4, crate::variant::which(p.get(2).map(String::as_str))) {
+            let Some(n) = crate::variant::name_of(&self.cfg, m, w) else { return Ok(Found::Plain(m, 0)) };
+            let c: Vec<&str> = n.split('.').collect();
+            return Ok(match c[..] { ["CommonForm", f] => Found::Form(at(self.cfg.root.join("CommonForms"), &f.to_lowercase()).ok_or_else(miss)?, Some(m), format!("ОбщаяФорма.{f}")), [_, _, _, f] => match at(o.dir.join("Forms"), &f.to_lowercase()) { Some(d) => Found::Form(d, Some(m), format!("{}.{}.Форма.{f}", o.word(), o.name)), None => Found::Plain(m, 0) }, _ => Found::Plain(m, 0) });
+        }
         let which = match p.get(2).map(String::as_str) {
-            Some("форма" | "form") if p.len() > 3 => return Ok(Found::Form(at(o.dir.join("Forms"), &p[3]).ok_or_else(miss)?, Some(m), format!("{}.{}.Форма.{}", o.word(), o.name, name.split('.').nth(3).unwrap_or("")))),
+            Some("форма" | "form") if p.len() > 3 => { let d = at(o.dir.join("Forms"), &p[3]).ok_or_else(miss)?; let n = format!("{}.{}.Форма.{}", o.word(), o.name, folder(&d)); return Ok(Found::Form(d, Some(m), n)) }
             Some("форма" | "form" | "формаобъекта" | "objectform" | "формазаписи" | "recordform") | None => 0,
             Some("формасписка" | "listform") => 1, Some("формавыбора" | "choiceform") => 2, Some("формагруппы" | "folderform") => 3, _ => return Err(miss()),
         };
@@ -242,11 +263,25 @@ impl Interp {
         Ok(Found::Plain(m, which))
     }
     fn form_def(&self, dir: &std::path::Path, meta: Option<usize>, name: &str) -> Res<Rc<Def>> {
+        // a common form is another one for each report
+        if let (Some(m), true) = (meta, name.starts_with("ОбщаяФорма.")) {
+            let key = dir.join(format!("{m}"));
+            if let Some(d) = self.forms.borrow().get(&key) { return Ok(d.clone()) }
+            let d = self.form_def(dir, None, name)?;
+            let d = crate::variant::fitted(&d, m).map_or(d, Rc::new);
+            self.forms.borrow_mut().insert(key, d.clone());
+            return Ok(d)
+        }
         if let Some(d) = self.forms.borrow().get(dir) { return Ok(d.clone()); }
+        let t = match self.made_text(dir, meta) { Some(t) => t, None => crate::meta::read(&dir.join("Ext/Form.xml"))? };
+        let d = self.def_of(dir, meta, name, &t)?;
+        self.forms.borrow_mut().insert(dir.into(), d.clone());
+        Ok(d)
+    }
+    /// The description of a form out of its text. A picture of a form has no module.
+    pub(crate) fn def_of(&self, dir: &std::path::Path, meta: Option<usize>, name: &str, t: &str) -> Res<Rc<Def>> {
         let cfg = &self.cfg;
-        let p = dir.join("Ext/Form.xml");
-        let t = crate::meta::read(&p)?;
-        let d = crate::meta::parse(&p, &t)?;
+        let d = crate::meta::parse(&dir.join("Ext/Form.xml"), t)?;
         let r = d.root_element();
         let mut items = vec![];
         read_item(cfg, r, What::Form, 0, &mut items);
@@ -258,12 +293,10 @@ impl Interp {
         let commands = each("Commands", "Command").map(|c| { let n = c.attribute("name").unwrap_or(""); Command { name: n.into(), low: n.to_lowercase(), title: text_of(c, "Title", cfg), tip: text_of(c, "ToolTip", cfg), action: txt(c, "Action").to_lowercase(), keys: txt(c, "Shortcut"), look: { let mut l = vec![]; crate::shown::read(cfg, c, &mut l); l } } }).collect();
         let params = each("Parameters", "Parameter").map(|c| (c.attribute("name").unwrap_or("").to_string(), child(c, "Type").map(|t| crate::meta::type_of(cfg, t)).unwrap_or_default())).collect();
         let ctx: HashSet<Text> = PROPS.into_iter().map(Text::from).chain(crate::aspects::names()).chain(self.app_names().iter().cloned()).chain(attrs.iter().map(|a| Text::from(&*a.low))).collect();
-        let m = crate::outline::module(name, &dir.join("Ext/Form/Module.bsl"), &ctx).map_err(|x| format!("{name}: {x}"))?;
-        let module = (!m.methods.is_empty() || !m.vars.is_empty()).then(|| Rc::new(m));
+        let m = if self.drawn.get() { Default::default() } else { crate::outline::module(name, &dir.join("Ext/Form/Module.bsl"), &ctx).map_err(|x| format!("{name}: {x}"))? };
+        let module = (!m.methods.is_empty() || !m.vars.is_empty() || !m.body.is_empty()).then(|| Rc::new(m));
         let title = dir.parent().zip(dir.file_name()).map(|(p, n)| p.join(format!("{}.xml", n.to_string_lossy()))).and_then(|p| { let t = crate::meta::read(&p).ok()?; let d = crate::meta::parse(&p, &t).ok()?; let r = d.root_element().children().find(|c| c.is_element())?; Some(text_of(child(r, "Properties")?, "Synonym", cfg)) }).unwrap_or_default();
-        let d = Rc::new(Def { title, name: name.into(), meta, items, attrs, commands, params, module, saved, hidden, more: crate::aspects::read_form(cfg, r) });
-        self.forms.borrow_mut().insert(dir.into(), d.clone());
-        Ok(d)
+        Ok(Rc::new(Def { result: txt(r, "ReportResult"), kind: Some(txt(r, "ReportFormType")).filter(|t| !t.is_empty()).unwrap_or("Main".into()), title, name: name.into(), meta, items, attrs, commands, params, module, saved, hidden, more: crate::aspects::read_form(cfg, r) }))
     }
 
     // ---- life
@@ -273,13 +306,13 @@ impl Interp {
         match self.form_from(found, name, &params)? { Some(f) => Ok(f), None => Err(format!("Форма «{name}» не найдена").into()) }
     }
     /// The form that was found, `None`: the configuration has none.
-    fn form_from(&self, found: Found, name: &str, params: &Value) -> Res<Option<Option<Rc<Obj>>>> { if let Found::Form(dir, meta, full) = found { self.form_in(&dir, meta, &full, name, params).map(Some) } else { Ok(None) } }
-    fn form_in(&self, dir: &std::path::Path, meta: Option<usize>, full: &str, name: &str, params: &Value) -> Res<Option<Rc<Obj>>> {
+    pub(crate) fn form_from(&self, found: Found, name: &str, params: &Value) -> Res<Option<Option<Rc<Obj>>>> { if let Found::Form(dir, meta, full) = found { self.form_in(&dir, meta, &full, name, params).map(Some) } else { Ok(None) } }
+    pub(crate) fn form_in(&self, dir: &std::path::Path, meta: Option<usize>, full: &str, name: &str, params: &Value) -> Res<Option<Rc<Obj>>> {
         let def = self.form_def(dir, meta, full)?;
         let p = RefCell::new(vec![]);
-        for n in ["Ключ", "Key", "ЗначениеКопирования", "CopyingValue", "Основание", "Basis", "ЗначенияЗаполнения", "FillingValues", "Отбор", "Filter", "РежимВыбора", "ChoiceMode", "МножественныйВыбор", "MultipleChoice", "ЗакрыватьПриВыборе", "CloseOnChoice", "ТекущаяСтрока", "CurrentRow", "ТолькоПросмотр", "ReadOnly", "КлючНазначенияИспользования", "PurposeUseKey", "СформироватьПриОткрытии", "GenerateOnOpen", "КлючВарианта", "VariantKey", "ПользовательскиеНастройки", "UserSettings", "ФиксированныеНастройки", "FixedSettings"] {
+        for n in ["Ключ", "Key", "ЗначениеКопирования", "CopyingValue", "Основание", "Basis", "ЗначенияЗаполнения", "FillingValues", "ТекстЗаполнения", "FillingText", "Отбор", "Filter", "РежимВыбора", "ChoiceMode", "МножественныйВыбор", "MultipleChoice", "ЗакрыватьПриВыборе", "CloseOnChoice", "ТекущаяСтрока", "CurrentRow", "ТолькоПросмотр", "ReadOnly", "КлючНазначенияИспользования", "PurposeUseKey", "СформироватьПриОткрытии", "GenerateOnOpen", "КлючВарианта", "VariantKey", "ПользовательскиеНастройки", "UserSettings", "ФиксированныеНастройки", "FixedSettings", "Вариант", "Variant", "Расшифровка", "Details", "КлючПользовательскихНастроек", "UserSettingsKey"] {
             // those of a report
-            if matches!(n, "СформироватьПриОткрытии" | "GenerateOnOpen" | "КлючВарианта" | "VariantKey" | "ПользовательскиеНастройки" | "UserSettings" | "ФиксированныеНастройки" | "FixedSettings") && !matches!(def.attrs.iter().find(|a| a.main).map(|a| a.holds), Some(Holds::Object(m)) if self.meta(m).kind == Kind::Report) { continue }
+            if matches!(n, "СформироватьПриОткрытии" | "GenerateOnOpen" | "КлючВарианта" | "VariantKey" | "ПользовательскиеНастройки" | "UserSettings" | "ФиксированныеНастройки" | "FixedSettings" | "Вариант" | "Variant" | "Расшифровка" | "Details" | "КлючПользовательскихНастроек" | "UserSettingsKey") && !matches!(def.attrs.iter().find(|a| a.main).map(|a| a.holds), Some(Holds::Object(m)) if self.meta(m).kind == Kind::Report) { continue }
             struct_put(&p, n, match n { "СформироватьПриОткрытии" | "GenerateOnOpen" => Value::Bool(false), "ЗначенияЗаполнения" | "FillingValues" | "Отбор" | "Filter" => Value::obj(Obj::Struct(Default::default())), "РежимВыбора" | "ChoiceMode" | "ТолькоПросмотр" | "ReadOnly" => Value::Bool(false), "ЗакрыватьПриВыборе" | "CloseOnChoice" => Value::Bool(true), _ => Value::Undefined })?;
         }
         if let Some(Holds::Object(m)) = def.attrs.iter().find(|a| a.main).map(|a| a.holds) { if self.meta(m).kind.stored() { for n in ["Ключ", "Key", "ЗначениеКопирования", "CopyingValue"] { struct_put(&p, n, Value::Ref(m, [0; 16]))?; } for n in ["ПараметрыВыбора", "ChoiceParameters"] { struct_put(&p, n, Value::obj(Obj::Struct(Default::default())))?; } } }
@@ -289,7 +322,7 @@ impl Interp {
         if let Value::Obj(o) = params { if let Obj::Struct(s) = &**o { for n in s.borrow().iter().filter(|n| &*n.low != crate::outer::GIVEN) {
             struct_put(&p, &n.name, n.value.clone())?;
             // both languages name the same standard parameter
-            const SAME: [(&str, &str); 8] = [("ключ", "key"), ("значениекопирования", "copyingvalue"), ("основание", "basis"), ("значениязаполнения", "fillingvalues"), ("отбор", "filter"), ("режимвыбора", "choicemode"), ("закрыватьпривыборе", "closeonchoice"), ("текущаястрока", "currentrow")];
+            const SAME: [(&str, &str); 9] = [("текстзаполнения", "fillingtext"), ("ключ", "key"), ("значениекопирования", "copyingvalue"), ("основание", "basis"), ("значениязаполнения", "fillingvalues"), ("отбор", "filter"), ("режимвыбора", "choicemode"), ("закрыватьпривыборе", "closeonchoice"), ("текущаястрока", "currentrow")];
             if let Some(x) = SAME.iter().find_map(|(a, b)| if *a == &*n.low { Some(b) } else if *b == &*n.low { Some(a) } else { None }) { struct_put(&p, x, n.value.clone())?; }
         } } }
         let params = Rc::new(Obj::Struct(p));
@@ -308,14 +341,14 @@ impl Interp {
                     v
                 }
                 Holds::Object(m) => Value::Obj(self.new_data(m, None)?),
-                Holds::Record(m) => { let r = self.new_record(m, None); if let (Value::Obj(k), true) = (crate::own::key_of(par("ключ")), a.main) { if let Obj::Struct(k) = &*k { for n in k.borrow().iter() { let _ = self.row_set(&r, &n.low, n.value.clone()); } let _ = self.read_record(&r); } } Value::obj(Obj::RecordManager(r)) }
+                Holds::Record(m) => { let r = self.new_record(m, None); if let (Value::Obj(k), true) = (crate::own::key_of(par("ключ")), a.main) { if let Obj::Struct(k) = &*k { for n in k.borrow().iter() { let _ = self.row_set(&r, &n.low, n.value.clone()); } let _ = self.read_record(&r); } } if a.main && self.find_record(&r)?.is_none() { self.first_record(&r, m, &par("значениязаполнения")) } Value::obj(Obj::RecordManager(r)) }
                 Holds::Set(m) => { let s = self.new_set(m, None); self.born(&s, m)?; Value::Obj(s) }
                 Holds::Constants => { let s = RefCell::new(vec![]); for (i, o) in self.cfg.objects.iter().enumerate().filter(|o| o.1.kind == Kind::Constant) { struct_put(&s, &o.name, self.constant_shown(i)?)?; } Value::obj(Obj::Struct(s)) }
                 Holds::List => {
                     let l = a.list.clone().unwrap_or_default();
                     let composer = crate::aspects::list_composer(l.settings.as_ref());
                     if let (Value::Obj(f), true) = (par("отбор"), a.main) { if let Obj::Struct(f) = &*f { for n in f.borrow().iter() { crate::aspects::list_filter(&composer, &n.name, n.value.clone()) } } }
-                    Value::obj(Obj::List(Box::new(List { table: Cell::new(l.table), text: RefCell::new(l.text), params: crate::dcs::Part::new("ЗначенияПараметровДанныхКомпоновкиДанных"), parts: Default::default(), composer, rows: Default::default(), asked: Default::default(), unordered: Cell::new(0), stale: Cell::new(true), count: Cell::new(0), more: Default::default(), slow: Cell::new(false), find: Default::default(), bar: Default::default(), turn: Cell::new(0), texts: Default::default(), given: Default::default() })))
+                    made_list(l, composer)
                 }
                 Holds::Table => { let t = Table::default(); t.cols.borrow_mut().extend(a.cols.iter().map(col)); Value::obj(Obj::Table(t)) }
                 Holds::Tree => crate::aspects::made(self, "ValueTree", &a.cols)?,
@@ -327,12 +360,16 @@ impl Interp {
             });
         }
         let choosing = truth(&par("режимвыбора")).unwrap_or(false) || which_choice(name);
-        let o = Rc::new(Obj::Form(Box::new(Form { more: Default::default(), items: RefCell::new(def.items.clone()), attrs: RefCell::new(def.attrs.clone()), commands: RefCell::new(def.commands.clone()), values: RefCell::new(values), params, vars: Default::default(), dirty: Cell::new(false), open: Cell::new(false), current: Cell::new(None), id: crate::value::uuid(&db::new_id()).text(), owner: RefCell::new(Value::Undefined), notify: RefCell::new(Value::Undefined), choosing: Cell::new(choosing), waits: Default::default(), def: def.clone() })));
+        let o = made_form(&def, values, params, choosing);
         for (a, v) in def.attrs.iter().zip(form(&o).values.borrow().iter()).filter(|x| !x.0.sub.is_empty()) { self.dressed(a, v)? }
-        if let Some(m) = &def.module { self.run_body(m, &o)?; }
+        if let Some(m) = &def.module { self.run_body(m, Some(&o))?; }
         if let Some(x) = existing { self.fire(&o, 0, "onreadatserver", vec![x])?; }
+        self.begins_report(&o)?;
+        self.begin_folds(&o)?;
+        self.begin_maps(&o)?;
         if refused(&self.fire(&o, 0, "oncreateatserver", vec![Value::Bool(false), Value::Bool(true)])?) { return Ok(None); }
         self.load_form(&o)?;
+        self.load_report(&o)?;
         Ok(Some(o))
     }
     /// Shows a form that was created.
@@ -344,9 +381,27 @@ impl Interp {
             // the module may have closed it already
             if !f.open.get() { return Ok(false); }
             self.opened.borrow_mut().push(o.clone());
+            self.opens_report(o)?;
         }
         self.asks.borrow_mut().push(Ask::Open(o.clone()));
+        // the form is open whatever the handlers of rows say
+        if let Err(x) = self.stand_first(o, false) { self.messages.borrow_mut().push(x.to_string()) }
         Ok(true)
+    }
+    /// A table a person sees stands on its first row until another one is chosen; `hidden`: those of other pages, too.
+    pub(crate) fn stand_first(&self, o: &Rc<Obj>, hidden: bool) -> Res<()> {
+        let n = form(o).items.borrow().len();
+        for k in 0..n {
+            let there = {
+                let all = form(o).items.borrow();
+                let up = || std::iter::successors(Some(k), |k| Some(all[*k].parent).filter(|p| *p != 0));
+                let shown = |k: usize| all[k].what != What::Page || all[all[k].parent].row.or(all[all[k].parent].kids.first().copied()) == Some(k);
+                all[k].what == What::Table && all[k].row.is_none() && !all[k].path.is_empty() && up().all(|k| all[k].visible && !all[k].gone && (hidden || shown(k)))
+            };
+            if there && self.count_rows(o, k)? > 0 { self.stand(o, k, Some(0))? }
+            if !form(o).open.get() { break }
+        }
+        Ok(())
     }
     /// A new object as the parameters of a form want it: a copy, or filled from something.
     pub(crate) fn begun(&self, m: usize, params: &Value) -> Res {
@@ -355,7 +410,7 @@ impl Interp {
         let o = self.new_data(m, None)?;
         let folder = self.meta(m).field("этогруппа").is_some() && truth(&par("этогруппа", "isfolder")).unwrap_or(false);
         if folder { self.set(&Value::Obj(o.clone()), "этогруппа", Value::Bool(true))? }
-        if self.meta(m).kind.stored() { self.first_values(&o, m, match par("основание", "basis") { Value::Undefined => par("значениязаполнения", "fillingvalues"), b => b })? }
+        if self.meta(m).kind.stored() { self.first_values(&o, m, match par("основание", "basis") { Value::Undefined => par("значениязаполнения", "fillingvalues"), b => b }, par("текстзаполнения", "fillingtext"))? }
         Ok(Value::Obj(o))
     }
     /// The form of an object, when the configuration has one. `None`: there is none.
@@ -377,13 +432,22 @@ impl Interp {
     pub fn close_form(&self, o: &Rc<Obj>, result: Value, force: bool) -> Res<bool> {
         let f = form(o);
         if !f.open.get() { return Ok(true); }
-        if !force && refused(&self.fire(o, 0, "beforeclose", vec![Value::Bool(false), Value::Bool(false), Value::str(""), Value::Bool(true)])?) { return Ok(false); }
+        // `Закрыть` inside of `ПередЗакрытием`: the form is closing already
+        if !force && f.closing.get() { *f.answer.borrow_mut() = Some(result); return Ok(true) }
+        if !force {
+            f.closing.set(true);
+            let a = self.fire(o, 0, "beforeclose", vec![Value::Bool(false), Value::Bool(false), Value::str(""), Value::Bool(true)]);
+            f.closing.set(false);
+            if refused(&a?) { f.answer.take(); return Ok(false); }
+        }
+        let result = f.answer.take().unwrap_or(result);
         f.open.set(false);
         self.opened.borrow_mut().retain(|x| !Rc::ptr_eq(x, o));
         self.asks.borrow_mut().push(Ask::Close(o.clone()));
         f.waits.borrow_mut().clear();
         self.drop_stored(&f.id);
         self.free_all(&f.id)?;
+        if let Err(x) = self.keep_report(o) { self.say(format!("Настройки отчёта не сохранены: {x}"), None) }
         if let Err(x) = self.save_form(o) { self.say(format!("Настройки формы не сохранены: {x}"), None) }
         self.fire(o, 0, "onclose", vec![Value::Bool(false)])?;
         let n = f.notify.replace(Value::Undefined);
@@ -451,13 +515,18 @@ impl Interp {
     /// The value a data path leads to.
     pub fn path_value(&self, o: &Rc<Obj>, path: &str) -> Res { self.go(Value::Obj(o.clone()), path) }
     fn go(&self, mut v: Value, path: &str) -> Res {
-        for p in path.split('.').filter(|p| !p.is_empty()) { if matches!(v, Value::Undefined | Value::Null) { return Ok(Value::Undefined); } v = self.get(&v, p)?; }
+        for p in path.split('.').filter(|p| !p.is_empty()) { if matches!(v, Value::Undefined | Value::Null) { return Ok(Value::Undefined); }
+            // `Объект.Товары[0].Цена`: the field of a row by its number; a table without such a row shows nothing
+            let (p, n) = numbered(p);
+            v = self.get(&v, p)?;
+            if let Some(n) = n { v = self.nth(&v, n)?.unwrap_or(Value::Undefined) }
+        }
         Ok(v)
     }
     /// The field a path leads to and whether it can be written. `None`: this version does not know the data.
     pub fn path_field(&self, o: &Rc<Obj>, path: &str) -> Option<(Field, bool)> {
         // `Элементы.Товары.ТекущиеДанные.Цена` is a field of the table
-        let p: Vec<&str> = path.split('.').collect();
+        let p: Vec<&str> = path.split('.').map(|p| numbered(p).0).collect();
         if let ["items" | "элементы", t, "currentdata" | "текущиеданные", rest @ ..] = &p[..] { let i = form(o).items.borrow().iter().find(|i| i.low == *t && !i.gone)?.path.clone(); return if i.starts_with("items.") { None } else { self.path_field(o, &format!("{i}.{}", rest.join("."))) }; }
         let f = form(o);
         let attrs = f.attrs.borrow();
@@ -465,10 +534,13 @@ impl Interp {
         let own = |ty: &Ty| Field { title: a.title.clone(), name: a.name.clone(), low: a.low.clone(), ty: ty.clone(), role: Role::Attr, required: false, side: "", flag: String::new(), index: false, rule: None };
         let (mut at, mut fields, mut edit): (Field, &[Field], bool) = match a.holds {
             // a standard period, a composer of settings: shown as it reads
-            Holds::Unknown => return self.path_value(o, path).ok().map(|_| (own(&Ty { any: true, ..Default::default() }), false)),
+            Holds::Unknown => return self.user_setting_field(o, path).or_else(|| self.path_value(o, path).ok().map(|_| (own(&Ty { any: true, ..Default::default() }), false))),
+            Holds::Object(_) if p.len() > 2 && matches!(p[1], "компоновщикнастроек" | "settingscomposer") => { drop(attrs); return self.user_setting_field(o, path).or_else(|| self.setting_field(o, path)) }
             Holds::Object(m) | Holds::Record(m) | Holds::Set(m) => {
                 let o = self.meta(m);
                 if let Some(t) = p.get(1).and_then(|n| o.tabs.iter().find(|t| t.low == *n)) { if p.len() == 2 { return Some((Field { title: t.title.clone(), name: t.name.clone(), ..own(&Ty::default()) }, true)); } if let Some(x) = a.sub.iter().find(|x| x.1.low == p[2] && x.0.split('.').skip(1).eq([p[1]])) { return if p.len() == 3 { Some((x.1.clone(), true)) } else { self.deep(std::slice::from_ref(&x.1), &p[2..], true) }; } return self.deep(&t.fields, &p[2..], true); }
+                // a table or a tree of values in an attribute of the object: its columns are only here
+                if p.len() > 2 { if let Some(x) = a.sub.iter().find(|x| x.1.low == p[2] && x.0.split('.').skip(1).eq([p[1]])) { return if p.len() == 3 { Some((x.1.clone(), true)) } else { self.deep(std::slice::from_ref(&x.1), &p[2..], true) } } }
                 (own(&a.ty), &o.fields, true)
             }
             Holds::Constants => { let m = self.cfg.find(Kind::Constant, p.get(1)?)?; let o = self.meta(m); return Some((Field { title: o.synonym.clone(), name: o.name.clone(), ..own(&o.fields[0].ty) }, true)); }
@@ -480,8 +552,8 @@ impl Interp {
                 if let Some(m) = l.table.get() { if let Some(x) = self.deep(&self.meta(m).fields, &p[1..], false) { return Some(x); } }
                 // a column of the query of the list
                 let r = l.rows.borrow();
-                let low = crate::meta::std_ru(p[1]).map_or_else(|| p[1].to_string(), str::to_lowercase);
-                let c = r.cols.iter().find(|c| c.0.to_lowercase() == low)?;
+                if matches!(p[1], "defaultpicture" | "стандартнаякартинка") { return Some((Field { title: String::new(), name: "СтандартнаяКартинка".into(), ..own(&Ty { any: true, ..Default::default() }) }, false)) }
+                let c = &r.cols[list_col(&r, p[1])?];
                 return Some((Field { title: String::new(), name: c.0.clone(), ..own(&c.1) }, false));
             }
             Holds::Table | Holds::Tree => (own(&a.ty), &a.cols, true),
@@ -521,6 +593,7 @@ impl Interp {
             let Some(c) = list_col(&r, first) else { return Ok(Value::Undefined) };
             return self.go(self.list_row(l, row)?.map_or(Value::Undefined, |r| r[c].clone()), rest);
         } }
+        if let Some(x) = self.user_setting(&v, row, rest) { return x }
         let r = self.seen_row(o, t, &v, row)?.unwrap_or(Value::Undefined);
         self.go(r, rest)
     }
@@ -533,6 +606,7 @@ impl Interp {
             Obj::RecordSet(s) => s.rows.borrow().len(),
             Obj::Table(t) | Obj::Choice(t) => t.rows.borrow().len(),
             Obj::Tree(_) => self.twigs(o, table).map_or(0, |t| t.len()),
+            Obj::Part(p) if p.kind == "ПользовательскиеНастройкиКомпоновкиДанных" => p.list().len(),
             _ => 0,
         })
     }
@@ -626,7 +700,7 @@ impl Interp {
     pub fn press(&self, o: &Rc<Obj>, item: usize) -> Res<()> {
         let f = form(o);
         let (w, c) = { let i = &f.items.borrow()[item]; (i.what, i.command.clone()) };
-        f.current.set(Some(item));
+        self.stand_on(o, item);
         if w == What::Button { return self.command(o, &c); }
         let me = Self::item_value(o, item);
         let a = if self.has_event(o, item, "click") { self.fire(o, item, "click", vec![me, Value::Bool(true)])? } else { vec![me, Value::Bool(true)] };
@@ -700,7 +774,11 @@ impl Interp {
             let Obj::List(l) = &*l else { return Ok(false) };
             let Some(m) = l.table.get() else { return Err("У списка нет основной таблицы".into()) };
             let p = RefCell::new(vec![]);
-            if copy { struct_put(&p, "ЗначениеКопирования", self.current_ref(o, table)?)?; }
+            if copy { struct_put(&p, "ЗначениеКопирования", self.current_ref(o, table)?)?; } else {
+                // a list that shows only what has a value makes new things with this value
+                let known = self.list_known(l, m);
+                if !known.is_empty() { struct_put(&p, "ЗначенияЗаполнения", Value::obj(Obj::Struct(RefCell::new(known))))? }
+            }
             return self.new_object(m, Value::obj(Obj::Struct(p))).map(|_| true);
         }
         let p = f.items.borrow()[table].path.clone();
@@ -745,12 +823,13 @@ impl Interp {
         Ok(())
     }
     /// The form of a new object of the configuration, in a folder; false: there is none of its own.
-    pub fn new_in(&self, m: usize, folder: Option<[u8; 16]>) -> Res<bool> { self.new_with(m, &folder.map(|id| ("Родитель", Value::Ref(m, id))).into_iter().collect::<Vec<_>>()) }
-    /// The form of the configuration for a new object whose fields have these values at first; false: it has none.
-    pub fn new_with(&self, m: usize, first: &[(&str, Value)]) -> Res<bool> {
+    pub fn new_in(&self, m: usize, folder: Option<[u8; 16]>) -> Res<bool> { self.new_with(m, &folder.map(|id| ("Родитель", Value::Ref(m, id))).into_iter().collect::<Vec<_>>(), "") }
+    /// The form of the configuration for a new object whose fields have these values at first, `text`: what the person has typed; false: it has none.
+    pub fn new_with(&self, m: usize, first: &[(&str, Value)], text: &str) -> Res<bool> {
         let (p, v) = (RefCell::new(vec![]), RefCell::new(vec![]));
         for (n, x) in first { struct_put(&v, n, x.clone())? }
         if !first.is_empty() { struct_put(&p, "ЗначенияЗаполнения", Value::obj(Obj::Struct(v)))? }
+        if !text.is_empty() { struct_put(&p, "ТекстЗаполнения", Value::str(text))? }
         self.new_shown(m, Value::obj(Obj::Struct(p)))
     }
     fn new_shown(&self, m: usize, params: Value) -> Res<bool> { let o = self.meta(m); self.shown(&format!("{}.{}.ФормаОбъекта", o.word(), o.name), params) }
@@ -758,7 +837,7 @@ impl Interp {
     /// A form without a description of its own is made by the window.
     fn plain(&self, m: usize, params: Value) -> Ask {
         let some = |n: &str| self.get(&params, n).is_ok_and(|v| !crate::dcs_run::empty(&v) && !matches!(&v, Value::Obj(o) if matches!(&**o, Obj::Struct(s) if s.borrow().is_empty())));
-        if ["основание", "basis", "значениекопирования", "copyingvalue", "значениязаполнения", "fillingvalues", "этогруппа", "isfolder"].into_iter().any(some) { Ask::New(m, params) } else { Ask::Object(m, None) }
+        if ["основание", "basis", "значениекопирования", "copyingvalue", "значениязаполнения", "fillingvalues", "текстзаполнения", "fillingtext", "этогруппа", "isfolder"].into_iter().any(some) { Ask::New(m, params) } else { Ask::Object(m, None) }
     }
 
     // ---- on the basis of something
@@ -806,7 +885,8 @@ impl Interp {
         match p[..] {
             ["form", "command", n] => {
                 let c = f.commands.borrow().iter().find(|c| c.low == n).cloned().ok_or_else(|| format!("Команда «{name}» не найдена"))?;
-                if c.action.is_empty() { return Err(format!("У команды «{}» нет обработчика", c.name).into()); }
+                // a command without a handler does nothing: modules keep such ones for submenus that are empty yet
+                if c.action.is_empty() { return Ok(()) }
                 let s = RefCell::new(vec![]);
                 for (n, v) in [("Имя", &c.name), ("Name", &c.name), ("Заголовок", &c.title), ("Title", &c.title)] { struct_put(&s, n, Value::str(v))?; }
                 self.fire_method(o, &c.action, vec![Value::obj(Obj::Struct(s))]).map(|_| ())
@@ -821,6 +901,7 @@ impl Interp {
                     "close" | "cancel" => { if !f.dirty.get() { self.close_form(o, Value::Undefined, false)?; } else { self.asks.borrow_mut().push(Ask::Close(o.clone())) } Ok(()) }
                     "ok" | "yes" | "no" | "abort" | "retry" | "ignore" => { let v = crate::builtins::enum_value("КодВозвратаДиалога", n).map_or(Value::Undefined, |v| Value::Sys("КодВозвратаДиалога".into(), v.into())); self.close_form(o, v, false).map(|_| ()) }
                     "reread" => { let v = self.main_value(o)?; self.call_method(&v, "Прочитать", vec![])?; f.dirty.set(false); self.fire(o, 0, "onreadatserver", vec![v]).map(|_| ()) }
+                    "generate" if self.composes(o) => self.compose_in(o),
                     "createbasedon" | "generate" => {
                         let Some(Value::Ref(m, _)) = self.basis(o) else { return Err(if list.is_some() { t!("Сначала выберите строку") } else { t!("Сначала запишите объект") }.into()) };
                         match self.makes(m)[..] { [x] => self.make_in(o, x), [] => Err(t!("На основании «{name}» нечего создать", name = crate::ui::title(self, m)).into()), _ => Err(t!("Выберите, что создать").into()) }
@@ -833,11 +914,14 @@ impl Interp {
                 }
             }
             ["form", "item", t, "standardcommand", n] => { let i = f.items.borrow().iter().position(|i| i.low == t && !i.gone); match i { Some(i) if f.items.borrow()[i].what == What::Table => self.table_command(o, i, n, name), Some(i) => self.field_command(o, i, n, name), _ => no() } }
+            ["commonform", _, "standardcommand", "open"] => self.open_named(name.rsplitn(3, '.').last().unwrap_or(name), &Value::Undefined).and_then(|f| f.map_or(Ok(()), |f| self.show_form(&f).map(|_| ()))),
             [k, m, "standardcommand", n] => {
                 let m = kind(k).and_then(|k| self.cfg.find(k, m)).ok_or_else(|| format!("Команда «{name}» не найдена"))?;
                 match n { "createbasedon" | "generate" => self.make_in(o, m), "create" => self.new_object(m, Value::Undefined), "open" | "openlist" => self.open_named(&format!("{}.{}.{}", self.meta(m).kind.ru(), self.meta(m).name, if n == "open" { "Форма" } else { "ФормаСписка" }), &Value::Undefined).map(|_| ()), _ => no() }
             }
             [_, _, "command", _] | ["commoncommand", _] => self.act_named(o, name),
+            // a button whose command is gone
+            ["0"] => Ok(()),
             _ => no(),
         }
     }
@@ -863,6 +947,7 @@ impl Interp {
             "change" => { let r = self.current_ref(o, t)?; self.show_ref(&r) }
             "choose" => { let r = self.current_ref(o, t)?; self.chosen(o, r) }
             "refresh" => { if let Some(l) = self.list_of(o, t)? { if let Obj::List(l) = &*l { l.stale.set(true) } } Ok(()) }
+            "dynamicliststandardsettings" => { let Some(s) = self.list_settings(o, t) else { return Ok(()) }; self.settle_list(o, t, s.start, &Default::default()).map_err(Into::into) }
             "post" | "undoposting" => self.post_rows(o, t, if n == "post" { "Проведение" } else { "ОтменаПроведения" }),
             "moveup" | "movedown" => {
                 let (Some(r), c) = (row, self.count_rows(o, t)?) else { return Ok(()) };
@@ -883,7 +968,7 @@ impl Interp {
     pub fn standard(&self, o: &Rc<Obj>) -> Vec<(&'static str, &'static str)> {
         let f = form(o);
         let r = match f.attrs.borrow().iter().find(|a| a.main).map(|a| a.holds) {
-            Some(Holds::Object(m)) => match self.meta(m).kind { Kind::Document => vec![("PostAndClose", t!("Провести и закрыть")), ("Write", t!("Записать")), ("Post", t!("Провести"))], k if k.stored() => vec![("WriteAndClose", t!("Записать и закрыть")), ("Write", t!("Записать"))], _ => vec![] },
+            Some(Holds::Object(m)) => match self.meta(m).kind { Kind::Report if self.composes(o) => vec![("Generate", t!("Сформировать"))], Kind::Document if self.posts(m) => vec![("PostAndClose", t!("Провести и закрыть")), ("Write", t!("Записать")), ("Post", t!("Провести"))], k if k.stored() => vec![("WriteAndClose", t!("Записать и закрыть")), ("Write", t!("Записать"))], _ => vec![] },
             Some(Holds::Record(_) | Holds::Set(_) | Holds::Constants) => vec![("WriteAndClose", t!("Записать и закрыть")), ("Write", t!("Записать"))],
             Some(Holds::List) if f.choosing.get() => vec![("Choose", t!("Выбрать")), ("Create", t!("Создать"))],
             Some(Holds::List) => vec![("Create", t!("Создать"))],
@@ -894,9 +979,9 @@ impl Interp {
     }
     /// Commands that are not on the bar: they wait under «Ещё». None of them needs a thing that is not there, or a right that is not given.
     pub fn more(&self, o: &Rc<Obj>) -> Vec<(&'static str, &'static str)> {
-        let Some(Value::Ref(m, _)) = self.basis(o) else { return vec![] };
-        if form(o).choosing.get() { return vec![] }
-        let (own, doc) = (self.main_value(o).ok(), self.meta(m).kind == Kind::Document);
+        let set = self.main_list(o).filter(|t| self.allows(o, *t, "listsettings") && !self.on_form(o, "ListSettings")).map(|_| ("ListSettings", t!("Настроить список…")));
+        let Some(Value::Ref(m, _)) = self.basis(o).filter(|_| !form(o).choosing.get()) else { return set.into_iter().collect() };
+        let (own, doc) = (self.main_value(o).ok(), self.posts(m));
         // a row of a list is not read for the sake of a word
         let on = |n: &str| own.as_ref().map(|v| matches!(self.get(v, n), Ok(Value::Bool(true))));
         let mut all = vec![];
@@ -909,6 +994,7 @@ impl Interp {
         }
         let bans = &form(o).items.borrow()[0].bans;
         all.retain(|c| !bans.contains(&c.0.to_lowercase()) && !self.on_form(o, c.0));
+        all.extend(set);
         all
     }
     pub fn main_value(&self, o: &Rc<Obj>) -> Res { let f = form(o); let i = f.attrs.borrow().iter().position(|a| a.main && a.holds != Holds::List); i.map(|i| f.values.borrow()[i].clone()).ok_or_else(|| "У формы нет основного реквизита".into()) }
@@ -988,7 +1074,7 @@ impl Interp {
     /// The text of a reference in a list: those of the whole page are asked for at once. `None`: it is not in a list.
     fn list_text(&self, o: &Rc<Obj>, item: usize, row: usize, key: (usize, [u8; 16])) -> Option<String> {
         // values of an enumeration have no table: their texts are in the configuration
-        if key.1 == [0; 16] || self.meta(key.0).kind == Kind::Enum && !self.has_own_text(key.0) { return None }
+        if key.1 == [0; 16] || self.meta(key.0).kind.listed() && !self.has_own_text(key.0) { return None }
         let t = self.table_of(o, item)?;
         let l = self.list_of(o, t).ok()??;
         let Obj::List(l) = &*l else { return None };
@@ -1011,7 +1097,7 @@ impl Interp {
             let low = i.command.to_lowercase();
             let last = low.rsplit('.').next().unwrap_or("");
             if low.starts_with("form.command.") { return f.commands.borrow().iter().find(|c| c.low == last).map(|c| if c.title.is_empty() { crate::ui::label(&c.name) } else { c.title.clone() }).unwrap_or(i.name); }
-            const T: [(&str, &str); 38] = words!([("selectall", "Выделить всё"), ("copytoclipboard", "Копировать в буфер"), ("outputlist", "Вывести список"), ("cancelsearch", "Отменить поиск"), ("findbycurrentvalue", "Найти по текущему значению"), ("checkall", "Установить флажки"), ("uncheckall", "Снять флажки"), ("showinlist", "Показать в списке"), ("open", "Открыть"), ("clear", "Очистить"), ("createbasedon", "Создать на основании"), ("generate", "Создать на основании"), ("createfolder", "Создать папку"), ("write", "Записать"), ("writeandclose", "Записать и закрыть"), ("post", "Провести"), ("postandclose", "Провести и закрыть"), ("undoposting", "Отменить проведение"), ("close", "Закрыть"), ("cancel", "Отмена"), ("reread", "Перечитать"), ("setdeletionmark", "Пометить на удаление"), ("delete", "Удалить"), ("copy", "Скопировать"), ("create", "Создать"), ("change", "Изменить"), ("choose", "Выбрать"), ("refresh", "Обновить"), ("add", "Добавить"), ("moveup", "Вверх"), ("movedown", "Вниз"), ("ok", "ОК"), ("yes", "Да"), ("no", "Нет"), ("print", "Печать"), ("find", "Найти"), ("sortlistasc", "По возрастанию"), ("sortlistdesc", "По убыванию")]);
+            const T: [(&str, &str); 40] = words!([("listsettings", "Настроить список…"), ("dynamicliststandardsettings", "Стандартные настройки"), ("selectall", "Выделить всё"), ("copytoclipboard", "Копировать в буфер"), ("outputlist", "Вывести список"), ("cancelsearch", "Отменить поиск"), ("findbycurrentvalue", "Найти по текущему значению"), ("checkall", "Установить флажки"), ("uncheckall", "Снять флажки"), ("showinlist", "Показать в списке"), ("open", "Открыть"), ("clear", "Очистить"), ("createbasedon", "Создать на основании"), ("generate", "Создать на основании"), ("createfolder", "Создать папку"), ("write", "Записать"), ("writeandclose", "Записать и закрыть"), ("post", "Провести"), ("postandclose", "Провести и закрыть"), ("undoposting", "Отменить проведение"), ("close", "Закрыть"), ("cancel", "Отмена"), ("reread", "Перечитать"), ("setdeletionmark", "Пометить на удаление"), ("delete", "Удалить"), ("copy", "Скопировать"), ("create", "Создать"), ("change", "Изменить"), ("choose", "Выбрать"), ("refresh", "Обновить"), ("add", "Добавить"), ("moveup", "Вверх"), ("movedown", "Вниз"), ("ok", "ОК"), ("yes", "Да"), ("no", "Нет"), ("print", "Печать"), ("find", "Найти"), ("sortlistasc", "По возрастанию"), ("sortlistdesc", "По убыванию")]);
             if low.contains("standardcommand") { if let Some(t) = T.iter().find(|t| t.0 == last).filter(|_| !matches!(last, "create" | "open") || low.starts_with("form")) { return crate::tr::tr(t.1).into(); } }
             // a command of the configuration has a title of its own
             if let Some(a) = self.cfg.actions.iter().find(|a| a.path == low) { if !a.title.is_empty() { return a.title.clone() } }
@@ -1024,6 +1110,19 @@ impl Interp {
     }
     /// `ПредставлениеОбъекта`: how one of them is called.
     fn one_title(&self, m: usize) -> String { self.get(&self.meta_value(m), "представлениеобъекта").and_then(|v| self.text(&v)).ok().filter(|t| !t.is_empty()).unwrap_or_else(|| crate::ui::title(self, m)) }
+    /// The heading of a document or an item without the words that are the same for all of its kind: they give way to its number when
+    /// there is no place for both.
+    pub fn form_title_short(&self, o: &Rc<Obj>) -> String {
+        let full = self.form_title(o);
+        let own = form(o).items.borrow()[0].title.clone();
+        let Ok(Value::Obj(main)) = self.main_value(o) else { return full };
+        let Obj::Data(data) = &*main else { return full };
+        if data.is_new.get() { return full }
+        let kind = crate::ui::title(self, data.meta);
+        let without = |text: &str, words: &str| if words.is_empty() { None } else { text.strip_prefix(words).map(|rest| rest.trim_start_matches(':').trim_start().to_string()).filter(|rest| !rest.is_empty()) };
+        let named = without(&full, &own).unwrap_or_else(|| full.clone());
+        without(&named, &kind).unwrap_or(named)
+    }
     /// The heading of the window of a form.
     pub fn form_title(&self, o: &Rc<Obj>) -> String {
         let f = form(o);
@@ -1031,6 +1130,7 @@ impl Interp {
         // without `АвтоЗаголовок` the form is called just as it says
         if !own.is_empty() && matches!(self.form_more(f, "автозаголовок"), Some(Value::Bool(false))) { return own }
         if let Ok(Value::Obj(x)) = self.main_value(o) { if let Obj::Data(d) = &*x { if self.meta(d.meta).kind.stored() {
+            if self.drawn.get() { return if own.is_empty() { self.one_title(d.meta) } else { own } }
             if d.is_new.get() { return format!("{} {}", if own.is_empty() { self.one_title(d.meta) } else { own }, t!("(создание)")); }
             let t = self.text(&Value::Ref(d.meta, d.id.get())).unwrap_or_default();
             return if own.is_empty() { t } else { format!("{own}: {t}") };
@@ -1077,6 +1177,7 @@ impl Interp {
     // ---- lists
     /// Reads the list when it is stale or its filter, text or parameters are not what was read.
     fn read_list(&self, l: &List) -> Res<()> {
+        if self.drawn.get() { return Ok(()) }
         let (query, params) = self.list_query(l)?;
         let same = { let (q, p) = &*l.asked.borrow(); *q == query && p.len() == params.len() && p.iter().zip(&params).all(|(a, b)| a.low == b.low && a.value.eq(&b.value)) };
         if same && !l.stale.get() { return Ok(()) }
@@ -1141,10 +1242,9 @@ impl Interp {
         let mut params: Vec<Named> = vec![];
         let put = |p: &mut Vec<Named>, n: &str, v: Value| p.push(Named { name: n.into(), low: n.to_lowercase().into(), value: v });
         for x in crate::dcs::part_of(&l.params).map(|p| p.list()).unwrap_or_default() { if let Some(x) = crate::dcs::part_of(&x).filter(|x| x.used()) { put(&mut params, &x.str("параметр"), x.at("значение")) } }
-        let text = plain_query(&l.text.borrow());
+        let Asked { text, mut cond } = self.list_asked(l, if narrow { self.set_parts(l) } else { vec![] }, &mut params)?;
         // a parameter nobody has set is empty
         for n in text.split('&').skip(1).map(|t| t.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect::<String>()) { if !params.iter().any(|p| *p.low == n.to_lowercase()) { put(&mut params, &n, Value::Undefined) } }
-        let mut cond = self.list_conditions(l, &mut params)?;
         let find = l.find.borrow();
         if narrow { cond.extend(self.bar_conditions(l, &mut params)); }
         if narrow && !find.is_empty() {
@@ -1155,12 +1255,17 @@ impl Interp {
         }
         let filter = if cond.is_empty() { String::new() } else { format!(" ГДЕ {}", cond.join(" И ")) };
         let order = |d: Vec<String>| if d.is_empty() { String::new() } else { format!(" УПОРЯДОЧИТЬ ПО {}", d.join(", ")) };
-        let mut by: Vec<String> = Interp::list_order(l).iter().map(|(f, d)| format!("Т.{f}{}", if *d { " УБЫВ" } else { "" })).collect();
+        let at = self.order_of_list(l);
+        // a field that the query does not have orders nothing
+        let mut by: Vec<String> = Interp::list_order(l).iter().filter_map(|(f, d)| Some(format!("{}{}", at.path(f)?, if *d { " УБЫВ" } else { "" }))).collect();
+        if let Some(down) = l.bar.borrow().by_calc.filter(|_| l.bar.borrow().calc.is_some()) { by = vec![format!("{}{}", Interp::list_by(l, crate::feed::CALC), if down { " УБЫВ" } else { "" })] }
         if whole.is_some() { by.clear() }
+        let groups: Vec<String> = if whole.is_some() || l.unordered.get() > 1 { vec![] } else { self.list_levels(l).iter().flat_map(|g| g.order().collect::<Vec<_>>()).map(|(t, d)| format!("{t}{}", if d { " УБЫВ" } else { "" })).collect() };
         // nobody has said how: the newest first, because only the first rows are read, and names by the alphabet
-        if whole.is_none() && by.is_empty() && l.unordered.get() < 2 && order_at(&text).is_none() { if let Some(m) = l.table.get().map(|t| self.meta(t)) { by.extend([("дата", "Т.Дата УБЫВ"), ("период", "Т.Период УБЫВ"), ("наименование", "Т.Наименование")].iter().find(|x| m.field(x.0).is_some()).map(|x| x.1.to_string())) } }
+        if whole.is_none() && by.is_empty() && l.unordered.get() < 2 && (order_at(&text).is_none() || !groups.is_empty()) { if let Some(m) = l.table.get().map(|t| self.meta(t)) { by.extend([("дата", "Дата", " УБЫВ"), ("период", "Период", " УБЫВ"), ("наименование", "Наименование", "")].iter().find(|x| m.field(x.0).is_some()).and_then(|x| Some(at.column(x.1)? + x.2))) } }
+        if !groups.is_empty() { let mut seen = std::collections::HashSet::new(); by = groups.into_iter().chain(by).filter(|b| seen.insert(b.trim_end_matches(" УБЫВ").to_string())).collect() }
         // rows that are equal in this keep one order, or a row could be on two pages
-        if l.unordered.get() == 0 { if let (Some(m), Some(last)) = (l.table.get().map(|t| self.meta(t)), by.last().cloned()) { for n in ["ссылка", "регистратор", "номерстроки"] { if let Some(x) = m.fields.iter().find(|x| x.low == n) { let x = format!("Т.{}", x.name); if !by.iter().any(|b| b.trim_end_matches(" УБЫВ") == x) { by.push(format!("{x}{}", if last.ends_with(" УБЫВ") { " УБЫВ" } else { "" })) } } } } }
+        if l.unordered.get() == 0 { if let (Some(m), Some(last)) = (l.table.get().map(|t| self.meta(t)), by.last().cloned()) { for n in ["ссылка", "регистратор", "номерстроки"] { if let Some(x) = m.fields.iter().find(|x| x.low == n) { let Some(x) = at.column(&x.name) else { continue }; if !by.iter().any(|b| b.trim_end_matches(" УБЫВ") == x) { by.push(format!("{x}{}", if last.ends_with(" УБЫВ") { " УБЫВ" } else { "" })) } } } } }
         let query = if text.trim().is_empty() {
             let m = self.meta(l.table.get().ok_or("У динамического списка нет основной таблицы")?);
             let f = whole.map_or_else(|| m.fields.iter().filter(|f| f.role != Role::Sub).map(|f| format!("Т.{0} КАК {0}", f.name)).collect::<Vec<_>>().join(", "), Into::into);
@@ -1191,7 +1296,7 @@ impl Interp {
             "имяформы" | "formname" => Value::str(&f.def.name),
             "владелецформы" | "formowner" => f.owner.borrow().clone(),
             "закрыватьпривыборе" | "closeonchoice" => self.get(&Value::Obj(f.params.clone()), "закрыватьпривыборе")?,
-            "текущийэлемент" | "currentitem" => f.current.get().map_or(Value::Undefined, |i| Self::item_value(o, i)),
+            "текущийэлемент" | "currentitem" => self.stands_on(o).map_or(Value::Undefined, |i| Self::item_value(o, i)),
             "уникальныйидентификатор" | "uuid" => crate::meta::uuid(&f.id).map_or_else(|| Value::str(&f.id), |u| crate::value::uuid(&u)),
             "навигационнаяссылка" | "url" => Value::str(&self.form_link(o).unwrap_or_default()),
             "описаниеоповещенияозакрытии" | "onclosenotifydescription" => f.notify.borrow().clone(),
@@ -1212,6 +1317,7 @@ impl Interp {
             "закрыватьпривыборе" | "closeonchoice" => self.set(&Value::Obj(f.params.clone()), "закрыватьпривыборе", v)?,
             "текущийэлемент" | "currentitem" => if let Value::Obj(x) = &v { if let Obj::Item(_, i) = &**x { f.current.set(Some(*i)) } },
             "описаниеоповещенияозакрытии" | "onclosenotifydescription" => *f.notify.borrow_mut() = v,
+            "владелецформы" | "formowner" => *f.owner.borrow_mut() = v,
             _ if self.form_more_set(f, low, &v) => {}
             _ => return Err("Поле объекта не обнаружено".into()),
         }
@@ -1225,8 +1331,11 @@ impl Interp {
             "показатьвыборизменю" | "showchoosefrommenu" | "показатьвыборизсписка" | "showchoosefromlist" => self.pieces(low, a)?,
             "закрыть" | "close" => { self.close_form(o, arg(0).cloned().unwrap_or(Value::Undefined), false)?; Value::Undefined }
             "открыть" | "open" => { self.show_form(o)?; Value::Undefined }
+            "заблокироватьданныеформыдляредактирования" | "lockformdataforedit" | "разблокироватьданныеформыдляредактирования" | "unlockformdataforedit" => { self.hold_form(o, low.starts_with(['з', 'l']))?; Value::Undefined }
             "получитьфункциональнуюопциюформы" | "getformfunctionaloption" => self.builtin("получитьфункциональнуюопцию", &mut a.to_vec()).unwrap_or(Ok(Value::Undefined))?,
-            "установитьтекущийвариант" | "setcurrentvariant" => { self.form_more_set(f, "ключтекущеговарианта", &need(0)?); Value::Undefined }
+            "установитьтекущийвариант" | "setcurrentvariant" => { self.turn_variant(o, &self.text(&need(0)?)?)?; Value::Undefined }
+            "создатьэлементыформыпользовательскихнастроек" | "createusersettingsformitems" => { let g = arg(0).and_then(|v| if let Value::Obj(x) = v { if let Obj::Item(_, k) = &**x { Some(*k) } else { None } } else { None }); let mode = match arg(1) { Some(Value::Sys(_, m)) => m.to_string(), _ => "Все".into() }; self.make_setting_items(o, g, &mode)?; Value::Undefined }
+            "установитьтекущиепользовательскиенастройки" | "setcurrentusersettings" => { self.turn_user_settings(o, &self.text(&need(0)?)?)?; Value::Undefined }
             "открыта" | "isopen" => Value::Bool(f.open.get()),
             "записать" | "write" => {
                 let mode = match arg(0) { Some(Value::Obj(s)) if matches!(&**s, Obj::Struct(_)) => match self.get(&Value::Obj(s.clone()), "режимзаписи").or_else(|_| self.get(&Value::Obj(s.clone()), "writemode")) { Ok(Value::Sys(_, m)) => Some(m.to_string()), _ => None }, _ => None };
@@ -1234,8 +1343,8 @@ impl Interp {
             }
             "прочитать" | "read" => { let v = self.main_value(o)?; self.call_method(&v, "Прочитать", vec![])?; f.dirty.set(false); self.fire(o, 0, "onreadatserver", vec![v])?; Value::Undefined }
             "проверитьзаполнение" | "checkfilling" => Value::Bool(self.check_form(o)?),
-            "реквизитформывзначение" | "formattributetovalue" => { let v = self.path_value(o, &self.text(&need(0)?)?.to_lowercase())?; match &v { Value::Obj(x) if matches!(&**x, Obj::Table(_)) => self.call_method(&v, "Скопировать", vec![])?, _ => v } }
-            "данныеформывзначение" | "formdatatovalue" => { let v = need(0)?; match &v { Value::Obj(x) if matches!(&**x, Obj::Table(_)) => self.call_method(&v, "Скопировать", vec![])?, _ => v } }
+            "реквизитформывзначение" | "formattributetovalue" => { let v = self.path_value(o, &self.text(&need(0)?)?.to_lowercase())?; self.apart(v)? }
+            "данныеформывзначение" | "formdatatovalue" => { let v = need(0)?; self.apart(v)? }
             "значениевреквизитформы" | "valuetoformattribute" => {
                 let (v, path) = (need(0)?, self.text(&need(1)?)?.to_lowercase());
                 self.put_data(o, &path, v)?;
@@ -1243,7 +1352,7 @@ impl Interp {
             }
             "отключитьотметкунезаполненного" | "disablemarkincomplete" => Value::Undefined,
             // the report of the form goes into its document
-            "скомпоноватьрезультат" | "composeresult" => { let v = self.main_value(o)?; let to = self.result_of(o).ok_or("В форме нет табличного документа для отчёта")?; self.call_method(&to, "Очистить", vec![])?; self.call_method(&v, "СкомпоноватьРезультат", vec![to])?; Value::Undefined }
+            "скомпоноватьрезультат" | "composeresult" => { self.compose_in(o)?; Value::Undefined }
             "значениевданныеформы" | "valuetoformdata" | "копироватьданныеформы" | "copyformdata" => { self.copy_data(&need(0)?, &need(1)?)?; Value::Undefined }
             "оповеститьовыборе" | "notifychoice" => { self.chosen(o, need(0)?)?; Value::Undefined }
             "обновитьотображениеданных" | "refreshdatarepresentation" | "активизировать" | "activate" => Value::Undefined,
@@ -1268,11 +1377,9 @@ impl Interp {
             _ => match f.def.module.clone().filter(|m| m.method(low).is_some_and(|x| x.export)) { Some(m) => return self.call_module(m, low, &mut a.to_vec(), Some(o.clone())).map(Some), None => return Ok(None) },
         }))
     }
-    /// The document a form of a report shows the result in.
-    fn result_of(&self, o: &Rc<Obj>) -> Option<Value> { let f = form(o); let a = f.attrs.borrow(); let k = a.iter().position(|a| a.holds == Holds::Sheet && matches!(&*a.low, "результат" | "result")).or_else(|| a.iter().position(|a| a.holds == Holds::Sheet))?; let v = f.values.borrow()[k].clone(); Some(v) }
     fn put_data(&self, o: &Rc<Obj>, path: &str, v: Value) -> Res<()> {
         let old = self.path_value(o, path)?;
-        if matches!((&old, &v), (Value::Obj(a), Value::Obj(b)) if !Rc::ptr_eq(a, b) && matches!((&**a, &**b), (Obj::Table(_) | Obj::RecordSet(_), _))) { return self.copy_data(&v, &old); }
+        if matches!((&old, &v), (Value::Obj(a), Value::Obj(b)) if !Rc::ptr_eq(a, b) && matches!((&**a, &**b), (Obj::Table(_) | Obj::RecordSet(_), _) | (Obj::Tree(_), Obj::Tree(_)))) { return self.copy_data(&v, &old); }
         if !path.contains('.') { return self.form_set(o, path, v); }
         Ok(())
     }
@@ -1282,10 +1389,12 @@ impl Interp {
         let need = |i: usize| a.get(i).ok_or_else(|| Exc::from("Недостаточно фактических параметров"));
         Some(match low {
             "значениевданныеформы" | "valuetoformdata" | "копироватьданныеформы" | "copyformdata" => need(0).and_then(|x| Ok((x, need(1)?))).and_then(|(x, y)| self.copy_data(x, y)).map(|_| Value::Undefined),
-            "данныеформывзначение" | "formdatatovalue" => need(0).and_then(|v| match v { Value::Obj(x) if matches!(&**x, Obj::Table(_)) => self.call_method(v, "Скопировать", vec![]), _ => Ok(v.clone()) }),
+            "данныеформывзначение" | "formdatatovalue" => need(0).and_then(|v| self.apart(v.clone())),
             _ => return None,
         })
     }
+    /// A value of its own: rows a module changes in it are not those of the form.
+    fn apart(&self, v: Value) -> Res { match &v { Value::Obj(x) if matches!(&**x, Obj::Table(_) | Obj::Tree(_)) => self.call_method(&v, "Скопировать", vec![]), _ => Ok(v) } }
     fn copy_data(&self, from: &Value, to: &Value) -> Res<()> {
         let (Value::Obj(a), Value::Obj(b)) = (from, to) else { return Err("Нужны данные формы".into()) };
         if Rc::ptr_eq(a, b) { return Ok(()); }
@@ -1298,8 +1407,14 @@ impl Interp {
                 for r in rows { let n = self.call_method(to, "Добавить", vec![])?; self.fill(&n, &r, None, Some("НомерСтроки".into()))?; }
                 Ok(())
             }
+            (Obj::Tree(_), Obj::Tree(_)) => { let of = |v: &Value| self.get(v, "строки"); self.copy_twigs(&of(from)?, &of(to)?) }
             _ => self.fill(to, from, None, None),
         }
+    }
+    fn copy_twigs(&self, from: &Value, to: &Value) -> Res<()> {
+        self.call_method(to, "Очистить", vec![])?;
+        for i in 0.. { let Some(r) = self.nth(from, i)? else { break }; let n = self.call_method(to, "Добавить", vec![])?; self.fill(&n, &r, None, None)?; self.copy_twigs(&self.get(&r, "строки")?, &self.get(&n, "строки")?)? }
+        Ok(())
     }
     fn set_action(&self, o: &Rc<Obj>, item: usize, event: &Value, handler: Option<&Value>) -> Res<()> {
         let e = event_name(&self.text(event)?);
@@ -1323,12 +1438,19 @@ impl Interp {
             let Obj::NewAttr { name, ty, path, title } = &**x else { return Err("Нужен РеквизитФормы".into()) };
             let field = Field { title: title.clone(), name: name.clone(), low: name.to_lowercase(), ty: (**ty).clone(), role: Role::Attr, required: false, side: "", flag: String::new(), index: false, rule: None };
             if path.is_empty() {
-                let holds = match ty.fine.others() { _ if ty.any => Holds::Table, [k] if ty.count() == 0 => match k.as_str() { "таблицазначений" => Holds::Table, "деревозначений" => Holds::Tree, "списокзначений" => Holds::Choice, "табличныйдокумент" => Holds::Sheet, "текстовыйдокумент" => Holds::Text, _ => Holds::Value }, _ => Holds::Value };
+                let holds = match ty.fine.others() { [] if ty.any => Holds::Table, [k] if ty.count() == 0 => match k.as_str() { "таблицазначений" => Holds::Table, "деревозначений" => Holds::Tree, "списокзначений" => Holds::Choice, "табличныйдокумент" => Holds::Sheet, "текстовыйдокумент" => Holds::Text, _ => Holds::Value }, _ => Holds::Value };
                 let v = match holds { Holds::Table => Value::obj(Obj::Table(Table::default())), Holds::Tree => Value::obj(crate::tree::new_tree(vec![])), Holds::Choice => Value::obj(Obj::Choice(choice_table())), Holds::Sheet => Value::obj(Obj::Sheet(Default::default())), Holds::Text => Value::obj(Obj::Text(Default::default())), _ => db::default(ty) };
                 f.attrs.borrow_mut().push(Attr { name: name.clone(), low: field.low, title: title.clone(), ty: (**ty).clone(), holds, main: false, required: false, cols: vec![], sub: vec![], list: None, tag: String::new() });
                 f.values.borrow_mut().push(v);
             } else {
                 let p = path.to_lowercase();
+                // `Кэш.Поля`, where `Поля` is a column of the table `Кэш`: each row has a table of its own
+                if let Some((Value::Obj(t), c)) = p.rsplit_once('.').map(|(t, c)| Ok::<_, Exc>((self.path_value(o, t)?, c))).transpose()? { if let Obj::Table(x) = &*t { if x.col(c).is_some() {
+                    for i in 0.. { match self.nth(&Value::Obj(t.clone()), i)? { Some(r) => { self.grow(&self.get(&r, c)?, &field)?; } None => break } }
+                    x.inner.borrow_mut().push((c.into(), crate::branches::col(&field)));
+                    if let Some(a) = f.attrs.borrow_mut().iter_mut().find(|a| p.split('.').next() == Some(&a.low)) { a.sub.push((p, field)) }
+                    continue
+                } } }
                 if !self.grow(&self.path_value(o, &p)?, &field)? { return Err(format!("Колонку в «{path}» добавить нельзя: это не таблица, не дерево и не табличная часть").into()) }
                 if let Some(a) = f.attrs.borrow_mut().iter_mut().find(|a| p.split('.').next() == Some(&a.low)) { if a.low == p { a.cols.push(field) } else { a.sub.push((p, field)) } }
             }
@@ -1371,7 +1493,7 @@ impl Interp {
             "добавить" | "add" | "вставить" | "insert" => {
                 let n = self.text(arg(0).ok_or("Недостаточно фактических параметров")?)?;
                 let w = match arg(1) { Some(Value::Type(t)) => match &**t { "полеформы" | "formfield" => What::Input, "группаформы" | "formgroup" => What::Group, "таблицаформы" | "formtable" => What::Table, "кнопкаформы" | "formbutton" => What::Button, "декорацияформы" | "formdecoration" => What::Text, t => return Err(format!("Элемент формы типа «{t}» добавить нельзя").into()) }, _ => return Err("Нужен тип элемента".into()) };
-                if self.items_get(o, &n.to_lowercase()).is_some() { return Err(format!("Элемент «{n}» уже есть").into()); }
+                if f.items.borrow().iter().skip(1).any(|i| !i.gone && i.low == n.to_lowercase()) { return Err(format!("Элемент «{n}» уже есть").into()); }
                 let (p, mut i) = (at(arg(2)), f.items.borrow_mut());
                 let k = i.len();
                 let before = at(arg(3));
@@ -1403,6 +1525,10 @@ impl Interp {
             "имя" | "name" => Value::str(&i.name), "заголовок" | "title" => Value::str(&i.title), "подсказка" | "tooltip" => Value::str(&i.tip),
             "видимость" | "visible" => Value::Bool(i.visible), "доступность" | "enabled" => Value::Bool(i.enabled), "толькопросмотр" | "readonly" => Value::Bool(i.read_only),
             "отображатьзаголовок" | "showtitle" => Value::Bool(i.show_title), "путькданным" | "datapath" => Value::str(&i.path), "имякоманды" | "commandname" => Value::str(i.command.strip_prefix("Form.Command.").unwrap_or(&i.command)),
+            "изменятьсоставстрок" | "changerowset" => Value::Bool(!i.bans.iter().any(|x| ROW_SET.contains(&x.as_str()))), "изменятьпорядокстрок" | "changeroworder" => Value::Bool(!i.bans.iter().any(|x| ROW_ORDER.contains(&x.as_str()))),
+            // what a person has chosen in a document of the form
+            "текущаяобласть" | "currentarea" if !i.path.is_empty() => { let v = self.path_value(o, &i.path)?; self.get(&v, "текущаяобласть")? }
+            "растягиватьпогоризонтали" | "horizontalstretch" => i.stretch.map_or(Value::Undefined, Value::Bool),
             "ширина" | "width" => Value::int(i.width as i64), "высота" | "height" => Value::int(i.height as i64), "формат" | "format" => Value::str(&i.format),
             "родитель" | "parent" => Self::item_value(o, i.parent),
             "многострочныйрежим" | "multiline" => Value::Bool(i.multiline), "режимпароля" | "passwordmode" => Value::Bool(i.password),
@@ -1416,6 +1542,10 @@ impl Interp {
             "текущийродитель" | "currentparent" if i.what == What::Table => self.parent_data(o, k)?,
             "текущаястрока" | "currentrow" if i.what == What::Table => self.current_ref(o, k)?,
             "текущиеданные" | "currentdata" if i.what == What::Table => self.current_data(o, k, i.row)?,
+            // the column a person stands on; the window says it through the element of the form
+            "текущийэлемент" | "currentitem" if i.what == What::Table => { let all = self.columns_of(o, k); f.current.get().filter(|c| all.contains(c)).or(all.first().copied()).map_or(Value::Undefined, |c| Self::item_value(o, c)) }
+            "текущийэлемент" | "currentitem" if self.is_scheme(o, k) => self.scheme_current(o, k),
+            "гиперссылка" | "hyperlink" => Value::Bool(i.link),
             "выделенныестроки" | "selectedrows" if i.what == What::Table && i.picks.len() > 1 => Value::obj(Obj::Array(RefCell::new(self.chosen_rows(o, k, &i.picks)?))),
             "выделенныестроки" | "selectedrows" if i.what == What::Table => { let r = self.current_ref(o, k)?; Value::obj(Obj::Array(RefCell::new(if matches!(r, Value::Undefined) { vec![] } else { vec![r] }))) }
             TYPED | "edittext" if i.what == What::Input => match i.look.iter().find(|x| x.0 == TYPED) { Some(x) => x.1.clone(), None => Value::str(&self.show_text(o, k, None)) },
@@ -1434,6 +1564,7 @@ impl Interp {
     pub(crate) fn item_set(&self, o: &Rc<Obj>, k: usize, low: &str, v: Value) -> Res<()> {
         let f = form(o);
         if matches!(low, "выделенныйтекст" | "selectedtext") { return self.set_chosen_text(o, k, &self.text(&v)?) }
+        if matches!(low, "текущийэлемент" | "currentitem") && f.items.borrow()[k].what == What::Table { if let Value::Obj(x) = &v { if let Obj::Item(_, c) = &**x { f.current.set(Some(*c)) } } return Ok(()) }
         if matches!(low, "текущаястрока" | "currentrow") {
             let row = match &v {
                 Value::Num(n) if n.is_sign_negative() => None,
@@ -1482,9 +1613,17 @@ impl Interp {
             "получитьвыделенныеобласти" | "getselectedareas" => { let p = form(o).items.borrow()[k].path.clone(); match self.path_value(o, &p)? { Value::Obj(s) => self.selected(&s), _ => Value::obj(Obj::Array(Default::default())) } }
             "обновитьтекстредактирования" | "updateedittext" => Value::Undefined,
             "развернуть" | "expand" | "свернуть" | "collapse" | "развернут" | "expanded" => self.branch_state(o, k, low, a)?,
-            // a group that folds: the window shows it whole
             "скрыть" | "hide" | "показать" | "show" => { let mut i = form(o).items.borrow_mut(); i[k].look.retain(|x| x.0 != "\0hidden"); i[k].look.push(("\0hidden".into(), Value::Bool(matches!(low, "скрыть" | "hide")))); Value::Undefined }
-            "скрыта" | "hidden" => form(o).items.borrow()[k].look.iter().find(|x| x.0 == "\0hidden").map_or(Value::Bool(false), |x| x.1.clone()),
+            "скрыта" | "hidden" => { let i = &form(o).items.borrow()[k]; Value::Bool(crate::shown::folded(i).unwrap_or_else(|| i.look.iter().any(|x| x.0 == "\0hidden" && matches!(x.1, Value::Bool(true))))) }
+            "получитьисполняемуюсхемукомпоновкиданных" | "getperformingdatacompositionscheme" | "получитьисполняемыенастройкикомпоновкиданных" | "getperformingdatacompositionsettings" if what == What::Table => {
+                let Some(l) = self.list_of(o, k)? else { return Ok(None) };
+                let Obj::List(l) = &*l else { return Ok(None) };
+                if low.contains("схему") || low.ends_with("scheme") { self.list_running_schema(l) } else {
+                    let own = form(o).items.borrow()[k].path.clone() + ".";
+                    let columns: Vec<String> = self.columns_of(o, k).into_iter().filter_map(|c| form(o).items.borrow()[c].path.strip_prefix(&own).map(Into::into)).collect();
+                    self.list_running_settings(l, &columns)?
+                }
+            }
             "обновить" | "refresh" if self.is_calendar(o, k) => { self.days_again(o, k); Value::Undefined }
             "обновить" | "refresh" if what == What::Table => { self.table_command(o, k, "refresh", "")?; Value::Undefined }
             "данныестроки" | "rowdata" if what == What::Table => {
@@ -1563,20 +1702,22 @@ impl Interp {
     pub(crate) fn choice_call(&self, t: &Table, low: &str, a: &[Value]) -> Res {
         let arg = |i: usize| a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted"));
         let ty = t.cols.borrow()[0].ty.clone();
+        let down = matches!(arg(0), Some(Value::Sys(k, v)) if &**k == "НаправлениеСортировки" && &**v == "Убыв");
         let row = |i: usize| vec![crate::db::fit(&ty, arg(i).unwrap_or(&Value::Undefined)), arg(i + 1).cloned().unwrap_or_else(|| Value::str("")), Value::Bool(arg(i + 2).is_some_and(|v| matches!(v, Value::Bool(true)))), arg(i + 3).cloned().unwrap_or(Value::Undefined)];
         Ok(match low {
             "добавить" | "add" => Value::Obj(t.push(row(0))),
-            "вставить" | "insert" => { let r = self.table_method(t, "вставить", &a[..1])?; if let Value::Obj(r) = &r { if let Obj::Row(h, v) = &**r { *v.change(h) = row(1) } } r }
+            "вставить" | "insert" => { let r = self.table_method(t, "вставить", &a[..a.len().min(1)])?; if let Value::Obj(r) = &r { if let Obj::Row(h, v) = &**r { *v.change(h) = row(1) } } r }
             // `ПоказатьВыборЭлемента(Оповещение, Заголовок, Элемент)`
             "показатьвыборэлемента" | "showchooseitem" => { self.ask_choice(t, arg(1).map_or(Ok(String::new()), |v| self.text(v))?, arg(0).ok_or("Недостаточно фактических параметров")?)?; Value::Undefined }
             "найтипозначению" | "findbyvalue" => { let v = arg(0).ok_or("Недостаточно фактических параметров")?; self.table_method(t, "найти", &[v.clone(), Value::str("Значение")])? }
             "загрузитьзначения" | "loadvalues" => { let v = arg(0).ok_or("Недостаточно фактических параметров")?; t.rows.borrow_mut().clear(); for i in 0.. { match self.nth(v, i)? { Some(x) => { t.push(vec![x, Value::str(""), Value::Bool(false), Value::Undefined]); } None => break } } Value::Undefined }
             "выгрузитьзначения" | "unloadvalues" => self.table_method(t, "выгрузитьколонку", &[Value::int(0)])?,
             "заполнитьпометки" | "fillchecks" => { let v = arg(0).ok_or("Недостаточно фактических параметров")?; self.table_method(t, "заполнитьзначения", &[v.clone(), Value::str("Пометка")])? }
-            "сортироватьпозначению" | "sortbyvalue" => self.table_method(t, "сортировать", &[Value::str("Значение")])?,
-            "сортироватьпопредставлению" | "sortbypresentation" => self.table_method(t, "сортировать", &[Value::str("Представление")])?,
+            "сортироватьпозначению" | "sortbyvalue" => self.table_method(t, "сортировать", &[Value::str(if down { "Значение Убыв" } else { "Значение" })])?,
+            "сортироватьпопредставлению" | "sortbypresentation" => self.table_method(t, "сортировать", &[Value::str(if down { "Представление Убыв" } else { "Представление" })])?,
             "скопировать" | "copy" => match self.table_method(t, "скопировать", &[])? { Value::Obj(x) => match &*x { Obj::Table(t) => Value::obj(Obj::Choice(t.clone())), _ => Value::Undefined }, v => v },
             "количество" | "count" | "очистить" | "clear" | "удалить" | "delete" | "получить" | "get" | "индекс" | "indexof" | "сдвинуть" | "move" => self.table_method(t, low, a)?,
+            "найтипоидентификатору" | "findbyid" => self.call_method(&Value::obj(Obj::Table(t.clone())), "НайтиПоИдентификатору", a.to_vec())?,
             _ => return Err("Метод объекта не обнаружен".into()),
         })
     }
@@ -1589,8 +1730,11 @@ impl Interp {
         if let Some(x) = self.input(low, a) { return Some(x.and_then(|x| ask(Ask::Input(x, arg(0).cloned().unwrap_or(Value::Undefined))))) }
         Some(match low {
             "открытьформу" | "openform" | "получитьформу" | "getform" => (|| {
-                let Some(f) = self.open_named(&s(0)?, arg(1).unwrap_or(&Value::Undefined))? else { return Ok(Value::Undefined) };
+                let params = arg(1).unwrap_or(&Value::Undefined);
+                let f = if matches!(low, "открытьформу" | "openform") { self.open_named(&s(0)?, params)? } else { self.got_form(&s(0)?, params)? };
+                let Some(f) = f else { return Ok(Value::Undefined) };
                 { let x = form(&f); *x.owner.borrow_mut() = arg(2).cloned().unwrap_or(Value::Undefined); *x.notify.borrow_mut() = arg(6).cloned().unwrap_or(Value::Undefined); }
+                if let (Some(m), true) = (arg(7), low.starts_with('о') || low == "openform") { self.form_more_set(form(&f), "режимоткрытияокна", m); }
                 if matches!(low, "открытьформу" | "openform") && !self.show_form(&f)? { return Ok(Value::Undefined); }
                 Ok(Value::Obj(f))
             })(),
@@ -1607,28 +1751,28 @@ impl Interp {
             "показатьпредупреждение" | "showmessagebox" => (|| ask(Ask::Warning { text: s(1)?, title: s(3)?, notify: arg(0).cloned().unwrap_or(Value::Undefined) }))(),
             "предупреждение" | "domessagebox" => (|| ask(Ask::Warning { text: s(0)?, title: s(2)?, notify: Value::Undefined }))(),
             "показатьоповещениепользователя" | "showusernotification" => (|| { let t = [s(0)?, s(2)?].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(": ").replacen(":: ", ": ", 1); self.messages.borrow_mut().push(t); Ok(Value::Undefined) })(),
-            "перейтипонавигационнойссылке" | "gotourl" | "запуститьприложение" | "runapp" => (|| { let t = s(0)?; if low.starts_with('з') || low == "runapp" || !t.contains("e1c") { crate::allow::run(&t)? } ask(Ask::Link(t)) })(),
+            "перейтипонавигационнойссылке" | "gotourl" => (|| { let t = s(0)?; if !t.contains("e1c") { crate::allow::link(&t)? } ask(Ask::Link(t)) })(),
             "выполнитьобработкуоповещения" | "executenotifyprocessing" | "runcallback" => (|| { self.notify(&need(0)?, arg(1).cloned().unwrap_or(Value::Undefined))?; Ok(Value::Undefined) })(),
             "оповестить" | "notify" => (|| { let o = self.opened.borrow().clone(); for f in o { self.fire(&f, 0, "notificationprocessing", vec![need(0)?, arg(1).cloned().unwrap_or(Value::Undefined), arg(2).cloned().unwrap_or(Value::Undefined)])?; } Ok(Value::Undefined) })(),
             "оповеститьобизменении" | "notifychanged" | "оповеститьозаписинового" | "notifywritingnew" | "отобразитьизменениеданных" | "displaydatachange" => { self.refresh_lists(); Ok(Value::Undefined) }
             // outer resources are open to a client here, so there is nothing to ask the person about
             "начатьзапросразрешенияпользователя" | "beginrequestinguserpermission" => (|| { self.notify(&need(0)?, Value::Bool(true))?; Ok(Value::Undefined) })(),
             "запроситьразрешениепользователя" | "requestuserpermission" => Ok(Value::Bool(true)),
-            "открытьсправку" | "openhelp" => (|| ask(Ask::Warning { text: format!("{}: справка пока не показывается", s(0)?), title: "Справка".into(), notify: Value::Undefined }))(),
             "вводдоступен" | "inputavailable" => Ok(Value::Bool(self.asks.borrow().is_empty())),
             "установитьпараметрыфункциональныхопцийинтерфейса" | "setinterfacefunctionaloptionparameters" => Ok(Value::Undefined),
             "очиститьсообщения" | "clearmessages" => { self.messages.borrow_mut().clear(); Ok(Value::Undefined) }
-            "состояние" | "status" | "обработкапрерыванияпользователя" | "userinterruptprocessing" => Ok(Value::Undefined),
             "предопределенноезначение" | "predefinedvalue" => (|| { let n = s(0)?; named_value(&self.cfg, &n).ok_or_else(|| Exc::from(format!("Предопределённое значение «{n}» не найдено"))) })(),
             "нстр" | "nstr" => (|| { let (t, l) = (s(0)?, s(1)?); Ok(Value::str(&nstr(&t, &if l.is_empty() { self.lang() } else { l }, &self.cfg.lang))) })(),
-            _ => return None,
+            _ => return self.seen_call(low, a).or_else(|| self.program_call(low, a)),
         })
     }
 }
+/// A part of a path of data: its name and the number of a row, `товары[0]`.
+fn numbered(p: &str) -> (&str, Option<usize>) { p.strip_suffix(']').and_then(|x| x.split_once('[')).and_then(|(n, k)| Some((n, Some(k.trim().parse().ok()?)))).unwrap_or((p, None)) }
 /// Visual properties a module may set; they are kept but not drawn yet.
 /// Commands of a menu by both names.
 const MENU: [(&str, &str); 14] = [("установитьфлажки", "CheckAll"), ("снятьфлажки", "UncheckAll"), ("добавить", "Add"), ("создать", "Create"), ("скопировать", "Copy"), ("изменить", "Change"), ("удалить", "Delete"), ("переместитьвверх", "MoveUp"), ("переместитьвниз", "MoveDown"), ("сортироватьповозрастанию", "SortListAsc"), ("сортироватьпоубыванию", "SortListDesc"), ("выделитьвсе", "SelectAll"), ("обновить", "Refresh"), ("найти", "Find")];
-const LOOKS: [&str; 46] = ["текстклавишивводаэкраннойклавиатуры", "onscreenkeyboardreturnkeytext", "цветтекста", "textcolor", "цветфона", "backcolor", "цветрамки", "bordercolor", "шрифт", "font", "шрифтзаголовка", "titlefont", "цветтекстазаголовка", "titletextcolor", "картинка", "picture", "отображение", "representation", "автоотметканезаполненного", "automarkincomplete", "кнопкавыбора", "choicebutton", "кнопкаочистки", "clearbutton",
+const LOOKS: [&str; 52] = ["режимвыборанезаполненного", "incompletechoicemode", "автовыборнезаполненного", "autochoiceincomplete", "режимредактирования", "editmode", "текстклавишивводаэкраннойклавиатуры", "onscreenkeyboardreturnkeytext", "цветтекста", "textcolor", "цветфона", "backcolor", "цветрамки", "bordercolor", "шрифт", "font", "шрифтзаголовка", "titlefont", "цветтекстазаголовка", "titletextcolor", "картинка", "picture", "отображение", "representation", "автоотметканезаполненного", "automarkincomplete", "кнопкавыбора", "choicebutton", "кнопкаочистки", "clearbutton",
     "кнопкаоткрытия", "openbutton", "кнопкавыпадающегосписка", "droplistbutton", "подсказкаввода", "inputhint", "режимвыбораизсписка", "listchoicemode", "растягиватьповертикали", "verticalstretch", "автомаксимальнаяширина", "automaxwidth", "горизонтальноеположение", "horizontalalign", "отборстрок", "rowfilter", "параметрывыбора", "choiceparameters", "ограничениетипа", "typerestriction", "фиксациявтаблице", "fixinginTable"];
 fn event_name(e: &str) -> String { let e = e.to_lowercase(); EVENTS.iter().find(|x| x.0 == e).map_or(e, |x| x.1.into()) }
 fn which_choice(name: &str) -> bool { let n = name.to_lowercase(); n.ends_with(".формавыбора") || n.ends_with(".choiceform") }
@@ -1647,7 +1791,7 @@ pub(crate) fn choice_table() -> Table {
     t.cols.borrow_mut().extend([("Значение", any()), ("Представление", Ty::text(0)), ("Пометка", Ty::boolean()), ("Картинка", any())].map(|(n, ty)| Col { name: n.into(), low: n.to_lowercase().into(), ty }));
     t
 }
-pub(crate) fn list_col(r: &Rows, low: &str) -> Option<usize> { let at = |n: &str| r.cols.iter().position(|c| c.0.to_lowercase() == n); at(low).or_else(|| at(std_ru(low)?)).or_else(|| at(std_en(low)?)) }
+pub(crate) fn list_col(r: &Rows, low: &str) -> Option<usize> { let at = |n: &str| r.cols.iter().position(|c| c.0.to_lowercase() == n); at(low).or_else(|| at(std_ru(low)?)).or_else(|| at(std_en(low)?)).or_else(|| if low == "type" { at("тип") } else { None }) }
 /// The text of a list's query without the parts in braces, which are for settings.
 pub(crate) fn plain_query(t: &str) -> String {
     let (mut o, mut depth, mut quoted) = (String::new(), 0, false);
@@ -1657,7 +1801,7 @@ pub(crate) fn plain_query(t: &str) -> String {
 /// Where the order of a query begins.
 fn order_at(t: &str) -> Option<usize> { let u = t.to_uppercase(); if u.len() != t.len() { return None; } ["УПОРЯДОЧИТЬ", "ORDER"].iter().filter_map(|w| u.rfind(w)).max().filter(|p| !t[*p..].contains(')')) }
 /// `НСтр("ru = 'Да'; en = 'Yes'")`: in this language, else in the main one of the configuration, else what there is.
-fn nstr(t: &str, lang: &str, main: &str) -> String {
+pub(crate) fn nstr(t: &str, lang: &str, main: &str) -> String {
     let (mut rest, mut first, mut own) = (t, None, None);
     while let Some((l, r)) = rest.split_once('=') {
         let r = r.trim_start();

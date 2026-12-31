@@ -1,0 +1,156 @@
+# Texts of the site itself: key|Russian|Uzbek|English
+lang|Русский|Özbekça|English
+docs|Документация Registr|Registr hujjatlari|Registr docs
+menu|Меню|Menyu|Menu
+language|Язык|Til|Language
+theme|Светлый или тёмный вид|Yoruğ yoki qora köriniş|Light or dark
+skip|К содержанию|Mazmunga ötiş|Skip to the text
+ref|Справочник языка|Til spravoçnigi|Language reference
+guide|Конфигурации|Konfiguratsiyalar|Configurations
+adm|Установка|Örnatiş|Installation
+more|О Registr|Registr haqida|About Registr
+search|Поиск|Qidiruv|Search
+search_in|Функция, объект или вопрос|Funksiya, obyekt yoki savol yozing|A function, an object or a question
+search_ft|↑ ↓ выбор, Enter открыть, Esc закрыть. Находит по русскому, английскому и узбекскому названию.|↑ ↓ tanlaş, Enter oçiş, Esc yopiş. Rusça, inglizça va özbekça nom bilan topiladi.|↑ ↓ choose, Enter open, Esc close. Finds Russian, English and Uzbek names.
+search_no|«{q}» не найдено. Попробуйте другое слово.|«{q}» topilmadi. Boşqaça yozib köring.|“{q}” is not found. Try another word.
+home_h|Что найти?|Nimani topamiz?|What are you looking for?
+home_ld|Язык, конфигурации и установка: всё в одном месте|Til, konfiguratsiyalar va örnatiş böyiça hammasi bir joyda|The language, configurations and installation in one place
+home_ex|Например: СтрНайти, продажа, nginx|Masalan: СтрНайти, sotuv, nginx|Such as: StrFind, sale, nginx
+q_sale|Первая продажа|Birinçi sotuv|The first sale
+q_srv|Установка на сервер|Serverga örnatiş|Install on a server
+c_ref|Функции, объекты, язык запросов. У каждого есть пример, и виден его ответ|Funksiyalar, obyektlar, sörov tili. Har birida misol bor va natijasi körinadi|Functions, objects, queries. Each has an example with its answer
+c_guide|Пошаговые инструкции для продавца, кладовщика и бухгалтера|Sotuvçi, omborçi va buxgalter uçun qadamma-qadam qöllanma|Step by step for sellers, storekeepers and accountants
+c_adm_t|Установка и сервер|Örnatiş va server|Installation and server
+c_adm|Windows, Linux, контейнер, nginx, копии|Windows, Linux, konteyner, nginx, nusxa oliş|Windows, Linux, containers, nginx, copies
+diff|Отличия от 1С|1C bilan farqlar|Differences from 1C
+c_diff|Что работает так же, чего ещё нет, что лучше|Nima bir xil işlaydi, nima hali yöq, nima yaxşiroq|What works the same, what is missing, what is better
+integr|Интеграция|Integratsiya|Integration
+c_integr|HTTP-сервисы, обмен, приборы|HTTP servislar, almaşinuv, qurilmalar|HTTP services, exchange, devices
+news|Новости|Yangiliklar|News
+c_news|Что добавлено в каждой версии|Har versiyada nima qöşildi|What is new in each version
+news_ld|Что изменилось в каждой версии. Список ведётся на английском.|Har versiyada nima özgardi. Röyxat ingliz tilida yuritiladi.|What has changed in each version.
+ready|Готово|Tayyor|Ready
+planned|В планах|Rejada|Planned
+p_acc|Бухгалтерия|Buxgalteriya|Accounting
+p_prod|Производство|Işlab çiqariş|Production
+p_hr|Кадры и зарплата|Xodimlar va oylik|People and pay
+here|На этой странице|Şu sahifada|On this page
+same|Как в 1С|1C bilan bir xil|As in 1C
+differs|Отличается от 1С|1C dan farqi bor|Differs from 1C
+ours|Только в Registr|Faqat Registr'da|Only in Registr
+both|Клиент и сервер|Mijoz va server|Client and server
+window|Нужно окно программы|Dastur oynasi kerak|Needs the window
+params|Параметры|Parametrlar|Parameters
+name|Имя|Nomi|Name
+type|Тип|Turi|Type
+note|Описание|Izoh|What it is
+free|необязательный|ixtiyoriy|optional
+result|Результат|Natija|Result
+example|Пример|Misol|Example
+example_base|Пример выполнен в базе образца «savdo»: три товара, одно поступление и одна продажа.|Misol «savdo» namuna bazasida bajarilgan: uçta tovar, bitta kirim va bitta sotuv.|The example was run in the sample base “savdo”: three goods, one receipt and one sale.
+example_net|Адрес в примере вымышленный. Ответ получен от проверочного сервера.|Misoldagi manzil öylab topilgan. Javob sinov serveridan olingan.|The address is made up; the answer came from a server of our tests.
+example_module|«МойМодуль» здесь имя общего модуля, в котором стоит этот код.|«МойМодуль» bu yerda şu kod turgan umumiy modul nomi.|“МойМодуль” is the name of the common module this code stands in.
+answer|Ответ|Natija|Answer
+copy|Копия|Nusxa|Copy
+copied|Скопировано|Olindi|Copied
+members|Методы и свойства|Usullar va xossalar|Methods and properties
+near|Похожие|Öxşaşlari|See also
+fb|Страница помогла?|Şu sahifa foydali böldimi?|Was this page useful?
+yes|Да|Ha|Yes
+no|Нет|Yöq|No
+thanks|Спасибо!|Rahmat!|Thank you!
+tell|Напишите на GitHub, чего не хватает|Nima yetişmasligini GitHub'da yozing|Tell us on GitHub what is missing
+mend|Исправить на GitHub|GitHub'da tuzatiş|Edit on GitHub
+prev|Назад|Oldingi|Previous
+next|Дальше|Keyingi|Next
+ref_ld|Что умеет язык Registr. У каждого описания есть пример, он выполняется при каждой проверке программы.|Registr tili nimalarni biladi. Har birida misol bor, u dastur har tekşirilganda bajariladi.|What the language of Registr can do. Every example is run each time the program is tested.
+guide_ld|Инструкции и устройство каждой конфигурации.|Har bir konfiguratsiya uçun qöllanma va tuzilişi.|Guides and the structure of each configuration.
+adm_ld|Рабочее место, сервер, копии и обновление.|Iş joyi, server, nusxa oliş va yangilaş.|A workplace, a server, copies and updates.
+howto|Инструкции|Qöllanmalar|Guides
+sections|Разделы|Bölimlar|Sections
+others|Прочее|Boşqalar|Others
+roles|Роли|Rollar|Roles
+auto|Таблицы ниже взяты из самой конфигурации, поэтому не устаревают.|Quyidagi jadvallar konfiguratsiyaning özidan olinadi, şuning uçun eskirmaydi.|The tables below come from the configuration itself, so they never grow old.
+Catalog|Справочник|Spravoçnik|Catalog
+Document|Документ|Hujjat|Document
+AccumulationRegister|Регистр накопления|Jamğarma registri|Accumulation register
+InformationRegister|Регистр сведений|Ma'lumot registri|Information register
+AccountingRegister|Регистр бухгалтерии|Buxgalteriya registri|Accounting register
+CalculationRegister|Регистр расчёта|Hisob registri|Calculation register
+Report|Отчёт|Hisobot|Report
+DataProcessor|Обработка|Işlov|Data processor
+fields|Поля|Maydonlar|Fields
+field|Поле|Maydon|Field
+why|Для чего|Nima uçun|What for
+must|Обязательно|Majburiy|Required
+table|Таблица|Jadval|Table
+dims|Измерения|Ölçovlar|Dimensions
+res|Ресурсы|Resurslar|Resources
+attrs|Реквизиты|Rekvizitlar|Attributes
+moves|Что происходит при проведении|Ötkazilganda nima böladi|What posting does
+register|Регистр|Registr|Register
+move|Движение|Harakat|Record
+m_in|Приход: увеличивается|Kirim: köpayadi|Receipt: it grows
+m_out|Расход: уменьшается|Çiqim: kamayadi|Expense: it falls
+m_both|Приход или расход, смотря по документу|Hujjatga qarab kirim yoki çiqim|A receipt or an expense, as the document says
+m_dt|Дебет или кредит, смотря по документу|Hujjatga qarab debet yoki kredit|A debit or a credit, as the document says
+m_new|Добавляется запись|Yozuv qöşiladi|A record is added
+writers|Кто сюда пишет|Bu yerga nima yozadi|What writes here
+makes|На основании можно создать|Şu asosda yaratiladi|Can be made from it
+forms|Формы|Formalar|Forms
+prints|Печатные формы|Bosma şakllar|Printed forms
+rights|Права по ролям|Rollar huquqi|Rights by role
+role|Роль|Rol|Role
+r_read|Чтение|Öqiş|Read
+r_write|Запись|Yoziş|Write
+r_post|Проведение|Ötkaziş|Post
+r_delete|Удаление|Öçiriş|Delete
+r_use|Использование|Işlatiş|Use
+can|можно|mumkin|yes
+cannot|нельзя|mumkin emas|no
+rows|Условия по строкам|Qatorlarga şart|Some rows only
+r_params|Параметры отчёта|Hisobot parametrlari|Parameters of the report
+r_fields|Что можно вывести|Nimalarni çiqariş mumkin|What it can show
+r_variants|Варианты|Variantlar|Variants
+t_str|Строка|Matn|Text
+t_num|Число|Son|Number
+t_date|Дата|Sana|Date
+t_bool|Да или нет|Ha yoki yöq|Yes or no
+t_any|Любое значение|Istalgan qiymat|Any value
+t_store|Файл или другие данные|Fayl yoki boşqa ma'lumot|A file or other data
+diff_h|Функции, которые отличаются или есть только в Registr|Farq qiladigan yoki faqat Registr'da bor funksiyalar|Functions that differ or are ours only
+what|В чём отличие|Farqi nimada|How it differs
+root_ld|Выберите язык|Tilni tanlang|Choose a language
+std|Стандарты|Standartlar|Standards
+std_ld|Короткие правила, чтобы код был быстрым, понятным и безопасным. У каждого есть причина и пример, у части ещё и замер.|Kod tez, tuşunarli va xavfsiz bölişi uçun qisqa qoidalar. Har birining sababi va misoli bor, bir qismida ölçov ham.|Short rules that keep code fast, clear and safe. Each has its reason and an example, some have a measurement.
+c_std|Правила хорошего кода: причина, пример и команда, которая проверяет сама|Yaxşi kod qoidalari: sababi, misoli va özi tekşiradigan buyruq|Rules of good code: the reason, an example and a command that checks by itself
+important|важно|muhim|important
+speed|скорость|tezlik|speed
+reading|чтение|öqiliş|reading
+all|Все|Hammasi|All
+self|проверяется само|özi tekşiradi|checked by itself
+std_why|Почему|Nega|Why
+std_bad|Неправильно|Notöğri|Wrong
+std_good|Правильно|Töğri|Right
+std_unless|Когда можно|Qaçon mumkin|When it may be otherwise
+std_check|Проверка|Tekşiriş|Check
+std_near|Близкие правила|Yaqin qoidalar|Rules that are near
+std_was|Как было|Notöğri usulda|The wrong way
+std_is|Как стало|Töğri usulda|The right way
+std_measured|Замерено на Registr 0.3.2: образец «savdo», 10 000 записей.|Registr 0.3.2 da ölçangan: «savdo» namunasi, 10 000 ta yozuv.|Measured with Registr 0.3.2: the sample “savdo”, 10 000 records.
+std_place|Модуль|Модуль|Module
+std_tell|Команда смотрит все модули и называет место. Пояснение с номером правила рядом, `// {n}: причина`, означает, что так задумано.|Buyruq hamma modulni köradi va joyini aytadi. Yonida qoida raqami yozilgan izoh, `// {n}: sababi`, ataylab şunday yozilganini bildiradi.|The command looks through all modules and names the place. A remark beside it with the number, `// {n}: the reason`, says that it is meant.
+std_hand|Это правило проверяет человек, когда читает чужой код.|Bu qoidani odam birovning kodini öqiganda tekşiradi.|A person checks this rule when reading the code of another.
+std_all_h|Проверить свою конфигурацию|Öz konfiguratsiyangizni tekşiriş|Check your own configuration
+q_loop|Запрос в цикле|Sörov siklda|A query in a loop
+also|Ещё|Yana|Also
+how|Решения|Yeçimlar|Solutions
+how_ld|Задачи магазина и склада с кодом, который работает. Каждый пример запущен, ответ под ним настоящий.|Dökon va ombor masalalari, işlaydigan kodi bilan. Har misol işga tuşirilgan, ostidagi javob haqiqiy.|Tasks of a shop and a store with code that works. Each example was run, and the answer below it is real.
+c_how_t|Готовые решения|Tayyor yeçimlar|Ready solutions
+c_how|Склад, долги, цены, касса, обмен: задача, ход решения и рабочий код|Ombor, qarz, narx, kassa, almaşinuv: masala, yeçim yöli va işlaydigan kod|Stock, debts, prices, cash desk, exchange: the task, the way and working code
+how_task|Задача|Masala|The task
+how_steps|Как решается|Qanday yeçiladi|How it is done
+how_code|Код|Kod|Code
+how_run|запущено и проверено|işga tuşirilgan va tekşirilgan|run and checked
+dev|Разработчику|Dasturçiga|Developers
+c_dev|Объекты, проведение, запросы, формы, права, тесты: от начала до конца|Obyektlar, ötkaziş, sörov, formalar, huquq, sinov: noldan oxirigaça|Objects, posting, queries, forms, rights, tests: from the start to the end

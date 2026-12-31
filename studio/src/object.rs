@@ -158,10 +158,10 @@ pub fn part_name(x: &Part) -> String {
         Part::Other(n, _) => { let n = n.rsplit(':').next().unwrap_or(n); match n { "ValueStorage" => t!("Хранилище значения").into(), "UUID" => t!("Уникальный идентификатор").into(), _ => match n.split_once('.') { Some((_, x)) => x.into(), None => match n.strip_suffix("Ref").and_then(Kind::by_tag) { Some(k) => t!("{kind}: любой", kind = tr(k.title())), None => n.into() } } } }
     }
 }
-fn part_icon(v: &[Part]) -> &'static str {
+pub fn part_icon(v: &[Part]) -> &'static str {
     match v { [] => icons::SHAPES, [Part::Text { .. }] => icons::TYPE, [Part::Num { .. }] => icons::HASH, [Part::Date(_)] => icons::CALENDAR, [Part::Bool] => icons::TOGGLE_LEFT, _ if v.iter().all(|p| matches!(p, Part::Ref(..))) => icons::LINK, _ => icons::SHAPES }
 }
-fn type_name(v: &[Part]) -> String { let mut t: Vec<String> = v.iter().take(3).map(part_name).collect(); if v.len() > 3 { t.push(t!("ещё {n}", n = v.len() - 3)) } t.join("; ") }
+pub fn type_name(v: &[Part]) -> String { let mut t: Vec<String> = v.iter().take(3).map(part_name).collect(); if v.len() > 3 { t.push(t!("ещё {n}", n = v.len() - 3)) } t.join("; ") }
 
 /// The likely type of a field by its name: `ЦенаПродажи` is a number, `Склад` refers to the catalog `Склады`.
 pub fn guess(name: &str, p: &Project) -> Part {
@@ -182,7 +182,7 @@ pub fn guess(name: &str, p: &Project) -> Part {
 
 /// A field with what is kept in the file; what was typed, when it is left. `bad`: it was refused, and stays on the screen.
 #[allow(clippy::too_many_arguments)]
-fn cell(ui: &mut Ui, l: &Look, r: Rect, id: Id, value: &str, hint: &str, bad: Option<&str>, framed: bool) -> (Option<String>, bool) {
+pub fn cell(ui: &mut Ui, l: &Look, r: Rect, id: Id, value: &str, hint: &str, bad: Option<&str>, framed: bool) -> (Option<String>, bool) {
     let mut t = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| bad.unwrap_or(value).to_string());
     let on = ui.memory(|m| m.has_focus(id));
     let area = ui.interact(r, id.with("frame"), Sense::CLICK);
@@ -211,7 +211,7 @@ pub fn tick(ui: &mut Ui, l: &Look, r: Rect, id: Id, on: bool, label: &str, name:
     e.clicked()
 }
 /// A field that opens a list.
-fn drop(ui: &mut Ui, l: &Look, r: Rect, id: Id, icon: &str, t: &str, name: &str, framed: bool) -> Response {
+pub fn drop(ui: &mut Ui, l: &Look, r: Rect, id: Id, icon: &str, t: &str, name: &str, framed: bool) -> Response {
     let e = ui.interact(r, id, Sense::click());
     let on = e.has_focus() || Popup::is_id_open(ui.ctx(), Popup::default_response_id(&e));
     if framed || on || e.hovered() { ui.painter().rect(r, 6.0, if framed { l.bg } else { Color32::TRANSPARENT }, Stroke::new(if on { 2.0 } else { 1.0 }, if on { l.acc } else if framed { l.ctl } else { l.line }), StrokeKind::Inside); }
@@ -230,9 +230,9 @@ pub fn error(ui: &mut Ui, l: &Look, t: &str) {
         ui.add(egui::Label::new(egui::RichText::new(t).color(l.err).size(13.0)).wrap());
     });
 }
-fn area(ui: &mut Ui, h: f32) -> Rect { ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover()).0 }
+pub fn area(ui: &mut Ui, h: f32) -> Rect { ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover()).0 }
 /// A search and what it finds, for a list that opens from a button.
-fn sought(ui: &mut Ui, l: &Look, id: Id, hint: &str) -> String {
+pub fn sought(ui: &mut Ui, l: &Look, id: Id, hint: &str) -> String {
     let id = id.with("sought");
     let mut q = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
     let new = !ui.data(|d| d.get_temp::<bool>(id.with("on"))).unwrap_or(false);
@@ -243,10 +243,10 @@ fn sought(ui: &mut Ui, l: &Look, id: Id, hint: &str) -> String {
     ui.data_mut(|d| d.insert_temp(id, q));
     low
 }
-fn forget(ui: &Ui, id: Id) { let id = id.with("sought"); ui.data_mut(|d| { d.remove_temp::<String>(id); d.remove_temp::<bool>(id.with("on")) }); }
+pub fn forget(ui: &Ui, id: Id) { let id = id.with("sought"); ui.data_mut(|d| { d.remove_temp::<String>(id); d.remove_temp::<bool>(id.with("on")) }); }
 
 /// The choice of a type under its button.
-fn types(ui: &mut Ui, l: &Look, p: &Project, b: &Response, now: &[Part]) -> Option<Vec<Part>> {
+pub fn types(ui: &mut Ui, l: &Look, p: &Project, b: &Response, now: &[Part]) -> Option<Vec<Part>> {
     let (id, many_id) = (b.id, b.id.with("many"));
     let mut out = None;
     let shown = Popup::menu(b).width(320.0).gap(4.0).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
@@ -540,6 +540,7 @@ pub fn show(ui: &mut Ui, l: &Look, s: &Sheet, p: &Project, o: usize) -> Vec<Out>
                 if s.kind == Kind::Document { section(ui, t!("Ввод на основании")); a.refs(ui, "BasedOn", t!("Документ можно заполнить из этих"), &[Kind::Catalog, Kind::Document, Kind::Task, Kind::Process], t!("Добавить основание")) }
             }
             section(ui, t!("Модули"));
+            if s.kind == Kind::Process && line(ui, l, Line { icon: icons::WORKFLOW, label: t!("Карта маршрута"), ..Default::default() }).clicked() { a.out.push(Out::Go(What::Scheme(o))) }
             for f in p.modules(o) { if line(ui, l, Line { icon: icons::BRACES, label: p.files[f].part(), note: if p.files[f].path.exists() { "" } else { t!("создать") }, ..Default::default() }).clicked() { a.out.push(Out::Go(What::Module(f))) } }
             let users: Vec<usize> = p.cfg.objects[o].documents.clone();
             if !users.is_empty() { section(ui, t!("Пишут документы")); for i in users { let x = &p.cfg.objects[i]; if line(ui, l, Line { icon: project::icon(x.kind), label: &x.name, note: tr(x.kind.ru()), ..Default::default() }).clicked() { a.out.push(Out::Go(What::Object(i))) } } }

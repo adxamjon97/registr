@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Report uuid="fd587617-998e-5ee9-8862-91d54048b2f6">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.АнализПродаж" category="Object">
+				<xr:TypeId>6d8a9ac7-86fd-50ab-b332-608be040073b</xr:TypeId>
+				<xr:ValueId>bd463a03-bd6b-5520-a920-ef5fd111176a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.АнализПродаж" category="Manager">
+				<xr:TypeId>eec0fdad-f107-516a-a3c0-0ea70a59fc17</xr:TypeId>
+				<xr:ValueId>c716667c-58c2-5c13-8ea3-d0df8c44f44e</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>АнализПродаж</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Анализ продаж</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.АнализПродаж.Template.Основная</MainDataCompositionSchema></Properties>
 		<ChildObjects>
 			<Template>Основная</Template>

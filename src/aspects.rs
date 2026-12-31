@@ -12,7 +12,10 @@ use std::rc::Rc;
 
 /// Both names and what is there before anything is said: `да`, `нет`, `0`, a text in quotes, `-` for `Неопределено`, else a value of a system enumeration.
 type Aspect = (&'static str, &'static str, &'static str);
-const OF_FORM: [Aspect; 28] = [
+const OF_FORM: [Aspect; 35] = [
+    ("ТипФормыОтчета", "ReportFormType", "ТипФормыОтчета.Основная"),
+    ("ПредставлениеТекущегоВарианта", "CurrentVariantPresentation", "\""), ("ВариантМодифицирован", "VariantModified", "нет"), ("КлючТекущихПользовательскихНастроек", "CurrentUserSettingsKey", "\""), ("ПредставлениеТекущихПользовательскихНастроек", "CurrentUserSettingsPresentation", "\""),
+    ("ПользовательскиеНастройкиМодифицированы", "UserSettingsModified", "нет"), ("РежимОтображенияРезультата", "ReportResultViewMode", "РежимОтображенияРезультатаОтчета.Авто"),
     ("АвтоЗаголовок", "AutoTitle", "да"),
     ("КлючТекущегоВарианта", "CurrentVariantKey", "\""),
     ("КлючНазначенияИспользования", "PurposeUseKey", "\""), ("КлючСохраненияПоложенияОкна", "WindowOptionsKey", "\""), ("КнопкаПоУмолчанию", "DefaultButton", "-"), ("ПоложениеКоманднойПанели", "CommandBarLocation", "ПоложениеКоманднойПанелиФормы.Авто"),
@@ -22,7 +25,8 @@ const OF_FORM: [Aspect; 28] = [
     ("ВыравниваниеЭлементовИЗаголовков", "ChildItemsAlign", "ВариантВыравниванияЭлементовИЗаголовков.Авто"), ("ШиринаПодчиненныхЭлементов", "ChildItemsWidth", "ШиринаПодчиненныхЭлементовФормы.Авто"), ("СворачиваниеЭлементовПоВажности", "CollapseItemsByImportance", "СворачиваниеЭлементовФормыПоВажности.Авто"),
     ("АдаптивныйРежим", "AdaptiveMode", "-"), ("СоставКоманд", "CommandSet", "-"), ("ИспользоватьДляФормПапок", "UseForFoldersAndItems", "-"), ("ГоризонтальныйИнтервал", "HorizontalSpacing", "-"),
 ];
-const OF_ITEM: [Aspect; 117] = [
+const OF_ITEM: [Aspect; 121] = [ ("СвязьПоТипу", "TypeLink", "-"), ("СвязиПараметровВыбора", "ChoiceParameterLinks", "-"), ("ФормаВыбора", "ChoiceForm", "\""),
+    ("СочетаниеКлавиш", "Shortcut", "-"),
     ("НачалоПериодаОтображения", "BeginOfRepresentationPeriod", "-"), ("КонецПериодаОтображения", "EndOfRepresentationPeriod", "-"), ("ШиринаВМесяцах", "WidthInMonths", "0"), ("ВысотаВМесяцах", "HeightInMonths", "0"), ("ОтображатьТекущуюДату", "ShowCurrentDate", "да"), ("ОтображатьПанельМесяцев", "ShowMonthsPanel", "нет"),
     ("ПоискПриВводе", "SearchOnInput", "ПоискВТаблицеПриВводе.Авто"), ("ТекстНевыбраннойКартинки", "NonselectedPictureText", "\""), ("ОтображатьПроценты", "ShowPercent", "нет"), ("РасширенноеРедактированиеМножественныхЗначений", "ExtendedEditMultipleValues", "нет"),
     ("ОтображатьИменаСтрокИКолонок", "ShowRowAndColumnNames", "нет"), ("ОтображатьИменаЯчеек", "ShowCellNames", "нет"),
@@ -66,8 +70,11 @@ fn told(a: &Aspect, n: roxmltree::Node) -> Option<Value> {
         _ => match t { "true" => Some(Value::Bool(true)), "false" => Some(Value::Bool(false)), _ => None },
     }
 }
-/// Everything that differs from the usual, for `Item::look`.
-pub(crate) fn read_item(n: roxmltree::Node) -> Vec<(String, Value)> { OF_ITEM.iter().filter_map(|a| Some((a.0.to_lowercase(), told(a, n)?))).collect() }
+/// Everything that differs from the usual, for `Item::look`. `say`: words told in several languages.
+pub(crate) fn read_item(n: roxmltree::Node, say: impl Fn(roxmltree::Node) -> String) -> Vec<(String, Value)> {
+    let many = |a: &Aspect| child(n, a.1).filter(|c| a.2 == "\"" && c.children().any(|x| x.is_element())).map(|c| Value::str(&say(c)));
+    OF_ITEM.iter().filter_map(|a| Some((a.0.to_lowercase(), told(a, n).or_else(|| many(a))?))).collect()
+}
 pub(crate) fn read_form(cfg: &crate::meta::Config, n: roxmltree::Node) -> Vec<(String, Value)> {
     let mut v: Vec<(String, Value)> = OF_FORM.iter().filter_map(|a| Some((a.0.to_lowercase(), told(a, n)?))).collect();
     if let Some(c) = child(n, "ConditionalAppearance").or_else(|| child(child(n, "Attributes")?, "ConditionalAppearance")) { v.push(("условноеоформление".into(), crate::dcs::looks_of(cfg, c))) }
@@ -92,6 +99,8 @@ impl Interp {
         let v = f.more.borrow().iter().find(|x| x.0 == key).map(|x| x.1.clone());
         Some(v.or_else(|| f.def.more.iter().find(|x| x.0 == key).map(|x| x.1.clone())).unwrap_or_else(|| usual(a)))
     }
+    /// `РежимОткрытияОкна`: nothing else may be touched while the form is open. A start that fills a new base counts on it: a document made before the end finds nothing to stand on.
+    pub fn blocks_all(&self, o: &Rc<Obj>) -> bool { matches!(self.form_more(form(o), "режимоткрытияокна"), Some(Value::Sys(_, v)) if &*v == "БлокироватьВесьИнтерфейс") }
     pub(crate) fn form_more_set(&self, f: &Form, low: &str, v: &Value) -> bool { of(&OF_FORM, low).map(|a| put(&f.more, a.0.to_lowercase(), v.clone())).is_some() }
     pub(crate) fn item_more(&self, o: &Rc<Obj>, k: usize, low: &str) -> Res<Option<Value>> {
         let f = form(o);
@@ -163,7 +172,7 @@ impl Interp {
         l.params.clone()
     }
     /// Fields of a list as those of a schema: `ДоступныеПоляОтбора` and the like are found by it.
-    fn list_schema(&self, l: &List) -> Value {
+    pub(crate) fn list_schema(&self, l: &List) -> Value {
         let s = Part::new("СхемаКомпоновкиДанных");
         let mut fields = vec![];
         let mut add = |name: &str, title: &str, ty: &crate::meta::Ty| { let f = Part::new("ПолеНабораДанныхСхемыКомпоновкиДанных"); if let Some(p) = part_of(&f) { for k in ["поле", "путькданным"] { p.put(k, Value::str(name)) } p.put("заголовок", Value::str(title)); p.put("типзначения", Value::obj(Obj::Types(ty.clone()))) } fields.push(f) };
@@ -180,6 +189,8 @@ impl Interp {
             self.db.dry.set(false);
             if let Some(r) = r.ok().and_then(|r| r.into_iter().next_back()) { for c in &r.cols { add(&c.0, "", &c.1) } }
         }
+        // fields in braces are for the filter only
+        for x in crate::list_text::offered_fields(&l.text.borrow()) { if let Some(n) = part_of(&x).map(|x| x.str("поле").to_lowercase()) { if !fields.iter().filter_map(part_of).any(|f| f.str("поле").to_lowercase() == n) { fields.push(x) } } }
         let set = Part::new("НаборДанныхЗапросСхемыКомпоновкиДанных");
         if let Some(f) = part_of(&set).map(|p| p.at("поля")) { if let Some(f) = part_of(&f) { *f.items.borrow_mut() = fields } }
         if let Some(n) = part_of(&s).map(|p| p.at("параметры")) { if let Some(n) = part_of(&n) { for x in params_of(&l.text.borrow()) { let v = Part::new("ПараметрСхемыКомпоновкиДанных"); if let Some(p) = part_of(&v) { p.put("имя", Value::str(&x)) } n.items.borrow_mut().push(v) } } }
@@ -194,29 +205,43 @@ impl Interp {
         for n in ["Ctrl", "Alt", "Shift"] { if matches!(self.get(v, &n.to_lowercase())?, Value::Bool(true)) { t += n; t.push('+') } }
         Ok(t + k.trim_start_matches('_'))
     }
-    /// What the filters of a list ask for, in the query language: over the rows `Т`.
-    pub(crate) fn list_conditions(&self, l: &List, params: &mut Vec<crate::objects::Named>) -> Res<Vec<String>> {
-        let (mut v, mut n) = (vec![], 0);
-        for s in settings_of(l).iter().filter_map(part_of) { for x in s.inside("отбор") { if let Some(t) = self.list_condition(l, &x, &mut n, params)? { v.push(t) } } }
-        Ok(v)
+    /// Elements of the filters of a list that work now.
+    pub(crate) fn list_filters(&self, l: &List) -> Vec<Value> { settings_of(l).iter().filter_map(part_of).flat_map(|s| s.inside("отбор")).filter(|x| part_of(x).is_some_and(|x| x.used())).collect() }
+    /// Fields of the main table that its filters hold to one value now.
+    pub(crate) fn list_known(&self, l: &List, m: usize) -> Vec<crate::objects::Named> {
+        let v = RefCell::new(vec![]);
+        for x in self.list_filters(l) {
+            let Some(x) = part_of(&x).filter(|x| x.str("видсравнения") == "Равно") else { continue };
+            let (Value::Sys(_, n), w) = (x.at("левоезначение"), x.at("правоезначение")) else { continue };
+            if !matches!(w, Value::Obj(_)) && !crate::dcs_run::empty(&w) && self.meta(m).field(&n.to_lowercase()).is_some() { let _ = struct_put(&v, &n, w); }
+        }
+        v.into_inner()
     }
-    fn list_condition(&self, l: &List, x: &Value, k: &mut usize, params: &mut Vec<crate::objects::Named>) -> Res<Option<String>> {
+    /// Columns a list has a filter by in its settings, whether it works now or not.
+    pub(crate) fn list_filtered(&self, l: &List) -> Vec<String> {
+        fn go(x: &Value, to: &mut Vec<String>) { if let Some(p) = part_of(x) { if p.kind.starts_with("Группа") { for i in p.list() { go(&i, to) } } else if let Value::Sys(_, n) = p.at("левоезначение") { to.push(n.to_lowercase()) } } }
+        let mut v = vec![];
+        for s in settings_of(l).iter().filter_map(part_of) { for x in s.inside("отбор") { go(&x, &mut v) } }
+        v
+    }
+    /// An element of a filter in the query language; `of`: the type of a field, `field`: its expression.
+    pub(crate) fn list_condition(&self, of: &dyn Fn(&str) -> Option<crate::meta::Ty>, x: &Value, k: &mut usize, params: &mut Vec<crate::objects::Named>, field: &dyn Fn(&str) -> String) -> Res<Option<String>> {
         let Some(x) = part_of(x).filter(|x| x.used()) else { return Ok(None) };
         if x.kind.starts_with("Группа") {
             let mut v = vec![];
-            for i in x.list() { if let Some(t) = self.list_condition(l, &i, k, params)? { v.push(t) } }
+            for i in x.list() { if let Some(t) = self.list_condition(of, &i, k, params, field)? { v.push(t) } }
             if v.is_empty() { return Ok(None) }
             return Ok(Some(match x.str("типгруппы").as_str() { "ГруппаИли" => format!("({})", v.join(" ИЛИ ")), "ГруппаНе" => format!("НЕ ({})", v.join(" И ")), _ => format!("({})", v.join(" И ")) }));
         }
-        let (field, how) = (format!("Т.{}", self.text(&x.at("левоезначение"))?), x.str("видсравнения"));
+        let (name, how) = (self.text(&x.at("левоезначение"))?, x.str("видсравнения"));
+        let (expr, field) = (field, field(&name));
         Ok(Some(match how.as_str() {
             "Заполнено" | "НеЗаполнено" => {
-                let low = field[3..].to_lowercase();
-                let ty = l.table.get().and_then(|m| self.meta(m).fields.iter().find(|f| f.low == low).map(|f| f.ty.clone()));
                 let mut or = vec![format!("ЕСТЬNULL({field}, НЕОПРЕДЕЛЕНО) = НЕОПРЕДЕЛЕНО")];
                 // an empty text, date, number or reference is not filled either
-                if let Some(t) = ty {
-                    if !t.mixed() { or.clear() }
+                if let Some(t) = of(&name) {
+                    // there is nothing under an empty reference
+                    if !t.mixed() { or.clear(); if name.contains('.') { or.push(format!("{field} ЕСТЬ NULL")) } }
                     if t.str.is_some() { or.push(format!("{field} = \"\"")) }
                     if t.num.is_some() { or.push(format!("{field} = 0")) }
                     if t.date { or.push(format!("{field} = ДАТАВРЕМЯ(1, 1, 1)")) }
@@ -230,7 +255,7 @@ impl Interp {
                 let n = format!("Отбор{k}");
                 *k += 1;
                 let t = crate::dcs_run::condition(h, &field, &n).ok_or_else(|| format!("Отбор списка «{h}» пока не поддерживается"))?;
-                match x.at("правоезначение") { Value::Sys(s, f) if &*s == "ПолеКомпоновкиДанных" => t.replace(&format!("&{n}"), &format!("Т.{f}")), v => { params.push(crate::objects::Named { name: (&*n).into(), low: n.to_lowercase().into(), value: crate::dcs_run::operand(self, h, v)? }); t } }
+                match x.at("правоезначение") { Value::Sys(s, f) if &*s == "ПолеКомпоновкиДанных" => t.replace(&format!("&{n}"), &expr(&f)), v => { params.push(crate::objects::Named { name: (&*n).into(), low: n.to_lowercase().into(), value: crate::dcs_run::operand(self, h, v)? }); t } }
             }
         }))
     }
@@ -260,7 +285,16 @@ pub(crate) fn list_filter(composer: &Value, field: &str, v: Value) {
 }
 /// A person has asked for this order.
 pub(crate) fn list_sort(l: &List, field: &str, down: bool) {
-    for (k, s) in settings_of(l).iter().filter_map(part_of).enumerate() { if let Some(o) = part_of(&s.at("порядок")) { *o.items.borrow_mut() = if k == 0 { vec![crate::dcs::order_item(field, down)] } else { vec![] } } }
+    list_order_set(l, &[(field.into(), down)]);
+}
+/// The order a person has asked for; the one before the first of these is remembered.
+pub(crate) fn list_order_set(l: &List, by: &[(String, bool)]) {
+    list_order_first(l);
+    for (k, s) in settings_of(l).iter().filter_map(part_of).enumerate() { if let Some(o) = part_of(&s.at("порядок")) { *o.items.borrow_mut() = if k == 0 { by.iter().map(|(f, down)| crate::dcs::order_item(f, *down)).collect() } else { vec![] } } }
+}
+/// The order of the configuration, whatever the person has asked for.
+pub(crate) fn list_order_first(l: &List) -> Vec<(String, bool)> {
+    l.set.first.borrow_mut().get_or_insert_with(|| Interp::list_order(l)).clone()
 }
 /// `УстановитьОграниченияИспользованияВОтборе(поля)`, `…ВПорядке`, `…ВГруппировке` and those that give them back: our window offers no settings of a list, so they are only held.
 pub(crate) fn list_limits(l: &List, low: &str, a: &[Value]) -> Option<Res> {
@@ -273,7 +307,7 @@ pub(crate) fn list_limits(l: &List, low: &str, a: &[Value]) -> Option<Res> {
 }
 /// The first value of an attribute whose kind the window does not draw.
 pub(crate) fn made(i: &Interp, tag: &str, cols: &[crate::meta::Field]) -> Res {
-    let v = i.create(match tag { "ValueTree" => "деревозначений", "SettingsComposer" => "компоновщикнастроеккомпоновкиданных", "StandardPeriod" => "стандартныйпериод", "TypeDescription" => "описаниетипов", "Chart" => "диаграмма", "FormattedDocument" => "форматированныйдокумент", "UUID" => return Ok(crate::value::uuid(&[0; 16])), _ => return Ok(Value::Undefined) }, &[]);
+    let v = i.create(match tag { "ValueTree" => "деревозначений", "SettingsComposer" => "компоновщикнастроеккомпоновкиданных", "StandardPeriod" => "стандартныйпериод", "TypeDescription" => "описаниетипов", "Chart" => "диаграмма", "GeographicalSchema" | "ГеографическаяСхема" => "географическаясхема", "GraphicalSchema" | "ГрафическаяСхема" => "графическаясхема", "FormattedDocument" => "форматированныйдокумент", "PDFDocument" => "документpdf", "UUID" => return Ok(crate::value::uuid(&[0; 16])), _ => return Ok(Value::Undefined) }, &[]);
     let Ok(v) = v else { return Ok(Value::Undefined) };
     if tag == "ValueTree" && !cols.is_empty() {
         let c = i.get(&v, "колонки")?;

@@ -19,6 +19,7 @@ pub struct More {
 const ALL: &str = "ВсеОшибки";
 const ACCESS: &str = "НарушениеПравДоступа";
 const LOCKS: &str = "КонфликтБлокировок";
+const UNMET: &str = "ПроверкаНеПрошла";
 const RAISED: &str = "ИсключениеВызванноеИзВстроенногоЯзыка";
 const RUNTIME: &str = "ОшибкаВоВремяВыполненияВстроенногоЯзыка";
 /// `category, code, extra, line`, the calls, the cause: what a storage keeps.
@@ -29,13 +30,18 @@ impl Exc {
     /// A module said it itself with `ВызватьИсключение`.
     pub fn raised(&self) -> bool { self.more.as_ref().is_some_and(|m| m.raised) }
     fn more(&mut self) -> &mut More { self.more.get_or_insert_default() }
+    /// Another server said no: `Код` and `ДополнительнаяИнформация` are its words.
+    pub(crate) fn told(text: String, code: &str, extra: String) -> Exc { let mut x = Exc::from(text); let m = x.more(); (m.category, m.code, m.extra) = ("ОшибкаСети".into(), code.into(), extra); x }
+    /// What a test has expected is not so.
+    pub(crate) fn unmet(text: String) -> Exc { let mut x = Exc::from(text); x.more().category = UNMET.into(); x }
+    pub(crate) fn is_unmet(&self) -> bool { self.category() == UNMET }
     /// The statement where it happened, or one that called a method where it happened.
     pub(crate) fn at(&mut self, place: impl FnOnce() -> String, text: &Arc<str>, line: u32) {
         if self.place.is_empty() {
-            self.place = place();
+            self.place = crate::ext_code::told(place(), text, line);
             let m = self.more();
             (m.text, m.line) = (Some(text.clone()), line);
-        } else if let Some(m) = self.more.as_mut().filter(|m| m.out) { m.out = false; if m.calls.len() < 50 { m.calls.push(place()) } }
+        } else if let Some(m) = self.more.as_mut().filter(|m| m.out) { m.out = false; if m.calls.len() < 50 { m.calls.push(crate::ext_code::told(place(), text, line)) } }
     }
     /// The method is over.
     pub(crate) fn leaves(&mut self) { if let Some(m) = &mut self.more { m.out = true } }

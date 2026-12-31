@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<CommonModule uuid="c7b19ba3-a7d8-571d-a42f-33feea63f3fb"><Properties><Name>ТестыПроверок</Name><Global>false</Global><Server>true</Server></Properties></CommonModule>
+</MetaDataObject>

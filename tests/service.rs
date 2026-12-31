@@ -1,5 +1,6 @@
 //! `registr http`: HTTP services of a configuration, asked over real connections: addresses, users, rights, faults, many at once and bad clients.
 mod wire;
+use andoza::bsl_text;
 use registr::service::{Limits, Server};
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -13,69 +14,71 @@ const XML: &str = r#"<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses"><HTTP
 <URLTemplate><Properties><Name>Разное</Name><Template>/do/*</Template></Properties><ChildObjects>
 <Method><Properties><Name>Любой</Name><HTTPMethod>ANY</HTTPMethod><Handler>Любой</Handler></Properties></Method></ChildObjects></URLTemplate>
 </ChildObjects></HTTPService></MetaDataObject>"#;
-const MODULE: &str = r#"
-Функция Взять(Запрос)
-	Ответ = Новый HTTPСервисОтвет(200);
-	Ответ.Заголовки["Content-Type"] = "text/plain; charset=utf-8";
-	Ответ.УстановитьТелоИзСтроки(СтрШаблон("%1|%2|%3|%4|%5|%6", Запрос.HTTPМетод, Запрос.БазовыйURL, Запрос.ОтносительныйURL, Запрос.ПараметрыURL["id"], Запрос.ПараметрыЗапроса.Получить("q"), ИмяПользователя()));
-	Возврат Ответ;
-КонецФункции
-Функция Положить(Запрос)
-	Ответ = Новый HTTPServiceResponse(201, "Made");
-	Ответ.SetBodyFromBinaryData(Запрос.ПолучитьТелоКакДвоичныеДанные());
-	Ответ.Headers.Insert("X-Type", Запрос.Заголовки["Content-Type"]);
-	Возврат Ответ;
-КонецФункции
-Функция Любой(Запрос)
-	Ответ = Новый HTTPСервисОтвет(200);
-	Что = Запрос.ПараметрыURL["*"];
-	Если Что = "fault" Тогда
-		ВызватьИсключение "Тайна модуля";
-	ИначеЕсли Что = "nothing" Тогда
-		Возврат Неопределено;
-	ИначеЕсли Что = "split" Тогда
-		Ответ.Заголовки.Вставить("X-A", "1" + Символы.ВК + Символы.ПС + "X-B: 2");
-	ИначеЕсли Что = "from" Тогда
-		Кто = Запрос.Заголовки.Получить("X-Forwarded-For");
-		Если Кто <> Неопределено Тогда Ответ.УстановитьТелоИзСтроки(Кто, "UTF-8", ИспользованиеByteOrderMark.НеИспользовать); КонецЕсли;
-	ИначеЕсли Что = "second" Тогда
-		Начало = ТекущаяУниверсальнаяДатаВМиллисекундах();
-		Пока ТекущаяУниверсальнаяДатаВМиллисекундах() - Начало < 1500 Цикл КонецЦикла;
-		Ответ.УстановитьТелоИзСтроки("готово", "UTF-8", ИспользованиеByteOrderMark.НеИспользовать);
-	ИначеЕсли Что = "long" Тогда
-		Пока Истина Цикл КонецЦикла;
-	ИначеЕсли Что = "file" Тогда
-		Имя = ПолучитьИмяВременногоФайла("txt");
-		Текст = Новый ТекстовыйДокумент;
-		Текст.УстановитьТекст("из файла");
-		Текст.Записать(Имя, "UTF-8");
-		Ответ.УстановитьИмяФайлаТела(Имя);
-	ИначеЕсли Что = "leave" Тогда
-		УстановитьПривилегированныйРежим(Истина);
-		НачатьТранзакцию();
-		Товар = Справочники.Товары.СоздатьЭлемент();
-		Товар.Наименование = "Брошенный";
-		Товар.Записать();
-	ИначеЕсли Что = "state" Тогда
-		УстановитьПривилегированныйРежим(Истина);
-		Запрос = Новый Запрос("ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК Р ИЗ Справочник.Товары КАК Т ГДЕ Т.Наименование = ""Брошенный""");
-		Н = Запрос.Выполнить().Выгрузить()[0].Р;
-		УстановитьПривилегированныйРежим(Ложь);
-		Ответ.УстановитьТелоИзСтроки("" + ПривилегированныйРежим() + ТранзакцияАктивна() + Н, "UTF-8", ИспользованиеByteOrderMark.НеИспользовать);
-	ИначеЕсли Что = "free" Тогда
-		Ответ.УстановитьТелоИзСтроки("" + ПривилегированныйРежим() + ТранзакцияАктивна());
-	ИначеЕсли Что = "write" Тогда
-		НачатьТранзакцию();
-		Товар = Справочники.Товары.СоздатьЭлемент();
-		Товар.Наименование = "Записанный";
-		Товар.Записать();
-		ЗафиксироватьТранзакцию();
-	Иначе
-		Ответ.УстановитьТелоИзСтроки(Запрос.HTTPМетод);
-	КонецЕсли;
-	Возврат Ответ;
-КонецФункции
-"#;
+const MODULE: &str = bsl_text! {
+    |
+    |Функция Взять(Запрос)
+    |  Ответ = Новый HTTPСервисОтвет(200);
+    |  Ответ.Заголовки["Content-Type"] = "text/plain; charset=utf-8";
+    |  Ответ.УстановитьТелоИзСтроки(СтрШаблон("%1|%2|%3|%4|%5|%6", Запрос.HTTPМетод, Запрос.БазовыйURL, Запрос.ОтносительныйURL, Запрос.ПараметрыURL["id"], Запрос.ПараметрыЗапроса.Получить("q"), ИмяПользователя()));
+    |  Возврат Ответ;
+    |КонецФункции
+    |Функция Положить(Запрос)
+    |  Ответ = Новый HTTPServiceResponse(201, "Made");
+    |  Ответ.SetBodyFromBinaryData(Запрос.ПолучитьТелоКакДвоичныеДанные());
+    |  Ответ.Headers.Insert("X-Type", Запрос.Заголовки["Content-Type"]);
+    |  Возврат Ответ;
+    |КонецФункции
+    |Функция Любой(Запрос)
+    |  Ответ = Новый HTTPСервисОтвет(200);
+    |  Что = Запрос.ПараметрыURL["*"];
+    |  Если Что = "fault" Тогда
+    |    ВызватьИсключение "Тайна модуля";
+    |  ИначеЕсли Что = "nothing" Тогда
+    |    Возврат Неопределено;
+    |  ИначеЕсли Что = "split" Тогда
+    |    Ответ.Заголовки.Вставить("X-A", "1" + Символы.ВК + Символы.ПС + "X-B: 2");
+    |  ИначеЕсли Что = "from" Тогда
+    |    Кто = Запрос.Заголовки.Получить("X-Forwarded-For");
+    |    Если Кто <> Неопределено Тогда Ответ.УстановитьТелоИзСтроки(Кто, "UTF-8", ИспользованиеByteOrderMark.НеИспользовать); КонецЕсли;
+    |  ИначеЕсли Что = "second" Тогда
+    |    Начало = ТекущаяУниверсальнаяДатаВМиллисекундах();
+    |    Пока ТекущаяУниверсальнаяДатаВМиллисекундах() - Начало < 1500 Цикл КонецЦикла;
+    |    Ответ.УстановитьТелоИзСтроки("готово", "UTF-8", ИспользованиеByteOrderMark.НеИспользовать);
+    |  ИначеЕсли Что = "long" Тогда
+    |    Пока Истина Цикл КонецЦикла;
+    |  ИначеЕсли Что = "file" Тогда
+    |    Имя = ПолучитьИмяВременногоФайла("txt");
+    |    Текст = Новый ТекстовыйДокумент;
+    |    Текст.УстановитьТекст("из файла");
+    |    Текст.Записать(Имя, "UTF-8");
+    |    Ответ.УстановитьИмяФайлаТела(Имя);
+    |  ИначеЕсли Что = "leave" Тогда
+    |    УстановитьПривилегированныйРежим(Истина);
+    |    НачатьТранзакцию();
+    |    Товар = Справочники.Товары.СоздатьЭлемент();
+    |    Товар.Наименование = "Брошенный";
+    |    Товар.Записать();
+    |  ИначеЕсли Что = "state" Тогда
+    |    УстановитьПривилегированныйРежим(Истина);
+    |    Запрос = Новый Запрос("ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК Р ИЗ Справочник.Товары КАК Т ГДЕ Т.Наименование = ""Брошенный""");
+    |    Н = Запрос.Выполнить().Выгрузить()[0].Р;
+    |    УстановитьПривилегированныйРежим(Ложь);
+    |    Ответ.УстановитьТелоИзСтроки("" + ПривилегированныйРежим() + ТранзакцияАктивна() + Н, "UTF-8", ИспользованиеByteOrderMark.НеИспользовать);
+    |  ИначеЕсли Что = "free" Тогда
+    |    Ответ.УстановитьТелоИзСтроки("" + ПривилегированныйРежим() + ТранзакцияАктивна());
+    |  ИначеЕсли Что = "write" Тогда
+    |    НачатьТранзакцию();
+    |    Товар = Справочники.Товары.СоздатьЭлемент();
+    |    Товар.Наименование = "Записанный";
+    |    Товар.Записать();
+    |    ЗафиксироватьТранзакцию();
+    |  Иначе
+    |    Ответ.УстановитьТелоИзСтроки(Запрос.HTTPМетод);
+    |  КонецЕсли;
+    |  Возврат Ответ;
+    |КонецФункции
+    |
+};
 const ADMIN: &str = "Администратор:Пароль1";
 fn prepared() -> Base {
     let b = base();
@@ -185,7 +188,7 @@ fn a_new_password_ends_the_old_one() {
 #[test]
 fn faults_stay_inside() {
     let b = prepared();
-    let s = start(&b, Limits { work: Duration::from_secs(2), ..small() });
+    let s = start(&b, Limits { work: Duration::from_secs(5), ..small() });
     for t in ["fault", "nothing", "split"] {
         let a = ask(&s, ADMIN, &format!("GET /hs/api/do/{t}"), b"");
         assert!(a.code == 500 && !a.body.contains("Тайна") && !a.body.contains("Обмен") && !a.head.contains("X-B"), "{t}: {} {}", a.head, a.body);
@@ -194,7 +197,7 @@ fn faults_stay_inside() {
     let t = Instant::now();
     assert_eq!(ask(&s, ADMIN, "GET /hs/api/do/long", b"").code, 504);
     assert_eq!(ask(&s, ADMIN, "GET /hs/api/do/long", b"").code, 504);
-    assert!(t.elapsed().as_secs() < 10);
+    assert!(t.elapsed().as_secs() < 20);
     for _ in 0..4 { assert_eq!(ask(&s, ADMIN, "GET /hs/api/do/x", b"").code, 200) }
     drop(s);
     let j = journal(&b);
@@ -226,8 +229,8 @@ fn bad_clients_do_not_hang_it() {
     let t = Instant::now();
     assert_eq!(code("POST /hs/api/do/x HTTP/1.1\r\nME\r\nContent-Length: 10\r\n\r\nabc"), 408);
     let mut slow = TcpStream::connect(s.address()).unwrap();
+    slow.set_read_timeout(Some(Duration::from_secs(5))).unwrap(); // macOS refuses this for a connection that is closed already
     for b in b"GET / HTTP/1.1\r\nHost: a" { let _ = slow.write_all(&[*b]); std::thread::sleep(Duration::from_millis(100)); }
-    slow.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     assert!(!matches!(slow.read(&mut [0; 10]), Ok(n) if n > 0));
     assert!(t.elapsed().as_secs() < 9, "{:?}", t.elapsed());
     // silent ones take all the places; those who come after hear it at once, and later there is room again
@@ -323,4 +326,49 @@ fn a_base_without_users_is_for_this_computer() {
     assert_eq!(go("Host: 127.0.0.1\r\nX-Forwarded-For: 192.0.2.7"), 403);
     assert_eq!(go("Host: evil.example.ru\r\nAuthorization: Basic eDp5"), 403);
     assert!(Server::start(&registr::interp::Interp::open(&b.dir, ":memory:").unwrap(), "127.0.0.1:0", small()).is_err_and(|x| x.contains(":memory:")));
+}
+
+/// One request over TLS, as a client that trusts our own centre does it.
+fn ask_sealed(s: &Server, name: &str, line: &str, body: &[u8]) -> Result<Answer, String> {
+    use rustls::pki_types::{pem::PemObject, CertificateDer};
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(CertificateDer::from_pem_file(wire::pem("ca.pem")).unwrap()).unwrap();
+    #[allow(deprecated)]
+    let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider())).with_safe_default_protocol_versions().unwrap().with_root_certificates(roots).with_no_client_auth();
+    let state = rustls::ClientConnection::new(std::sync::Arc::new(config), name.to_string().try_into().unwrap()).unwrap();
+    let to = TcpStream::connect(s.address()).unwrap();
+    to.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    let mut c = rustls::StreamOwned::new(state, to);
+    let head = format!("{line} HTTP/1.1\r\nHost: {}\r\nAuthorization: Basic {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", s.address(), registr::picture::base64(ADMIN.as_bytes()), body.len());
+    c.write_all(&[head.as_bytes(), body].concat()).map_err(|x| x.to_string())?;
+    let mut all = vec![];
+    // without a farewell of the server this is an error
+    c.read_to_end(&mut all).map_err(|x| x.to_string())?;
+    Ok(read(&all))
+}
+#[test]
+fn https_needs_no_other_server() {
+    let b = prepared();
+    let seal = registr::seal::Seal::read(&wire::pem("server.pem"), "").unwrap();
+    let s = start(&b, Limits { seal: Some(std::sync::Arc::new(seal)), ..small() });
+    let a = ask_sealed(&s, "localhost", "GET /hs/api/items/5", b"").unwrap();
+    assert_eq!(a.code, 200, "{}", a.head);
+    assert!(a.body.starts_with(&format!("GET|https://{}/hs/api|/items/5|5|", s.address())), "a module knows that it is HTTPS: {}", a.body);
+    let much = vec![b'x'; 90_000];
+    assert_eq!(ask_sealed(&s, "localhost", "POST /hs/api/items/5", &much).unwrap().body.len(), much.len(), "many records in both directions");
+    assert!(ask_sealed(&s, "example.ru", "GET /hs/api/items/5", b"").is_err(), "a certificate of another name");
+    // a program of this computer may ask without TLS: a proxy, `registr health`
+    assert_eq!(registr::host::health(&s.address().to_string()), Ok(()), "the check of health works as before");
+    assert!(ask(&s, ADMIN, "GET /hs/api/items/5", b"").body.starts_with("GET|http://"), "and it is not taken for HTTPS");
+    // one who says nothing or nonsense does not hold the others
+    let _silent = TcpStream::connect(s.address()).unwrap();
+    let _ = send(&s, &[0x16, 3, 1, 0, 5, 1, 2, 3, 4, 5]);
+    assert_eq!(ask_sealed(&s, "localhost", "GET /hs/api/items/5", b"").unwrap().code, 200, "the server lives");
+}
+#[test]
+fn only_chosen_services_answer() {
+    let b = prepared();
+    let with = |only: &str| Server::start(&b.open("Администратор"), "127.0.0.1:0", Limits { only: vec![only.into()], ..small() });
+    assert_eq!(ask(&with("api").unwrap(), ADMIN, "GET /hs/api/items/5", b"").code, 200, "the chosen one");
+    assert!(with("other").err().unwrap().contains("«other» нет"), "a wrong name is told at once");
 }

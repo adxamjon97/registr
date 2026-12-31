@@ -7,9 +7,9 @@ use crate::objects::Obj;
 use crate::value::Value;
 use std::sync::Arc;
 
-/// `digits`: of a number, 0 for any; `part`: 0 a date with a time, 1 a date, 2 a time; `others`: types by their names in lower case.
+/// `digits`: of a number, 0 for any; `part`: 0 a date with a time, 1 a date, 2 a time; `others`: types by their names in lower case; `nothing`: `Неопределено` of a query may be here.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Fine { pub digits: u32, pub positive: bool, pub part: u8, pub fixed: bool, pub others: Vec<String> }
+pub struct Fine { pub digits: u32, pub positive: bool, pub part: u8, pub fixed: bool, pub others: Vec<String>, pub nothing: bool }
 /// Never makes types unequal: a base keeps values of both alike.
 #[derive(Clone, Debug, Default)]
 pub struct Exact(pub Option<Arc<Fine>>);
@@ -32,6 +32,7 @@ pub fn both(a: &Ty, b: &Ty) -> Exact {
         part: match date { (true, true) => if x.part == y.part { x.part } else { 0 }, (true, _) => x.part, _ => y.part },
         fixed: match text { (true, true) => x.fixed && y.fixed, (true, _) => x.fixed, _ => y.fixed },
         others,
+        nothing: x.nothing || y.nothing,
     })
 }
 /// A number, a text or a date cut to what the description allows.

@@ -33,7 +33,7 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 
 ## Eng muhim önta böşliq
 
-1. Huquq mijoz tomonida: har oyna PostgreSQL ga özi ulanadi, СУБД parolini bilgan odam rollarni çetlab ötadi. Ilova serveri yöq (J1, H11), ulaniş şifrlanmaydi (H13).
+1. Huquq mijoz tomonida: har oyna PostgreSQL ga özi ulanadi, СУБД parolini bilgan odam rollarni çetlab ötadi. Ilova serveri yöq (J1, H11), ulaniş TLS bilan şifrlanadi (H13 tayyor).
 2. Konfigurator faqat modul matnini tahrirlaydi: obyekt, xossa, forma va rolni özgartirib bölmaydi (A2, A3, C1, C4).
 3. Baza tuzilişini yangilaş faqat qöşadi: tur, nom özgarişi va öçiriş yöq (I1), baza qaysi konfiguratsiyaniki ekani yozilmaydi (I3).
 4. Forma modullari studiyada körinmaydi, ularda töxtaş nuqtasi ham yöq (B5).
@@ -98,7 +98,7 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | C4 | Rollar va huquqlar muharriri | Har rol uçun obyekt va huquqlar jadvali, RLS şablonlari [s1]; 8.5 da qulaylaştiriş e'lon qilingan [s4] | **yöq**. Öqiş va qöllaş bor: `src/rights.rs:41`, tahrirlaş yöq | [M] Matritsa: qatorda obyekt, ustunda rol. "Kim nimani köradi" savoliga javob: foydalanuvçi tanlanadi, qaysi rol nimani bergani yoziladi. Amalga yetadigan eng kam huquqni topiş (1C ham şuni e'lon qilgan [s4]) | 1 | M |
 | C5 | Dastlabki qiymatlar (predefined) muharriri | Daraxt, kod, nom [s1] | **yöq**. Körsatiladi: `studio/src/view.rs:273` | A2 yozuvçisi ustida jadval | 2 | S |
 | C6 | Reglament vazifasi jadvali muharriri | Kun, hafta, oy, takror sahifalari [T] | **yöq**. Jadval öqiladi va yoziladi: `src/schedule.rs:33`, `src/schedule.rs:57`, oynasi yöq | [M] Bitta satr va keyingi 5 işga tuşiş vaqti körsatiladi: xato darhol körinadi | 2 | S |
-| C7 | Xarita, geografik sxema, marşrut kartasi muharriri | Bor [T] | **yöq**. Marşrut kartasi ham yöq (README, "Obyekt turlari") | Hozirça kerak emas. УТ da marşrut kartasi kam, geografik sxemaga ehtiyoj deyarli yöq | 3 | L |
+| C7 | Xarita, geografik sxema, marşrut kartasi muharriri | Bor [T] | Xarita va marşrut kartasi **bor**, geografik sxema maydoni yöq | Hozirça kerak emas. УТ da marşrut kartasi kam, geografik sxemaga ehtiyoj deyarli yöq | 3 | L |
 
 ### D. Özgarişlar, jamoa, kengaytma
 
@@ -122,11 +122,11 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | E3 | Xatoda töxtaş | Har xatoda, matn böyiça yoki nolga bölişda [s11] | **yöq**. Yöq | Xato tuğilgan joyda (`Попытка` içida ham) töxtaş, matn filtri. `Exc` yaratiladigan bitta joyga ilgak | 1 | S |
 | E4 | Qiymatni özgartiriş, tablo | Oddiy qiymatlar özgartiriladi, 4 betli tablo [s11] | **qisman**. `studio/src/app.rs:641` ifoda hisoblaydi. Özgartiriş va doimiy tablo yöq, tarkib faqat bir daraja va 100 qator: `src/debug.rs:189` | Ifoda röyxati saqlanadi. Jadval qiymati alohida oynada saralanadigan jadval bölib oçiladi. Bölaklar söralganda yuklanadi | 2 | M |
 | E5 | Fon vazifalari, server va masofaviy otladka | HTTP orqali `dbgs`, filtr, avtoulaniş [s12] | **qisman**. `src/interp.rs:69` da dastur özi studiyaga ulanadi, faqat `127.0.0.1`. Fon vazifasida nuqta işlamaydi (README) | J1 serveri orqali: studiya bitta şifrlangan ulanişda seanslar röyxatini köradi, tanlaganiga ulanadi. Boşqa seanslar töxtamaydi. Huquq: `Администрирование` | 2 | L |
-| E6 | Tezlikni ölçaş | Qatorlar böyiça soni va vaqti [s1] | **yöq**. Yöq | Qator hisoblagiçlari massivda (hash emas) va sörov vaqti alohida. Natija alanga grafigi (flame graph) va "bir xil sörov 300 marta ketdi" (N+1) ogohlantirişi, modulda qator yonida vaqt | 1 | M |
-| E7 | Kodning sinov bilan qoplanişi | 1C blogida e'lon bor (2026-05-19) [s4], undan oldin taşqi Coverage41C [s13] | **yöq**. Yöq | E6 hisoblagiçining özi: bajarilgan qatorlar biti. Muharrir çetida rang, `lcov` fayli CI uçun | 2 | S |
+| E6 | Tezlikni ölçaş | Qatorlar böyiça soni va vaqti [s1] | yadrosi **tayyor** (27.12.2026): `src/profile.rs`, `src/profile/data.rs`, `registr profile`; oynasi **tayyor** (28.12.2026, `studio/src/tempo.rs`) | Qator hisoblagiçlari massivda (hash emas) va sörov vaqti alohida. Natija alanga grafigi (flame graph) va "bir xil sörov 300 marta ketdi" (N+1) ogohlantirişi, modulda qator yonida vaqt | 1 | M |
+| E7 | Kodning sinov bilan qoplanişi | 1C blogida e'lon bor (2026-05-19) [s4], undan oldin taşqi Coverage41C [s13] | **tayyor** (27.12.2026), buyruq qatorida: `registr profile a.json --lcov`; muharrir çetidagi rang oynadan keyin | E6 hisoblagiçining özi: bajarilgan qatorlar biti. Muharrir çetida rang, `lcov` fayli CI uçun | 2 | S |
 | E8 | Kod tekşiruvlari | 1C: АПК, EDT da 1С:Стандарты, jamoa BSL Language Server [s13] | **qisman**. Studiyada 3 tekşiruv: `studio/src/bsl.rs:179`. `edtconv check` da 157 qoida bor (ölçandi: 0.7.12), ulanmagan | `edtconv check --json` ni fonda çaqirib, `Problems` paneliga qöşiş. Faqat özgargan fayllar. Qoida izohi va öçiriş belgisi şu yerda | 1 | S |
-| E9 | Sinov yurgizuvçi | YAxUnit, Vanessa va boşqalar kengaytma sifatida [s13] | **yöq**. Öz sinovlarimiz Rust'da: `tests/`. Konfiguratsiya uçun yurgizuvçi yöq | `registr test`: `&Тест` belgili eksport metodlar, har biri tranzaksiyada va oxirida qaytariladi, yadrolar soni böyiça parallel (SQLite nusxasi). Natija JUnit. Ma'lumotni qaytariş 1C'dagidan arzon, çunki ulaniş yengil | 1 | M |
-| E10 | Oyna stsenariysi sinovi | Sinov menejeri va mijozi, Vanessa [T] | **yöq**. Oynasiz forma oçiş bor: `src/main.rs:55` va `src/form.rs:295` | Oynasiz model ustida: "maydonga yoz, tugmani bos" ekransiz soniyada yuzlab. Yozib oliş tugmasi. Keyin Vanessa qadamlarining bir qismi | 2 | M |
+| E9 | Sinov yurgizuvçi | YAxUnit, Vanessa va boşqalar kengaytma sifatida [s13] | **tayyor** (27.12.2026): `registr test`, `src/bsl_test.rs`, `src/bsl_assert.rs` | `registr test`: `&Тест` belgili eksport metodlar, har biri tranzaksiyada va oxirida qaytariladi, yadrolar soni böyiça parallel (SQLite nusxasi). Natija JUnit. Ma'lumotni qaytariş 1C'dagidan arzon, çunki ulaniş yengil | 1 | M |
+| E10 | Oyna stsenariysi sinovi | Sinov menejeri va mijozi, Vanessa [T] | **qisman** (27.12.2026): ekransiz sinov tayyor (`src/form_steps.rs`); qadamlarni yozib oliş va Vanessa qadamlari yöq | Oynasiz model ustida: "maydonga yoz, tugmani bos" ekransiz soniyada yuzlab. Yozib oliş tugmasi. Keyin Vanessa qadamlarining bir qismi | 2 | M |
 | E11 | Server çaqiruvidagi keçikişni taqlid qiliş | Konfiguratorda bor [s1] | **yöq**. Mijoz va server bitta jarayon | J1 dan keyin: çaqiruvlar soni va hajmini körsatiş foydaliroq | 3 | S |
 
 ### F. Yetkaziş va fayllar
@@ -163,14 +163,14 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | H3 | Parol talablari va muddati | Uzunlik, murakkablik, sizdirilgan parollar röyxati (8.3.26) [s2] | **yöq**. `src/users.rs:202` har qanday parolni qabul qiladi | Uzunlik va sizdirilganlar röyxati (Bloom filtri, internetsiz işlaydi). Majburiy oylik almaştiriş standart holatda öçiq | 2 | S |
 | H4 | Parol terişdan himoya, vaqtinça bloklaş | Bor, blok röyxati alohida [s4] | **yöq**. Sekin xeş bor, uriniş soni sanalmaydi: `src/users.rs:98` | Urinişlar bazada: nom va manzil böyiça ösuvçi kutiş. Fayl bazada foydasi çeklangan (faylni köçirib oliş mumkin), haqiqiy himoya J1 da | 1 | S |
 | H5 | Tizim foydalanuvçisi bilan kiriş (OS) | Windows va Linux Kerberos [T] | **yöq**. Yöq | J1 da Kerberos (Negotiate). Mahalliy bazada kerak emas | 3 | M |
-| H6 | OpenID Connect, JWT, OpenID | Bor, 8.3.22 da moslaştiriş kalitlari [s15][s16] | **yöq**. Yöq | Server faqat OIDC (kod va PKCE) va imzosi tekşirilgan JWT qabul qiladi. Eski OpenID 2.0 qilinmaydi | 2 | M |
+| H6 | OpenID Connect, JWT, OpenID | Bor, 8.3.22 da moslaştiriş kalitlari [s15][s16] | **bor**: `src/{jwt,bearer,oauth}.rs`: imzosi tekşirilgan JWT (`registr tokens`), `КлиентOAuth` (kod va PKCE). Kiriş oynasida «Provayder bilan kiriş» tugmasi yöq | Server faqat OIDC (kod va PKCE) va imzosi tekşirilgan JWT qabul qiladi. Eski OpenID 2.0 qilinmaydi | 2 | M |
 | H7 | Ikki bosqiçli kiriş | Bor [s16]; QR va poçta orqali kiriş 8.3.26-27 [s2] | **yöq**. Yöq | TOTP (RFC 6238) va passkey (WebAuthn): taşqi SMS xizmati kerak emas. PIN bilan qisqa kiriş keyin | 2 | M |
 | H8 | Faol seanslar | Röyxat, uziş; 8.5 da foydalanuvçining özi ham boşqaradi [s4] | **bor**. `src/sessions.rs`: röyxat va uziş, bazadagi jadval orqali. Foydalanuvçi öz seanslarini hali boşqarmaydi | J1 xotirasida jadval: kim, qayerdan, nima işlayapti, neça ms. Yangilaniş oqim bilan keladi, "Yangilaş" tugmasi kerak emas | 1 | M |
 | H9 | Seanslarni bloklaş, monopol rejim | Boşlaniş va tugaş vaqti, ruxsat kodi, xabar [T] | **yöq**. `МонопольныйРежим` faqat huquq nomi: `src/rights.rs:21` | Bazada bitta yozuv: vaqt, matn, kod. PostgreSQL da maslahat qulfi bilan. Foydalanuvçiga qolgan vaqt sanoği | 2 | S |
 | H10 | Rollar va qatorlarni çeklaş (RLS) | Rollar, şablon, `РАЗРЕШЕННЫЕ` [s16] | **bor**. `src/rights.rs`, `src/access.rs:66`: içki sörov, virtual jadval va hisobotda ham | 1C'nikidan qat'iyroq: tuşunilmagan çeklov taqiqlaydi. Sekin joyi: `РАЗРЕШЕННЫЕ` siz sörov ikki marta bajariladi. Bitta sörovga birlaştiriş mumkin | 2 | M |
 | H11 | Huquq haqiqatan serverda tekşirilişi | Klaster orqali, mijoz СУБД ni körmaydi [s17] | **yöq**. Studiya PostgreSQL ga özi ulanadi (`src/pg.rs:143`), huquq mijoz jarayonida. СУБД parolini bilgan odam hammasini köradi | J1 dagi server. Undan oldin README da oçiq ogohlantiriş. Bu işonçli tarmoqdan taşqarida işlatişga tösiq | 1 | L |
 | H12 | Xavfsizlik profillari, xavfsiz rejim | Fayl, tarmoq, COM, taşqi kodni çeklaş [T] | **qisman** (`src/allow.rs`): `БезопасныйРежим`, papka va manzillar ruxsati, `registr allow`. Profil muharriri yöq | Ruxsatlar röyxati (papka, manzil, dastur) har manba uçun: konfiguratsiya, kengaytma, taşqi obrabotka. Standart: hammasi yopiq. K guruhi boşlanişidan oldin qilinişi şart, keyin qöşiş qiyin | 1 | M |
-| H13 | Şifrlangan ulaniş | HTTPS, mijoz va server orasida, СУБД bilan TLS [T] | **yöq**. `src/pg.rs:4` `NoTls`, README da yozilgan | rustls bilan TLS, sertifikat tekşiruvi standart yoqiq. Manzilda `sslmode` hozir hisobga olinmaydi | 1 | S |
+| H13 | Şifrlangan ulaniş | HTTPS, mijoz va server orasida, СУБД bilan TLS [T] | **tayyor** (27.12.2026): `src/pg_tls.rs`, `sslmode`, `sslrootcert`; mijoz sertifikati yöq | rustls bilan TLS, sertifikat tekşiruvi standart yoqiq. Manzilda `sslmode` hozir hisobga olinmaydi | 1 | S |
 | H14 | Fayl bazani şifrlaş | 1C fayl bazasida ham yöq [T] | **yöq**. Baza oçiq SQLite fayli: `src/db.rs:340` | [E] SQLCipher yoki diskni şifrlaş. Avval hujjatda ogohlantiriş, keyin kerak bölsa | 3 | M |
 | H15 | Windows'da tasodifiy son | Platformaning özi beradi | **bor**: `BCryptGenRandom` (`src/db.rs`) | `getrandom` kutubxonasi yoki `BCryptGenRandom`. Bir kunlik iş, tezda tuzatiş kerak | 1 | S |
 
@@ -201,7 +201,7 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | J2 | Mijoz va server protokoli | Asosiy mijoz TCP, yupqa va veb mijoz HTTP(S) [s17] | **yöq**. Forma modeli interfeysdan ajratilgan: `src/form.rs:1` | WebSocket yoki HTTP/2 ustida ikkilik xabar: forma holatining faqat farqi. Bir bosiş = bitta borib keliş. Röyxat oqim bilan keladi. Eski versiya bilan moslik raqami | 1 | L |
 | J3 | `&НаКлиенте`, `&НаСервере` ajratiş | Kompilyatsiyada tekşiriladi, kontekst uzatiladi [T] | **qisman**. `src/parser.rs:93` server şoxlari olinadi, hammasi bitta jarayonda | Mijoz kodi ham serverda bajariladi, mijoz faqat çizadi: tarmoqqa qiymat emas, oyna farqi ketadi. Sekin aloqada: `ПодключитьОбработчикОжидания` va oddiy hisoblar mijozda WASM bilan, keyinroq | 1 | L |
 | J4 | Yupqa mijoz | Alohida örnatiladigan dastur [s17] | **qisman**. egui oynasi bor, tarmoq orqali işlamaydi: `studio/src/work.rs:26` | Şu oynaning özi J2 bilan. Örnatilgan fayl kiçikligi hisobga olinib, launcher içida | 1 | M |
-| J5 | Veb mijoz | Brauzer, örnatmasdan, PWA; server uçun Apache yoki IIS [s23] | **yöq**. Yöq | [M] Ikki yöl: egui WASM (tez tayyor, katta fayl, matn tanlaş va ekran öquvçisi zaif) yoki HTML ga J2 farqini qöyuvçi yengil mijoz. Tavsiya: ikkinçisi. Alohida veb server kerak emas | 2 | L |
+| J5 | Veb mijoz | Brauzer, örnatmasdan, PWA; server uçun Apache yoki IIS [s23] | **yöq**. Yöq | [M] Ikki yöl: egui WASM (tez tayyor, katta fayl, matn tanlaş va ekran öquvçisi zaif) yoki HTML ga J2 farqini qöyuvçi yengil mijoz. Qaror (31.12.2026): birinçisi, çunki client hamma qurilmada bitta kod bölişi kerak; ikkinçisi egui'ning ekran öquvçisi yetmasa. Alohida veb server kerak emas | 2 | L |
 | J6 | Yuk taqsimlaş | Yangi seans tezroq serverga, 2 barobar farq bölsa köçadi [s17] | **yöq**. Yöq | Bir server yetgunça qilinmaydi. Keyin holatsiz nusxalar va oldida oddiy proksi, seans holati bazada | 3 | L |
 | J7 | Nosozlikka çidamlilik | Nosozlik darajasi, seans nusxalari [s17] | **yöq**. Yöq | PostgreSQL replikasi va ikkinçi `registr serve`. Özimiz konsensus yozmaymiz | 3 | L |
 | J8 | Qulflar boşqaruvi | Klaster menejerida [s17] | **qisman**. `src/locks.rs`, `src/db.rs:166`: PostgreSQL maslahat qulflari, registr butunligiça qulflanadi | Ölçov qiymatlari xeşi böyiça qulf, doim bir xil tartibda olinadi (özaro kutiş bölmaydi). Parallel ötkazişda asosiy tösiq şu | 1 | M |
@@ -230,7 +230,7 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | K11 | Almaşinuv rejalari | Özgarişni röyxatga oliş, raqamli xabar, tasdiq [s29] | **qisman**. Tugunlar bor: `src/write.rs:61`. Röyxatga oliş va xabar yöq (README) | Bitta umumiy jurnal jadvali (obyekt, versiya raqami), tugunda "qayergaça oldi" soni. 1C'dagi har tugunga alohida yozuv örniga: N tugunda yoziş N marta emas, 1 marta. Tugunga xos filtr tanlaşda | 1 | L |
 | K12 | Taqsimlangan baza (РИБ) | Bir xil konfiguratsiya, xabar orqali [s29] | **yöq**. Yöq | K11 dan keyin. Konfiguratsiya xabarda emas, xeş bilan alohida keladi | 3 | L |
 | K13 | Universal almaşinuv, EnterpriseData | XML format, Конвертация данных [s30] | **yöq**. Yöq | K3, K4, K11 dan keyin 1C bilan almaşiş uçun zarur. Format oçiq hujjatlari böyiça, öz sinov fayllari bilan | 2 | L |
-| K14 | Poçta | SMTP, POP3, IMAP [s30] | **yöq**. Yöq | Jönatiş navbati (K10) va SMTP. IMAP keyin, POP3 qilinmaydi | 2 | M |
+| K14 | Poçta | SMTP, POP3, IMAP [s30] | **bor**: SMTP, IMAP, POP3 (`src/mail.rs`, `src/mailin.rs`), haqiqiy serverda sinalmagan | Papka yaratiş va köçiriş keyin | 2 | M |
 | K15 | FTP | `FTPСоединение` [s26] | **yöq**. Yöq | Eski almaşinuv uçun oddiy mijoz. SFTP foydaliroq | 3 | S |
 | K16 | SMS, messenjer | Platforma va kutubxona orqali; WhatsApp hamkorlik tizimida [s2] | **yöq**. Yöq | Alohida obyekt kerak emas: K5 va tayyor modul. Mahalliy provayder va Telegram bot namunasi | 3 | S |
 | K17 | COM, taşqi ulaniş, OLE | Faqat Windows [s30] | **yöq**. Yöq | Qilinmaydi. Excel uçun fayl öqiş va yoziş (XLSX yoziş bor: `src/sheet_out.rs:140`), boşqasiga HTTP | 3 | L |
@@ -248,7 +248,7 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | L1 | Ştrix-kod skaneri | Драйвер yoki klaviatura rejimi, БПО kutubxonasi [s33] | **bor**, haqiqiy skanerda sinalmagan. `ВнешнееСобытие` formada: klaviatura skaneri va COM-port (`studio/src/work/`, `src/port.rs`) | Klaviatura rejimini drayversiz ajratiş: belgilar orasi 30 ms dan kam va Enter bilan tugasa, bu skaner. Fokus qayerda bölsa ham hodisa boradi. Kassa va ombor uçun birinçi iş | 1 | S |
 | L2 | Ştrix-kod va QR çiziş | Komponenta orqali [T] | **bor**. `НарисоватьШтрихкод`: EAN13, EAN8, Code128, GS1-128, Code39, ITF14, QR, DataMatrix, GS1DataMatrix; oyna va PDF da vektor | EAN-13, Code 128, QR, DataMatrix yadroning özida, PDF va oynaga vektor | 1 | S |
 | L3 | Fiskal kassa (ККТ), çek | БПО drayverlari [s33] | **yöq**. Yöq | [E] Drayver oddiy HTTP yoki alohida jarayon. Özbekistonda virtual kassa va soliq talabi: hujjat va sertifikat kerakligi aniqlanadi [T] | 2 | L |
-| L4 | Tarozi, narx körsatgiç, tölov terminali, çek printeri | БПО [s33] | **qisman**. Çek printeri bor: `ПринтерЧеков` (ESC/POS), haqiqiy printerda sinalmagan. Tarozi, narx körsatgiç, terminal yöq | Boğlaniş tayyor: `ПоследовательныйПорт` (`src/port.rs`, COM-port va tarmoq). Qoldi: ESC/POS töğridan-töğri (USB, tarmoq): 1 soniyadan kam, brauzersiz. Terminal: bank protokoli böyiça alohida | 2 | M |
+| L4 | Tarozi, narx körsatgiç, tölov terminali, çek printeri | БПО [s33] | **qisman**. Çek printeri bor: `ПринтерЧеков` (ESC/POS), haqiqiy printerda sinalmagan. Yorliq printeri, tarozi, xaridor ekrani va «Qurilmalar» oynasi bor (31.12.2026, `src/devices.rs`), haqiqiy qurilmada sinalmagan. Terminal yöq | Boğlaniş tayyor: `ПоследовательныйПорт` (`src/port.rs`, COM-port va tarmoq). Qoldi: ESC/POS töğridan-töğri (USB, tarmoq): 1 soniyadan kam, brauzersiz. Terminal: bank protokoli böyiça alohida | 2 | M |
 | L5 | Yorliq va narx yorliği çop etiş | Maket va printer drayveri [T] | **yöq**. A4 sahifalaş: `src/pages.rs` | Yorliq ölçami va ZPL yoki TSPL çiqişi | 2 | S |
 | L6 | Telefoniya | Hamkorlik tizimi yoki taşqi yeçim [T] | **yöq**. Yöq | K6 ga kelgan sörov (webhook) mijoz kartasini oçadi. Alohida mexanizm kerak emas | 3 | S |
 
@@ -268,7 +268,7 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | N1 | Linux | deb, rpm, server va mijoz [T] | **bor** (`packaging/make.sh`): deb, rpm, tar.gz va kutubxonasiz buyruq dasturi | Bitta boğliqliksiz fayl, AppImage yoki Flatpak, deb. Naşr joyi [E] | 1 | S |
 | N2 | Windows | Örnatuvçi, tarmoq orqali [T] | **bor** (`packaging/registr.nsi`): zip va administrator huquqisiz örnatuvçi, uç tilda. Faqat wine da sinaldi, imzo yöq | Bitta oyna: studio. `ui-win32` va `ui-iced` ni saqlaş uç barobar mehnat, töxtatiş kerakligi [E]. Kod imzosi [E] | 1 | M |
 | N3 | macOS | Mijoz bor [T] | **qisman**. Şartli kod bor: `studio/src/launch.rs:272`, sinalmagan [T] | Universal fayl, notarizatsiya [E] | 3 | M |
-| N4 | Avtomatik yiğiş va sinov (CI) | 1C'ning içki jarayoni oçiq emas | **bor**: `.github/workflows`, `Jenkinsfile`. GitHub dagi naşr yöli hali bir marta ham yurgizilmagan | Har özgarişda: SQLite, PostgreSQL, uç OS. Naşr SBOM va imzo bilan. Hisobot joyi [E] | 1 | S |
+| N4 | Avtomatik yiğiş va sinov (CI) | 1C'ning içki jarayoni oçiq emas | **bor**: `.github/workflows`, `packaging/Jenkinsfile`. GitHub dagi naşr yöli hali bir marta ham yurgizilmagan | Har özgarişda: SQLite, PostgreSQL, uç OS. Naşr SBOM va imzo bilan. Hisobot joyi [E] | 1 | S |
 | N5 | Konteyner | Rasmiy tayyor rasm borligi aniqlanmadi [T] | **bor**: `Dockerfile`, `compose.yaml`, `deploy/`. amd64 da sinaldi, arm64 hali yurgizilmagan | `registr serve` uçun kiçik rasm, oddiy foydalanuvçi nomidan | 2 | S |
 | N6 | Interfeys tillari | Köp til [T] | **yöq**. Studiya matnlari kodda rusça: `studio/src/app.rs:52` | Matnlar jadvali: özbek lotin, rus, ingliz. Qatorlar köpaygani sari qiyinlaşadi, erta boşlaş kerak | 2 | M |
 | N7 | Qulaş hisoboti va matnni tiklaş | Dump va texnologik jurnal [s21] | **tayyor**. Fon vazifasidagi içki xato aytiladi, oyna qoladi; qulaş hisoboti sozlamalar yonidagi faylda, saqlanmagan modul matni keyingi oçilişda taklif qilinadi (`studio/src/crash.rs`) | Studiyada `panic = "unwind"`, fon vazifasi yiqilsa oyna qoladi. Panikada tahrirlanayotgan matn vaqtinçalik faylga (har 10 soniyada ham), keyingi oçilişda tiklaş. Heç narsa tarmoqqa yuborilmaydi | 1 | S |
@@ -282,12 +282,12 @@ Har qatorda jadvaldagi raqamlar turadi. «Avval» dan keyingi raqamlar tugamasda
 Yangi oyna deyarli kerak emas, foydasi darhol seziladi.
 
 - [x] **H15** Windows'da tuz va kalitlar uçun kriptografik tasodifiy son
-- [ ] **H13** PostgreSQL ga TLS, `sslmode` ni hisobga oliş
+- [x] **H13** PostgreSQL ga TLS, `sslmode` ni hisobga oliş
 - [ ] **N7** Studiyada içki xato oynani yopmasin, saqlanmagan matn tiklansin
-- [ ] **B5, E1** Forma, buyruq, ilova va seans modullarini daraxtga qöşiş, ularda töxtaş nuqtasi
+- [x] **B5, E1** Forma, buyruq, ilova va seans modullarini daraxtga qöşiş, ularda töxtaş nuqtasi
 - [ ] **E8** `edtconv check --json` natijasini muammolar paneliga çiqariş
-- [ ] **B3** Metod parametrlarini körsatiş
-- [ ] **E2, E3** Şartli nuqta, jurnalga yozadigan nuqta, xatoda töxtaş
+- [x] **B3** Metod parametrlarini körsatiş
+- [x] **E2, E3** Şartli nuqta, jurnalga yozadigan nuqta, xatoda töxtaş
 - [ ] **H1** `registr user add` va foydalanuvçilar oynasi [M]
 - [ ] **H4** Notöğri parol uçun ösuvçi kutiş
 - [ ] **I8** `registr backup`: nusxa va uni oçib tekşiriş
@@ -304,14 +304,14 @@ Maqsad: noldan kiçik savdo konfiguratsiyasini faqat Registr'da yoziş, işga tu
 - [ ] **I3** Bazada konfiguratsiya xeşi va nusxasi
 - [ ] **I1** Tuzilişni yangilaş rejasi: tur va nom özgarişi, öçiriş. Avval: I3
 - [ ] **A5, A11** Teskari indeks, tez qidiriş va almaştiriş. Avval: A1
-- [ ] **B6** Çuqurroq sintaksis tekşiruvi. Avval: A5
+- [x] **B6** _(sörov matnidagi nomlar; özgaruvçi va parametr soni hali yöq)_ Çuqurroq sintaksis tekşiruvi. Avval: A5
 - [ ] **C1** Forma muharriri [M]. Avval: A2, A3
 - [ ] **C4** Rollar matritsasi [M]. Avval: A2
-- [ ] **B2, B7** Turlarni biladigan töldiriş va öz yordam matnlarimiz. Avval: A5
+- [x] **B2, B7** Turlarni biladigan töldiriş va öz yordam matnlarimiz. Avval: A5
 - [ ] **B10, B9** Sörov konsoli, keyin sörov tuzuvçi [M]
 - [ ] **D1** Git: farq, tarix, tarmoq
-- [ ] **E9** `registr test`. Avval: I9
-- [ ] **E6** Tezlikni ölçaş va N+1 ogohlantirişi
+- [x] **E9** `registr test`. Avval: I9
+- [ ] **E6** (yadrosi tayyor) Tezlikni ölçaş va N+1 ogohlantirişi
 - [ ] **H12** Ruxsatlar röyxati va xavfsiz rejim
 - [x] **K1, K2, K3** Fayl, JSON, XML. Avval: H12
 - [ ] **K20** Excel va CSV dan yuklaş [M]. Avval: K1
@@ -345,7 +345,8 @@ Işonçsiz tarmoqda işlaşning şarti. Forma modeli tayyorligi yordam beradi.
 Avval alohida qismlar (ma'lumotnomalar, savdo hujjati, bitta hisobot), butun УТ emas. Yadro qismlari `docs/reja-1.md` da.
 
 - [ ] **D7** Taşqi hisobot va obrabotkalar. Avval: H12
-- [ ] **D5, D6** Kengaytmalarni qöllaş, keyin yaratiş [M]. Avval: A5
+- [x] **D5** Kengaytmalarni qöllaş
+- [ ] **D6** Kengaytma yaratiş [M]. Avval: A5
 - [ ] **D3, D4** Uç tomonlama birlaştiriş [M], поставщик tarmoği. Avval: A1, D1
 - [ ] **F7** 1C bazasidan ma'lumot köçiriş obrabotkasi [E]. Avval: K3
 - [ ] **K11** Özgarişlar jurnali va almaşinuv xabarlari

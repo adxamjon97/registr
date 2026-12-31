@@ -57,9 +57,13 @@ impl SignIn {
     /// Tries the name and the password. The password is forgotten either way; what went wrong is in `error`.
     pub fn enter(&mut self) -> Option<Interp> {
         let password = std::mem::take(&mut self.password);
+        self.by(if self.name.trim().is_empty() { None } else { Some(Login::Name { name: self.name.clone(), password }) })
+    }
+    /// Enters with what the provider of an organisation has proved, see `provider::Signing`.
+    pub fn enter_proved(&mut self, p: crate::provider::Proof) -> Option<Interp> { self.password.clear(); self.by(Some(Login::Provider(p))) }
+    fn by(&mut self, who: Option<Login>) -> Option<Interp> {
         let i = self.base.take()?;
-        let r = if self.name.trim().is_empty() { Err(Refusal::Nameless) } else { i.sign_in(Login::Name { name: self.name.clone(), password }) };
-        match r {
+        match who.map_or(Err(Refusal::Nameless), |w| i.sign_in(w)) {
             Ok(()) => match i.speak() { Ok(i) => { self.error.clear(); Some(i) } Err(x) => { self.error = x; None } },
             Err(x) => { self.error = x.to_string(); self.failed += 1; self.base = Some(i); None }
         }

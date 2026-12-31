@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GraphicalSchema xmlns="http://v8.1c.ru/8.3/xcf/scheme" xmlns:sch="http://v8.1c.ru/8.2/data/graphscheme" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Items>
+		<Start id="1" uuid="dc0d95a0-8cb5-504e-a2b8-734905c78a5a">
+			<Properties>
+				<Name>Старт</Name>
+				<Title/>
+				<Location top="0" left="0" bottom="60" right="120"/>
+			</Properties>
+			<Events>
+			</Events>
+		</Start>
+		<Processing id="2" uuid="e85e0f5e-078a-5aa4-b1cd-1135f6d94f90">
+			<Properties>
+				<Name>А</Name>
+				<Title/>
+				<Location top="100" left="0" bottom="160" right="120"/>
+			</Properties>
+			<Events>
+				<Event name="Processing">ШагА</Event>
+			</Events>
+		</Processing>
+		<Condition id="3" uuid="4baf1725-6ae9-579c-af90-4965e338a636">
+			<Properties>
+				<Name>Б</Name>
+				<Title/>
+				<Location top="200" left="0" bottom="260" right="120"/>
+				<TruePortIndex>3</TruePortIndex>
+				<FalsePortIndex>4</FalsePortIndex>
+			</Properties>
+			<Events>
+				<Event name="ConditionCheck">ШагБ</Event>
+			</Events>
+		</Condition>
+		<Completion id="4" uuid="7e29ef68-b8c1-58b0-9d28-0aebcfece340">
+			<Properties>
+				<Name>Завершение</Name>
+				<Title/>
+				<Location top="300" left="0" bottom="360" right="120"/>
+			</Properties>
+			<Events>
+			</Events>
+		</Completion>
+		<ConnectionLine id="5">
+			<Properties>
+				<Name>Линия1</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Старт</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>А</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="6">
+			<Properties>
+				<Name>Линия2</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>А</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Б</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="7">
+			<Properties>
+				<Name>Линия3</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Б</Item>
+						<PortIndex>3</PortIndex>
+					</From>
+					<To>
+						<Item>А</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="8">
+			<Properties>
+				<Name>Линия4</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Б</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Завершение</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+	</Items>
+</GraphicalSchema>

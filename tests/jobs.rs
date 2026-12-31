@@ -1,4 +1,5 @@
 //! Background jobs, the temporary storage, scheduled jobs with their scheduler, and idle handlers of forms.
+use andoza::text;
 use registr::db::Sql;
 use registr::form::form;
 use registr::interp::Interp;
@@ -19,7 +20,7 @@ impl Base {
         #[cfg(feature = "postgres")]
         if let Ok(url) = std::env::var("REGISTR_PG") {
             let s = format!("jobs_{name}_{}", std::process::id());
-            postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("CREATE SCHEMA {s}")).unwrap();
+            postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE; CREATE SCHEMA {s}")).unwrap();
             return Base { dir, at: format!("{url}{}options=-csearch_path%3D{s}", if url.contains('?') { "&" } else { "?" }) };
         }
         Base { at: dir.join("b.db").to_string_lossy().into_owned(), dir }
@@ -101,9 +102,11 @@ fn wrong_orders_failures_and_keys() {
     // a key is taken while the job runs; the method is another one: it may go
     let start = Instant::now();
     assert!(no(&i, "ФоновыеЗадания.Выполнить(\"Задания.Крутить\", , \"один\"); ФоновыеЗадания.Выполнить(\"Задания.Крутить\", , \"один\")").contains("уже выполняется"));
-    assert_eq!(ok(&i, "ФоновыеЗадания.Выполнить(\"Задания.Пусто\", , \"один\"); З = ФоновыеЗадания.ПолучитьФоновыеЗадания(Новый Структура(\"Состояние\", СостояниеФоновогоЗадания.Активно)); Р = \"\" + З.Количество();
-        ФоновыеЗадания.ОжидатьЗавершенияВыполнения(З, 0.05); Р = Р + З[0].Состояние; Для Каждого Х Из З Цикл Х.Отменить() КонецЦикла;
-        З = ФоновыеЗадания.ОжидатьЗавершенияВыполнения(З, 30); Р = Р + З[0].Состояние + З[1].Состояние"), "2АктивноОтмененоОтменено");
+    assert_eq!(ok(&i, text! {
+        |ФоновыеЗадания.Выполнить("Задания.Пусто", , "один"); З = ФоновыеЗадания.ПолучитьФоновыеЗадания(Новый Структура("Состояние", СостояниеФоновогоЗадания.Активно)); Р = "" + З.Количество();
+        |        ФоновыеЗадания.ОжидатьЗавершенияВыполнения(З, 0.05); Р = Р + З[0].Состояние; Для Каждого Х Из З Цикл Х.Отменить() КонецЦикла;
+        |        З = ФоновыеЗадания.ОжидатьЗавершенияВыполнения(З, 30); Р = Р + З[0].Состояние + З[1].Состояние
+    }), "2АктивноОтмененоОтменено");
     // and then it is free
     assert_eq!(ok(&i, "З = ФоновыеЗадания.Выполнить(\"Задания.Крутить\", , \"один\"); Р = З.Состояние; З.Отменить(); З.ОжидатьЗавершенияВыполнения(30)"), "Активно");
     assert!(start.elapsed() < Duration::from_secs(20));
@@ -207,6 +210,8 @@ fn the_scheduler_runs_what_is_due_and_goes_on_after_failures() {
     assert_eq!(settle(&mut s, at(5, 9, 30)), [""; 0]);
     assert_eq!(settle(&mut s, at(5, 10, 0)).len(), 2);
     assert_eq!(names(&i), "запись;запись;");
+    // the journal says which scheduled job it was, and each run is a session of its own
+    assert_eq!(ok(&i, "Ж = Новый ТаблицаЗначений; ВыгрузитьЖурналРегистрации(Ж, Новый Структура(\"Событие\", \"_$Job$_.Fail\")); Р = \"\" + Ж.Количество() + Ж[0].Метаданные + Ж[0].Данные; Ж.Свернуть(\"Сеанс\"); Р = Р + Ж.Количество();"), "3РегламентноеЗадание.СбойноеСбойное задание3");
     // the module sees the last run, with its error
     assert_eq!(ok(&i, "П = РегламентныеЗадания.НайтиПредопределенное(\"Сбойное\").ПоследнееЗадание; Р = \"\" + П.Состояние + (СтрНайти(П.ИнформацияОбОшибке.Описание, \"Нет связи\") > 0) + П.РегламентноеЗадание.Ключ"), "ЗавершеноАварийноДаошибка");
     // one that does not end is stopped by its schedule, and it does not hold the others

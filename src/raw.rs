@@ -41,13 +41,25 @@ impl Buffer {
 pub(crate) fn buffer(b: Vec<u8>) -> Value { Value::obj(obj(Thing::Buffer(Buffer::new(b)))) }
 
 enum Source { Closed, Memory(Vec<u8>, usize), /** Of `ДвоичныеДанные`: nobody writes there. */ Shared(Rc<Vec<u8>>, usize), Buffer(Buffer, usize), File(std::fs::File, String) }
-pub struct Stream { s: RefCell<Source>, read: bool, write: bool, file: bool }
+/// `kept`: what a message has when the module has closed its stream; `None`: nobody needs it.
+pub struct Stream { s: RefCell<Source>, read: bool, write: bool, file: bool, kept: RefCell<Option<Rc<Vec<u8>>>> }
 impl Stream {
-    fn new(s: Source, read: bool, write: bool) -> Stream { Stream { file: matches!(s, Source::File(..)), s: RefCell::new(s), read, write } }
+    fn new(s: Source, read: bool, write: bool) -> Stream { Stream { file: matches!(s, Source::File(..)), s: RefCell::new(s), read, write, kept: Default::default() } }
+    /// The body of a message: it is there after the stream is closed, too.
+    pub fn lasting(b: Vec<u8>) -> Stream { let s = Stream::memory(b); *s.kept.borrow_mut() = Some(Default::default()); s }
+    /// All of it, wherever the place is.
+    pub fn all(&self) -> R<Rc<Vec<u8>>> {
+        if matches!(*self.s.borrow(), Source::Closed) { if let Some(d) = &*self.kept.borrow() { return Ok(d.clone()) } }
+        let at = self.at()?;
+        self.seek(0)?;
+        let d = self.take(usize::MAX)?;
+        self.seek(at)?;
+        Ok(Rc::new(d))
+    }
     pub fn memory(b: Vec<u8>) -> Stream { Stream::new(Source::Memory(b, 0), true, true) }
     pub fn shared(b: Rc<Vec<u8>>) -> Stream { Stream::new(Source::Shared(b, 0), true, false) }
     pub fn open(name: &str) -> R<Stream> { crate::allow::read(name)?; Ok(Stream::new(Source::File(std::fs::File::open(name).map_err(|e| format!("{name}: {e}"))?, name.into()), true, false)) }
-    pub fn create(name: &str) -> R<Stream> { crate::allow::write(name)?; Ok(Stream::new(Source::File(std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(name).map_err(|e| format!("{name}: {e}"))?, name.into()), true, true)) }
+    pub fn create(name: &str) -> R<Stream> { crate::allow::write(name)?; Ok(Stream::new(Source::File(std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(name).map_err(|e| format!("{name}: {}", crate::files::why(std::path::Path::new(name), e)))?, name.into()), true, true)) }
     pub fn kind(&self) -> &'static str { if self.file { "ФайловыйПоток" } else { "ПотокВПамяти" } }
     /// Fills as much as there is.
     pub fn read(&self, to: &mut [u8]) -> R<usize> {
@@ -84,7 +96,7 @@ impl Stream {
     pub fn size(&self) -> R<u64> { Ok(match &*self.s.borrow() { Source::Closed => return Err("Поток закрыт".into()), Source::Memory(d, _) => d.len() as u64, Source::Shared(d, _) => d.len() as u64, Source::Buffer(b, _) => b.len as u64, Source::File(f, name) => f.metadata().map_err(|e| format!("{name}: {e}"))?.len() }) }
     pub fn at(&self) -> R<u64> { Ok(match &mut *self.s.borrow_mut() { Source::Closed => return Err("Поток закрыт".into()), Source::Memory(_, at) | Source::Shared(_, at) | Source::Buffer(_, at) => *at as u64, Source::File(f, name) => f.stream_position().map_err(|e| format!("{name}: {e}"))? }) }
     pub fn seek(&self, to: u64) -> R<()> { match &mut *self.s.borrow_mut() { Source::Closed => return Err("Поток закрыт".into()), Source::Memory(_, at) | Source::Shared(_, at) | Source::Buffer(_, at) => *at = to.min(MOST as u64) as usize, Source::File(f, name) => { f.seek(SeekFrom::Start(to)).map_err(|e| format!("{name}: {e}"))?; } } Ok(()) }
-    fn resize(&self, n: u64) -> R<()> {
+    pub(crate) fn resize(&self, n: u64) -> R<()> {
         if !self.write { return Err("Поток не доступен для записи".into()) }
         match &mut *self.s.borrow_mut() { Source::Memory(d, _) if n <= MOST as u64 => d.resize(n as usize, 0), Source::File(f, name) => f.set_len(n).map_err(|e| format!("{name}: {e}"))?, _ => return Err("Размер этого потока не меняется".into()) }
         Ok(())
@@ -95,6 +107,7 @@ impl Stream {
         while left > 0 { let k = self.read(&mut b[..(left.min(PIECE as u64)) as usize])?; if k == 0 { break } to.write(&b[..k])?; left -= k as u64; all += k as u64 }
         Ok(all)
     }
+    fn end(&self) { let open = !matches!(*self.s.borrow(), Source::Closed); let d = self.close(); if open { if let Some(k) = &mut *self.kept.borrow_mut() { *k = Rc::new(d) } } }
     pub fn close(&self) -> Vec<u8> { match std::mem::replace(&mut *self.s.borrow_mut(), Source::Closed) { Source::Memory(d, _) => d, Source::Shared(d, _) => d.to_vec(), Source::Buffer(b, _) => b.bytes(), _ => vec![] } }
     /// Bytes up to the first of the marks and which one it was; the place is after the mark. `wide`: marks stand at even places.
     fn until(&self, marks: &[Vec<u8>], wide: bool) -> R<(Vec<u8>, bool)> {
@@ -260,7 +273,7 @@ impl Interp {
                 "копироватьв" | "copyto" => { let Some(Thing::Stream(to)) = thing(need(a, 0)?) else { return Err("КопироватьВ: нужен поток".into()) }; if Rc::ptr_eq(to, s) { return Err("Поток нельзя копировать в самого себя".into()) } s.copy(to, None)?; Value::Undefined }
                 "получитьпотоктолькодлячтения" | "getreadonlystream" => { let at = s.at()?; s.seek(0)?; let d = s.take(usize::MAX)?; s.seek(at)?; Value::obj(obj(Thing::Stream(Rc::new(Stream::shared(Rc::new(d)))))) }
                 "сброситьбуферы" | "flush" => Value::Undefined,
-                "закрыть" | "close" => { s.close(); Value::Undefined }
+                "закрыть" | "close" => { s.end(); Value::Undefined }
                 "закрытьиполучитьдвоичныеданные" | "closeandgetbinarydata" if !s.file => bytes(s.close()),
                 _ => return Ok(None),
             })),

@@ -9,13 +9,13 @@ const DENIED: &str = "Нарушение прав доступа!";
 fn root() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rights") }
 /// A base of its own for a test: a file, or with `REGISTR_PG=postgres://…` a new schema of that PostgreSQL database.
 struct Base(String, bool);
-impl Drop for Base { fn drop(&mut self) { if self.1 { for e in ["", ".events"] { let _ = std::fs::remove_file(format!("{}{e}", self.0)); } } } }
+impl Drop for Base { fn drop(&mut self) { if self.1 { for e in ["", "-wal", "-shm", ".events", ".events-wal", ".events-shm"] { let _ = std::fs::remove_file(format!("{}{e}", self.0)); } } } }
 fn empty() -> Base {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let s = format!("rights_{}_{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     #[cfg(feature = "postgres")]
     if let Ok(url) = std::env::var("REGISTR_PG") {
-        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("CREATE SCHEMA {s}")).unwrap();
+        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE; CREATE SCHEMA {s}")).unwrap();
         return Base(format!("{url}{}options=-csearch_path%3D{s}", if url.contains('?') { "&" } else { "?" }), false);
     }
     Base(std::env::temp_dir().join(format!("registr-{s}.db")).to_string_lossy().into(), true)

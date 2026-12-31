@@ -1,4 +1,5 @@
 //! A configuration is changed as a person does it: objects, fields, tables. After each step it is read again.
+use andoza::bsl_text;
 use registr::change::{self, Draft, Part, Way, title_of};
 use registr::interp::Interp;
 use registr::meta::{self, Kind};
@@ -87,9 +88,26 @@ fn a_new_document_works_in_a_base() {
     assert_eq!(d.list(&[], "RegisterRecords").unwrap(), ["AccumulationRegister.Заказано"]);
     d.save().unwrap();
     std::fs::create_dir_all(p.with_extension("").join("Ext")).unwrap();
-    std::fs::write(p.with_extension("").join("Ext/ObjectModule.bsl"), "Процедура ОбработкаПроведения(Отказ, Режим)\n\tДвижения.Заказано.Записывать = Истина;\n\tДля Каждого С Из Товары Цикл\n\t\tД = Движения.Заказано.Добавить(); Д.ВидДвижения = ВидДвиженияНакопления.Приход; Д.Период = Дата; Д.Товар = С.Товар; Д.Количество = С.Количество;\n\tКонецЦикла;\nКонецПроцедуры\n").unwrap();
+    std::fs::write(p.with_extension("").join("Ext/ObjectModule.bsl"), bsl_text! {
+        |Процедура ОбработкаПроведения(Отказ, Режим)
+        |  Движения.Заказано.Записывать = Истина;
+        |  Для Каждого С Из Товары Цикл
+        |    Д = Движения.Заказано.Добавить(); Д.ВидДвижения = ВидДвиженияНакопления.Приход; Д.Период = Дата; Д.Товар = С.Товар; Д.Количество = С.Количество;
+        |  КонецЦикла;
+        |КонецПроцедуры
+        |
+    }).unwrap();
     let m = c.0.join("CommonModules/Торговля/Ext/Module.bsl");
-    let code = std::fs::read_to_string(&m).unwrap() + "\nФункция Проба() Экспорт\n\tТ = Справочники.Товары.СоздатьЭлемент(); Т.Наименование = \"Чай\"; Т.ОбменДанными.Загрузка = Истина; Т.Записать();\n\tД = Документы.ЗаказПоставщику.СоздатьДокумент(); Д.Дата = ТекущаяДата(); С = Д.Товары.Добавить(); С.Товар = Т.Ссылка; С.Количество = 5;\n\tД.Записать(РежимЗаписиДокумента.Проведение);\n\tЗ = Новый Запрос(\"ВЫБРАТЬ КоличествоОстаток КАК К ИЗ РегистрНакопления.Заказано.Остатки()\"); В = З.Выполнить().Выбрать(); В.Следующий(); Возврат В.К;\nКонецФункции\n";
+    let code = std::fs::read_to_string(&m).unwrap() + bsl_text! {
+        |
+        |Функция Проба() Экспорт
+        |  Т = Справочники.Товары.СоздатьЭлемент(); Т.Наименование = "Чай"; Т.ОбменДанными.Загрузка = Истина; Т.Записать();
+        |  Д = Документы.ЗаказПоставщику.СоздатьДокумент(); Д.Дата = ТекущаяДата(); С = Д.Товары.Добавить(); С.Товар = Т.Ссылка; С.Количество = 5;
+        |  Д.Записать(РежимЗаписиДокумента.Проведение);
+        |  З = Новый Запрос("ВЫБРАТЬ КоличествоОстаток КАК К ИЗ РегистрНакопления.Заказано.Остатки()"); В = З.Выполнить().Выбрать(); В.Следующий(); Возврат В.К;
+        |КонецФункции
+        |
+    };
     std::fs::write(&m, code).unwrap();
     let i = Interp::open(&c.0, ":memory:").unwrap();
     let v = i.call_export("Торговля.Проба", vec![]).unwrap_or_else(|x| panic!("{x}"));
@@ -149,6 +167,10 @@ fn a_deleted_object_leaves_roles_and_subsystems() {
     let c = copy("gone");
     let all = |n: &str| change::mentions(&c.0, Kind::Document, n).unwrap();
     assert!(all("Оплата").keys().any(|p| p.starts_with(c.0.join("Roles"))) && all("Оплата").keys().any(|p| p.starts_with(c.0.join("Subsystems"))));
+    // the desk of the head asks for payments in its query
+    let desk = c.0.join("CommonForms/РабочийСтолРуководителя/Ext/Form/Module.bsl");
+    assert_eq!(change::needs(&c.0, Kind::Document, "Оплата").unwrap().into_keys().collect::<Vec<_>>(), [desk.clone()]);
+    std::fs::write(desk, "").unwrap();
     assert_eq!(change::needs(&c.0, Kind::Document, "Оплата").unwrap().len(), 0);
     let sells: Vec<_> = all("Реализация").into_iter().filter(|(p, _)| !p.starts_with(c.0.join("Documents"))).collect();
     change::delete(&c.0, Kind::Document, "Оплата").unwrap();

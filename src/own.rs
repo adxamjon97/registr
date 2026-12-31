@@ -1,4 +1,4 @@
-//! Global managers with little or nothing behind them here. What a configuration asks before it uses a service is answered truly: there are no extensions, no talks, no full-text index; then it goes on without them.
+//! Global managers with little or nothing behind them here. What a configuration asks before it uses a service is answered truly: there are no talks, no full-text index; then it goes on without them.
 //! `КритерииОтбора` works: `Найти` gives the objects that hold the value.
 use crate::text::Text;
 use crate::interp::{Interp, Res};
@@ -15,8 +15,9 @@ pub struct Same(pub Rc<Obj>);
 impl PartialEq for Same { fn eq(&self, o: &Same) -> bool { Rc::ptr_eq(&self.0, &o.0) } }
 impl std::fmt::Debug for Same { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("…") } }
 #[derive(Clone, Debug, PartialEq)]
-pub enum Own { /** `ИсторияРаботыПользователя` */ Seen, /** `БлокировкаАутентификации`: how many wrong passwords in a row, and for how long the name is shut then. */ Shut, /** `КлиентскоеПриложение` */ App, /** `РегистрСведенийКлючЗаписи.X`: its values by the names of the fields. */ RecordKey(usize, Same), /** `ПрофилиБезопасности`: ours, see `allow.rs`. */ Profiles, Criteria, Criterion(Text), Extensions, /** `ВнешниеОтчеты`, `ВнешниеОбработки` */ Outer(bool), Talks, Search, Vaults, Policies, XmlText, Passwords, /** `ХранилищаНастроек` and one of them. */ WsRefs, Services, Sources, Storages, Storage(Text), Indexes(Rc<RefCell<Vec<String>>>), /** `ПодчиненныеЭлементы` of an element of a form. */ Kids(Same, usize) }
-const NAMES: [(&str, &str, Own, &str); 17] = [
+pub enum Own { /** `ИсторияРаботыПользователя` */ Seen, /** `БлокировкаАутентификации`: how many wrong passwords in a row, and for how long the name is shut then. */ Shut, /** `КлиентскоеПриложение` */ App, /** `РегистрСведенийКлючЗаписи.X`: its values by the names of the fields. */ RecordKey(usize, Same), /** `ПрофилиБезопасности`: ours, see `allow.rs`. */ Profiles, Criteria, Criterion(Text), Extensions, /** `ВнешниеОтчеты`, `ВнешниеОбработки` */ Outer(bool), Talks, Search, Vaults, /** `ДополнительныеНастройкиАутентификации` and its list, see `leaks.rs`. */ Authentication, Leaks, Policies, XmlText, Passwords, /** `ХранилищаНастроек` and one of them. */ WsRefs, Services, Sources, Storages, Storage(Text), Indexes(Rc<RefCell<Vec<String>>>), /** `ПодчиненныеЭлементы` of an element of a form. */ Kids(Same, usize), /** `Диаграмма` and its parts, see `board.rs`. */ Plot(crate::board::Plot), /** `ГрафическаяСхема`, see `route_value.rs`. */ Scheme(crate::route_value::Scheme) }
+const NAMES: [(&str, &str, Own, &str); 18] = [
+    ("дополнительныенастройкиаутентификации", "additionalauthenticationsettings", Own::Authentication, "МенеджерДополнительныхНастроекАутентификации"),
     ("профилибезопасности", "securityprofiles", Own::Profiles, "МенеджерПрофилейБезопасности"),
     ("блокировкааутентификации", "authenticationlock", Own::Shut, "МенеджерБлокировкиАутентификации"),
     ("клиентскоеприложение", "clientapplication", Own::App, "МенеджерКлиентскогоПриложения"),
@@ -28,7 +29,7 @@ const NAMES: [(&str, &str, Own, &str); 17] = [
 ];
 pub(crate) fn root(low: &str) -> Option<Value> { NAMES.iter().find(|n| n.0 == low || n.1 == low).map(|n| Value::obj(Obj::Own(n.2.clone()))) }
 impl Own {
-    pub fn type_name(&self) -> &'static str { match self { Own::RecordKey(..) => "КлючЗаписи", Own::Indexes(_) => "ИндексыКоллекции", Own::Kids(..) => "ПодчиненныеЭлементыФормы", Own::Passwords => "ГенераторСлучайныхПаролей", Own::Storage(_) => "ХранилищеНастроекМенеджер", _ => NAMES.iter().find(|n| n.2 == *self).map_or("КритерийОтбораМенеджер", |n| n.3) } }
+    pub fn type_name(&self) -> &'static str { match self { Own::Plot(p) => p.type_name(), Own::Scheme(s) => s.type_name(), Own::RecordKey(..) => "КлючЗаписи", Own::Indexes(_) => "ИндексыКоллекции", Own::Kids(..) => "ПодчиненныеЭлементыФормы", Own::Passwords => "ГенераторСлучайныхПаролей", Own::Leaks => "СписокПроверкиРаскрытияПароля", Own::Storage(_) => "ХранилищеНастроекМенеджер", _ => NAMES.iter().find(|n| n.2 == *self).map_or("КритерийОтбораМенеджер", |n| n.3) } }
 }
 /// The values of a record key as a structure, for a form.
 pub(crate) fn key_of(v: Value) -> Value { match &v { Value::Obj(o) => if let Obj::Own(Own::RecordKey(_, k)) = &**o { Value::Obj(k.0.clone()) } else { v }, _ => v } }
@@ -54,10 +55,14 @@ impl Interp {
     /// The place of an element among them; elements of a form have no equality of their own.
     fn kid_at(&self, f: &Same, k: usize, v: &Value) -> Option<usize> { let Value::Obj(v) = v else { return None }; let Obj::Item(x, n) = &**v else { return None }; if !Rc::ptr_eq(x, &f.0) { return None } crate::form::form(&f.0).items.borrow()[k].kids.iter().position(|i| i == n) }
     pub(crate) fn own_get(&self, o: &Own, low: &str) -> Option<Value> {
+        if let Own::Plot(p) = o { return self.board_get(p, low) }
+        if let Own::Scheme(s) = o { return self.scheme_get(s, low) }
+        if *o == Own::Services { return self.integration(low) }
+        if *o == Own::Authentication { return Interp::authentication_get(low) }
         if let Own::Kids(f, k) = o { return self.items_get(&f.0, low).filter(|v| self.kid_at(f, *k, v).is_some()) }
         if let Own::RecordKey(_, k) = o { return self.get(&Value::Obj(k.0.clone()), &crate::meta::std_ru(low).map_or_else(|| low.to_string(), str::to_lowercase)).ok() }
          self.own_names(o).into_iter().find(|n| n.to_lowercase() == low).map(|n| inside(o, &n)) }
-    pub(crate) fn own_nth(&self, o: &Own, i: usize) -> Option<Value> { if let Own::Kids(f, k) = o { return self.kids_of(f, *k).into_iter().nth(i) } if let Own::Indexes(x) = o { return x.borrow().get(i).map(|n| Value::str(n)) } self.own_names(o).into_iter().nth(i).map(|n| inside(o, &n)) }
+    pub(crate) fn own_nth(&self, o: &Own, i: usize) -> Option<Value> { if let Own::Plot(p) = o { return self.board_nth(p, i) } if let Own::Scheme(s) = o { return self.scheme_nth(s, i) } if *o == Own::Services { return self.integrations().into_iter().nth(i) } if let Own::Kids(f, k) = o { return self.kids_of(f, *k).into_iter().nth(i) } if let Own::Indexes(x) = o { return x.borrow().get(i).map(|n| Value::str(n)) } self.own_names(o).into_iter().nth(i).map(|n| inside(o, &n)) }
     fn own_names(&self, o: &Own) -> Vec<String> {
         let dir = match o { Own::Criteria => "FilterCriteria", Own::Storages => "SettingsStorages", _ => return vec![] };
         let mut v: Vec<String> = std::fs::read_dir(self.cfg.root.join(dir)).into_iter().flatten().flatten().filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".xml").map(String::from)).collect();
@@ -89,6 +94,9 @@ impl Interp {
         Ok(Some(back.map_or(Value::Undefined, |i: usize| p[i].clone())))
     }
     pub(crate) fn own_call(&self, o: &Own, low: &str, a: &[Value]) -> Res<Option<Value>> {
+        if let Own::Plot(p) = o { return self.board_call(p, low, a) }
+        if let Own::Scheme(s) = o { return self.scheme_call(s, low, a) }
+        if *o == Own::Services { return self.integrations_call(low) }
         let off = |t: &str| Value::Sys(t.into(), "Запретить".into());
         Ok(Some(match (o, low) {
             // a link or a reference, the date
@@ -128,16 +136,18 @@ impl Interp {
                 crate::users::set_rule(&self.db, g("максимальноеколичествонеуспешныхпопыток")?, g("длительностьблокировки")?)?;
                 Value::Undefined
             }
+            (Own::Authentication, low) => return self.authentication_call(low, a),
+            (Own::Leaks, low) => return self.leaks_call(low, a),
+            (Own::App, "получитьрежимосновногоокна" | "getmainwindowmode") => self.window_mode_value(),
+            (Own::App, "установитьрежимосновногоокна" | "setmainwindowmode") => self.set_window_mode(need(a, 0)?)?,
             (Own::App, low) => {
                 let old = match low { "получитьзаголовок" | "getcaption" => "getclientapplicationcaption", "установитьзаголовок" | "setcaption" => "setclientapplicationcaption", "получитькраткийзаголовок" | "getshortcaption" => "getshortapplicationcaption", "установитькраткийзаголовок" | "setshortcaption" => "setshortapplicationcaption", _ => return Ok(None) };
                 return self.builtin(old, &mut a.to_vec()).transpose();
             }
             (Own::Outer(r), low) => return self.outer_call(*r, low, a),
             (Own::Profiles, low) => return self.profiles_call(low, a),
-            (Own::Extensions, "получить" | "get") => none(),
-            (Own::Extensions, x) if x.starts_with("проверитьвозможностьприменения") || x.starts_with("получитьинформациюопроблемах") || matches!(x, "checkcanapplyall" | "getsessionapplicationissuesinformation") => none(),
             (Own::Extensions, "выполнитьфоновоезаданиебезрасширений" | "executebackgroundjobwithoutextensions" | "выполнитьфоновоезаданиесрасширениямибазыданных" | "executebackgroundjobwithdatabaseextensions") => { let o = Rc::new(Obj::Job(crate::jobs::Thing::Jobs)); return self.job_call(&o, &crate::jobs::Thing::Jobs, "выполнить", a) }
-            (Own::Extensions, "создать" | "create") => return Err("Расширения конфигурации пока не поддерживаются".into()),
+            (Own::Extensions, low) => return self.extensions_call(low, a),
             (Own::Talks, "использованиедоступно" | "canuse" | "информационнаябазазарегистрирована" | "infobaseregistered") => Value::Bool(false),
             (Own::Talks, "получитьинтеграции" | "getintegrations" | "получитьтипывнешнихсистем" | "getexternalsystemtypes") => none(),
             // a handler waits for what never comes: there is nothing to connect to for that
@@ -160,7 +170,7 @@ impl Interp {
             (Own::Policies, "проверитьсоответствиепароляполитике" | "checkpasswordcompliancewithpolicy") => {
                 let p = self.text(need(a, 0)?)?;
                 let name = match a.get(2) { Some(u @ Value::Obj(_)) => self.get(u, "имя").and_then(|n| self.text(&n)).unwrap_or_default(), _ => String::new() };
-                Value::obj(Obj::Array(RefCell::new(match self.password_fits(&name, &p) { Ok(()) => vec![], Err(x) => vec![Value::Sys("РезультатПроверкиСоответствияПароляПолитике".into(), if x.starts_with("Пароль короче") { "НеСоответствуетТребованиямМинимальнойДлины" } else { "НеСоответствуетТребованиямСложности" }.into())] })))
+                Value::obj(Obj::Array(RefCell::new(match self.password_fits(&name, &p) { Ok(()) => vec![], Err(x) => vec![Value::Sys("РезультатПроверкиСоответствияПароляПолитике".into(), if x.starts_with("Пароль короче") { "НеСоответствуетТребованиямМинимальнойДлины" } else if x.starts_with("Пароль есть в списке") { "НеСоответствуетТребованиямПроверкиРаскрытия" } else { "НеСоответствуетТребованиямСложности" }.into())] })))
             }
             (Own::Policies, "создатьполитику" | "createpolicy") => return Err("Политики паролей пока не поддерживаются".into()),
             _ => return Ok(None),

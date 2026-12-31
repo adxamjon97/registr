@@ -32,7 +32,9 @@ pub fn hidden(d: &Data, folded: &std::collections::BTreeSet<usize>) -> Data {
     d
 }
 pub(crate) fn esc(t: &str) -> String { t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
-fn hex(c: [u8; 3]) -> String { format!("{:02X}{:02X}{:02X}", c[0], c[1], c[2]) }
+/// A text for a part of an XLSX file: signs that XML does not know are left out.
+pub(crate) fn clean(t: &str) -> String { esc(&t.chars().filter(|c| *c >= ' ' || matches!(c, '\n' | '\t')).collect::<String>()) }
+pub(crate) fn hex(c: [u8; 3]) -> String { format!("{:02X}{:02X}{:02X}", c[0], c[1], c[2]) }
 pub fn text(d: &Data) -> String {
     let n = d.size().1;
     d.rows.iter().map(|r| (0..n).map(|c| r.cells.get(&c).map_or(String::new(), |x| x.text.replace(['\t', '\n'], " "))).collect::<Vec<_>>().join("\t").trim_end().to_string()).collect::<Vec<_>>().join("\n") + "\n"
@@ -70,11 +72,21 @@ fn tables(d: &Data, o: &mut String, page: Option<(bool, f32)>) {
     let mut at = 0;
     let n = d.size().1;
     // pictures lie over the tables, where their cells are
-    let pictures = d.pictures.iter().filter(|p| p.image.is_some()).collect::<Vec<_>>();
+    let pictures = d.pictures.iter().filter(|p| p.seen()).collect::<Vec<_>>();
+    let mut deep = 0.0;
     if !pictures.is_empty() {
         let lay = Lay::of(d, &Default::default());
         o.push_str("<div style=\"position:relative\">");
+        deep = (lay.deep(d) - lay.tops[lay.rows()]).max(0.0);
         for p in &pictures {
+            if let Some(g) = &p.gantt {
+                let q = lay.frame(p);
+                let (w, h) = (q[2] - q[0], q[3] - q[1]);
+                let _ = write!(o, "<div style=\"position:absolute;left:{:.1}px;top:{:.1}px\">", q[0], q[1]);
+                svg(o, &g.draw(w, h), (w, h), 1.0, &g.title());
+                o.push_str("</div>");
+                continue
+            }
             let Some(q) = p.frame(lay.frame(p)) else { continue };
             let _ = write!(o, "<img alt=\"{}\" src=\"{}\" style=\"position:absolute;left:{:.1}px;top:{:.1}px;width:{:.1}px;height:{:.1}px\">", esc(&p.name), p.image.as_ref().map(|i| i.data_url()).unwrap_or_default(), q[0], q[1], q[2] - q[0], q[3] - q[1]);
         }
@@ -118,6 +130,8 @@ fn tables(d: &Data, o: &mut String, page: Option<(bool, f32)>) {
         o.push_str("</table>\n");
         at = end;
     }
+    // a drawing may go on under the last row
+    if deep > 0.0 { let _ = write!(o, "<div style=\"height:{deep:.1}px\"></div>"); }
     if !pictures.is_empty() { o.push_str("</div>\n") }
 }
 /// Shapes of a chart for a browser. `k`: how much bigger than their own pixels.
@@ -162,8 +176,10 @@ fn css(s: &Rc<Style>, number: bool) -> String {
 
 fn number_of(x: Option<&Cell>) -> Option<&rust_decimal::Decimal> { x.and_then(|x| match &x.value { Some(Value::Num(n)) if !x.text.is_empty() => Some(n), _ => None }) }
 /// The name of a cell: `B3`.
-fn place(r: usize, c: usize) -> String { let (mut n, mut s) = (c + 1, String::new()); while n > 0 { s.insert(0, (b'A' + ((n - 1) % 26) as u8) as char); n = (n - 1) / 26 } format!("{s}{}", r + 1) }
+pub(crate) fn place(r: usize, c: usize) -> String { let (mut n, mut s) = (c + 1, String::new()); while n > 0 { s.insert(0, (b'A' + ((n - 1) % 26) as u8) as char); n = (n - 1) / 26 } format!("{s}{}", r + 1) }
 fn xlsx(d: &Data) -> Vec<u8> {
+    let (roomy, places) = crate::sheet_chart::roomy(d);
+    let d = &*roomy;
     const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
     const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     // Excel wants each font, fill, border and their set once
@@ -193,7 +209,7 @@ fn xlsx(d: &Data) -> Vec<u8> {
             let at = place(r, c);
             let _ = match (number, x) {
                 (Some(n), _) => write!(rows, "<c r=\"{at}\" s=\"{set}\"><v>{n}</v></c>"),
-                (_, Some(x)) if !x.text.is_empty() => write!(rows, "<c r=\"{at}\" s=\"{set}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>", esc(&x.text.chars().filter(|c| *c >= ' ' || matches!(c, '\n' | '\t')).collect::<String>())),
+                (_, Some(x)) if !x.text.is_empty() => write!(rows, "<c r=\"{at}\" s=\"{set}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>", clean(&x.text)),
                 _ => write!(rows, "<c r=\"{at}\" s=\"{set}\"/>"),
             };
         }
@@ -205,39 +221,81 @@ fn xlsx(d: &Data) -> Vec<u8> {
     let outline = if deepest > 0 { format!("<sheetPr><outlinePr summaryBelow=\"0\"/></sheetPr><sheetFormatPr defaultRowHeight=\"15\" outlineLevelRow=\"{deepest}\"/>") } else { String::new() };
     const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const PACK: &str = "http://schemas.openxmlformats.org/package/2006";
-    // pictures: a drawing part anchored to cells, the files beside it
-    let pictures: Vec<&crate::picture::Picture> = d.pictures.iter().filter(|p| p.image.is_some()).collect();
+    // pictures and charts: a drawing part anchored to cells, the files beside it
+    let pictures: Vec<&crate::picture::Picture> = d.pictures.iter().filter(|p| p.seen()).collect();
+    let drawn = !pictures.is_empty() || !places.is_empty();
+    let mut charts = crate::sheet_chart::Charts::default();
     let mut files: Vec<(String, Vec<u8>)> = vec![];
     let mut types = String::new();
-    if !pictures.is_empty() {
+    if drawn {
         let lay = Lay::of(d, &Default::default());
         let (mut anchors, mut rels) = (String::new(), String::new());
-        for (k, p) in pictures.iter().enumerate() {
-            let Some(i) = &p.image else { continue };
-            // where the image itself lies, as cells with offsets in EMU (9525 in a pixel)
+        // a pixel is 9525 EMU
+        let emu = |x: f32| (x.max(0.0) * 9525.0).round() as i64;
+        let corner = |t: &str, c: usize, r: usize, dx: f32, dy: f32| format!("<xdr:{t}><xdr:col>{c}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{r}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{t}>", emu(dx), emu(dy));
+        let frame = |id: usize, name: &str| format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{}\" name=\"{}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" r:id=\"rId{id}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", id + 1, clean(name));
+        let mut id = 0;
+        for p in &pictures {
+            // where the image itself lies, as cells with offsets
             let mut at = (*p).clone();
-            if let Some(q) = p.frame(lay.frame(p)) { lay.anchor(&mut at, q) }
-            let emu = |x: f32| (x.max(0.0) * 9525.0).round() as i64;
-            let corner = |t: &str, c: usize, r: usize, dx: f32, dy: f32| format!("<xdr:{t}><xdr:col>{c}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{r}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{t}>", emu(dx), emu(dy));
-            let _ = write!(anchors, "<xdr:twoCellAnchor editAs=\"oneCell\">{}{}<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{}\" name=\"{}\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId{}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>",
-                corner("from", at.cols.0, at.rows.0, at.offset[0], at.offset[1]), corner("to", at.cols.1, at.rows.1, at.offset[2], at.offset[3]), k + 2, esc(&p.name), k + 1);
-            let ext = if i.kind == crate::picture::Kind::Png { "png" } else { "jpeg" };
-            let _ = write!(rels, "<Relationship Id=\"rId{}\" Type=\"{REL}/image\" Target=\"../media/image{}.{ext}\"/>", k + 1, k + 1);
-            files.push((format!("xl/media/image{}.{ext}", k + 1), i.bytes.clone()));
+            let q = lay.frame(p);
+            if let Some(q) = p.frame(q) { lay.anchor(&mut at, q) }
+            // a kind of chart that Excel has not is a picture there, two dots in a pixel
+            let (body, ext) = match (&p.gantt, &p.image) {
+                (Some(crate::placed::Placed::Chart(b)), _) => { charts.add(&b.chart(), b.back()); (None, "") }
+                (Some(g), _) => {
+                    let (w, h) = (q[2] - q[0], q[3] - q[1]);
+                    if w < 1.0 || h < 1.0 { continue }
+                    let c = crate::pdf::shapes(&g.draw(w, h), w, h, 2.0);
+                    (Some(crate::picture::to_png(c.width, c.height, &c.pixels)), "png")
+                }
+                (None, Some(i)) => (Some(i.bytes.clone()), if i.kind == crate::picture::Kind::Png { "png" } else { "jpeg" }),
+                (None, None) => continue,
+            };
+            id += 1;
+            let _ = write!(anchors, "<xdr:twoCellAnchor editAs=\"oneCell\">{}{}", corner("from", at.cols.0, at.rows.0, at.offset[0], at.offset[1]), corner("to", at.cols.1, at.rows.1, at.offset[2], at.offset[3]));
+            if let Some(bytes) = body {
+                let _ = write!(anchors, "<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{}\" name=\"{}\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId{id}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", id + 1, clean(&p.name));
+                let _ = write!(rels, "<Relationship Id=\"rId{id}\" Type=\"{REL}/image\" Target=\"../media/image{id}.{ext}\"/>");
+                files.push((format!("xl/media/image{id}.{ext}"), bytes));
+            } else {
+                anchors.push_str(&frame(id, &p.name));
+                let _ = write!(rels, "<Relationship Id=\"rId{id}\" Type=\"{REL}/chart\" Target=\"../charts/chart{}.xml\"/>", charts.parts.len());
+            }
+            anchors.push_str("<xdr:clientData/></xdr:twoCellAnchor>");
+        }
+        for (r, w, h) in &places {
+            let Some(c) = &d.rows[*r].chart else { continue };
+            charts.add(c, None);
+            id += 1;
+            let _ = write!(anchors, "<xdr:oneCellAnchor>{}<xdr:ext cx=\"{}\" cy=\"{}\"/>{}<xdr:clientData/></xdr:oneCellAnchor>", corner("from", 0, *r, 0.0, crate::pages::AIR.0), emu(*w), emu(*h), frame(id, &format!("Диаграмма{}", charts.parts.len())));
+            let _ = write!(rels, "<Relationship Id=\"rId{id}\" Type=\"{REL}/chart\" Target=\"../charts/chart{}.xml\"/>", charts.parts.len());
         }
         files.push(("xl/drawings/drawing1.xml".into(), format!("{HEAD}<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{REL}\">{anchors}</xdr:wsDr>").into_bytes()));
         files.push(("xl/drawings/_rels/drawing1.xml.rels".into(), format!("{HEAD}<Relationships xmlns=\"{PACK}/relationships\">{rels}</Relationships>").into_bytes()));
         files.push(("xl/worksheets/_rels/sheet1.xml.rels".into(), format!("{HEAD}<Relationships xmlns=\"{PACK}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/drawing\" Target=\"../drawings/drawing1.xml\"/></Relationships>").into_bytes()));
         types = "<Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Override PartName=\"/xl/drawings/drawing1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>".into();
     }
-    let sheet = format!("{HEAD}<worksheet xmlns=\"{MAIN}\" xmlns:r=\"{REL}\">{outline}{}<sheetData>{rows}</sheetData>{}{}</worksheet>", if cols.is_empty() { String::new() } else { format!("<cols>{cols}</cols>") }, if merges.is_empty() { String::new() } else { format!("<mergeCells count=\"{}\">{}</mergeCells>", merges.len(), merges.concat()) }, if pictures.is_empty() { "" } else { "<drawing r:id=\"rId1\"/>" });
+    // the numbers of the charts are on a hidden sheet
+    let (mut more, mut more_rel) = (String::new(), String::new());
+    if !charts.parts.is_empty() {
+        for (k, x) in charts.parts.iter().enumerate() {
+            files.push((format!("xl/charts/chart{}.xml", k + 1), format!("{HEAD}{x}").into_bytes()));
+            let _ = write!(types, "<Override PartName=\"/xl/charts/chart{}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>", k + 1);
+        }
+        files.push(("xl/worksheets/sheet2.xml".into(), format!("{HEAD}<worksheet xmlns=\"{MAIN}\"><sheetData>{}</sheetData></worksheet>", charts.data()).into_bytes()));
+        types.push_str("<Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+        more = format!("<sheet name=\"{}\" sheetId=\"2\" state=\"hidden\" r:id=\"rId3\"/>", crate::sheet_chart::Charts::SHEET);
+        more_rel = format!("<Relationship Id=\"rId3\" Type=\"{REL}/worksheet\" Target=\"worksheets/sheet2.xml\"/>");
+    }
+    let sheet = format!("{HEAD}<worksheet xmlns=\"{MAIN}\" xmlns:r=\"{REL}\">{outline}{}<sheetData>{rows}</sheetData>{}{}</worksheet>", if cols.is_empty() { String::new() } else { format!("<cols>{cols}</cols>") }, if merges.is_empty() { String::new() } else { format!("<mergeCells count=\"{}\">{}</mergeCells>", merges.len(), merges.concat()) }, if drawn { "<drawing r:id=\"rId1\"/>" } else { "" });
     let list = |n: &str, v: &[String]| format!("<{n} count=\"{}\">{}</{n}>", v.len(), v.concat());
     let styles = format!("{HEAD}<styleSheet xmlns=\"{MAIN}\">{}{}{}<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>{}<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>", list("fonts", &fonts), list("fills", &fills), list("borders", &lines), list("cellXfs", &sets));
     let mut all: Vec<(String, Vec<u8>)> = vec![
         ("[Content_Types].xml".into(), format!("{HEAD}<Types xmlns=\"{PACK}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>{types}<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>").into_bytes()),
         ("_rels/.rels".into(), format!("{HEAD}<Relationships xmlns=\"{PACK}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>").into_bytes()),
-        ("xl/workbook.xml".into(), format!("{HEAD}<workbook xmlns=\"{MAIN}\" xmlns:r=\"{REL}\"><sheets><sheet name=\"Лист1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>").into_bytes()),
-        ("xl/_rels/workbook.xml.rels".into(), format!("{HEAD}<Relationships xmlns=\"{PACK}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/styles\" Target=\"styles.xml\"/></Relationships>").into_bytes()),
+        ("xl/workbook.xml".into(), format!("{HEAD}<workbook xmlns=\"{MAIN}\" xmlns:r=\"{REL}\"><sheets><sheet name=\"Лист1\" sheetId=\"1\" r:id=\"rId1\"/>{more}</sheets></workbook>").into_bytes()),
+        ("xl/_rels/workbook.xml.rels".into(), format!("{HEAD}<Relationships xmlns=\"{PACK}/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"{REL}/styles\" Target=\"styles.xml\"/>{more_rel}</Relationships>").into_bytes()),
         ("xl/styles.xml".into(), styles.into_bytes()), ("xl/worksheets/sheet1.xml".into(), sheet.into_bytes()),
     ];
     all.extend(files);

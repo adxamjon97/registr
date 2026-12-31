@@ -133,7 +133,7 @@ fn what_is_refused() {
     assert!(!s.heard().iter().any(|l| l.contains("RCPT")));
     // lines that begin with a dot stay whole
     is(&i, &(joined(s.port, "") + LETTER + "М.УстановитьПолеЗаголовка(\"X-Dot\", \".\"); С.Послать(М); Р = 1;"), "1");
-    fails(&i, &(joined(s.port, "") + "С.Получить();"), "POP3");
+    fails(&i, &(joined(s.port, "") + "С.Выбрать();"), "не подключена к серверу IMAP или POP3");
     fails(&i, "П = Новый ИнтернетПочтовыйПрофиль; П.АдресСервераPOP3 = \"localhost\"; С = Новый ИнтернетПочта; С.Подключиться(П);", "POP3");
     fails(&i, &format!("{LETTER} С = Новый ИнтернетПочта; С.Послать(М);"), "не подключена");
     let none = { TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port() };

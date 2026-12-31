@@ -2,9 +2,11 @@
 use crate::app::{default_base, hide_password};
 use crate::bases::{Base, Bases};
 use crate::icons;
+use crate::opening::{Answer, Opening};
+use crate::renewal::{Page, Renewal};
 use crate::look::{self, Look, ROW, SMALL, TEXT, bold, caption, field, icon_button, main_button, plain_button, sans, text};
 use crate::view::sign;
-use eframe::egui::{self, Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, Panel, Rect, RichText, ScrollArea, Sense, Stroke, Ui, ViewportCommand, pos2, vec2};
+use eframe::egui::{self, Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, Panel, Rect, RichText, ScrollArea, Sense, Stroke, Ui, Vec2, ViewportCommand, pos2, vec2};
 use registr::source::{Form, Source};
 use registr::value::{DAY, date_text, now};
 use std::path::{Path, PathBuf};
@@ -19,7 +21,7 @@ pub enum Mode { Studio, Work }
 struct Edit { of: Option<usize>, form: Form, base: Base, server: bool, error: String, /** A new configuration is made in the folder. */ blank: bool }
 enum Done { Ready(Source, Option<String>), Saved(PathBuf), Took(Duration) }
 struct Job { title: String, start: Instant, about: Option<Duration>, cancel: Arc<AtomicBool>, news: Receiver<Result<Done, String>>, then: Option<Mode> }
-enum Screen { List, Edit(Box<Edit>), Job(Job), /** Ready, but the converter has left something out. */ Note(Box<Source>, String, Mode) }
+enum Screen { List, /** How the current base opens. */ Opening(Box<Opening>), Edit(Box<Edit>), Job(Job), /** Ready, but the converter has left something out. */ Note(Box<Source>, String, Mode), /** Updates of the program. */ Renewal(Page) }
 
 pub struct Launch {
     pub bases: Bases, pub cur: usize, find: String, screen: Screen, said: String,
@@ -28,7 +30,7 @@ pub struct Launch {
     picked: Option<Receiver<Option<PathBuf>>>,
 }
 fn form(p: &str) -> Form { if p.to_lowercase().ends_with(".cf") { Form::Cf } else if Path::new(p).join("src/Configuration").is_dir() { Form::Edt } else { Form::Xml } }
-fn when(t: i64) -> String { if t == 0 { return String::new() } match now() / DAY - t / DAY { 0 => t!("сегодня, {time}", time = date_text(t, "HH:mm")), 1 => t!("вчера").into(), _ => crate::look::day(t) } }
+pub(crate) fn when(t: i64) -> String { if t == 0 { return String::new() } match now() / DAY - t / DAY { 0 => t!("сегодня, {time}", time = date_text(t, "HH:mm")), 1 => t!("вчера").into(), _ => crate::look::day(t) } }
 /// The home folder is «~» for people.
 fn near(p: &str) -> String { std::env::var("HOME").ok().filter(|h| !h.is_empty()).and_then(|h| p.strip_prefix(&h).map(|r| format!("~{r}"))).unwrap_or_else(|| p.into()) }
 fn far(p: &str) -> String { let p = p.trim(); match (p.strip_prefix("~/"), std::env::var("HOME")) { (Some(r), Ok(h)) => format!("{h}/{r}"), _ => p.into() } }
@@ -63,6 +65,8 @@ impl Launch {
         e.base.path = s.path.to_string_lossy().into_owned();
         if !e.server && (e.base.data.trim().is_empty() || e.base.server()) { e.base.data = default_base(&s) }
         e.base.data = far(&e.base.data);
+        if let (false, Some(folder)) = (e.server, Path::new(&e.base.data).parent().filter(|folder| !folder.as_os_str().is_empty() && !folder.is_dir())) { e.error = t!("Файл данных: папки {folder} нет", folder = folder.display()); return }
+        if !e.server && Path::new(&e.base.data).is_dir() { e.error = t!("Файл данных: {name} это папка, допишите имя файла", name = e.base.data); return }
         if e.base.name.trim().is_empty() { e.base.name = Base::of(&s).name }
         match e.of { Some(i) => { self.bases.list[i] = e.base.clone(); self.cur = i } None => { self.bases.list.insert(0, e.base.clone()); self.cur = 0 } }
         (self.screen, self.said) = (Screen::List, String::new());
@@ -137,7 +141,7 @@ impl Launch {
 
     // ---- drawing ----
 
-    pub fn draw(&mut self, ui: &mut Ui) {
+    pub fn draw(&mut self, ui: &mut Ui, renewal: &mut Renewal) {
         let ctx = ui.ctx().clone();
         let dark = self.bases.dark(&ctx);
         if !look::ready(&ctx, dark) { return }
@@ -147,7 +151,21 @@ impl Launch {
         ui.painter().rect_filled(ui.max_rect(), 0.0, l.bg);
         let top = ui.max_rect();
         crate::chrome::bar(ui, egui::Rect::from_min_size(top.min, vec2(top.width(), crate::chrome::HEIGHT)));
-        match &self.screen { Screen::List if self.bases.list.is_empty() => self.empty(l, ui), Screen::List => self.list(l, ui, &ctx), Screen::Edit(_) => self.form(l, ui, &ctx), Screen::Job(_) | Screen::Note(..) => self.wait(l, ui) }
+        if matches!(self.screen, Screen::List) && renewal.has_news() { self.screen = Screen::Renewal(Page::News) }
+        if let Screen::Renewal(page) = self.screen {
+            let room = Rect::from_min_max(pos2(top.left(), top.top() + crate::chrome::HEIGHT), top.max);
+            let is_seen = ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| renewal.draw(ui, l, page)).inner;
+            if is_seen { self.screen = Screen::List; ctx.request_repaint() }
+            return
+        }
+        match &self.screen { Screen::List if self.bases.list.is_empty() => self.empty(l, ui), Screen::List => self.list(l, ui, &ctx, renewal), Screen::Edit(_) => self.form(l, ui, &ctx), Screen::Opening(_) => self.opening(l, ui), Screen::Job(_) | Screen::Note(..) => self.wait(l, ui), Screen::Renewal(_) => {} }
+    }
+    fn opening(&mut self, look: &Look, ui: &mut Ui) {
+        let Screen::Opening(opening) = &mut self.screen else { return };
+        let Some(answer) = opening.draw(ui, look) else { return };
+        if let (Answer::Save, Some(base)) = (answer, self.bases.list.get_mut(self.cur)) { base.manner = opening.manner.clone(); self.save() }
+        self.screen = Screen::List;
+        ui.ctx().request_repaint();
     }
     fn middle(ui: &mut Ui, h: f32, f: impl FnOnce(&mut Ui)) { ui.vertical_centered(|ui| { ui.add_space(((ui.available_height() - h) / 2.0).max(16.0)); f(ui) }); }
     fn empty(&mut self, l: &Look, ui: &mut Ui) {
@@ -164,7 +182,7 @@ impl Launch {
         });
         if add || ui.input(|i| i.key_pressed(Key::Insert)) { self.edit(None) }
     }
-    fn list(&mut self, l: &Look, ui: &mut Ui, ctx: &Context) {
+    fn list(&mut self, l: &Look, ui: &mut Ui, ctx: &Context, renewal: &mut Renewal) {
         let shown = self.shown();
         if !shown.contains(&self.cur) { self.cur = shown.first().copied().unwrap_or(self.cur) }
         let popup = egui::Popup::is_any_open(ctx);
@@ -186,7 +204,7 @@ impl Launch {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(crate::chrome::width());
                 let m = icon_button(ui, l, icons::ELLIPSIS, t!("Ещё"), false);
-                self.menu(l, &m, ctx);
+                self.menu(l, &m, ctx, renewal);
                 new |= icon_button(ui, l, icons::PLUS, t!("Добавить базу Ins"), false).clicked();
                 let f = field(ui, l, "launch-find", t!("Найти базу"), &mut self.find);
                 // the keyboard belongs to the search: letters find, arrows and Enter choose
@@ -198,6 +216,7 @@ impl Launch {
             if plain_button(ui, l, icons::BRACES, t!("Конфигуратор"), t!("Менять конфигурацию, Ctrl+Enter")).clicked() { mode = Some(Mode::Studio) }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(&self.said).size(SMALL).color(if self.said.starts_with(t!("Сохранено")) { l.muted } else { l.err })).truncate()).on_hover_text(&self.said));
         })));
+        if let Some(page) = renewal.line(ui, l) { self.screen = Screen::Renewal(page) }
         egui::CentralPanel::default().frame(Frame::NONE.inner_margin(Margin::symmetric(8, 4))).show(ui, |ui| {
             if shown.is_empty() { ui.label(RichText::new(t!("Нет базы с таким именем")).color(l.muted)); }
             ScrollArea::vertical().auto_shrink(false).show_rows(ui, 2.0 * ROW, shown.len(), |ui, rows| for i in &shown[rows] {
@@ -221,14 +240,16 @@ impl Launch {
         if new { self.edit(None); return }
         if let Some(m) = mode { self.open(ctx, m) }
     }
-    fn menu(&mut self, l: &Look, m: &egui::Response, ctx: &Context) {
+    fn menu(&mut self, l: &Look, m: &egui::Response, ctx: &Context, renewal: &mut Renewal) {
         let has = !self.shown().is_empty();
         egui::Popup::menu(m).width(240.0).show(|ui| {
             let mut one = |icon, label, on: bool| ui.add_enabled_ui(on, |ui| look::line(ui, l, look::Line { icon, label, ..Default::default() }).clicked()).inner;
             if one(icons::PENCIL, t!("Изменить"), has) { self.edit(Some(self.cur)) }
+            if one(icons::MONITOR, t!("Как открывать"), has) { let base = &self.bases.list[self.cur]; self.screen = Screen::Opening(Opening::new(&base.name, &base.path, base.manner.clone()).into()) }
             if one(icons::FOLDER_OPEN, t!("Показать в папке"), has) { let p = PathBuf::from(&self.bases.list[self.cur].path); if let Err(x) = reveal(&p) { self.said = x } }
             if one(icons::FILE_TEXT, t!("Сохранить как .cf"), has) { self.save_cf(ctx) }
             if one(icons::X, t!("Убрать из списка"), has) { let b = self.bases.list.remove(self.cur); self.save(); self.said = t!("Сохранено: «{name}» убрана из списка, файлы на месте", name = b.name) }
+            if one(icons::DOWNLOAD, t!("Обновление программы"), true) { renewal.ask_previous(); self.screen = Screen::Renewal(Page::Settings) }
             if one(icons::SUN_MOON, t!("Светлая или тёмная тема"), true) { self.bases.light = !self.bases.light; self.save() }
             if let Some(c) = crate::bases::languages(ui, l, self.bases.taste.lang) { self.bases.taste.lang = c; crate::bases::speak(c, ""); self.save() }
         });
@@ -333,18 +354,66 @@ pub fn open(p: &Path) -> Result<(), String> {
     let c = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
     std::process::Command::new(c).arg(p).spawn().map(|_| ()).map_err(|e| format!("{c}: {e}"))
 }
-/// The size and the name of the window for a screen.
-pub fn window(ctx: &Context, title: &str, size: [f32; 2], min: [f32; 2]) {
-    ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(min.into()));
-    ctx.send_viewport_cmd(ViewportCommand::InnerSize(size.into()));
+/// The window of the list of bases: its sides are in the golden ratio.
+pub const LIST: [f32; 2] = [874.0, 540.0];
+pub const LIST_LEAST: [f32; 2] = [560.0, 420.0];
+/// The window for work when it does not fill the screen.
+pub const PLACE: [f32; 2] = [1280.0, 760.0];
+const PLACE_LEAST: [f32; 2] = [720.0, 420.0];
+/// What the bars of the system take of the screen, about.
+const BARS: f32 = 48.0;
+
+/// A window of this size for this screen: not greater than it, in its middle.
+fn middle(screen: Vec2, size: [f32; 2]) -> Rect {
+    let size = vec2(size[0].min(screen.x), size[1].min(screen.y - BARS));
+    let place = ((screen - size) / 2.0).max(Vec2::ZERO);
+    Rect::from_min_size(pos2(place.x, place.y.min((screen.y - BARS - size.y).max(0.0))), size)
+}
+fn place(ctx: &Context, size: [f32; 2]) {
+    let screen = ctx.input(|input| input.viewport().monitor_size).filter(|screen| screen.x > 1.0 && screen.y > 1.0);
+    let Some(rect) = screen.map(|screen| middle(screen, size)) else { return ctx.send_viewport_cmd(ViewportCommand::InnerSize(size.into())) };
+    ctx.send_viewport_cmd(ViewportCommand::InnerSize(rect.size()));
+    ctx.send_viewport_cmd(ViewportCommand::OuterPosition(rect.min));
+}
+/// The designer and the work of a user fill the screen.
+pub fn to_work(ctx: &Context, title: &str) {
     ctx.send_viewport_cmd(ViewportCommand::Title(title.into()));
+    ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(PLACE_LEAST.into()));
+    place(ctx, PLACE);
+    spread(ctx, false);
+}
+/// Over the whole screen, or over all of it but the bar of the system. Windows keeps the room of its bar in a window that was
+/// maximized before it took the whole screen, and a black line stays there: such a window is not maximized. Its shadow takes one
+/// row of points above the picture, a white line: a window learns whether it has a shadow when it is told about its frame.
+pub fn spread(ctx: &Context, is_whole_screen: bool) {
+    let commands = [ViewportCommand::Fullscreen(is_whole_screen), ViewportCommand::Maximized(!is_whole_screen)];
+    let in_order: Vec<ViewportCommand> = if is_whole_screen { commands.into_iter().rev().collect() } else { commands.into() };
+    in_order.into_iter().for_each(|command| ctx.send_viewport_cmd(command));
+    ctx.send_viewport_cmd(ViewportCommand::Decorations(!crate::chrome::own()));
+}
+/// Back to the list of bases.
+pub fn to_list(ctx: &Context) {
+    ctx.send_viewport_cmd(ViewportCommand::Title("Registr".into()));
+    ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(LIST_LEAST.into()));
+    ctx.send_viewport_cmd(ViewportCommand::Fullscreen(false));
+    ctx.send_viewport_cmd(ViewportCommand::Decorations(!crate::chrome::own()));
+    ctx.send_viewport_cmd(ViewportCommand::Maximized(false));
+    place(ctx, LIST);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn window_stands_in_the_middle() {
+        assert_eq!(middle(vec2(1920.0, 1080.0), LIST), Rect::from_min_size(pos2(523.0, 270.0), LIST.into()), "a great screen");
+    }
+    #[test]
+    fn window_is_not_greater_than_the_screen() {
+        assert_eq!(middle(vec2(1024.0, 600.0), PLACE), Rect::from_min_size(pos2(0.0, 0.0), vec2(1024.0, 552.0)), "a small screen");
+    }
     use eframe::egui::{Event as In, RawInput};
-    fn frame(w: &mut Launch, ctx: &Context, events: Vec<In>) { ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(760.0, 540.0))), events, focused: true, ..Default::default() }, |ui| w.draw(ui)).textures_delta.clear() }
+    fn frame(w: &mut Launch, ctx: &Context, events: Vec<In>) { ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(760.0, 540.0))), events, focused: true, ..Default::default() }, |ui| w.draw(ui, &mut Renewal::none())).textures_delta.clear() }
     fn key(w: &mut Launch, ctx: &Context, modifiers: Modifiers, key: Key) { frame(w, ctx, vec![In::ModifiersChanged(modifiers), In::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]); for _ in 0..3 { frame(w, ctx, vec![In::ModifiersChanged(Modifiers::NONE)]) } }
     fn until(w: &mut Launch, ctx: &Context, f: impl Fn(&Launch) -> bool) { let t = Instant::now(); while !f(w) { frame(w, ctx, vec![]); assert!(t.elapsed() < Duration::from_secs(20), "не дождались: {}", w.said); std::thread::sleep(Duration::from_millis(5)) } }
     #[test]

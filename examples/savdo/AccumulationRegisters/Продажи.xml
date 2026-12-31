@@ -1,6 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<AccumulationRegister uuid="a040c5ac-8953-5f04-89c0-26ab7805747b">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.Продажи" category="Record">
+				<xr:TypeId>7b5103c7-035b-5216-ae18-509fd2ba7b43</xr:TypeId>
+				<xr:ValueId>ebea638a-c68c-5e49-b715-9e3130ce4082</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.Продажи" category="Manager">
+				<xr:TypeId>2c5ea41c-4f79-5205-a737-dd140ba9b60f</xr:TypeId>
+				<xr:ValueId>4ecd3b68-bfc3-56b4-a281-3fa01699c533</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.Продажи" category="Selection">
+				<xr:TypeId>f135d8b3-49cf-5053-879c-48a72f50ccc0</xr:TypeId>
+				<xr:ValueId>bae517c2-6a4a-51d6-a593-77f066ca612f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.Продажи" category="List">
+				<xr:TypeId>c35cc8d7-0a87-58a0-898e-1c559498282f</xr:TypeId>
+				<xr:ValueId>0030c97a-51fc-5df1-87ec-c31a16a3a8e5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.Продажи" category="RecordSet">
+				<xr:TypeId>8a41540c-7827-5aca-aefa-e641ed8388ff</xr:TypeId>
+				<xr:ValueId>6ce035db-4b1f-564d-8572-be93b26e4dc0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.Продажи" category="RecordKey">
+				<xr:TypeId>0de9672b-0d64-569f-93b8-15e835895fdd</xr:TypeId>
+				<xr:ValueId>ce8adc3e-2873-50e5-bebf-85f20c58ef78</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>Продажи</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Продажи</v8:content></v8:item></Synonym><RegisterType>Turnovers</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
 		<ChildObjects>
 			<Resource uuid="2823d4c5-3383-51bf-b909-4282191945f6"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>

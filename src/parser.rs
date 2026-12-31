@@ -71,6 +71,8 @@ pub struct Method {
     pub locals: Vec<Sym>,
     /// `&НаСервереБезКонтекста`, `&НаКлиентеНаСервереБезКонтекста`: the names of the form are not seen here.
     pub bare: bool,
+    /// `&НаКлиенте` and the like, see `sides.rs`.
+    pub side: crate::sides::Side,
     /// `Асинх`: gives an `Обещание` and may be put aside at `Ждать`.
     pub later: bool,
 }
@@ -92,6 +94,14 @@ pub struct Module {
     pub(crate) outline: Option<std::sync::Arc<Outline>>,
     /// A privileged common module; known after its first call by one with limited rights.
     pub(crate) free: OnceCell<bool>,
+    /// Lines that are code of extensions in the safe mode, see `ext_safe.rs`; known after the first call where there are such extensions.
+    pub(crate) held: OnceCell<Box<[std::ops::Range<u32>]>>,
+    /// Where its methods work when nothing before them says it.
+    pub(crate) side: OnceCell<crate::sides::Side>,
+    /// Where it was read from; empty: from no file.
+    pub(crate) file: std::path::PathBuf,
+    /// Its place among the counters of `profile.rs`: the mark of the table and the number there.
+    pub(crate) counted: Cell<(u32, u32)>,
 }
 impl Module {
     pub fn method(&self, low: &str) -> Option<Rc<Method>> {
@@ -101,6 +111,8 @@ impl Module {
     #[inline]
     pub fn at(&self, k: usize) -> &Rc<Method> { self.methods[k].get_or_init(|| self.read(k)) }
     pub fn all(&self) -> impl Iterator<Item = &Rc<Method>> { (0..self.methods.len()).map(|k| self.at(k)) }
+    /// What stands outside the methods, as a debugger names it.
+    pub(crate) fn start(&self) -> Rc<Method> { Rc::new(Method { name: Sym::new("(модуль)"), params: vec![], export: false, func: false, body: vec![], locals: vec![], bare: false, side: Default::default(), later: false }) }
     fn outer(&self, low: &str) -> bool { self.context.contains(low) || self.vars.iter().any(|v| *v.low == *low) }
     /// Reads one method out of the text: the whole of it was read before without errors, so there is none here.
     #[cold]
@@ -114,7 +126,7 @@ impl Module {
         };
         if let Some(m) = one() { return Rc::new(m) }
         // cannot be, unless what was kept is damaged
-        parse_module(&self.name, &self.text, &self.context).ok().and_then(|m| m.methods.get(k)?.get().cloned()).unwrap_or_else(|| Rc::new(Method { name: Sym::new(""), params: vec![], export: false, func: false, body: vec![Stmt { line: 1, kind: St::Unsupported("Метод модуля, который не читается,") }], locals: vec![], bare: false, later: false }))
+        parse_module(&self.name, &self.text, &self.context).ok().and_then(|m| m.methods.get(k)?.get().cloned()).unwrap_or_else(|| Rc::new(Method { name: Sym::new(""), params: vec![], export: false, func: false, body: vec![Stmt { line: 1, kind: St::Unsupported("Метод модуля, который не читается,") }], locals: vec![], bare: false, side: Default::default(), later: false }))
     }
 }
 
@@ -138,7 +150,7 @@ fn kw(s: &str) -> Option<&'static str> {
 
 /// Drops the branches of `#Если` that are not for the server, and regions.
 /// `marks`: where the directives stand and what they do with the depth of `#Если`; 9: not to be cut.
-fn preprocess(t: Vec<Token>, marks: &mut Vec<(u32, i8)>) -> Result<Vec<Token>, String> {
+pub(crate) fn preprocess(t: Vec<Token>, marks: &mut Vec<(u32, i8)>) -> Result<Vec<Token>, String> {
     // (this branch is on, some branch was on, the outside is on)
     let mut st: Vec<(bool, bool, bool)> = vec![];
     let mut deleted = false;
@@ -236,13 +248,13 @@ fn shown(t: &Tok) -> String {
     }
 }
 /// `w`: which word of the grammar each token is.
-pub struct Parser { t: Vec<Token>, w: Vec<Option<&'static str>>, i: usize, shown: Vec<Text> }
+pub struct Parser { t: Vec<Token>, w: Vec<Option<&'static str>>, i: usize, shown: Vec<Text>, /** Modules of extensions stand after the statements of the module they extend. */ woven: bool }
 /// A text that was read, before its names are found. `parts`: places of the methods; `rest`: where the statements after them begin and on which line.
 struct Whole { vars: Vec<Sym>, shown: Vec<Text>, methods: Vec<Method>, body: Vec<Stmt>, parts: Vec<Part>, rest: Option<(u32, u32)> }
 type R<T> = Result<T, String>;
 
 impl Parser {
-    fn new(t: Vec<Token>) -> Parser { Parser { w: t.iter().map(|t| if let Tok::Ident(s) = &t.tok { kw(&s.low) } else { None }).collect(), t, i: 0, shown: vec![] } }
+    fn new(t: Vec<Token>) -> Parser { Parser { w: t.iter().map(|t| if let Tok::Ident(s) = &t.tok { kw(&s.low) } else { None }).collect(), t, i: 0, shown: vec![], woven: false } }
     fn peek(&self) -> &Tok { &self.t[self.i].tok }
     fn line(&self) -> u32 { self.t[self.i].line }
     fn next(&mut self) -> Tok {
@@ -279,9 +291,10 @@ impl Parser {
         let (mut vars, mut methods, mut parts) = (vec![], vec![], vec![]);
         loop {
             let first = self.i;
-            let mut bare = false;
+            let (mut bare, mut side) = (false, crate::sides::Side::default());
             while self.eat_p("&") {
                 let w = self.ident()?;
+                if let Some(s) = crate::sides::Side::of_word(&w.low) { side = s }
                 bare |= w.low.ends_with("безконтекста") || w.low.ends_with("nocontext");
                 if self.eat_p("(") {
                     while !self.eat_p(")") {
@@ -310,7 +323,7 @@ impl Parser {
                     if self.w[last].is_none() { last = last.saturating_sub(1) }
                     let end = self.t[last].at + if let Tok::Ident(s) = &self.t[last].tok { s.name.len() as u32 } else { 0 };
                     parts.push(Part { start: self.t[first].at, end, line: self.t[first].line, name, long: m.name.name.len() as u32 });
-                    m.bare = bare;
+                    (m.bare, m.side) = (bare, side);
                     if later { m.later = true; m.body = crate::wait::Lower::default().block(m.body) }
                     methods.push(m);
                 }
@@ -318,7 +331,13 @@ impl Parser {
             }
         }
         let rest = if matches!(self.peek(), Tok::Eof) { None } else { Some((self.t[self.i].at, self.line())) };
-        let body = self.block(&[])?;
+        let from = self.i;
+        let mut body = self.block(if self.woven { &["процедура", "функция", "перем", "асинх"] } else { &[] })?;
+        if self.woven && self.i > from && !matches!(self.peek(), Tok::Eof) {
+            let next = self.module()?;
+            vars.extend(next.vars); methods.extend(next.methods); parts.extend(next.parts); body.extend(next.body);
+            return Ok(Whole { vars, shown: next.shown, methods, body, parts, rest });
+        }
         if !matches!(self.peek(), Tok::Eof) { return self.err("конец модуля"); }
         Ok(Whole { vars, shown: std::mem::take(&mut self.shown), methods, body, parts, rest })
     }
@@ -349,13 +368,13 @@ impl Parser {
         self.eat_p(";");
         let mut locals: Vec<Sym> = params.iter().map(|p| p.name.clone()).collect();
         locals.extend(declared);
-        Ok(Method { name, params, export, func, body, locals, bare: false, later: false })
+        Ok(Method { name, params, export, func, body, locals, bare: false, side: Default::default(), later: false })
     }
     fn block(&mut self, ends: &[&str]) -> R<Vec<Stmt>> {
         let mut out = vec![];
         loop {
             while self.eat_p(";") {}
-            if matches!(self.peek(), Tok::Eof) { return Ok(out); }
+            if matches!(self.peek(), Tok::Eof) || self.woven && self.is_p("&") { return Ok(out); }
             if let Some(k) = self.k() {
                 if ends.contains(&k) { return Ok(out); }
             }
@@ -690,10 +709,19 @@ pub fn parse_module(name: &str, text: &str, context: &HashSet<Text>) -> R<Module
 /// The module, and where its parts stand in the text; `None`: they cannot be read one by one.
 pub(crate) fn parse_whole(name: &str, text: std::sync::Arc<str>, context: &HashSet<Text>) -> R<(Module, Option<Outline>)> {
     let mut marks = vec![];
-    let t = Parser::new(preprocess(lex(&text, false)?, &mut marks)?).module()?;
+    let mut woven = false;
+    let t = match Parser::new(preprocess(lex(&text, false)?, &mut marks)?).module() {
+        Err(_) if text.contains(crate::ext_code::MARK) => {
+            woven = true;
+            let mut p = Parser::new(preprocess(lex(&text, false)?, &mut vec![])?);
+            p.woven = true;
+            p.module()?
+        }
+        t => t?,
+    };
     // `#Если` and its `#КонецЕсли` are both inside of a part or both outside
     let whole = |a: u32, b: u32| { let mut d = 0; marks.iter().filter(|m| (a..b).contains(&m.0)).all(|m| { let was = d; d += m.1 as i32; m.1 != 9 && d >= 0 && (m.1 != 0 || was > 0) }) && d == 0 };
-    let fits = text.len() < u32::MAX as usize && !marks.iter().any(|m| m.1 == 9) && t.parts.iter().all(|p| whole(p.start, p.end)) && t.rest.is_none_or(|r| whole(r.0, text.len() as u32));
+    let fits = !woven && text.len() < u32::MAX as usize && !marks.iter().any(|m| m.1 == 9) && t.parts.iter().all(|p| whole(p.start, p.end)) && t.rest.is_none_or(|r| whole(r.0, text.len() as u32));
     let outline = fits.then(|| Outline { vars: t.vars.iter().map(|v| (&*v.name).into()).collect(), shown: t.shown.iter().map(|v| (&**v).into()).collect(), parts: t.parts, rest: t.rest });
     let (mut vars, mut body) = (t.vars, t.body);
     body_vars(&mut vars, &mut body, context);

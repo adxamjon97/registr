@@ -39,3 +39,26 @@ fn sections_are_the_subsystems() {
     assert_eq!(v.iter().map(|s| s.split(':').next().unwrap()).collect::<Vec<_>>(), ["Склад", "Продажи", "Все объекты"]);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_section_keeps_its_picture() {
+    let savdo = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/savdo");
+    let dir = std::env::temp_dir().join(format!("registr-section-picture-{}", std::process::id()));
+    copy(&savdo, &dir);
+    let file = dir.join("Subsystems/Продажи.xml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let with = "<Picture><xr:Ref xmlns:xr=\"http://v8.1c.ru/8.3/xcf/readable\">CommonPicture.Продажи</xr:Ref></Picture></Properties>";
+    write(&file, text.replacen("</Properties>", with, 1)).unwrap();
+    let pictures = dir.join("CommonPictures/Продажи/Ext/Picture");
+    create_dir_all(&pictures).unwrap();
+    write(pictures.join("Picture.png"), registr::picture::to_png(2, 1, &[255, 0, 0, 0, 0, 255])).unwrap();
+
+    let i = Interp::open(&dir, ":memory:").unwrap();
+    let v = interface(&i);
+    let of = |title: &str| v.iter().find(|s| s.title == title).unwrap().picture.as_str();
+    assert_eq!((of("Продажи"), of("Склад"), of("Все объекты")), ("CommonPicture.Продажи", "", ""));
+    let p = registr::sheet::common_picture(&i, "продажи", &[".png"]).unwrap();
+    assert_eq!((p.width, p.height), (2, 1));
+    assert!(registr::sheet::common_picture(&i, "НетТакой", &[".png"]).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}

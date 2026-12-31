@@ -1,7 +1,9 @@
 //! Input dialogs of modules, entering on the basis of something, texts and forms that a manager gives.
 use registr::feed::Feed;
 use registr::form::{form, Ask};
+use registr::input::Own;
 use registr::interp::Interp;
+use registr::sheet::Font;
 use registr::objects::Obj;
 use registr::ui::{Edit, Form};
 use registr::value::Value;
@@ -58,6 +60,37 @@ fn a_module_asks_for_a_value() {
     let (x, _) = ask("Любое");
     assert_eq!(x.kinds.iter().map(|k| k.0.as_str()).collect::<Vec<_>>(), ["Строка", "Число", "Булево"]);
     assert_eq!((x.at, x.first(1).text(), x.first(0).text()), (1, "7".into(), String::new()));
+    // a period: the dialog begins with that of the module
+    let (x, who) = ask("Срок");
+    assert_eq!(x.period.unwrap().unwrap().text(), "Январь 2025");
+    i.notify(&who, registr::input::period_of(x.period.unwrap().map(|s| s.step(1)))).unwrap();
+    assert_eq!(said(), "Срок: Стандартный период 01.02.2025 - 28.02.2025");
+    i.notify(&who, Value::Undefined).unwrap();
+}
+/// The dialogs of a schedule and of a font: what they begin with, the answer, and none.
+#[test]
+fn a_schedule_and_a_font_are_asked_for() {
+    let (_d, i) = base("own");
+    let f = open(&i, &order(&i));
+    let ask = |c: &str| { i.press(&f, item(&f, &format!("Кнопка{c}"))).unwrap(); match i.asks.borrow_mut().pop() { Some(Ask::Input(x, n)) => (x, n), _ => panic!("a question about a value") } };
+    let said = || i.show_text(&f, item(&f, "Комментарий"), None);
+
+    let (x, who) = ask("График");
+    let Some(Own::Schedule(s)) = x.own else { panic!("a schedule") };
+    assert_eq!((s.from, s.days, s.told().as_str()), (9 * 3600, 1, "Каждый день, в 09:00"));
+    i.notify(&who, registr::schedule::schedule_value(s)).unwrap();
+    assert!(said().starts_with("График: Расписание"), "{}", said());
+    let (_, who) = ask("График");
+    i.notify(&who, Value::Undefined).unwrap();
+    assert_eq!(said(), "График: нет ");
+
+    let (x, who) = ask("Буквы");
+    let Some(Own::Font(Some(font))) = x.own else { panic!("a font") };
+    assert_eq!((font.name.as_str(), font.size), ("Arial", 14.0));
+    i.notify(&who, registr::input::font_answer(Some(Font { bold: true, ..font }))).unwrap();
+    assert!(said().starts_with("Буквы: Шрифт"), "{}", said());
+    let auto = registr::input::font_answer(None);
+    assert_eq!(["Вид", "Имя"].map(|n| i.text(&i.get(&auto, &n.to_lowercase()).unwrap()).unwrap()), ["АвтоШрифт", "Arial"]);
 }
 #[test]
 fn a_document_is_made_on_the_basis_of_another() {
@@ -117,7 +150,9 @@ fn commands_of_a_form_and_of_a_list() {
     let l = i.create_form("Документ.Заказ.ФормаСписка", &Value::Undefined).unwrap().unwrap();
     i.show_form(&l).unwrap();
     let t = (0..form(&l).items.borrow().len()).find(|t| form(&l).items.borrow()[*t].what == registr::form::What::Table).unwrap();
-    assert!(names(&l).is_empty());
+    i.stand(&l, t, None).unwrap();
+    // without a row there is only the setting of the list itself
+    assert_eq!(names(&l), ["Настроить список…"]);
     assert!(i.count_rows(&l, t).unwrap() > 1);
     i.stand(&l, t, Some(0)).unwrap();
     assert!(names(&l).contains(&"Провести"));

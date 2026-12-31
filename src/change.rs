@@ -34,15 +34,15 @@ const CATALOG: &str = "Name Synonym Comment Hierarchical HierarchyType LimitLeve
 const DOCUMENT: &str = "Name Synonym Comment UseStandardCommands Numerator NumberType NumberLength NumberAllowedLength NumberPeriodicity CheckUnique Autonumbering StandardAttributes Characteristics BasedOn InputByString CreateOnInput SearchStringModeOnInputByString FullTextSearchOnInputByString ChoiceDataGetModeOnInputByString DefaultObjectForm DefaultListForm DefaultChoiceForm AuxiliaryObjectForm AuxiliaryListForm AuxiliaryChoiceForm Posting RealTimePosting RegisterRecordsDeletion RegisterRecordsWritingOnPosting SequenceFilling RegisterRecords PostInPrivilegedMode UnpostInPrivilegedMode IncludeHelpInContents DataLockFields DataLockControlMode FullTextSearch ObjectPresentation";
 const REGISTER: &str = "Name Synonym Comment UseStandardCommands DefaultListForm AuxiliaryListForm RegisterType IncludeHelpInContents StandardAttributes DataLockControlMode FullTextSearch EnableTotalsSplitting";
 const INFO: &str = "Name Synonym Comment UseStandardCommands EditType DefaultRecordForm DefaultListForm AuxiliaryRecordForm AuxiliaryListForm StandardAttributes InformationRegisterPeriodicity WriteMode MainFilterOnPeriod IncludeHelpInContents DataLockControlMode FullTextSearch EnableTotalsSliceFirst EnableTotalsSliceLast";
-const PARTS: &str = "Resource Dimension Attribute AccountingFlag ExtDimensionAccountingFlag EnumValue TabularSection Form Template Command Recalculation";
-const OBJECTS: &str = "Language Subsystem StyleItem Style CommonPicture SessionParameter Role CommonTemplate FilterCriterion CommonModule CommonAttribute ExchangePlan XDTOPackage WebService HTTPService WSReference EventSubscription ScheduledJob SettingsStorage FunctionalOption FunctionalOptionsParameter DefinedType CommonCommand CommandGroup Constant CommonForm Catalog Document DocumentNumerator Sequence DocumentJournal Enum Report DataProcessor InformationRegister AccumulationRegister ChartOfCharacteristicTypes ChartOfAccounts AccountingRegister ChartOfCalculationTypes CalculationRegister BusinessProcess Task ExternalDataSource IntegrationService";
+pub(crate) const PARTS: &str = "Resource Dimension Attribute AccountingFlag ExtDimensionAccountingFlag EnumValue TabularSection Form Template Command Recalculation";
+pub(crate) const OBJECTS: &str = "Language Subsystem StyleItem Style CommonPicture SessionParameter Role CommonTemplate FilterCriterion CommonModule CommonAttribute ExchangePlan XDTOPackage WebService HTTPService WSReference EventSubscription ScheduledJob SettingsStorage FunctionalOption FunctionalOptionsParameter DefinedType CommonCommand CommandGroup Constant CommonForm Catalog Document DocumentNumerator Sequence DocumentJournal Enum Report DataProcessor InformationRegister AccumulationRegister ChartOfCharacteristicTypes ChartOfAccounts AccountingRegister ChartOfCalculationTypes CalculationRegister BusinessProcess Task ExternalDataSource IntegrationService";
 const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MetaDataObject xmlns=\"http://v8.1c.ru/8.3/MDClasses\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:v8ui=\"http://v8.1c.ru/8.1/data/ui\" xmlns:xr=\"http://v8.1c.ru/8.3/xcf/readable\" xmlns:cfg=\"http://v8.1c.ru/8.1/data/enterprise/current-config\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" version=\"2.18\">\n";
 /// With its mark, if it has one.
 pub(crate) fn read_raw(p: &Path) -> R<String> { fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display())) }
 fn rank(order: &str, t: &str) -> usize { order.split(' ').position(|x| x == t).unwrap_or(usize::MAX) }
 
 pub fn esc(t: &str) -> String { t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") }
-fn fresh() -> R<String> { let mut b = [0; 16]; crate::db::random(&mut b).map_err(|e| e.to_string())?; b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; Ok(crate::xml::uuid_text(&b)) }
+pub(crate) fn fresh() -> R<String> { let mut b = [0; 16]; crate::db::random(&mut b).map_err(|e| e.to_string())?; b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; Ok(crate::xml::uuid_text(&b)) }
 /// `ЦенаЗакупки` → `Цена закупки`
 pub fn title_of(name: &str) -> String {
     let c: Vec<char> = name.chars().collect();
@@ -93,7 +93,7 @@ impl Part {
             Part::Other(n, true) => format!("<v8:TypeSet>{}</v8:TypeSet>", esc(n)),
         }
     }
-    fn read(n: N) -> Vec<Part> {
+    pub(crate) fn read(n: N) -> Vec<Part> {
         let q = |a: &str, b: &str| child(n, a).map(|x| txt(x, b)).unwrap_or_default();
         n.children().filter(|x| matches!(x.tag_name().name(), "Type" | "TypeSet")).map(|x| {
             let v = x.text().unwrap_or("").trim();
@@ -133,7 +133,7 @@ impl Draft {
         Ok(f(walk(&d, way).ok_or_else(|| way.last().map_or(t!("{path}: нет объекта", path = self.path.display()), |w| t!("Нет «{w}»", w = w.1)))?))
     }
     /// Ranges of a tree are in the text without its mark; a change that breaks the file is not made.
-    fn put(&mut self, at: Range<usize>, new: &str) -> R<()> {
+    pub(crate) fn put(&mut self, at: Range<usize>, new: &str) -> R<()> {
         let shift = self.text.len() - self.text.trim_start_matches('\u{feff}').len();
         let mut t = self.text.clone();
         t.replace_range(at.start + shift..at.end + shift, new);
@@ -291,9 +291,9 @@ impl Draft {
         Ok(())
     }
 }
-fn synonym(lang: &str, t: &str) -> String { if t.is_empty() { String::new() } else { format!("<v8:item><v8:lang>{lang}</v8:lang><v8:content>{}</v8:content></v8:item>", esc(t)) } }
+pub(crate) fn synonym(lang: &str, t: &str) -> String { if t.is_empty() { String::new() } else { format!("<v8:item><v8:lang>{lang}</v8:lang><v8:content>{}</v8:content></v8:item>", esc(t)) } }
 /// Names of types first, then what is said of them: the order of the platform.
-fn kinds(t: &[Part]) -> String {
+pub(crate) fn kinds(t: &[Part]) -> String {
     let (mut names, mut more) = (String::new(), String::new());
     for x in t { let x = x.xml(); let end = ["</v8:Type>", "</v8:TypeSet>"].iter().find_map(|e| x.find(e).map(|i| i + e.len())).unwrap_or(x.len()); names += &x[..end]; more += &x[end..] }
     names + &more
@@ -334,6 +334,23 @@ pub fn create(root: &Path, k: Kind, name: &str, title: &str, lang: &str) -> R<Pa
     // the object without its line is not seen, the line without the object breaks the configuration
     if let Err(x) = c.save() { let _ = fs::remove_file(&p); return Err(x) }
     Ok(p)
+}
+/// A common template with a text: a new one with its line in `Configuration.xml`, else only its text is written.
+pub fn put_text(root: &Path, name: &str, title: &str, lang: &str, text: &str) -> R<()> {
+    good_name(name)?;
+    let p = root.join("CommonTemplates").join(format!("{name}.xml"));
+    let body = p.with_extension("").join("Ext/Template.txt");
+    let fail = |e: std::io::Error| format!("{}: {e}", body.display());
+    if let Some(d) = body.parent() { fs::create_dir_all(d).map_err(fail)? }
+    let t = body.with_extension("txt.new");
+    fs::write(&t, format!("\u{feff}{text}")).and_then(|_| fs::rename(&t, &body)).map_err(fail)?;
+    if p.exists() { return Ok(()) }
+    let mut c = Draft::open(&root.join("Configuration.xml"))?;
+    c.insert(&[], "CommonTemplate", &format!("<CommonTemplate>{name}</CommonTemplate>"))?;
+    let xml = format!("{HEAD}\t<CommonTemplate uuid=\"{}\">\n\t\t<Properties>\n\t\t\t<Name>{name}</Name>\n\t\t\t<Synonym>{}</Synonym>\n\t\t\t<Comment/>\n\t\t\t<TemplateType>TextDocument</TemplateType>\n\t\t</Properties>\n\t</CommonTemplate>\n</MetaDataObject>\n", fresh()?, synonym(lang, title));
+    Draft { path: p.clone(), text: xml, was: None }.save()?;
+    if let Err(x) = c.save() { let _ = fs::remove_file(&p); return Err(x) }
+    Ok(())
 }
 fn exists(root: &Path, k: Kind, name: &str) -> R<bool> {
     let low = name.to_lowercase();
@@ -396,9 +413,9 @@ fn lists(root: &Path, p: &Path) -> bool { p.strip_prefix(root).is_ok_and(|r| r.s
 /// Those of [`mentions`] that do not let the object go: fields of its type, records of documents, forms, modules.
 pub fn needs(root: &Path, k: Kind, name: &str) -> R<BTreeMap<PathBuf, usize>> { Ok(mentions(root, k, name)?.into_iter().filter(|(p, _)| !lists(root, p)).collect()) }
 /// The lines of such a list that name an object.
-fn forget(d: &mut Draft, k: Kind, name: &str) -> R<()> {
-    let (own, inner) = (format!("{}.{name}", k.tag()), format!("{}.{name}.", k.tag()));
-    let here = |t: &str| t == own || t.starts_with(&inner);
+pub(crate) fn forget(d: &mut Draft, path: &str) -> R<()> {
+    let inner = format!("{path}.");
+    let here = |t: &str| t == path || t.starts_with(&inner);
     let v: Vec<Range<usize>> = {
         let t = d.text.trim_start_matches('\u{feff}');
         let x = roxmltree::Document::parse(t).map_err(|e| format!("{}: {e}", d.path.display()))?;
@@ -419,7 +436,7 @@ pub fn delete(root: &Path, k: Kind, name: &str) -> R<()> {
     let mut c = Draft::open(&root.join("Configuration.xml"))?;
     c.strike(k, name)?;
     let mut free = vec![];
-    for p in mentions(root, k, name)?.into_keys() { let mut d = Draft::open(&p)?; forget(&mut d, k, name)?; free.push(d) }
+    for p in mentions(root, k, name)?.into_keys() { let mut d = Draft::open(&p)?; forget(&mut d, &format!("{}.{name}", k.tag()))?; free.push(d) }
     c.save()?;
     free.iter_mut().try_for_each(|d| d.save())?;
     let (f, d) = (file(root, k, name), root.join(k.folder()).join(name));
@@ -429,6 +446,13 @@ pub fn delete(root: &Path, k: Kind, name: &str) -> R<()> {
 }
 impl Draft {
     fn line(&self, k: Kind, name: &str) -> R<Range<usize>> { self.see(&[], |n| child(n, "ChildObjects").and_then(|c| c.children().find(|x| x.tag_name().name() == k.tag() && x.text().unwrap_or("").trim() == name)).map(|x| x.range()))?.ok_or_else(|| format!("«{name}» нет в Configuration.xml")) }
+    /// A name in the list of an object or of the configuration comes, goes or changes.
+    pub(crate) fn enlist(&mut self, tag: &str, name: &str) -> R<()> { self.insert(&[], tag, &format!("<{tag}>{name}</{tag}>")) }
+    pub(crate) fn unlist(&mut self, tag: &str, name: &str) -> R<()> { let r = self.listed(tag, name)?; self.cut(r) }
+    pub(crate) fn relist(&mut self, tag: &str, name: &str, new: &str) -> R<()> { let r = self.listed(tag, name)?; self.put(r, &format!("<{tag}>{new}</{tag}>")) }
+    fn listed(&self, tag: &str, name: &str) -> R<Range<usize>> { self.see(&[], |n| child(n, "ChildObjects").and_then(|c| c.children().find(|x| x.tag_name().name() == tag && x.text().unwrap_or("").trim() == name)).map(|x| x.range()))?.ok_or_else(|| t!("{path}: нет строки «{name}»", path = self.path.display(), name)) }
+    /// The name in the file of an object, without what follows from it.
+    pub(crate) fn call(&mut self, new: &str) -> R<()> { let r = self.see(&[], |n| child(n, "Properties").and_then(|p| child(p, "Name")).map(|c| c.range()))?.ok_or("Нет имени")?; self.put(r, &format!("<Name>{new}</Name>")) }
     fn strike(&mut self, k: Kind, name: &str) -> R<()> { let r = self.line(k, name)?; self.cut(r) }
 }
 /// Another name for an object: its file, its folder and what names it in XML, in modules and in queries. The modules that were changed come back.

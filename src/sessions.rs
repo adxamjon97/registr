@@ -124,7 +124,7 @@ impl Interp {
     }
     /// The person has done something. True: an administrator has ended this session.
     pub fn act(&self, did: bool) -> bool { let _ = self.let_go(); self.seat.borrow().as_ref().is_some_and(|s| { if did { s.act() } s.ended() }) }
-    pub(crate) fn seat_number(&self) -> i64 { self.seat.borrow().as_ref().map_or(1, |s| s.number()) }
+    pub(crate) fn seat_number(&self) -> i64 { self.jobs.number().or_else(|| self.seat.borrow().as_ref().map(Seat::number)).unwrap_or(1) }
     /// Those who work now, by their numbers.
     pub fn sessions(&self) -> Res<Vec<Session>> {
         self.admin()?;

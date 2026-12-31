@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<IntegrationService uuid="9a000000-0000-4000-8000-000000000008"><Properties><Name>Обмен</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Обмен заказами</v8:content></v8:item></Synonym><ExternalIntegrationServiceAddress>https://esb.example.ru</ExternalIntegrationServiceAddress></Properties><ChildObjects>
+<IntegrationServiceChannel uuid="9a000000-0000-4000-8000-000000000009"><Properties><Name>Отправка</Name><ExternalIntegrationServiceChannelName>Заказы</ExternalIntegrationServiceChannelName><MessageDirection>Send</MessageDirection><ReceiveMessageProcessing/></Properties></IntegrationServiceChannel>
+<IntegrationServiceChannel uuid="9a000000-0000-4000-8000-000000000010"><Properties><Name>Прием</Name><ExternalIntegrationServiceChannelName>Заказы</ExternalIntegrationServiceChannelName><MessageDirection>Receive</MessageDirection><ReceiveMessageProcessing>ПриемОбработкаПолученияСообщения</ReceiveMessageProcessing></Properties></IntegrationServiceChannel>
+</ChildObjects></IntegrationService>
+</MetaDataObject>

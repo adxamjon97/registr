@@ -3,25 +3,29 @@ use crate::{icons, signs};
 use crate::look::{self, Look, ROW, SMALL, TEXT, bold, caption, icon, icon_button, link, main_button, plain_button, sans, text};
 use crate::sheets;
 use crate::fields::{self, Around, Did};
+use crate::list::setup::worn;
 use crate::work::PAUSE;
 use eframe::egui::{self, Align, Frame, Id, Layout, Margin, Rect, RichText, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
 use registr::commands::BASIS;
+use registr::feed::Row;
 use registr::form::{Item, TitleAt, What, form};
 use registr::interp::Interp;
 use registr::meta::Field;
 use registr::objects::Obj;
 use registr::ui::{self, Cell, Edit};
+use registr::usage::{Event, Part, Place};
 use registr::value::Value;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
+mod chart;
 mod days;
 mod hands;
 mod bar;
 mod place;
 
 /// What the person did; it runs after the drawing, because a module may change the form.
-enum Act { /** Days of a calendar are chosen; one is taken with two clicks. */ Days(usize, Vec<i64>), Day(usize, i64), Press(usize), /** A formatted document has got another text. */ Retype(usize, String), /** The text of a field changes. */ Typing(usize, String), Command(&'static str), /** A command by its whole name. */ Given(String), /** A standard command of a table. */ Table(usize, &'static str), /** A field becomes empty. */ Clear(usize, Option<usize>), /** What a field shows is opened. */ Show(usize, Option<usize>), /** Rows up to this one are chosen; one more is, or is not. */ Range(usize, usize), Turn(usize, usize), /** A branch of a tree opens or shuts. */ Branch(usize, usize), /** By a column of a list. */ Sort(usize, usize, bool), /** A link in a title. */ Follow(usize, String), /** Something new on the basis of this. */ Make(usize), /** A command of the configuration. */ Own(usize), Enter(usize, Option<usize>, Value), Stand(usize, usize), Open(usize, Option<usize>), Add(usize), Drop(usize), Page(usize, usize), Start(usize, Option<usize>, Option<usize>), Chosen(usize), Detail(usize, usize, usize) }
+enum Act { /** Rows have come to a table that stands on none. */ First(usize), /** A block of a graphical scheme, or an empty place; pressed twice. */ Block(usize, Option<usize>, bool), /** An area of a map is pressed; the others stay chosen. */ Area(usize, u32, bool), /** A point and a series of a chart, taken with two clicks. */ Part(usize, usize, usize), /** Days of a calendar are chosen; one is taken with two clicks. */ Days(usize, Vec<i64>), Day(usize, i64), Press(usize), /** A formatted document has got another text. */ Retype(usize, String), /** The text of a field changes. */ Typing(usize, String), Command(&'static str), /** A command by its whole name. */ Given(String), /** A standard command of a table. */ Table(usize, &'static str), /** A field becomes empty. */ Clear(usize, Option<usize>), /** What a field shows is opened. */ Show(usize, Option<usize>), /** Rows up to this one are chosen; one more is, or is not. */ Range(usize, usize), Turn(usize, usize), /** A branch of a tree opens or shuts. */ Branch(usize, usize), /** By a column of a list. */ Sort(usize, usize, bool), /** A link in a title. */ Follow(usize, String), /** Something new on the basis of this. */ Make(usize), /** A command of the configuration. */ Own(usize), Enter(usize, Option<usize>, Value), Stand(usize, usize), Open(usize, Option<usize>), Add(usize), Drop(usize), Page(usize, usize), Start(usize, Option<usize>, Option<usize>), Chosen(usize), Detail(usize, usize, usize), /** `Расшифровка` of a part of a drawing. */ Drawn(usize, Value) }
 pub struct Managed {
     pub f: Rc<Obj>,
     /// What is typed and not accepted yet.
@@ -32,9 +36,11 @@ pub struct Managed {
     pub far: Option<(usize, Option<usize>, Did)>,
     pub error: Option<(String, Vec<String>)>,
     /// A command that met the change of another, and the object whose uses are asked for: the window takes them.
-    pub clash: Option<(registr::clash::Clash, &'static str)>, pub uses: Option<crate::order::Obj>,
+    pub clash: Option<(registr::clash::Clash, &'static str)>, pub uses: Option<crate::order::Obj>, /** A process whose map is asked for. */ pub map: Option<crate::order::Obj>,
     /// Where elements and cells were in the last frame: files are dropped onto them.
     pub spots: Vec<crate::work::drops::Spot>,
+    /// Only a picture for the editor of forms: where each element is, a column and the heading of a page, too.
+    pub drawn: Option<Vec<(usize, Rect)>>,
     acts: Vec<Act>, items: Vec<Item>, find: String, reveal: bool,
     /// Elements some message is about, by row, and its text.
     marked: HashMap<(usize, Option<usize>), String>,
@@ -44,7 +50,11 @@ pub struct Managed {
     /// The conditional appearance and what it makes of the elements outside of tables; pictures that were read.
     rules: Vec<registr::shown::Rule>, look: HashMap<usize, registr::shown::Dress>, pictures: std::cell::RefCell<HashMap<String, Option<Rc<registr::picture::Image>>>>,
     /// Fields of a calendar: how many months were turned, what their days look like and for which moment.
-    days: HashMap<usize, days::Days>,
+    days: HashMap<usize, days::Days>, maps: HashMap<usize, crate::map::Map>, routes: HashMap<usize, crate::flow::Canvas>,
+    /// Files of PDF in fields.
+    papers: HashMap<usize, crate::paper_view::PaperView>,
+    /// Charts, as a person sees them now.
+    charts: HashMap<usize, chart::Seen>, /** What a person has chosen for them, and for which kind of the chart. */ views: HashMap<usize, (String, registr::chart::View)>,
     /// Filters and totals of lists.
     over: HashMap<usize, bar::Over>,
     /// The field that takes the focus, and what the window says below.
@@ -71,6 +81,7 @@ fn sign(command: &str, title: &str) -> &'static str {
         "MoveUp" => icons::ARROW_UP,
         "MoveDown" => icons::ARROW_DOWN,
         "Find" => icons::SEARCH,
+        "ListSettings" => icons::SLIDERS_HORIZONTAL,
         "uses" => icons::LINK,
         "link" => icons::SHARE_2,
         _ => match title.to_lowercase().split_whitespace().next().unwrap_or("") {
@@ -87,7 +98,7 @@ fn sign(command: &str, title: &str) -> &'static str {
 }
 
 impl Managed {
-    pub fn new(f: Rc<Obj>) -> Managed { Managed { f, typed: HashMap::new(), marked: HashMap::new(), sought: Default::default(), hints: HashMap::new(), days: HashMap::new(), over: HashMap::new(), far: None, error: None, acts: vec![], spots: vec![], clash: None, uses: None, items: vec![], find: String::new(), reveal: false, hands: Default::default(), rules: vec![], look: HashMap::new(), pictures: Default::default(), go: None, note: None, link: None, small: false, room: 0.0, apart: false } }
+    pub fn new(f: Rc<Obj>) -> Managed { Managed { f, typed: HashMap::new(), marked: HashMap::new(), sought: Default::default(), hints: HashMap::new(), days: HashMap::new(), maps: HashMap::new(), routes: HashMap::new(), papers: HashMap::new(), charts: HashMap::new(), views: HashMap::new(), over: HashMap::new(), far: None, error: None, acts: vec![], spots: vec![], drawn: None, clash: None, uses: None, map: None, items: vec![], find: String::new(), reveal: false, hands: Default::default(), rules: vec![], look: HashMap::new(), pictures: Default::default(), go: None, note: None, link: None, small: false, room: 0.0, apart: false } }
     pub fn dirty(&self) -> bool { form(&self.f).dirty.get() || !self.typed.is_empty() }
     /// Keeps what a call said: an error, messages, or nothing.
     pub fn say<T>(&mut self, i: &Interp, r: Result<T, registr::interp::Exc>) -> Option<T> {
@@ -135,7 +146,10 @@ impl Managed {
             match &a { Act::Enter(k, row, _) => { self.marked.remove(&(*k, *row)); } Act::Press(_) | Act::Command(_) | Act::Given(_) => self.marked.clear(), _ => {} }
             let r = match a {
                 Act::Press(k) => { let c = self.items.get(k).map(|x| x.command.clone()).unwrap_or_default(); if self.aimed(i, &c) { Ok(()) } else { i.press(&f, k) } }
+                Act::Block(k, b, twice) => i.press_block(&f, k, b, twice),
+                Act::Area(k, a, many) => i.press_area(&f, k, a, many).and_then(|_| { let s = i.map_shown(&f, k); i.keep_map(&f, k, self.maps.get(&k).and_then(|m| m.place(&s))) }),
                 Act::Days(k, d) => i.choose_days(&f, k, &d),
+                Act::Part(k, p, s) => i.open_part(&f, k, p, s),
                 Act::Day(k, d) => i.take_day(&f, k, d),
                 Act::Given(c) => i.command(&f, &c),
                 Act::Table(t, c) if registr::standard::OF_WINDOW.contains(&c) => { self.in_window(i, t, c); Ok(()) }
@@ -156,6 +170,7 @@ impl Managed {
                 Act::Typing(k, t) => i.typing(&f, k, &t),
                 Act::Follow(k, url) => i.follow(&f, k, &url),
                 Act::Retype(k, t) => i.retype(&f, k, &t),
+                Act::Command("ListSettings") => { self.aimed(i, "Form.StandardCommand.ListSettings"); Ok(()) }
                 Act::Command(c) => { let r = i.command(&f, &format!("Form.StandardCommand.{c}")); if r.is_err() && self.clashed(i, c) { break } r }
                 Act::Make(m) => i.make_in(&f, m),
                 Act::Own(k) => i.act_in(&f, k),
@@ -166,6 +181,7 @@ impl Managed {
                     if r.is_ok() { for (at, was) in i.item_relink(&f, k, row) { self.typed.remove(&at); self.hints.insert(at, t!("Было «{was}», не подходит", was)); } }
                     r
                 }
+                Act::First(t) => i.stand(&f, t, Some(0)),
                 Act::Stand(t, r) => { self.begin_range(r); i.stand(&f, t, Some(r)) }
                 Act::Open(t, c) => i.choose_row(&f, t, c),
                 Act::Add(t) => { let r = i.add_row(&f, t, false); self.reveal = true; if matches!(r, Ok(true)) && !i.is_list(&f, t) { self.hands.table = Some(t); self.into_row(i, t, true) } r.map(|_| ()) }
@@ -174,6 +190,7 @@ impl Managed {
                 Act::Start(k, row, m) => i.start_choice(&f, k).map(|y| if !y { if let Some(m) = m { self.far = Some((k, row, Did::All(m))) } }),
                 Act::Chosen(k) => i.fire(&f, k, "onactivate", vec![]).map(|_| ()),
                 Act::Detail(k, r, c) => i.open_detail(&f, k, r, c),
+                Act::Drawn(k, d) => i.open_drawn(&f, k, d),
             };
             if self.say(i, r).is_none() { break }
         }
@@ -214,7 +231,7 @@ impl Managed {
     }
 
     fn shown(&self, k: usize) -> bool { let i = &self.items[k]; i.visible && !i.gone }
-    fn kids(&self, k: usize) -> Vec<usize> { self.items[k].kids.iter().copied().filter(|k| self.shown(*k) && !self.items[*k].tag.ends_with("Addition") && !(matches!(self.items[*k].what, What::Group | What::Bar | What::Buttons | What::Popup) && self.kids(*k).is_empty())).collect() }
+    fn kids(&self, k: usize) -> Vec<usize> { self.items[k].kids.iter().copied().filter(|k| self.shown(*k) && !self.items[*k].tag.ends_with("Addition") && !(matches!(self.items[*k].what, What::Group | What::Bar | What::Buttons | What::Popup) && !(self.drawn.is_some() && self.items[*k].what == What::Group) && self.kids(*k).is_empty())).collect() }
 
     /// `root`: the list of a section, there is nothing to go back to. True: the person wants to leave.
     pub fn draw(&mut self, ui: &mut Ui, l: &Look, i: &Interp, root: bool, way: &mut look::Trail) -> bool {
@@ -222,7 +239,7 @@ impl Managed {
         self.items = form(&self.f).items.borrow().clone();
         self.spots.clear();
         // a button that can do nothing here is not shown
-        for x in &mut self.items { if x.what == What::Button && x.visible && !i.works(&self.f, &x.command) { x.visible = false } }
+        if let Some(d) = &mut self.drawn { d.clear(); self.acts.clear() } else { for x in &mut self.items { if x.what == What::Button && x.visible && !i.works(&self.f, &x.command) { x.visible = false } } }
         self.dress_all(i);
         let mut back = false;
         let bar = self.items[0].bar;
@@ -236,7 +253,8 @@ impl Managed {
         let own = if auto { own } else { vec![] };
         let menu = !made.is_empty() || !more.is_empty() || !own.is_empty();
         let kept = i.main_value(&self.f).ok().and_then(|v| if let Value::Obj(o) = &v { if let Obj::Data(d) = &**o { (i.cfg.objects[d.meta].kind.stored() && !d.is_new.get()).then(|| (d.meta, d.id.get())) } else { None } } else { None });
-        let doc = i.main_value(&self.f).ok().and_then(|v| if let Value::Obj(o) = &v { if let Obj::Data(d) = &**o { (i.cfg.objects[d.meta].kind == registr::meta::Kind::Document && !d.is_new.get()).then(|| matches!(i.get(&v, "проведен"), Ok(Value::Bool(true)))) } else { None } } else { None });
+        let doc = i.main_value(&self.f).ok().and_then(|v| if let Value::Obj(o) = &v { if let Obj::Data(d) = &**o { (i.posts(d.meta) && !d.is_new.get()).then(|| matches!(i.get(&v, "проведен"), Ok(Value::Bool(true)))) } else { None } } else { None });
+        let map = kept.and_then(|x| crate::running::way(ui, i, x));
         if self.small { self.small_head(ui, l, i, &std, &made, &own, &more) } else { ui.horizontal(|ui| {
             if !root { back = icon_button(ui, l, icons::ARROW_LEFT, t!("Назад Esc"), false).clicked() }
             look::trail(ui, l, way);
@@ -245,15 +263,18 @@ impl Managed {
             let small = |c: &str, t: &str| c == "Write" || tight && !sign(c, t).is_empty();
             let link = if tight || std.is_empty() { None } else { i.form_link(&self.f) };
             let right = std.iter().enumerate().map(|(n, s)| if n > 0 && small(s.0, s.1) { 40.0 } else { ui.painter().layout_no_wrap(s.1.into(), bold(TEXT), l.text).size().x + if n == 0 { 56.0 } else if sign(s.0, s.1).is_empty() { 36.0 } else { 58.0 } }).sum::<f32>();
-            ui.allocate_ui_with_layout(vec2((ui.available_width() - right - if doc.is_some() { 40.0 } else { 0.0 } - if kept.is_some() { 40.0 } else { 0.0 } - if link.is_some() { 40.0 } else { 0.0 } - if menu { 40.0 } else { 0.0 } - if self.dirty() && !root { 80.0 } else { 16.0 }).max(80.0), 32.0), Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(i.form_title(&self.f)).font(bold(20.0))).truncate()));
+            ui.allocate_ui_with_layout(vec2((ui.available_width() - right - if doc.is_some() { 40.0 } else { 0.0 } - if kept.is_some() { 40.0 } else { 0.0 } - if map.is_some() { 40.0 } else { 0.0 } - if link.is_some() { 40.0 } else { 0.0 } - if menu { 40.0 } else { 0.0 } - if self.dirty() && !root { 80.0 } else { 16.0 }).max(80.0), 32.0), Layout::left_to_right(Align::Center), |ui| {
+                let words = look::fitting(ui, i.form_title(&self.f), 20.0, ui.available_width(), || i.form_title_short(&self.f));
+                ui.add(egui::Label::new(RichText::new(words).font(bold(20.0))).truncate())
+            });
             if let Some(p) = doc { let words = ui.available_width() > right + 230.0; look::posted(ui, l, p, words) }
             if self.dirty() && !root && ui.available_width() > right + 70.0 { caption(ui, l, t!("изменён")) }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-              if menu { match others(ui, l, i, &made, &own, &more) { Some(Other::Make(m)) => self.acts.push(Act::Make(m)), Some(Other::Own(k)) => self.acts.push(Act::Own(k)), Some(Other::Command(c)) => self.acts.push(Act::Command(c)), None => {} } }
+              if menu { match noted(i, Place::Form(&self.f), others(ui, l, i, &made, &own, &more)) { Some(Other::Make(m)) => self.acts.push(Act::Make(m)), Some(Other::Own(k)) => self.acts.push(Act::Own(k)), Some(Other::Command(c)) => self.acts.push(Act::Command(c)), None => {} } }
               for (n, (c, t)) in std.iter().enumerate() {
                 let r = if n == 0 { main_button(ui, l, if matches!(*c, "Create") { icons::PLUS } else { icons::CHECK }, t, if *c == "Create" { "Ins" } else { "Ctrl+Enter" }) } else if *c == "Write" { icon_button(ui, l, icons::SAVE, t!("Записать Ctrl+S"), false) } else if small(c, t) { icon_button(ui, l, sign(c, t), t, false) } else { plain_button(ui, l, sign(c, t), t, "") };
                 if r.clicked() { self.acts.push(Act::Command(c)) }
-                if n + 1 == std.len() { if let Some(t) = &link { if icon_button(ui, l, icons::SHARE_2, t!("Скопировать ссылку"), false).clicked() { self.link = Some(t.clone()) } } if let Some(x) = kept { if icon_button(ui, l, icons::LINK, t!("Где используется"), false).clicked() { self.uses = Some(x) } } }
+                if n + 1 == std.len() { if let Some(t) = &link { if icon_button(ui, l, icons::SHARE_2, t!("Скопировать ссылку"), false).clicked() { self.link = Some(t.clone()) } } if let Some(x) = kept { if icon_button(ui, l, icons::LINK, t!("Где используется"), false).clicked() { self.uses = Some(x) } } if let Some(p) = map { if icon_button(ui, l, icons::WORKFLOW, t!("Карта"), false).clicked() { self.map = Some(p) } } }
               }
             });
         }); }
@@ -271,8 +292,8 @@ impl Managed {
         }
         if let Some(b) = bar { if !self.kids(b).is_empty() { self.item(ui, l, i, b); ui.add_space(8.0) } }
         let area = ScrollArea::vertical().id_salt(("form", &form(&self.f).id));
-        if self.small { area.auto_shrink([false, true]).max_height(self.room) } else { area.auto_shrink(false) }.show(ui, |ui| {
-            let bottom = if self.small { ui.cursor().top() + self.room } else { ui.clip_rect().bottom() };
+        if self.small { area.auto_shrink([false, true]).max_height(self.room) } else { area.auto_shrink([false, self.drawn.is_some()]).vscroll(self.drawn.is_none()) }.show(ui, |ui| {
+            let bottom = if self.drawn.is_some() { 0.0 } else if self.small { ui.cursor().top() + self.room } else { ui.clip_rect().bottom() };
             self.group(ui, l, i, 0, bottom);
             ui.add_space(8.0);
         });
@@ -284,21 +305,31 @@ impl Managed {
     fn small_head(&mut self, ui: &mut Ui, l: &Look, i: &Interp, std: &[(&'static str, &'static str)], made: &[usize], own: &[usize], more: &[(&'static str, &'static str)]) {
         ui.horizontal(|ui| {
             let w = (ui.available_width() - 80.0).max(60.0);
-            ui.allocate_ui(vec2(w, 32.0), |ui| ui.add(egui::Label::new(RichText::new(i.form_title(&self.f)).font(bold(TEXT))).truncate()));
+            ui.allocate_ui(vec2(w, 32.0), |ui| {
+                let words = look::fitting(ui, i.form_title(&self.f), TEXT, w, || i.form_title_short(&self.f));
+                ui.add(egui::Label::new(RichText::new(words).font(bold(TEXT))).truncate())
+            });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if icon_button(ui, l, icons::EXTERNAL_LINK, t!("Открыть отдельно"), false).clicked() { self.apart = true }
                 let all: Vec<(&'static str, &'static str)> = std.iter().chain(more).copied().collect();
-                if !(all.is_empty() && made.is_empty() && own.is_empty()) { match others(ui, l, i, made, own, &all) { Some(Other::Make(m)) => self.acts.push(Act::Make(m)), Some(Other::Own(k)) => self.acts.push(Act::Own(k)), Some(Other::Command(c)) => self.acts.push(Act::Command(c)), None => {} } }
+                if !(all.is_empty() && made.is_empty() && own.is_empty()) { match noted(i, Place::Form(&self.f), others(ui, l, i, made, own, &all)) { Some(Other::Make(m)) => self.acts.push(Act::Make(m)), Some(Other::Own(k)) => self.acts.push(Act::Own(k)), Some(Other::Command(c)) => self.acts.push(Act::Command(c)), None => {} } }
             });
         });
     }
     /// Has a caption above it.
     fn tall(&self, i: &Interp, k: usize) -> bool { let x = &self.items[k]; matches!(x.what, What::Input | What::Label | What::Radio) && x.title_at != TitleAt::None && !i.title_of(&self.f, k).is_empty() }
-    fn element(&mut self, ui: &mut Ui, l: &Look, i: &Interp, k: usize, bottom: f32) { self.with_told(ui, l, k, |m, ui| m.element_itself(ui, l, i, k, bottom)) }
+    fn element(&mut self, ui: &mut Ui, l: &Look, i: &Interp, k: usize, bottom: f32) {
+        let (at, wide) = (ui.cursor().min, ui.available_width());
+        self.with_told(ui, l, k, |m, ui| m.element_itself(ui, l, i, k, bottom));
+        self.saw(k, at, wide, ui);
+    }
+    /// Remembers where an element was drawn.
+    fn saw(&mut self, k: usize, at: egui::Pos2, wide: f32, ui: &Ui) { if let Some(d) = &mut self.drawn { d.push((k, Rect::from_min_max(at, pos2(at.x + wide, (ui.cursor().top() - ui.spacing().item_spacing.y).max(at.y + 4.0))))) } }
     fn element_itself(&mut self, ui: &mut Ui, l: &Look, i: &Interp, k: usize, bottom: f32) {
         self.spots.push(crate::work::drops::Spot { at: ui.cursor().min, wide: ui.available_width(), high: f32::INFINITY, item: k, row: None });
         let x = &self.items[k];
         match x.what {
+            What::Group if self.is_card(k) => self.card(ui, l, i, k),
             What::Group | What::Page | What::Columns => match self.group_back(l, k) {
                 Some(c) => { Frame::NONE.fill(c).corner_radius(6.0).inner_margin(10).show(ui, |ui| { ui.set_width(ui.available_width()); if self.group_head(ui, l, i, k) { self.group(ui, l, i, k, 0.0) } }); }
                 None => if self.group_head(ui, l, i, k) { self.group(ui, l, i, k, bottom) },
@@ -316,6 +347,7 @@ impl Managed {
                             if resp.hovered() { ui.painter().rect_filled(r, 6.0, l.hover); }
                             if *p == on { ui.painter().hline(r.x_range().shrink(10.0), r.bottom() - 1.0, Stroke::new(2.0, l.acc)); }
                             ui.painter().galley(pos2(r.left() + 10.0, r.center().y - g.size().y / 2.0), g, l.text);
+                            if let Some(d) = &mut self.drawn { d.push((*p, r)) }
                             if resp.clicked() && *p != on { self.acts.push(Act::Page(k, *p)) }
                         }
                     });
@@ -324,7 +356,9 @@ impl Managed {
                 self.group(ui, l, i, on, bottom)
             }
             What::Table => self.table(ui, l, i, k, bottom),
+            What::Other if matches!(self.items[k].tag.as_str(), "PDFDocumentField" | "ПолеPDFДокумента") => self.pdf(ui, l, i, k, bottom),
             What::Other if self.sheet(i, k).is_some() => self.paper(ui, l, i, k, bottom),
+            What::Other if i.chart_in(&self.f, k).is_some() => self.chart(ui, l, i, k, bottom),
             What::Other if self.writes(i, k) => { self.written(ui, l, i, k, bottom); }
             What::Other if self.rich(i, k).is_some() => self.formatted(ui, l, i, k, bottom),
             _ => self.item(ui, l, i, k),
@@ -361,6 +395,32 @@ impl Managed {
                 if r.clicked() { self.acts.push(Act::Press(k)) }
             }
             What::Other if i.is_calendar(&self.f, k) => self.calendar(ui, l, i, k),
+            What::Other if i.is_map(&self.f, k) => {
+                let title = i.title_of(&self.f, k);
+                if x.title_at != TitleAt::None { caption(ui, l, &title); ui.add_space(4.0); }
+                let size = vec2(if x.width > 0.0 && x.stretch != Some(true) { (x.width * 9.0).max(240.0) } else { 4000.0 }.min(ui.available_width()), if x.height > 0.0 { (x.height * 18.0).max(180.0) } else { 440.0 });
+                let mut m = self.maps.remove(&k).unwrap_or_default();
+                for d in m.show(ui, l, Id::unique((&form(&self.f).id, "map", k)), &title, size, &i.map_shown(&self.f, k), i.map_seen(&self.f, k)) {
+                    match d { crate::map::Did::Press(a, many) => if x.enabled { self.acts.push(Act::Area(k, a, many)) }, crate::map::Did::Moved(at) => { let _ = i.keep_map(&self.f, k, at); } }
+                }
+                self.maps.insert(k, m);
+            }
+            What::Other if i.is_scheme(&self.f, k) => {
+                let title = i.title_of(&self.f, k);
+                if x.title_at != TitleAt::None { caption(ui, l, &title); ui.add_space(4.0); }
+                let size = vec2(if x.width > 0.0 && x.stretch != Some(true) { (x.width * 9.0).max(240.0) } else { 4000.0 }.min(ui.available_width()), if x.height > 0.0 { (x.height * 18.0).max(180.0) } else { 440.0 });
+                let (space, _) = ui.allocate_exact_size(size, Sense::hover());
+                let shown = i.scheme_shown(&self.f, k);
+                if let Some((r, p)) = shown.as_ref().and_then(|p| Some((i.route(p.process?)?.0, p))) {
+                    let mut c = self.routes.remove(&k).unwrap_or_default();
+                    let hints = |n: usize| r.points[n].hint.clone();
+                    let did = ui.scope_builder(egui::UiBuilder::new().max_rect(space), |ui| c.show(ui, l, Id::unique((&form(&self.f).id, "route", k)), r, &crate::flow::Marks { on: i.scheme_block(&self.f, k), line: None, bad: &[], stand: p.stand.as_ref(), sub: &hints, edit: false })).inner;
+                    let twice = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary));
+                    if x.enabled { for d in did { match d { crate::flow::Did::Point(b) => self.acts.push(Act::Block(k, Some(b), twice)), crate::flow::Did::Free => self.acts.push(Act::Block(k, None, false)), _ => {} } } }
+                    self.routes.insert(k, c);
+                }
+                ui.painter().rect_stroke(space, 6.0, Stroke::new(1.0, l.line), egui::StrokeKind::Inside);
+            }
             What::Other if self.is_picture(k) => {
                 let (r, resp) = ui.allocate_exact_size(vec2(if x.width > 0.0 { x.width * 9.0 } else { 120.0 }.min(ui.available_width()), if x.height > 0.0 { x.height * 18.0 } else { 90.0 }), if x.link { Sense::click() } else { Sense::hover() });
                 self.value_picture(ui, l, i, k, None, r);
@@ -422,6 +482,7 @@ impl Managed {
                 ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).galley(r.min + vec2(10.0, 7.0), g, l.text);
                 return
             }
+            if row.is_none() && (self.large(k) || self.is_card(x.parent)) { return self.number(ui, l, k, &t, x.link) }
             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), if x.link { Sense::click() } else if row.is_none() { Sense::CLICK } else { Sense::hover() });
             if row.is_none() || x.link { self.context(ui, l, i, &resp, k, row) }
             if x.what == What::Input && row.is_none() { ui.painter().rect_filled(r, 6.0, l.hover); }
@@ -468,6 +529,7 @@ impl Managed {
                     let e = if secret { egui::TextEdit::singleline(s).password(true) } else { egui::TextEdit::multiline(s).desired_rows(x.height.clamp(3.0, 12.0) as usize) };
                     let sign = if w < fields::NARROW { "" } else { sign };
                     let r = ui.add(e.id(id).desired_width(f32::INFINITY).margin(Margin { left: if sign.is_empty() { 10 } else { fields::LEFT }, right: 10, top: 7, bottom: 7 }));
+                    crate::keyboard::show_field(ui, &r);
                     fields::leading(ui, l, r.rect, 32.0, sign, r.has_focus());
                     if r.changed() { Did::Changed } else { Did::No }
                 } else {
@@ -516,19 +578,43 @@ impl Managed {
         let max = (bottom - ui.cursor().top() - 30.0).max(160.0);
         match crate::rich::draw(ui, l, Id::unique((&form(&self.f).id, k, "rich")), &v, self.items[k].enabled && !self.items[k].read_only, max) { crate::rich::Did::No => {} crate::rich::Did::Link(u) => self.acts.push(Act::Follow(k, u)), crate::rich::Did::Text(t) => self.acts.push(Act::Retype(k, t)) }
     }
+    /// A field with `ДокументPDF`; it is empty until the module has read a file.
+    fn pdf(&mut self, ui: &mut Ui, look: &Look, i: &Interp, item: usize, bottom: f32) {
+        use crate::paper_view::{Asked, PaperView};
+        let (width, height, stretch, path) = { let field = &self.items[item]; (field.width, field.height, field.stretch, field.path.clone()) };
+        let title = i.title_of(&self.f, item);
+        if self.items[item].title_at != TitleAt::None { caption(ui, look, &title); ui.add_space(4.0); }
+        let wide = if width > 0.0 && stretch != Some(true) { (width * 9.0).max(320.0) } else { f32::MAX }.min(ui.available_width());
+        let high = if height > 0.0 { (height * 18.0).max(200.0) } else { (bottom - ui.cursor().top()).max(320.0) };
+        let paper = match i.path_value(&self.f, &path) { Ok(Value::Obj(value)) => registr::pdf_doc::paper_of(&value), _ => None };
+        let Some(paper) = paper else {
+            self.papers.remove(&item);
+            let (place, _) = ui.allocate_exact_size(vec2(wide, high.min(120.0)), Sense::hover());
+            ui.painter().rect_stroke(place, 8.0, Stroke::new(1.0, look.line), egui::StrokeKind::Inside);
+            ui.painter().text(place.center(), egui::Align2::CENTER_CENTER, t!("Документа нет"), crate::look::sans(TEXT), look.muted);
+            return
+        };
+        // the module may have read another file
+        if self.papers.get(&item).and_then(PaperView::paper).is_none_or(|shown| !std::sync::Arc::ptr_eq(shown, &paper)) { self.papers.insert(item, PaperView::of(paper.clone(), &title, "")); }
+        let Some(view) = self.papers.get_mut(&item) else { return };
+        if view.field(ui, look, Id::unique((&form(&self.f).id, "pdf", item)), vec2(wide, high)) == Asked::Wide {
+            i.asks.borrow_mut().push(registr::form::Ask::Paper { paper, title, file: String::new(), print: false });
+        }
+    }
     fn paper(&mut self, ui: &mut Ui, l: &Look, i: &Interp, k: usize, bottom: f32) {
         let Some(o) = self.sheet(i, k) else { return };
         let mut done = sheets::Done::default();
         let title = if self.items[k].title_at == TitleAt::None { String::new() } else { i.title_of(&self.f, k) };
         ui.horizontal(|ui| {
             caption(ui, l, &title);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| sheets::buttons(ui, l, &|| Some(o.clone()), &i.form_title(&self.f), &mut done));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| sheets::buttons(ui, l, &|| Some(o.clone()), &i.form_title(&self.f), false, &mut done));
         });
         ui.add_space(4.0);
         sheets::view(ui, l, &o, Id::unique((&form(&self.f).id, k)), bottom, false, &mut done);
         if done.print { i.asks.borrow_mut().push(registr::form::Ask::Sheet { sheet: o.clone(), title: i.form_title(&self.f), print: true }) }
         if done.chosen { self.acts.push(Act::Chosen(k)) }
         if let Some((r, c)) = done.open { self.acts.push(Act::Detail(k, r, c)) }
+        if let Some(d) = done.part { self.acts.push(Act::Drawn(k, d)) }
         if let Some(t) = done.said { self.error = Some((t!("Сообщения").into(), vec![t])) }
     }
     fn columns(&self, k: usize) -> Vec<usize> { self.kids(k).into_iter().flat_map(|c| if matches!(self.items[c].what, What::Columns | What::Group) { self.columns(c) } else { vec![c] }).collect() }
@@ -541,21 +627,24 @@ impl Managed {
             if self.sought.1.as_ref().is_some_and(|x| x.1.elapsed() >= PAUSE) { i.find_in(&self.f, k, f); self.sought = (f.into(), None) } else { ui.ctx().request_repaint_after(PAUSE) }
         }
         let n = match i.count_rows(&self.f, k) { Ok(n) => n, Err(e) => { ui.label(RichText::new(t!("Список не прочитан: {e}", e)).color(l.err)); return } };
-        let can = !list && i.editable(&self.f, k);
+        let can = !list && self.drawn.is_none() && i.editable(&self.f, k);
         if !matches!(x.title_at, TitleAt::None | TitleAt::Auto) && !x.title.is_empty() { ui.label(RichText::new(&x.title).font(bold(TEXT))); ui.add_space(4.0) }
         if let Some(b) = x.bar { if !self.kids(b).is_empty() { self.item(ui, l, i, b); ui.add_space(6.0) } }
         if list && (n > 10 && !self.small || self.hands.seek || !self.find.is_empty() || !self.sought.0.is_empty()) { let t = format!("find{k}"); ui.horizontal(|ui| { ui.set_max_width(320.0); look::field(ui, l, &t, t!("Найти в списке"), &mut self.find) }); ui.add_space(6.0) }
         let cols = self.columns(k);
-        if cols.is_empty() { return }
+        if cols.is_empty() { if self.drawn.is_some() { self.nothing(ui, l) } return }
         if list { self.filters(ui, l, i, k, &cols) }
+        let mut folds = if list { self.folded(ui, l, i, k) } else { Default::default() };
+        let (paints, mut turned) = (if list { i.list_bar(&self.f, k).paints } else { vec![] }, None);
+        let made = if list { self.made_column(i, k) } else { None };
         let total = if list && n > 0 { self.total_high(i, k) } else { 0.0 };
         let f: Vec<Option<Field>> = cols.iter().map(|c| i.path_field(&self.f, &self.items[*c].path).map(|f| f.0)).collect();
         // short things get a narrow column
-        let part: Vec<f32> = f.iter().zip(&cols).map(|(f, c)| match f { _ if self.is_picture(*c) && self.items[*c].width == 0.0 => 0.35, _ if self.items[*c].width > 0.0 => (self.items[*c].width / 14.0).clamp(0.4, 4.0), Some(f) if f.low == "номерстроки" => 0.35, Some(f) if f.ty.boolean && f.ty.count() == 1 => if self.items[*c].title_at == TitleAt::None { 0.2 } else { 0.5 }, Some(f) if f.ty.num.is_some() || f.ty.date => 1.0, _ => 1.6 }).collect();
+        let part: Vec<f32> = f.iter().zip(&cols).map(|(f, c)| match f { _ if self.is_picture(*c) && self.items[*c].width == 0.0 => 0.35, _ if self.items[*c].width > 0.0 => (self.items[*c].width / 14.0).clamp(0.4, 4.0), Some(f) if f.low == "номерстроки" => 0.35, Some(f) if f.ty.boolean && f.ty.count() == 1 => if self.items[*c].title_at == TitleAt::None { 0.2 } else { 0.5 }, Some(f) if f.ty.num.is_some() || f.ty.date => 1.0, _ => 1.6 }).chain(made.iter().map(|_| 1.0)).collect();
         let banned = |c: &str| x.bans.iter().any(|b| b == c);
         let (adds, dels) = (can && x.autofill && !banned("add"), can && !banned("delete"));
         let del = if dels { 32.0 } else { 0.0 };
-        let full = ui.available_width().max(cols.len() as f32 * 70.0 + del);
+        let full = ui.available_width().max(part.len() as f32 * 70.0 + del);
         let sum: f32 = part.iter().sum();
         let mut edge = vec![0.0];
         for p in &part { edge.push(edge.last().unwrap_or(&0.0) + (full - del) * p / sum) }
@@ -567,6 +656,7 @@ impl Managed {
             if head { for (c, w) in cols.iter().enumerate().map(|(n, c)| (n, *c)).zip(edge.windows(2)) {
                 let t = if self.items[c.1].title_at == TitleAt::None { String::new() } else if f[c.0].as_ref().is_some_and(|f| f.low == "номерстроки") { "№".into() } else { i.title_of(&self.f, c.1) };
                 let zone = Rect::from_x_y_ranges(r.left() + w[0]..=r.left() + w[1], r.y_range());
+                if let Some(d) = &mut self.drawn { d.push((c.1, zone)) }
                 let tip = self.tip(c.1);
                 if !tip.is_empty() { ui.interact(zone, Id::unique((&form(&self.f).id, c.1, "head")), Sense::hover()).on_hover_text(tip); }
                 if self.head_picture(ui, l, i, c.1, zone) { continue }
@@ -576,7 +666,8 @@ impl Managed {
                     let now = self.hands.sorted.filter(|s| (s.0, s.1) == (k, c.1));
                     let e = ui.interact(Rect::from_x_y_ranges(r.left() + w[0]..=r.left() + w[1], r.y_range()), Id::unique((&form(&self.f).id, c.1, "sort")), Sense::CLICK);
                     if e.hovered() { ui.painter().rect_filled(e.rect, 4.0, l.hover); }
-                    if e.clicked() { self.acts.push(Act::Sort(k, c.1, now.is_some_and(|s| !s.2))) }
+                    if e.clicked() { self.sort_by(i, k, &cols, c.0, now.is_some_and(|s| !s.2)) }
+                    self.heading_menu(i, l, k, &cols, c.0, &e);
                     if let Some(s) = now { let g = ui.painter().layout_no_wrap(t.clone(), sans(SMALL), l.muted).size().x.min(wide - 36.0); look::icon(ui, pos2(if right { w[1] - 36.0 - g } else { w[0] + 38.0 + g } + r.left(), r.center().y), if s.2 { icons::ARROW_DOWN } else { icons::ARROW_UP }, 13.0, l.acc) }
                 }
                 let g = ui.painter().layout_no_wrap(t.clone(), sans(SMALL), l.muted).size().x;
@@ -584,21 +675,43 @@ impl Managed {
                 let sign = match &f[c.0] { Some(f) if !t.is_empty() && t != "№" && g + 38.0 < wide => { icon(ui, pos2(r.left() + if right { w[1] - 22.0 - g } else { w[0] + 17.0 }, r.center().y), signs::of(i, &f.name, &t, &f.ty), 14.0, l.muted); 20.0 } _ => 0.0 };
                 text(ui, pos2(r.left() + if right && g < wide { w[1] - 10.0 - g } else { w[0] + 10.0 + sign }, r.center().y), &t, sans(SMALL), l.muted, wide);
             } }
+            if let (Some(t), true) = (&made, head) {
+                let zone = Rect::from_x_y_ranges(r.left() + edge[cols.len()]..=r.left() + edge[cols.len() + 1], r.y_range());
+                let e = ui.interact(zone, Id::unique((&form(&self.f).id, k, "calc head")), Sense::CLICK);
+                if e.hovered() { ui.painter().rect_filled(zone, 4.0, l.hover); }
+                let by = i.list_bar(&self.f, k).by_calc;
+                if e.clicked() { self.sort_by(i, k, &cols, cols.len(), by.is_some_and(|d| !d)) }
+                self.heading_menu(i, l, k, &cols, cols.len(), &e);
+                let room = zone.width() - 40.0;
+                let g = ui.painter().layout_no_wrap(t.clone(), sans(SMALL), l.muted).size().x.min(room);
+                icon(ui, pos2(zone.right() - 22.0 - g, r.center().y), icons::CALCULATOR, 14.0, l.muted);
+                if let Some(d) = by { icon(ui, pos2(zone.right() - 38.0 - g, r.center().y), if d { icons::ARROW_DOWN } else { icons::ARROW_UP }, 13.0, l.acc) }
+                text(ui, pos2(zone.right() - 10.0 - g, r.center().y), t, sans(SMALL), l.muted, room);
+                e.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, t));
+            }
             let find = if self.find.trim() == self.sought.0 { String::new() } else { self.find.trim().to_lowercase() };
             // rows of a short list are looked through here at once, a long one is asked of the base
             let some: Option<Vec<usize>> = (list && !find.is_empty() && !i.list_cut(&self.f, k)).then(|| (0..n).filter(|r| cols.iter().any(|c| i.show_text(&self.f, *c, Some(*r)).to_lowercase().contains(&find))).collect());
-            let len = some.as_ref().map_or(n, |s| s.len());
+            let len = some.as_ref().map_or_else(|| folds.len(n), |s| s.len());
+            if n > 0 && x.row.is_none() { self.acts.push(Act::First(k)) }
             if len == 0 { ui.add_space(8.0); caption(ui, l, if list && i.list_bar(&self.f, k).on() { t!("За этот период и с этим отбором ничего нет") } else if n > 0 || !self.find.trim().is_empty() { t!("Ничего не найдено") } else if list { t!("Пока ничего нет") } else { t!("Нет строк") }); ui.add_space(8.0) }
             let high = if can { 40.0 } else { LINE };
             let foot = if adds { 40.0 } else { 0.0 };
             let rest = bottom - ui.cursor().top() - foot - total - 8.0;
             let max = if self.small { rest.max(3.0 * high) } else if rest > 200.0 { rest } else if x.height > 0.0 { x.height * high } else { 10.0 * high };
             let mut area = ScrollArea::vertical().id_salt(("rows", &form(&self.f).id, k)).max_height(max).auto_shrink([false, !list || self.small || total > 0.0]);
-            if self.reveal && (list || self.hands.table == Some(k)) { if let Some(at) = x.row.and_then(|r| some.as_ref().map_or(Some(r), |s| s.iter().position(|x| *x == r))) { area = area.vertical_scroll_offset((at as f32 * high - max / 2.0).max(0.0)) } }
+            if self.reveal && (list || self.hands.table == Some(k)) { if let Some(at) = x.row.and_then(|r| some.as_ref().map_or_else(|| Some(folds.place(r)), |s| s.iter().position(|x| *x == r))) { area = area.vertical_scroll_offset((at as f32 * high - max / 2.0).max(0.0)) } }
             let typing = ui.memory(|m| m.focused().is_some());
             area.show_rows(ui, high, len, |ui, seen| for r in seen {
-                let r = some.as_ref().map_or(r, |s| s[r]);
+                let r = match some.as_ref().map_or_else(|| folds.at(r), |s| Some(Row::Data(s[r]))) {
+                    Some(Row::Data(r)) => r,
+                    Some(Row::Head(h)) => { let (at, _) = ui.allocate_exact_size(vec2(full, high), Sense::hover()); if let Some(x) = folds.draw(ui, l, at, h) { turned = Some(x) } continue }
+                    None => continue,
+                };
                 let (rect, resp) = ui.allocate_exact_size(vec2(full, high), if can { Sense::CLICK } else { Sense::click() });
+                let (ground, tint) = if paints.is_empty() { (None, None) } else { worn(l, &paints, &i.list_paints(&self.f, k, r)) };
+                let ink = tint.unwrap_or(l.text);
+                if let Some(c) = ground { ui.painter().rect_filled(rect, 0.0, c); }
                 self.spots.extend(cols.iter().zip(edge.windows(2)).map(|(c, w)| crate::work::drops::Spot { at: pos2(rect.left() + w[0], rect.top()), wide: w[1] - w[0], high, item: *c, row: Some(r) }));
                 let on = x.row == Some(r);
                 // where rows are typed in, the current one is seen when the keys are for rows
@@ -618,21 +731,23 @@ impl Managed {
                     };
                     let cell = if Some(c) == cols.first() { self.row_picture(ui, l, i, k, r, cell) } else { cell };
                     if list && self.is_picture(*c) { self.value_picture(ui, l, i, *c, Some(r), cell); continue }
-                    if list && self.items[*c].what == What::Check { if let Ok(Value::Bool(b)) = i.show_value(&self.f, *c, Some(r)) { place::mark(ui, l, cell.center().x, rect.center().y, b); continue } }
+                    if (list || self.drawn.is_some()) && self.items[*c].what == What::Check { if let Ok(Value::Bool(b)) = i.show_value(&self.f, *c, Some(r)) { place::mark(ui, l, cell.center().x, rect.center().y, b); continue } }
                     if list && !self.rules.is_empty() {
-                        let d = self.dress(i, *c, Some(r));
+                        let mut d = self.dress(i, *c, Some(r));
+                        if tint.is_some() { d.fore = None }
                         if d != Default::default() {
                             if d.visible == Some(false) { continue }
-                            if let Some(b) = Managed::back(l, &d).filter(|_| !lit) { ui.painter().rect_filled(Rect::from_x_y_ranges(rect.left() + w[0]..=rect.left() + w[1], rect.y_range()), 0.0, b); }
+                            if let Some(b) = Managed::back(l, &d).filter(|_| !lit && ground.is_none()) { ui.painter().rect_filled(Rect::from_x_y_ranges(rect.left() + w[0]..=rect.left() + w[1], rect.y_range()), 0.0, b); }
                             let num = f[cols.iter().position(|x| x == c).unwrap_or(0)].as_ref().is_some_and(|f| f.ty.num.is_some());
                             let t = d.text.clone().unwrap_or_else(|| i.show_text(&self.f, *c, Some(r)));
-                            Managed::cell_text(ui, l, Rect::from_min_max(pos2(cell.left(), rect.top()), pos2(cell.right(), rect.bottom())), &t, &d, num, l.text);
+                            Managed::cell_text(ui, l, Rect::from_min_max(pos2(cell.left(), rect.top()), pos2(cell.right(), rect.bottom())), &t, &d, num, ink);
                             continue
                         }
                     }
-                    if list { let t = i.show_text(&self.f, *c, Some(r)); let num = f[cols.iter().position(|x| x == c).unwrap_or(0)].as_ref().is_some_and(|f| f.ty.num.is_some()); let g = ui.painter().layout_no_wrap(t.clone(), sans(TEXT), l.text).size().x; let wide = cell.width() - 20.0; text(ui, pos2(if num && g < wide { cell.right() - 10.0 - g } else { cell.left() + 10.0 }, rect.center().y), &t, sans(TEXT), l.text, wide); continue }
+                    if list || self.drawn.is_some() { let t = i.show_text(&self.f, *c, Some(r)); let num = f[cols.iter().position(|x| x == c).unwrap_or(0)].as_ref().is_some_and(|f| f.ty.num.is_some()); let g = ui.painter().layout_no_wrap(t.clone(), sans(TEXT), l.text).size().x; let wide = cell.width() - 20.0; text(ui, pos2(if num && g < wide { cell.right() - 10.0 - g } else { cell.left() + 10.0 }, rect.center().y), &t, sans(TEXT), ink, wide); continue }
                     ui.scope_builder(egui::UiBuilder::new().max_rect(cell).id_salt((k, r, *c)), |ui| self.edit(ui, l, i, *c, Some(r)));
                 }
+                if made.is_some() { if let Some((_, t)) = i.list_calc(&self.f, k, r) { let g = ui.painter().layout_no_wrap(t.clone(), sans(TEXT), l.text).size().x; let (a, z) = (rect.left() + edge[cols.len()], rect.left() + edge[cols.len() + 1]); text(ui, pos2((z - 10.0 - g).max(a + 4.0), rect.center().y), &t, sans(TEXT), ink, z - a - 14.0); } }
                 let at = resp.interact_pointer_pos().or(resp.hover_pos()).and_then(|p| cols.iter().zip(edge.windows(2)).find(|(_, w)| p.x - rect.left() >= w[0] && p.x - rect.left() < w[1]).map(|c| *c.0));
                 if resp.clicked() { let m = ui.input(|i| i.modifiers); if at.is_some() { form(&self.f).current.set(at) } if can { ui.memory_mut(|m| if let Some(f) = m.focused() { m.surrender_focus(f) }) } self.picked(k, r, m) }
                 self.context(ui, l, i, &resp, at.filter(|_| resp.secondary_clicked()).unwrap_or(k), Some(r));
@@ -648,6 +763,8 @@ impl Managed {
             if total > 0.0 && len > 0 { self.total(ui, l, i, k, len, &edge, full) }
         };
         if full > ui.available_width() + 1.0 { ScrollArea::horizontal().id_salt(("wide", k)).show(ui, |ui| draw(ui)); } else { draw(ui) }
+        if let Some(x) = turned { folds.turn(x) }
+        if list { self.hands.folds.insert(k, folds); self.calc_dialog(ui.ctx(), l, i, k, &cols); self.settings(ui.ctx(), l, i, k, &cols) }
         if adds && link(ui, l, icons::PLUS, t!("Строка")).on_hover_text("Ins").clicked() { self.acts.push(Act::Add(k)) }
     }
 }
@@ -680,6 +797,8 @@ pub fn makes_lines(ui: &mut Ui, l: &Look, i: &Interp, made: &[usize]) -> Option<
     for m in made { if look::line(ui, l, look::Line { icon: crate::project::icon(i.cfg.objects[*m].kind), label: &ui::title(i, *m), ..Default::default() }).clicked() { hit = Some(*m); ui.close() } }
     hit
 }
+/// A command from «Ещё» is counted, see `registr::usage`.
+pub fn noted(i: &Interp, at: Place, o: Option<Other>) -> Option<Other> { if let Some(x) = &o { i.used(at, match x { Other::Make(m) => Part::Make(*m), Other::Own(k) => Part::Act(*k), Other::Command(c) => Part::Standard(c) }, Event::More) } o }
 /// The button «Ещё»: what may be made from this thing, commands of the configuration, then the commands that are needed seldom.
 pub fn others(ui: &mut Ui, l: &Look, i: &Interp, made: &[usize], own: &[usize], more: &[(&'static str, &'static str)]) -> Option<Other> {
     let r = icon_button(ui, l, icons::ELLIPSIS, t!("Ещё"), false);

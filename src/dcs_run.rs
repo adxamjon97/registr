@@ -198,7 +198,7 @@ pub(crate) fn condition(how: &str, field: &str, n: &str) -> Option<String> {
     Some(match how {
         "Равно" => format!("{field} = &{n}"), "НеРавно" => format!("{field} <> &{n}"), "Больше" => format!("{field} > &{n}"), "БольшеИлиРавно" => format!("{field} >= &{n}"), "Меньше" => format!("{field} < &{n}"), "МеньшеИлиРавно" => format!("{field} <= &{n}"),
         "ВСписке" => format!("{field} В (&{n})"), "НеВСписке" => format!("НЕ {field} В (&{n})"), "ВИерархии" | "ВСпискеПоИерархии" => format!("{field} В ИЕРАРХИИ (&{n})"), "НеВИерархии" | "НеВСпискеПоИерархии" => format!("НЕ {field} В ИЕРАРХИИ (&{n})"),
-        "Содержит" | "НачинаетсяС" => format!("{field} ПОДОБНО &{n}"), "НеСодержит" | "НеНачинаетсяС" => format!("НЕ {field} ПОДОБНО &{n}"),
+        "Содержит" | "НачинаетсяС" | "Подобно" => format!("{field} ПОДОБНО &{n}"), "НеСодержит" | "НеНачинаетсяС" | "НеПодобно" => format!("НЕ {field} ПОДОБНО &{n}"),
         _ => return None,
     })
 }
@@ -213,14 +213,14 @@ pub(crate) fn operand(i: &Interp, how: &str, v: Value) -> Res {
 /// What the settings give to the extensions of a query.
 struct Given<'a> { params: &'a HashSet<String>, need: &'a BTreeMap<String, String>, cond: &'a mut dyn FnMut(&str, &str) -> Res<Vec<String>> }
 /// Splits by commas that are not inside of brackets or strings.
-fn commas(t: &str) -> Vec<&str> {
+pub(crate) fn commas(t: &str) -> Vec<&str> {
     let (mut out, mut from, mut depth, mut quoted) = (vec![], 0, 0, false);
     for (i, c) in t.char_indices() { match c { '"' => quoted = !quoted, _ if quoted => {} '(' | '{' => depth += 1, ')' | '}' => depth -= 1, ',' if depth == 0 => { out.push(&t[from..i]); from = i + 1 } _ => {} } }
     out.push(&t[from..]);
     out.into_iter().map(str::trim).filter(|t| !t.is_empty()).collect()
 }
 /// `Т.Склад КАК Склад`, `Т.Склад.*`: the expression and the name.
-fn aliased(t: &str) -> (String, String) {
+pub(crate) fn aliased(t: &str) -> (String, String) {
     let words: Vec<&str> = t.split_whitespace().collect();
     if let [.., k, name] = words[..] { if matches!(k.to_uppercase().as_str(), "КАК" | "AS") { let at = t.rfind(k).unwrap_or(t.len()); return (t[..at].trim().trim_end_matches(".*").into(), name.trim_end_matches(".*").into()) } }
     let e = t.trim().trim_end_matches(".*");
@@ -253,6 +253,24 @@ fn conditions(body: &str, g: &mut Given) -> Res<Vec<String>> {
     }
     Ok(out)
 }
+/// The same for a query builder: parameters that are given, fields that are wanted, conditions by the name of a field and its expression.
+pub(crate) fn expand_by(text: &str, params: &HashSet<String>, need: &BTreeMap<String, String>, cond: &mut dyn FnMut(&str, &str) -> Res<Vec<String>>) -> Res<Vec<String>> { expand(text, &mut Given { params, need, cond }) }
+/// Marks of a join in braces.
+const JOIN: (char, char) = ('\u{1}', '\u{2}');
+/// Leaves out the joins in braces whose tables nobody asks for; the last is looked at first, because it may need the one before it.
+fn joined(mut t: String) -> String {
+    while let Some(a) = t.rfind(JOIN.0) {
+        let Some(b) = t[a..].find(JOIN.1).map(|b| a + b) else { break };
+        let (body, rest) = (t[a + 1..b].to_string(), format!("{} {}", &t[..a], &t[b + 1..]).to_lowercase());
+        let words: Vec<&str> = body.split_whitespace().collect();
+        let named: Vec<String> = words.windows(3).filter(|w| matches!(&*w[0].to_uppercase(), "КАК" | "AS") && matches!(&*w[2].to_uppercase(), "ПО" | "ON" | "ЛЕВОЕ" | "ПРАВОЕ" | "ПОЛНОЕ" | "ВНУТРЕННЕЕ" | "СОЕДИНЕНИЕ" | "LEFT" | "RIGHT" | "FULL" | "INNER" | "JOIN")).map(|w| format!("{}.", w[1].to_lowercase())).collect();
+        let used = |n: &String| rest.match_indices(&**n).any(|(k, _)| !rest[..k].ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '&')));
+        // a table without a name, and `*`, may be used in a way not seen here
+        let stays = named.is_empty() || rest.contains('*') || named.iter().any(used);
+        t.replace_range(a..b + JOIN.1.len_utf8(), &if stays { format!(" {body} ") } else { " ".into() });
+    }
+    t
+}
 /// Gives the statements of the text, comments are dropped.
 fn expand(text: &str, g: &mut Given) -> Res<Vec<String>> {
     // for each bracket: where its select list begins and where the text after ГДЕ does; where the part of ГДЕ is over; what `{ГДЕ …}` adds
@@ -276,7 +294,7 @@ fn expand(text: &str, g: &mut Given) -> Res<Vec<String>> {
             '(' => { at.push(At { item: out.len() + 1, ..Default::default() }); out.push('('); i += 1 }
             ',' => { out.push(','); if let Some(a) = at.last_mut() { a.item = out.len() } i += 1 }
             ')' => { if at.len() > 1 { if let Some(mut a) = at.pop() { close(&mut out, &mut a) } } out.push(')'); i += 1 }
-            ';' => { if let Some(a) = at.last_mut() { close(&mut out, a) } done.push(std::mem::take(&mut out)); at = vec![At::default()]; i += 1 }
+            ';' => { if let Some(a) = at.last_mut() { close(&mut out, a) } done.push(joined(std::mem::take(&mut out))); at = vec![At::default()]; i += 1 }
             '{' => {
                 let (s, mut depth, mut quoted) = (i + 1, 0, false);
                 while i < c.len() { match c[i] { '"' => quoted = !quoted, '{' if !quoted => depth += 1, '}' if !quoted => { depth -= 1; if depth == 0 { break } } _ => {} } i += 1 }
@@ -304,8 +322,8 @@ fn expand(text: &str, g: &mut Given) -> Res<Vec<String>> {
                         // it stands after the groups
                         if a.stop.is_some() { close(&mut out, a) }
                     }
-                    // a join or a part of it stays as it is
-                    "ЛЕВОЕ" | "ПРАВОЕ" | "ПОЛНОЕ" | "ВНУТРЕННЕЕ" | "СОЕДИНЕНИЕ" | "LEFT" | "RIGHT" | "FULL" | "INNER" | "JOIN" => { out.push(' '); out.push_str(&expand(body, g)?.join(";")); out.push(' ') }
+                    // a join is there only for those who use its tables: marked here, looked at when the whole statement is known
+                    "ЛЕВОЕ" | "ПРАВОЕ" | "ПОЛНОЕ" | "ВНУТРЕННЕЕ" | "СОЕДИНЕНИЕ" | "LEFT" | "RIGHT" | "FULL" | "INNER" | "JOIN" => { out.push(JOIN.0); out.push_str(&expand(body, g)?.join(";")); out.push(JOIN.1) }
                     "ХАРАКТЕРИСТИКИ" | "CHARACTERISTICS" => {}
                     _ => {
                         let cond = conditions(body, g)?.join(" И ");
@@ -329,7 +347,7 @@ fn expand(text: &str, g: &mut Given) -> Res<Vec<String>> {
         }
     }
     if let Some(a) = at.last_mut() { close(&mut out, a) }
-    done.push(out);
+    done.push(joined(out));
     done.retain(|t| !t.trim().is_empty());
     Ok(done)
 }
@@ -398,11 +416,12 @@ impl Loader<'_> {
             _ => self.query(set, need, &of),
         }
     }
-    fn query(&mut self, set: &Part, need: Vec<(String, String)>, of: &dyn Fn(&str) -> Option<String>) -> Res<Raw> {
+    /// The statements of a set with the filter where `{ГДЕ …}` stands, and the values it asks for.
+    fn opened(&mut self, set: &Part) -> Res<(Vec<String>, Vec<Named>)> {
         let mut values: Vec<Named> = vec![];
         let (filter, i) = (self.filter.clone(), self.i);
         let taken = &mut self.taken;
-        let mut parts = expand(&set.str("запрос"), &mut Given { params: &self.used, need: &self.need, cond: &mut |name, e| {
+        let parts = expand(&set.str("запрос"), &mut Given { params: &self.used, need: &self.need, cond: &mut |name, e| {
             let mut out = vec![];
             for (k, x) in filter.iter().enumerate() {
                 let Some(p) = part_of(x) else { continue };
@@ -411,6 +430,38 @@ impl Loader<'_> {
             }
             Ok(out)
         } })?;
+        Ok((parts, values))
+    }
+    /// The text of a set as a layout gives it to a module: without braces, with the filter; and its parameters.
+    fn plain(&mut self, set: &Part) -> Res<(String, Vec<Named>)> {
+        let names = fields_of(set);
+        let of = |p: &str| if names.is_empty() { Some(p.to_string()) } else { prefix(p, |p| names.get(p).cloned()).map(|(f, rest)| if rest.is_empty() { f } else { format!("{f}.{rest}") }) };
+        let (mut parts, mut values) = self.opened(set)?;
+        let i = self.i;
+        let at = parts.iter().rposition(|p| !matches!(p.split_whitespace().next().unwrap_or("").to_uppercase().as_str(), "" | "УНИЧТОЖИТЬ" | "DROP")).ok_or("В наборе данных нет запроса")?;
+        // what no brace has taken stands around the query
+        if let Some(have) = query::columns(&parts[at])? {
+            let known = |f: &str| have.iter().any(|h| *h == f.split('.').next().unwrap_or("").to_lowercase());
+            let mut cond = vec![];
+            let left: Vec<usize> = (0..self.filter.len()).filter(|k| !self.taken.contains(k)).collect();
+            for (k, x) in left.into_iter().map(|k| (k, &self.filter[k])) {
+                let Some(p) = part_of(x) else { continue };
+                if let Some(t) = filter_text(i, p, &|f| of(f).filter(|f| known(f)).map(|f| format!("{}.{f}", query::COMPOSED)), &mut values)? { self.taken.insert(k); cond.push(t) }
+            }
+            if !cond.is_empty() {
+                let own = |h: &String| names.values().find(|n| n.to_lowercase() == *h).cloned().unwrap_or_else(|| h.clone());
+                parts[at] = format!("ВЫБРАТЬ {} ИЗ ({}) КАК {} ГДЕ {}", have.iter().map(|h| format!("{0}.{1} КАК {1}", query::COMPOSED, own(h))).collect::<Vec<_>>().join(", "), parts[at], query::COMPOSED, cond.join(" И "));
+            }
+        }
+        let text = parts.join(";\n");
+        for n in mentioned(&text) { if !values.iter().any(|v| *v.low == n) { if let Some(v) = self.params.get(&n).cloned() { values.push(named(&n, match elements(&v) { Some(v) => array(v), None => operand(i, "", v)? })) } } }
+        // these names are not those that a report makes for itself
+        for v in &mut values { if let Some(k) = v.name.strip_prefix("ОтборСКД") { let n = format!("ОтборМакета{k}"); *v = named(&n, v.value.clone()) } }
+        Ok((text.replace("&ОтборСКД", "&ОтборМакета"), values))
+    }
+    fn query(&mut self, set: &Part, need: Vec<(String, String)>, of: &dyn Fn(&str) -> Option<String>) -> Res<Raw> {
+        let (mut parts, mut values) = self.opened(set)?;
+        let (filter, i) = (self.filter.clone(), self.i);
         while parts.last().is_some_and(|p| matches!(p.split_whitespace().next().unwrap_or("").to_uppercase().as_str(), "УНИЧТОЖИТЬ" | "DROP")) { parts.pop(); }
         let last = parts.pop().ok_or("В наборе данных нет запроса")?;
         let have = query::columns(&last).map_err(|x| if std::env::var_os("REGISTR_SQL").is_some() { format!("{x}\n{last}\n") } else { x }).map_err(|x| format!("Набор данных «{}»: {x}", set.str("имя")))?;
@@ -505,6 +556,43 @@ impl Interp {
             if let Some(c) = r.ok().and_then(|r| r.cols.into_iter().next()) { return Some(c.1) }
         }
         None
+    }
+    /// The data sets of a layout for a module that runs their queries itself: copies with ready texts. The values go into `params`.
+    pub(crate) fn ready_sets(&self, schema: &Value, settings: &Value, params: &Part) -> Res {
+        let (Some(s), Some(set)) = (part_of(schema), part_of(settings)) else { return Err("Нужна СхемаКомпоновкиДанных".into()) };
+        let mut run = self.run_of(set);
+        let used = run.read_params(s, set)?;
+        let (need, filter) = asked(set);
+        let sets = crate::dcs::copy(&s.at("наборыданных"));
+        let mut l = Loader { i: self, params: &run.params, used, need, filter, external: &Value::Undefined, alone: true, taken: HashSet::new(), trace: false, fold: None };
+        let mut left: Vec<Value> = part_of(&sets).map(Part::list).unwrap_or_default();
+        while let Some(d) = left.pop() {
+            let Some(d) = part_of(&d) else { continue };
+            left.extend(d.inside("элементы"));
+            if d.kind != "НаборДанныхЗапросСхемыКомпоновкиДанных" { continue }
+            l.taken.clear();
+            let (text, values) = l.plain(d)?;
+            d.put("запрос", Value::str(&text));
+            for v in values { params.set_param(&v.name, v.value) }
+        }
+        Ok(sets)
+    }
+    /// A module may change the ready texts of a layout before it is composed: then the schema of the layout takes them.
+    pub(crate) fn changed_sets(&self, sets: &Value, schema: &Value, settings: &Value) {
+        let (Some(new), Some(s)) = (part_of(sets), part_of(schema)) else { return };
+        let own = s.at("наборыданных");
+        if let (Value::Obj(a), Value::Obj(b)) = (sets, &own) { if Rc::ptr_eq(a, b) { return } }
+        // the values are in the settings already
+        let spare = Part::new("ЗначенияПараметровДанныхКомпоновкиДанных");
+        let Some(Ok(was)) = part_of(&spare).map(|p| self.ready_sets(schema, settings, p)) else { return };
+        fn go(new: &Part, was: &Part, own: &Part) {
+            for ((n, w), o) in new.list().iter().zip(was.list()).zip(own.list()) {
+                let (Some(n), Some(w), Some(o)) = (part_of(n), part_of(&w), part_of(&o)) else { continue };
+                if n.str("запрос") != w.str("запрос") { o.put("запрос", n.at("запрос")) }
+                if let (Some(a), Some(b), Some(c)) = (part_of(&n.at("элементы")), part_of(&w.at("элементы")), part_of(&o.at("элементы"))) { go(a, b, c) }
+            }
+        }
+        if let (Some(w), Some(o)) = (part_of(&was), part_of(&own)) { go(new, w, o) }
     }
     fn run_of(&self, set: &Part) -> Run<'_> { Run { i: self, cols: HashMap::default(), raw: Raw::default(), calc: HashMap::default(), totals: HashMap::default(), params: HashMap::default(), info: HashMap::default(), named: HashMap::default(), parts: vec![], inside: Default::default(), parsed: Default::default(), texts: Default::default(), looks: vec![set.at("условноеоформление")], order: set.inside("порядок"), chosen: set.at("выбор"), busy: Default::default(), cases: HashMap::default(), mine: HashSet::new(), places: Default::default(), styles: Default::default(), members: Default::default(), whole: Default::default(), auto: Default::default(), flat: false } }
     /// `to`: a spreadsheet document or a value table.
@@ -704,10 +792,10 @@ impl Run<'_> {
         Ok(out)
     }
     /// A value to sort by: a reference is its text, a value of an enumeration its number, a document its date.
-    fn sortable(&self, v: Value) -> Res { Ok(if let Value::Ref(m, id) = &v { let o = self.i.meta(*m); if o.kind == crate::meta::Kind::Enum { Value::int(o.values.iter().position(|v| v.2 == *id).unwrap_or(0) as i64) } else if o.kind.numbered() && !empty(&v) { self.i.get(&v, "дата")? } else { Value::str(&self.show(&v)?) } } else { v }) }
+    fn sortable(&self, v: Value) -> Res { Ok(if let Value::Ref(m, id) = &v { let o = self.i.meta(*m); if o.kind.listed() { Value::int(o.values.iter().position(|v| v.2 == *id).unwrap_or(0) as i64) } else if o.kind.numbered() && !empty(&v) { self.i.get(&v, "дата")? } else { Value::str(&self.show(&v)?) } } else { v }) }
     fn tell(&mut self, path: String, f: &Part) -> Res<()> {
         if self.info.contains_key(&path.to_lowercase()) { return Ok(()) }
-        let mut n = Info { title: f.str("заголовок"), looks: f.at("оформление"), show: None, sort: None, role: f.str("роль") };
+        let mut n = Info { title: f.str("заголовок"), looks: f.at("оформление"), show: None, sort: None, role: crate::dcs::role_of(f).into() };
         let show = f.str("выражениепредставления");
         if !show.is_empty() { n.show = Some(self.lazy(&show)) }
         let sort = f.str("выраженияупорядочивания");
@@ -1245,6 +1333,7 @@ impl Run<'_> {
             "Больше" => !matches!(l, Value::Null) && l.order(&r) == Ordering::Greater, "БольшеИлиРавно" => !matches!(l, Value::Null) && l.order(&r) != Ordering::Less, "Меньше" => !matches!(l, Value::Null) && l.order(&r) == Ordering::Less, "МеньшеИлиРавно" => !matches!(l, Value::Null) && l.order(&r) != Ordering::Greater,
             "ВСписке" => list().iter().any(|x| x.eq(&l)), "НеВСписке" => !list().iter().any(|x| x.eq(&l)), "ВИерархии" | "ВСпискеПоИерархии" => under(&l)?, "НеВИерархии" | "НеВСпискеПоИерархии" => !under(&l)?,
             "Содержит" => { let (a, b) = has()?; a.contains(&b) } "НеСодержит" => { let (a, b) = has()?; !a.contains(&b) } "НачинаетсяС" => { let (a, b) = has()?; a.starts_with(&b) } "НеНачинаетсяС" => { let (a, b) = has()?; !a.starts_with(&b) }
+            "Подобно" | "НеПодобно" => { let (a, b) = has()?; like(&a.chars().collect::<Vec<_>>(), &b.chars().collect::<Vec<_>>()) == (p.str("видсравнения") == "Подобно") }
             k => return Err(format!("Отбор «{k}» пока не поддерживается").into()),
         })
     }
@@ -1263,7 +1352,7 @@ impl Run<'_> {
     /// Reads the texts of many references at once.
     fn learn<'v>(&self, v: impl Iterator<Item = &'v Value>) -> Res<()> {
         let mut of: BTreeMap<usize, Vec<[u8; 16]>> = BTreeMap::new();
-        { let have = self.texts.borrow(); for v in v { if let Value::Ref(m, id) = v { if *id != [0; 16] && (self.i.meta(*m).kind != crate::meta::Kind::Enum || self.i.has_own_text(*m)) && !have.contains_key(&Key::of(v)) { of.entry(*m).or_default().push(*id) } } } }
+        { let have = self.texts.borrow(); for v in v { if let Value::Ref(m, id) = v { if *id != [0; 16] && (!self.i.meta(*m).kind.listed() || self.i.has_own_text(*m)) && !have.contains_key(&Key::of(v)) { of.entry(*m).or_default().push(*id) } } } }
         for (m, ids) in of.into_iter().filter(|x| x.1.len() > 1) { for (id, t) in self.i.texts(m, &ids)? { self.texts.borrow_mut().insert(Key::of(&Value::Ref(m, id)), t); } }
         Ok(())
     }
@@ -1438,7 +1527,7 @@ impl Run<'_> {
         if let Some(i) = self.info.get(low) { self.apply(&i.looks, sc, &mut l)? }
         for x in looks.iter().filter_map(part_of).flat_map(Part::list) {
             let Some(x) = part_of(&x).filter(|x| x.used()) else { continue };
-            if sc.len() == 1 && !x.on("использоватьвобщемитоге") || sc.len() > 1 && !x.on("использоватьвгруппировке") { continue }
+            if match x.at(if sc.len() == 1 { "использоватьвобщемитоге" } else { "использоватьвгруппировке" }) { Value::Sys(_, n) => &*n == "НеИспользовать", v => matches!(v, Value::Bool(false)) } { continue }
             let f: Vec<String> = x.inside("поля").iter().filter_map(|f| path_of(&part_of(f).filter(|f| f.used())?.at("поле"))).map(|f| f.to_lowercase()).collect();
             if !f.is_empty() && !f.iter().any(|f| f == low) { continue }
             if self.passes(&x.at("отбор"), sc)? { self.apply(&x.at("оформление"), sc, &mut l)? }
@@ -1745,7 +1834,7 @@ impl Run<'_> {
         fn joined(d: &mut Data, r: usize, c: usize, w: usize, h: usize) { for y in r..=r + h { for x in c..=c + w { if (y, x) != (r, c) { d.rows[y].cells.remove(&x); } } } }
         for (k, l) in levels.iter().enumerate() {
             let h = if k + 1 == levels.len() { high - levels.len() } else { 0 };
-            for (c, p) in l.dims.iter().enumerate() { let w = if c + 1 == l.dims.len() { dims - 1 - c } else { 0 }; put(d, top + k, c, w, h, &p.title); joined(d, top + k, c, w, h); wide[c] = wide[c].max(words(&p.title)) }
+            for (c, p) in l.dims.iter().enumerate() { let w = if c + 1 == l.dims.len() { dims - 1 - c } else { 0 }; put(d, top + k, c, w, h, &p.title); joined(d, top + k, c, w, h); wide[c] = wide[c].max(words(&p.title)).max(unbroken(&p.title)) }
             if l.dims.is_empty() { put(d, top + k, 0, dims - 1, h, ""); joined(d, top + k, 0, dims - 1, h) }
         }
         if levels.is_empty() { put(d, top, 0, dims - 1, high - 1, ""); joined(d, top, 0, dims - 1, high - 1) }
@@ -1771,7 +1860,7 @@ impl Run<'_> {
                 put(d, top + from, dims + c, 0, high - 1 - from, &p.title);
                 joined(d, top + from, dims + c, 0, high - 1 - from);
             }
-            wide[dims + c] = if named { words(&p.title).min(16.0) } else { 6.0 };
+            wide[dims + c] = if named { words(&p.title).min(16.0).max(unbroken(&p.title)) } else { 6.0 };
         }
         let base = sc.last().and_then(|s| s.key.as_ref()).map_or(0, |k| k.len());
         if let Some(a) = &mut *self.auto.borrow_mut() { a.res = res.iter().map(|r| r.title.clone()).collect() }
@@ -1945,6 +2034,12 @@ fn share(low: &str) -> Option<(&str, bool)> {
 fn grouped(low: &str, sc: &[Scope]) -> bool { sc.iter().any(|s| s.fields.iter().any(|f| f == low || low.strip_prefix(&**f).is_some_and(|r| r.starts_with('.')))) }
 /// The longest line of a text, in characters.
 fn words(t: &str) -> f32 { t.lines().map(|l| l.chars().count()).max().unwrap_or(0) as f32 }
+/// How many characters wide a column is where the longest word of its heading is not broken.
+fn unbroken(title: &str) -> f32 {
+    let font = 9.0 * 4.0 / 3.0;
+    let word = title.split_whitespace().map(|word| crate::face::face(true).width(word)).fold(0.0, f32::max);
+    (word * font + 2.0 * crate::pages::PAD + 1.0) / (8.0 * crate::pages::X) - 2.0
+}
 fn fit(w: &mut f32, l: &Look) { if l.min > 0.0 { *w = w.max(l.min) } if l.max > 0.0 { *w = w.min(l.max) } }
 /// Joins the rows of a second set to those of the first one, as a left join does.
 /// Rows of sets that are not linked, one set after another.
@@ -1990,6 +2085,8 @@ mod tests {
         assert_eq!(text(q, &["дата"], &["склад.код"], &[("склад", "= &С"), ("товар", "= &Т")]), "ВЫБРАТЬ О.Товар КАК Товар , О.Склад КАК Склад ИЗ РН.Остатки((&Дата), (Товар) = &Т) КАК О ГДЕ ( О.Х = 1 ИЛИ О.У = 2 ) И О.Склад = &С");
         assert_eq!(text("ВЫБРАТЬ Б.А ИЗ (ВЫБРАТЬ 1 ИЗ В {ГДЕ В.К} ГДЕ В.Х ИЛИ В.У) КАК Б ГДЕ Б.А = 1 СГРУППИРОВАТЬ ПО Б.А {ГДЕ Б.К, НЕ Б.Л ЕСТЬ NULL КАК Л}", &[], &[], &[("к", "> 0"), ("л", "= ИСТИНА")]), "ВЫБРАТЬ Б.А ИЗ (ВЫБРАТЬ 1 ИЗ В ГДЕ ( В.Х ИЛИ В.У) И В.К > 0 ) КАК Б ГДЕ ( Б.А = 1 ) И Б.К > 0 И (НЕ Б.Л ЕСТЬ NULL) = ИСТИНА СГРУППИРОВАТЬ ПО Б.А");
         assert_eq!(text("ВЫБРАТЬ 1 ИЗ Р.О(, С = &С {(Т, Х) В (ВЫБРАТЬ 1 ГДЕ &И)}) КАК О", &["и"], &[], &[]), "ВЫБРАТЬ 1 ИЗ Р.О(, ( С = &С ) И (Т, Х) В (ВЫБРАТЬ 1 ГДЕ &И)) КАК О");
-        assert_eq!(text("ВЫБРАТЬ 1 КАК А ИЗ Б КАК Б {ЛЕВОЕ СОЕДИНЕНИЕ В КАК В ПО ИСТИНА} {ГДЕ Б.К}; // конец\nУНИЧТОЖИТЬ Б", &[], &[], &[("к", "> 0")]), "ВЫБРАТЬ 1 КАК А ИЗ Б КАК Б ЛЕВОЕ СОЕДИНЕНИЕ В КАК В ПО ИСТИНА ГДЕ Б.К > 0 ; УНИЧТОЖИТЬ Б");
+        let q = "ВЫБРАТЬ 1 КАК А ИЗ Б КАК Б {ЛЕВОЕ СОЕДИНЕНИЕ В КАК В ПО ИСТИНА} {ГДЕ Б.К, В.Л}; // конец\nУНИЧТОЖИТЬ Б";
+        assert_eq!(text(q, &[], &[], &[("к", "> 0")]), "ВЫБРАТЬ 1 КАК А ИЗ Б КАК Б ГДЕ Б.К > 0 ; УНИЧТОЖИТЬ Б");
+        assert_eq!(text(q, &[], &[], &[("л", "> 0")]), "ВЫБРАТЬ 1 КАК А ИЗ Б КАК Б ЛЕВОЕ СОЕДИНЕНИЕ В КАК В ПО ИСТИНА ГДЕ В.Л > 0 ; УНИЧТОЖИТЬ Б");
     }
 }

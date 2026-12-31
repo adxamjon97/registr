@@ -62,8 +62,27 @@ pub(super) fn trim(sql: &str, binds: &mut Vec<Sql>) {
 /// One restricted object of a query: the texts of its restrictions for each role, joined by OR; `None` in place of them: no right at all.
 struct Limit { meta: usize, rules: Option<Vec<Vec<String>>> }
 
+/// For queries that see no more than a window: an error when a column is read that the user may not look at. `true`: totals are read that hold such columns.
+fn veiled(who: &Interp, sql: &str) -> R<bool> {
+    let (found, tables) = (seen(sql), who.tables());
+    let mut totals = false;
+    for (n, ..) in &found.tables {
+        let Some((m, part)) = tables.get(*n) else { continue };
+        let o = who.meta(*m);
+        let (tab, fields) = match part { Part::Tab(t) => (Some(t.as_str()), o.tabs.iter().find(|x| x.low == *t).map_or(&[][..], |t| &t.fields[..])), _ => (None, &o.fields[..]) };
+        let shut: HashSet<&str> = fields.iter().filter(|f| who.veiled(*m, tab, f)).map(|f| f.low.as_str()).collect();
+        if shut.is_empty() { continue }
+        if *part == Part::Totals { totals = true; continue }
+        let own = |c: &(Option<&str>, &str)| c.0.is_none_or(|a| found.tables.iter().any(|t| t.0 == *n && t.3 == Some(a)));
+        // a row taken whole goes on under another name: then the field is looked for everywhere
+        let every = found.cols.iter().any(|c| c.1 == "*" && own(c));
+        if found.cols.iter().any(|c| (every || own(c)) && shut.contains(&*c.1.to_lowercase())) { return Err(format!("{DENIED} Просмотр: {}.{}: в запросе есть поля, которых этот пользователь не видит", o.kind.ru(), o.name)) }
+    }
+    Ok(totals)
+}
 /// Puts restrictions into a statement. `whole`: the row as a whole is meant, all restrictions hold whatever columns are read. New parameters go to `binds`.
 pub(crate) fn fence(who: &Interp, sql: &str, binds: &mut Vec<Sql>, right: &str, whole: bool, journals: &[usize]) -> R<Fence> {
+    if who.access.eyes.get() && who.access.free.get() == 0 && veiled(who, sql)? { return Ok(Fence::Totals) }
     if !who.limited() { return Ok(Fence::Open); }
     let at = |m: usize, x: String| { let m = who.meta(m); format!("{DENIED} Ограничение доступа «{}.{}» не понято: {x}", m.kind.ru(), m.name) };
     let (found, tables) = (seen(sql), who.tables());
@@ -142,7 +161,7 @@ pub(crate) fn fence(who: &Interp, sql: &str, binds: &mut Vec<Sql>, right: &str, 
         rules.push((l.meta, Some(o)));
     }
     let temps = Temps::default();
-    let mut tr = Tr { cfg: &who.cfg, params: &params, binds: std::mem::take(binds), temps: &temps, n: 0, lists: &lists, pg: who.db.is_pg(), plain: who.db.plain.get(), db: None, memo: HashMap::new(), nested: vec![], journals: vec![], coarse: false };
+    let mut tr = Tr { reader: None, cfg: &who.cfg, params: &params, binds: std::mem::take(binds), temps: &temps, n: 0, lists: &lists, pg: who.db.is_pg(), plain: who.db.plain.get(), db: None, memo: HashMap::new(), nested: vec![], journals: vec![], coarse: false, counted: None, lone: false };
     let (mut with, mut names) = (Vec::<String>::new(), HashMap::<&str, String>::new());
     // the allowed rows of an object stand before those of its parts
     for (k, (m, ors)) in rules.iter().enumerate() {
@@ -181,18 +200,23 @@ pub(crate) fn fence(who: &Interp, sql: &str, binds: &mut Vec<Sql>, right: &str, 
 /// `ГДЕ ИСТИНА`: what templates give when there is nothing to restrict.
 fn always(t: &str) -> bool { let w: Vec<String> = t.split_whitespace().map(str::to_lowercase).collect(); matches!(w.iter().map(|w| w.as_str()).collect::<Vec<_>>()[..], ["где" | "where", "истина" | "true"] | [_, "где" | "where", "истина" | "true"]) }
 
-/// A restriction as a query to the restricted table, which comes first and has no join of its own.
-fn rule(m: &MetaObj, toks: Vec<Token>) -> R<Sel> {
+/// What stands before a restriction when it is read as a query, and how many of its words that replaces.
+pub(crate) fn head(m: &MetaObj, toks: &[Token]) -> (String, usize) {
     let own = format!("{}.{}", m.kind.ru(), m.name);
     let word = |i: usize| match toks.get(i).map(|t| &t.tok) { Some(Tok::Ident(s)) => ru(&s.low), _ => "" };
     let name = |i: usize| match toks.get(i).map(|t| &t.tok) { Some(Tok::Ident(s)) => s.name.to_string(), _ => String::new() };
     let joins = ["левое", "правое", "полное", "внутреннее", "соединение"];
-    let (head, skip) = if word(0) == "где" { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК ЗащищаемаяТаблица"), 0) }
+    if word(0) == "где" { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК ЗащищаемаяТаблица"), 0) }
         else if word(1) == "где" || joins.contains(&word(1)) { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК {}", name(0)), 1) }
         // `Т ИЗ Т …`: the restricted table by the name that the restriction gives it
         else if word(1) == "из" && name(2).to_lowercase() == name(0).to_lowercase() && !matches!(toks.get(3).map(|t| &t.tok), Some(Tok::P("."))) { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК {}", name(0)), 3) }
         else if word(1) == "из" { ("ВЫБРАТЬ 1".into(), 1) }
-        else { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК ЗащищаемаяТаблица ГДЕ"), 0) };
+        else { (format!("ВЫБРАТЬ 1 ИЗ {own} КАК ЗащищаемаяТаблица ГДЕ"), 0) }
+}
+/// A restriction as a query to the restricted table, which comes first and has no join of its own.
+fn rule(m: &MetaObj, toks: Vec<Token>) -> R<Sel> {
+    let own = format!("{}.{}", m.kind.ru(), m.name);
+    let (head, skip) = head(m, &toks);
     let mut t = lex(&head, true)?;
     t.pop();
     t.extend(toks.into_iter().skip(skip));

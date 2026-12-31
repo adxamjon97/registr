@@ -21,6 +21,8 @@ pub(crate) struct El { tag: String, name: String, ty: String, text: String, kids
 #[derive(Default)]
 pub(crate) struct Cache { files: RefCell<HashMap<PathBuf, Option<Rc<El>>>>, dirs: RefCell<HashMap<PathBuf, Rc<Vec<String>>>>, /** What was answered: a full name, a property. The description does not change while a session lasts. */ pub(crate) said: RefCell<Said>, /** Full names as modules and files write them. */ pub(crate) named: RefCell<crate::fast::Map<Box<str>, Option<Text>>> }
 type Said = crate::fast::Map<Box<str>, crate::fast::Map<Box<str>, Option<Value>>>;
+/// The Russian name of a property of a file: `CodeLength` gives `ДлинаКода`.
+pub(crate) fn told(tag: &str) -> Option<&'static str> { SCHEMA.iter().flat_map(|s| s.1.split_whitespace()).filter_map(|w| w.split_once('|')).find(|w| w.1 == tag).map(|w| w.0) }
 impl Cache { /** An external report or processor came: what was answered before may be wrong. */ pub(crate) fn forget(&self) { self.files.borrow_mut().clear(); self.dirs.borrow_mut().clear(); self.said.borrow_mut().clear(); self.named.borrow_mut().clear(); } }
 
 /// Tags of files and properties their objects have even when the file is silent: older ones do not know all of them.
@@ -83,11 +85,12 @@ const SCHEMA: &[(&str, &str)] = &[
     ("Operation", "ТипВозвращаемогоЗначенияXDTO|XDTOReturningValueType ВозможноПустоеЗначение|Nillable ВТранзакции|Transactioned ИмяПроцедуры|ProcedureName РежимУправленияБлокировкойДанных|DataLockControlMode"),
     ("Parameter", "ТипЗначенияXDTO|XDTOValueType ВозможноПустоеЗначение|Nillable НаправлениеПередачи|TransferDirection"),
     ("HTTPService", "КорневойURL|RootURL ПовторноеИспользованиеСеансов|ReuseSessions ВремяЖизниСеанса|SessionMaxAge"),
+    ("IntegrationService", "АдресВнешнегоСервисаИнтеграции|ExternalIntegrationServiceAddress"), ("IntegrationServiceChannel", "ИмяКаналаВнешнегоСервисаИнтеграции|ExternalIntegrationServiceChannelName НаправлениеСообщения|MessageDirection ОбработкаПолученияСообщения|ReceiveMessageProcessing"),
     ("URLTemplate", "Шаблон|Template"), ("Method", "HTTPМетод|HTTPMethod Обработчик|Handler"),
     ("WSReference", "URLОпределения|LocationURL"), ("Language", "КодЯзыка|LanguageCode"), ("StyleItem", "Вид|Type Значение|Value"),
     ("FilterCriterion", "Тип|Type Состав|Content ОсновнаяФорма|DefaultForm ДополнительнаяФорма|AuxiliaryForm ИспользоватьСтандартныеКоманды|UseStandardCommands ПредставлениеСписка|ListPresentation РасширенноеПредставлениеСписка|ExtendedListPresentation Пояснение|Explanation"),
     ("SettingsStorage", "ОсновнаяФормаСохранения|DefaultSaveForm ОсновнаяФормаЗагрузки|DefaultLoadForm ДополнительнаяФормаСохранения|AuxiliarySaveForm ДополнительнаяФормаЗагрузки|AuxiliaryLoadForm"),
-    ("Configuration", "Версия|Version Поставщик|Vendor ОсновнойЯзык|DefaultLanguage РежимСовместимости|CompatibilityMode РежимСовместимостиРасширенияКонфигурации|ConfigurationExtensionCompatibilityMode ОсновнойРежимЗапуска|DefaultRunMode ВариантВстроенногоЯзыка|ScriptVariant ОсновныеРоли|DefaultRoles АдресКаталогаОбновлений|UpdateCatalogAddress \
+    ("Configuration", "Версия|Version РежимОсновногоОкнаКлиентскогоПриложения|MainClientApplicationWindowMode Поставщик|Vendor ОсновнойЯзык|DefaultLanguage РежимСовместимости|CompatibilityMode РежимСовместимостиРасширенияКонфигурации|ConfigurationExtensionCompatibilityMode ОсновнойРежимЗапуска|DefaultRunMode ВариантВстроенногоЯзыка|ScriptVariant ОсновныеРоли|DefaultRoles АдресКаталогаОбновлений|UpdateCatalogAddress \
         КраткаяИнформация|BriefInformation ПодробнаяИнформация|DetailedInformation АвторскиеПрава|Copyright АдресИнформацииОПоставщике|VendorInformationAddress АдресИнформацииОКонфигурации|ConfigurationInformationAddress РежимУправленияБлокировкойДанных|DataLockControlMode РежимАвтонумерацииОбъектов|ObjectAutonumerationMode РежимИспользованияМодальности|ModalityUseMode \
         РежимИспользованияСинхронныхВызововРасширенийПлатформыИВнешнихКомпонент|SynchronousPlatformExtensionAndAddInCallUseMode РежимСовместимостиИнтерфейса|InterfaceCompatibilityMode ПрефиксИмен|NamePrefix НазначенияИспользования|UsePurposes ОсновнойИнтерфейс|DefaultInterface ОсновнойСтиль|DefaultStyle ВключатьСправкуВСодержание|IncludeHelpInContents \
         ИспользоватьУправляемыеФормыВОбычномПриложении|UseManagedFormInOrdinaryApplication ИспользоватьОбычныеФормыВУправляемомПриложении|UseOrdinaryFormInManagedApplication ДополнительныеСловариПолнотекстовогоПоиска|AdditionalFullTextSearchDictionaries ХранилищеОбщихНастроек|CommonSettingsStorage ХранилищеПользовательскихНастроекОтчетов|ReportsUserSettingsStorage \
@@ -98,7 +101,7 @@ const SCHEMA: &[(&str, &str)] = &[
 const HAS: &[(&str, &str)] = &[
     ("Command", "Catalog Document Enum ChartOfCharacteristicTypes ExchangePlan BusinessProcess Task ChartOfAccounts ChartOfCalculationTypes InformationRegister AccumulationRegister AccountingRegister CalculationRegister Report DataProcessor DocumentJournal FilterCriterion"),
     ("Column", "DocumentJournal"), ("AddressingAttribute", "Task"), ("AccountingFlag", "ChartOfAccounts"), ("ExtDimensionAccountingFlag", "ChartOfAccounts"),
-    ("Operation", "WebService"), ("Parameter", "Operation"), ("URLTemplate", "HTTPService"), ("Method", "URLTemplate"), ("Subsystem", "Subsystem"), ("Form", "FilterCriterion SettingsStorage"), ("Template", "SettingsStorage"),
+    ("Operation", "WebService"), ("Parameter", "Operation"), ("URLTemplate", "HTTPService"), ("IntegrationServiceChannel", "IntegrationService"), ("Method", "URLTemplate"), ("Subsystem", "Subsystem"), ("Form", "FilterCriterion SettingsStorage"), ("Template", "SettingsStorage"),
 ];
 const USING: &[&str] = &["НеИспользовать|DontUse", "Использовать|Use"];
 /// Tags of properties, names of the enumeration under `Метаданные.СвойстваОбъектов`, its values; the first one is meant when the file is silent.
@@ -155,20 +158,23 @@ const VALUES: &[(&str, &str, &[&str])] = &[
     ("AutoRecord", "АвтоРегистрацияИзменений|AutoChangeRecord", &["Запретить|Deny", "Разрешить|Allow"]),
     ("CompatibilityMode ConfigurationExtensionCompatibilityMode", "РежимСовместимости|CompatibilityMode", &["НеИспользовать|DontUse"]),
     ("DefaultRunMode", "ОсновнойРежимЗапуска|DefaultRunMode", &["УправляемоеПриложение|ManagedApplication", "ОбычноеПриложение|OrdinaryApplication", "Авто|Auto"]),
+    ("MainClientApplicationWindowMode", "РежимОсновногоОкнаКлиентскогоПриложения|MainClientApplicationWindowMode", &["Обычный|Normal", "РабочееМесто|Workplace", "ВстроенноеРабочееМесто|EmbeddedWorkplace", "ПолноэкранноеРабочееМесто|FullscreenWorkplace", "Киоск|Kiosk"]),
     ("ScriptVariant", "ВариантВстроенногоЯзыка|ScriptVariant", &["Русский|Russian", "Английский|English"]),
     ("ModalityUseMode", "РежимИспользованияМодальности|ModalityUseMode", &["НеИспользовать|DontUse", "Использовать|Use", "ИспользоватьСПредупреждениями|UseWithWarnings"]),
     ("SynchronousPlatformExtensionAndAddInCallUseMode", "РежимИспользованияСинхронныхВызововРасширенийПлатформыИВнешнихКомпонент|SynchronousPlatformExtensionAndAddInCallUseMode", &["НеИспользовать|DontUse", "Использовать|Use", "ИспользоватьСПредупреждениями|UseWithWarnings"]),
     ("InterfaceCompatibilityMode", "РежимСовместимостиИнтерфейса|InterfaceCompatibilityMode", &["Такси|Taxi", "ТаксиРазрешитьВерсия8_2|TaxiEnableVersion8_2", "Версия8_2РазрешитьТакси|Version8_2EnableTaxi", "Версия8_2|Version8_2"]),
     ("ObjectAutonumerationMode", "РежимАвтонумерацииОбъектов|ObjectAutonumerationMode", &["НеОсвобождатьАвтоматически|NotAutoFree", "ОсвобождатьАвтоматически|AutoFree"]),
     ("ReuseSessions", "ПовторноеИспользованиеСеансов|SessionReuseMode", &["НеИспользовать|DontUse", "Использовать|Use", "ИспользоватьАвтоматически|AutoUse"]),
+    ("MessageDirection", "НаправлениеСообщенияКаналаСервисаИнтеграции|IntegrationServiceChannelMessageDirection", &["Отправка|Send", "Получение|Receive"]),
     ("TransferDirection", "НаправлениеПередачи|TransferDirection", &["Входной|In", "Выходной|Out", "ВходнойВыходной|InOut"]),
     ("ObjectBelonging", "ПринадлежностьОбъекта|ObjectBelonging", &["Собственный|Native", "Заимствованный|Adopted"]),
+    ("ConfigurationExtensionPurpose", "НазначениеРасширенияКонфигурации|ConfigurationExtensionPurpose", &["Исправление|Patch", "Адаптация|Customization", "Дополнение|AddOn"]),
 ];
 /// Properties that are collections, empty ones too.
 const LISTS: &str = " Owners BasedOn RegisterRecords RegisteredDocuments Documents References Content DefaultRoles InputByString DataLockFields XDTOPackages BaseCalculationTypes AdditionalFullTextSearchDictionaries ";
 const ARRAYS: &str = " Characteristics ChoiceParameters ChoiceParameterLinks UsePurposes ";
 /// Properties that are texts even when these are digits or nothing.
-const TEXTS: &str = " Name Synonym Comment ObjectPresentation ExtendedObjectPresentation ListPresentation ExtendedListPresentation RecordPresentation ExtendedRecordPresentation ExtendedPresentation Explanation Format EditFormat ToolTip Mask CodeMask TaskNumberAutoPrefix Handler Event Namespace DescriptorFileName XDTOReturningValueType XDTOValueType ProcedureName RootURL Template LocationURL LanguageCode Version Vendor UpdateCatalogAddress BriefInformation DetailedInformation Copyright VendorInformationAddress ConfigurationInformationAddress NamePrefix Shortcut HTTPMethod ";
+const TEXTS: &str = " Name Synonym Comment ObjectPresentation ExtendedObjectPresentation ListPresentation ExtendedListPresentation RecordPresentation ExtendedRecordPresentation ExtendedPresentation Explanation Format EditFormat ToolTip Mask CodeMask TaskNumberAutoPrefix Handler Event Namespace DescriptorFileName XDTOReturningValueType XDTOValueType ProcedureName RootURL Template LocationURL LanguageCode Version Vendor UpdateCatalogAddress BriefInformation DetailedInformation Copyright VendorInformationAddress ConfigurationInformationAddress NamePrefix Shortcut HTTPMethod ExternalIntegrationServiceAddress ExternalIntegrationServiceChannelName ReceiveMessageProcessing ";
 const NUMBERS: &str = " CodeLength DescriptionLength LevelCount NumberLength MaxExtDimensionCount OrderLength PeriodAdjustmentLength LineNumberLength SessionMaxAge ";
 const TYPES: &str = " Type CommandParameterType Source ";
 /// Yes or no; what is in none of these lists is another object or `Неопределено`.

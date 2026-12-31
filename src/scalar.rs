@@ -81,7 +81,7 @@ pub(crate) fn setup() -> String {
     add("text_end(text, numeric) RETURNS text", "right($1, greatest(trunc($2)::integer, 0)) WHERE $2 IS NOT NULL");
     add("date_make(numeric, numeric, numeric, numeric, numeric, numeric) RETURNS bigint", "ts_date(make_timestamp(trunc($1)::int, trunc($2)::int, trunc($3)::int, trunc($4)::int, trunc($5)::int, trunc($6)::int))");
     add("uuid_of(bytea) RETURNS bytea", "CASE WHEN octet_length($1) = 32 THEN mark('I' || encode(substr($1, 17), 'hex')::uuid::text) END");
-    add("text_size(text) RETURNS bigint", "2 * (length($1) + length(regexp_replace($1, '[^\\U00010000-\\U0010FFFF]', '', 'g')))::bigint");
+    add("text_size(text) RETURNS bigint", "2 * (length($1) + length(regexp_replace($1 COLLATE \"C\", '[^\\U00010000-\\U0010FFFF]', '', 'g')))::bigint");
     add("data_size(bytea) RETURNS bigint", "CASE octet_length($1) WHEN 0 THEN 0 WHEN 32 THEN 16 ELSE CASE chr(get_byte($1, 0)) WHEN 'V' THEN octet_length($1) - 1 WHEN 'S' THEN text_size(unmark($1, 'S')) WHEN 'D' THEN 8 WHEN 'B' THEN 1 WHEN 'I' THEN 16 ELSE octet_length(unmark($1, chr(get_byte($1, 0)))) END END");
     o
 }
@@ -95,6 +95,8 @@ pub(super) fn call(f: &str, x: &[(String, Ty)], icu: &str) -> R<Option<(String, 
     // SQLite keeps numbers as texts
     let int = |x: String| if icu.is_empty() { format!("CAST({x} AS TEXT)") } else { x };
     let (text, whole) = (Ty::text(0), Ty::num(0));
+    // PostgreSQL looks for a part of a text only by its bytes
+    let exact = if icu.is_empty() { "" } else { " COLLATE \"C\"" };
     Ok(Some(match (f, x.len()) {
         ("подстрока", 3) => (format!("text_part({}, {}, {})", s(0)?, n(1)?, n(2)?), text),
         ("лев" | "левое", 2) => (format!("text_part({}, '1', {})", s(0)?, n(1)?), text),
@@ -105,8 +107,8 @@ pub(super) fn call(f: &str, x: &[(String, Ty)], icu: &str) -> R<Option<(String, 
         ("сокрл" | "triml", 1) => (format!("ltrim({})", s(0)?), text),
         ("сокрп" | "trimr", 1) => (format!("rtrim({})", s(0)?), text),
         ("длинастроки", 1) => (int(format!("length({})", s(0)?)), whole),
-        ("стрнайти", 2) => (int(format!("{}({}, {})", if icu.is_empty() { "instr" } else { "strpos" }, s(0)?, s(1)?)), whole),
-        ("стрзаменить", 3) => (format!("replace({}, {}, {})", s(0)?, s(1)?, s(2)?), text),
+        ("стрнайти", 2) => (int(format!("{}({}{exact}, {})", if icu.is_empty() { "instr" } else { "strpos" }, s(0)?, s(1)?)), whole),
+        ("стрзаменить", 3) => (format!("replace({}{exact}, {}, {})", s(0)?, s(1)?, s(2)?), text),
         ("цел" | "int", 1) => (format!("dec_int({})", n(0)?), whole),
         ("pow", 2) => (format!("real_pow({}, {})", n(0)?, n(1)?), Ty::num(10)),
         (f, 1) if REAL.iter().any(|r| r.0 == f) => (format!("real_{f}({})", n(0)?), Ty::num(10)),

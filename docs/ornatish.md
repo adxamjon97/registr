@@ -4,7 +4,7 @@
 
 Ikki xil örnatiş bor:
 
-- **İş joyi**: oynali dastur `registr-studio` va buyruq dasturi `registr`. Windows, macOS, Linux.
+- **İş joyi**: oynali dastur `registr-studio` va buyruq dasturi `registr`. Windows va Linux. macOS uçun paket hali yöq, dastur manba koddan yiğiladi.
 - **Server**: `registr http`, konfiguratsiyaning HTTP-servislari. Oynasi yöq. Linux'da xizmat yoki konteyner bölib işlaydi.
 
 Registr hali prototip: haqiqiy hisobni unda yuritmang. `example.ru` örniga öz nomingizni yozing.
@@ -14,20 +14,18 @@ Registr hali prototip: haqiqiy hisobni unda yuritmang. `example.ru` örniga öz 
 Fayllar [relizlar sahifasida](https://github.com/adxamjon97/registr/releases). Avval faylni tekşiring:
 
 ```sh
-sha256sum --ignore-missing -c SHA256SUMS        # macOS: shasum -a 256 --ignore-missing -c SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
 ```
 
 | Tizim | Fayl | Qanday örnatiladi |
 |---|---|---|
-| Windows x64, ARM64 | `registr-…-setup.exe` | Oçing. Administrator huquqi kerak emas |
+| Windows 10, 11 (x64) | `registr-…-setup.exe` | Oçing. Administrator huquqi kerak emas |
 | Windows, örnatmasdan | `registr-…-windows-….zip` | Papkaga yoyib, `registr-studio.exe` ni oçing |
-| macOS Apple silicon, Intel | `registr-…-macos-….dmg` | `Registr` ni `Applications` ga torting |
-| Debian 11+, Ubuntu 20.04+ | `registr_…_amd64.deb`, `_arm64.deb` | `sudo apt install ./registr_….deb` |
-| Fedora, openSUSE | `registr-….x86_64.rpm`, `.aarch64.rpm` | `sudo dnf install ./registr-….rpm` yoki `sudo zypper install --allow-unsigned-rpm ./registr-….rpm` |
-| Boşqa Linux (glibc 2.31+) | `registr-…-linux-….tar.gz` | Yoyib, `./registr-studio` ni oçing |
-| İstalgan Linux, oynasiz | `registr-cli-…-musl.tar.gz` | Bitta fayl, kutubxona kerak emas |
+| Debian 12+, Ubuntu 22.04+ | `registr_…_amd64.deb` | `sudo apt install ./registr_….deb` |
+| Fedora, openSUSE | `registr-….x86_64.rpm` | `sudo dnf install ./registr-….rpm` yoki `sudo zypper install --allow-unsigned-rpm ./registr-….rpm` |
+| Boşqa Linux (glibc 2.35+) | `registr-…-linux-….tar.gz` | Yoyib, `./registr-studio` ni oçing |
 
-Dasturlar imzolanmagan. Windows ogohlantirsa: «Подробнее», keyin «Выполнить в любом случае». macOS'da: «Системные настройки», «Конфиденциальность и безопасность», «Всё равно открыть».
+Dasturlar imzolanmagan. Windows ogohlantirsa: «Подробнее», keyin «Выполнить в любом случае».
 
 Manbadan yiğiş ([Rust](https://rustup.rs) kerak):
 
@@ -36,13 +34,13 @@ cargo build --release --features postgres        # target/release/registr
 cd studio && cargo build --release               # oyna
 ```
 
-Tayyor dasturdan paket yasaş: `packaging/make.sh linux x86_64 0.1.0 target/release studio/target/release`. Natija `dist/` da.
+Tayyor dasturdan paket yasaş: `packaging/make.sh linux x86_64 0.2.2 target/release studio/target/release`. Natija `dist/` da.
 
 ## 2. Linux serveri (systemd)
 
-systemd 247 yoki yangisi kerak: Debian 11+, Ubuntu 22.04+, Fedora.
+systemd 247 yoki yangisi kerak: Debian 12+, Ubuntu 22.04+, Fedora.
 
-Dasturni paket bilan örnating. Serverga oyna kerak bölmasa, `musl` arxividagi `registr` ni `/usr/bin/` ga qöying. Sozlama fayllari `deploy/` papkasida, u har paket içida ham bor (`/usr/share/doc/registr/deploy`).
+Dasturni paket bilan örnating. Serverga oyna kerak bölmasa, `.tar.gz` arxividagi `registr` ni `/usr/bin/` ga qöying. Sozlama fayllari `deploy/` papkasida, u har paket içida ham bor (`/usr/share/doc/registr/deploy`).
 
 ```sh
 sudo useradd --system --home-dir /var/lib/registr --shell /usr/sbin/nologin registr
@@ -83,7 +81,15 @@ Bilib qöying:
 
 ## 3. Nginx va HTTPS
 
-`registr http` özi şifrlamaydi. Taşqariga faqat nginx yoki Caddy orqali oçing. 8080 portni taşqariga oçmang.
+`registr http` sertifikatsiz şifrlamaydi. Taşqariga ikki yöl bilan oçing: nginx, Caddy, Apache yoki IIS orqali (şu bölim), yoki Registr'ning öz HTTPS i bilan:
+
+```sh
+REGISTR_HTTP_CERT=/etc/registr/fullchain.pem REGISTR_HTTP_KEY=/etc/registr/privkey.pem registr http conf registr.db 0.0.0.0:8443
+```
+
+Sertifikat yangilansa, server uni bir daqiqa içida özi oladi. Şifrsiz kelgan taşqi sörov `https` ga yönaltiriladi, şu kompyuterdagi dasturlar esa şifrsiz ham kira oladi. Sörovlar sonini çeklaş va bir neça sayt kerak bölsa, nginx yaxşiroq.
+
+Tayyor fayl: konfiguratorda «Veb-serverga çiqariş» oynasi yoki `registr publish nginx lavka.example.ru 8080` (`apache`, `caddy`, `iis` ham).
 
 ```sh
 sudo apt install nginx certbot
@@ -105,6 +111,23 @@ Proksi manzili `REGISTR_HTTP_PROXY` da turişi şart (şu kompyuterda: `127.0.0.
 
 Nginx örniga Caddy: `deploy/Caddyfile`. U sertifikatni özi oladi, lekin sörovlar sonini çeklamaydi.
 
+Apache: `deploy/apache/registr.conf`, tepasidagi buyruqlar bilan. gRPC uçun `proxy_http2` moduli kerak. Sörovlar sonini çeklamaydi.
+
+IIS: `deploy/iis/web.config` (URL Rewrite va ARR). **Bu fayl hali işga tuşirib sinalmagan.** IIS orqali oddiy gRPC ötmaydi, çünki ARR dastur bilan HTTP/1.1 da gaplaşadi. Örniga şu xizmatning özini Connect protokoli bilan çaqiring: `POST /hs/<ildiz URL>/<metod>`, `Content-Type: application/json`.
+
+gRPC HTTP bilan bitta portda işlaydi, manzili `/<paket>.<Servis>/<Metod>`. Nginx'da unga alohida `upstream` şart: HTTP/1.1 uluşlari aralaşsa, 502 çiqadi (faylda şunday qilingan).
+
+Sinov, 2026-12-31, HTTPS bilan (nginx 1.30, Caddy 2, Apache 2.4; konteyner `registr:small`):
+
+| Tekşiruv | Özi | nginx | Caddy | Apache |
+| --- | --- | --- | --- | --- |
+| HTTP-servis | 200 | 200 | 200 | 200 |
+| Parolsiz yoki xato parol | 401 | 401 | 401 | 401 |
+| Mijoz yozgan soxta `X-Forwarded-For` | - | taşlanadi | taşlanadi | taşlanadi |
+| 64 MB dan katta sörov | 413 | 413 | 413 | 413, HTTP/2 da 502 |
+| gRPC: javob, xato, 1000 xabarli oqim | işlaydi | işlaydi | işlaydi | işlaydi |
+| Connect (JSON) | işlaydi | işlaydi | işlaydi | işlaydi |
+
 ## 4. Konteyner
 
 Bitta konteyner, baza SQLite:
@@ -121,6 +144,25 @@ docker exec registr registr health
 ```
 
 Şu kompyuterdagi nginx'dan kelgan sörovni konteyner `172.17.0.1` manzilidan köradi, şuning uçun `REGISTR_HTTP_PROXY` da şu manzil turadi.
+
+Docker tarmoğining manzili boşqa bölişi mumkin, tekşiring: `docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}'`.
+
+### Kiçik obraz
+
+`Dockerfile.small`: içida faqat bitta dastur, sertifikatlar va huquqsiz foydalanuvçi (10001). Qobiq va paketlar yöq. Işlatilişi yuqoridagi bilan bir xil, faqat nomi `registr:small`.
+
+```sh
+docker build -t registr:small -f Dockerfile.small .
+docker build -t registr:alpine -f Dockerfile.small --target alpine .   # içida qobiq kerak bölsa; oldin ready/amd64/registr ni tayyorlang
+```
+
+| Obraz | Diskda | Yuklab olişda | Bir sörovga protsessor | Eng köp xotira |
+| --- | --- | --- | --- | --- |
+| `registr:small` (böş asos) | 39 MB | 18 MB | 209-236 mks | 67 MB |
+| `registr:alpine` | 48 MB | 22 MB | öşa dastur | öşa dastur |
+| `Dockerfile` (Debian) | 125 MB | 48 MB | 190-194 mks | 27 MB |
+
+Ölçov: 8 ta uluş, 9 soniyadan ikki marta, `examples/savdo`, amd64, SQLite. Uçala dastur konteynersiz, oddiy jarayon sifatida ölçandi. Kiçik obrazda xotirani mimalloc beradi: musl ning öziniki bilan bir sörovga 582-596 mks ketardi. arm64 sinalmagan.
 
 Registr + PostgreSQL + nginx birga: `compose.yaml`. Taşqariga faqat nginx çiqadi (80 va 443).
 
@@ -153,7 +195,7 @@ C:\Registr\registr.exe user C:\Registr\conf C:\ProgramData\Registr\registr.db А
 powershell -ExecutionPolicy Bypass -File C:\Registr\deploy\windows\registr-task.ps1 -Program C:\Registr\registr.exe -Conf C:\Registr\conf -Base C:\ProgramData\Registr\registr.db -User Администратор
 ```
 
-Skript rejalaştiruvçida vazifa yaratadi: dastur Windows bilan birga boşlanadi. `registr.exe` Windows xizmati emas, `sc create` bilan işlamaydi. Taşqariga IIS yoki Caddy orqali oçing.
+Skript rejalaştiruvçida vazifa yaratadi: dastur Windows bilan birga boşlanadi. `registr.exe` Windows xizmati emas, `sc create` bilan işlamaydi. Taşqariga Caddy yoki IIS (`deploy/iis/web.config`, hali sinalmagan) orqali oçing.
 
 Skript parolni söraydi: `registr user` da yozgan parolingizni kiriting.
 
@@ -166,6 +208,8 @@ registr backup  /var/lib/registr/registr.db nusxa.db
 registr check   nusxa.db
 registr restore nusxa.db /var/lib/registr/registr.db       # avval serverni töxtating
 ```
+
+Yangi versiya bazani birinçi oçganda yonida `<baza>.до-<versiya>-<vaqt>.db` nusxasini özi yaratadi va oxirgi uçtasini saqlaydi. PostgreSQL uçun nusxani `pg_dump` bilan özingiz oling. Jami summalar yozuvlarga mos ekanini `registr check <konfiguratsiya> <baza>` körsatadi, `--repair` notöğri jamilarni qayta hisoblaydi.
 
 Buyruqlarni baza egasi nomidan bering: `sudo -u registr registr …`.
 
@@ -188,11 +232,19 @@ Nusxani boşqa kompyuterga ham köçiring. Oyda bir marta nusxani boşqa joyda t
 
 ## 7. Yangilaş
 
+**İş joyi özi yangilanadi.** Registr kuniga bir marta yangi versiyani qidiradi, işga xalaqit bermay yuklaydi va imzosini tekşiradi. Oxirgi oyna yopilganda yangi versiya örnatiladi. Agar u oynasini oça olmasa, oldingi versiya özi qaytadi. Tanlovlar: bazalar röyxatida «…», keyin «Dastur yangilanişi». U yerda oldingi versiyaga qaytiş ham bor.
+
+Saytdan olingan dastur yangilanişni `https://ochiqregistr.uz/updates` dan oladi. Boşqa manba kerak bölsa, şu sahifada körsating: `https://…` manzili yoki kompaniyangizning umumiy papkasi, va reliz çiqaruvçining oçiq kaliti. Boşqa kalit bilan imzolangan versiya örnatilmaydi. Papkani tayyorlaş 10-bölimda.
+
+Yangi versiya bilan oçilgan bazani eski versiya oçmasligi mumkin: u buni aytadi va bazaga tegmaydi. Bunday holda baza yonidagi `<baza>.до-<versiya>-<vaqt>.db` nusxasi yordam beradi.
+
+**Server va qölda örnatiş:**
+
 1. Zaxira nusxa oling.
 2. [Özgarişlar](../CHANGELOG.md) ni öqing.
 3. Yangi faylni örnating:
    - `.deb`, `.rpm`: yangi paketni xuddi şunday örnating, keyin `sudo systemctl restart registr`.
-   - Windows, macOS: yangi örnatuvçini oçing yoki `Registr` ni almaştiring. Bazalar joyida qoladi.
+   - Windows: yangi örnatuvçini oçing. Bazalar joyida qoladi.
    - Konteyner: `git pull`, keyin `docker compose build --pull && docker compose up -d`.
 4. `registr health` bilan tekşiring.
 
@@ -209,6 +261,9 @@ PostgreSQL'ning katta versiyasini (18 dan 19 ga) faqat raqamni almaştirib yangi
 | `REGISTR_NEW_PASSWORD`, `…_FILE` | `registr user` uçun yangi parol | |
 | `REGISTR_PG_PASSWORD`, `…_FILE` | PostgreSQL paroli, manzilda yozilmagan bölsa | |
 | `REGISTR_HTTP_PROXY` | İşonçli proksilar manzili, vergul bilan | yöq |
+| `REGISTR_HTTP_CERT`, `REGISTR_HTTP_KEY` | HTTPS uçun sertifikat va kalit, PEM fayllar | yöq |
+| `REGISTR_HTTP_ONLY` | Javob beradigan servislarning ildiz URL i, vergul bilan | hammasi |
+| `REGISTR_HTTP_GUEST` | Hamma uçun oçiq servis va uning foydalanuvçisi: `cabinet=Кабинет`, vergul bilan. Nomsiz sörovga şu foydalanuvçi huquqi beriladi | yöq |
 | `REGISTR_HTTP_WORKERS` | Bir vaqtda işlaydigan seanslar | 4 |
 | `REGISTR_HTTP_BODY` | Bitta sörov hajmi, MB | 64 |
 | `REGISTR_HTTP_TIME` | Bitta sörov vaqti, soniya | 300 |
@@ -230,4 +285,14 @@ PostgreSQL'ning katta versiyasini (18 dan 19 ga) faqat raqamni almaştirib yangi
 
 ## 10. Reliz çiqariş (işlab çiquvçilar uçun)
 
-`v1.2.3` tegi GitHub Actions'da hamma paketni yiğadi, `SHA256SUMS` ni yozadi va server obrazini `ghcr.io` ga qöyadi. Kelib çiqişini tekşiriş: `gh attestation verify <fayl> --repo <egasi>/registr`. Jenkins uçun `Jenkinsfile` bor.
+`v1.2.3` tegi GitHub Actions'da hamma paketni yiğadi, `SHA256SUMS` ni yozadi va server obrazini `ghcr.io` ga qöyadi. Kelib çiqişini tekşiriş: `gh attestation verify <fayl> --repo <egasi>/registr`. Jenkins uçun `packaging/Jenkinsfile` bor.
+
+### Yangilanişlar papkasi
+
+```sh
+registr sign --new kalit                                          # bir marta; «kalit» faylini heç kimga bermang
+registr sign kalit platform registr 1.2.3 <dastur papkasi> reliz  # papkada registr va registr-studio turadi
+registr sign --site reliz <sayt yoki umumiy papka>                # har tizim uçun alohida
+```
+
+Boşqa tizim uçun `--build windows-x86_64` qöşing. Manzil va kalit dasturning özida bölsin desangiz, uni `REGISTR_UPDATE_ADDRESS` va `REGISTR_UPDATE_KEY` özgaruvçilari bilan yiğing.

@@ -1,15 +1,18 @@
 //! A list of a catalog or of documents: any length, folders, a period, filters by a value, several rows at once.
 pub mod bar;
+pub mod hint;
+pub mod setup;
 use std::rc::Rc;
 use crate::{icons, signs};
 use crate::look::{self, Look, SMALL, TEXT, bold, caption, icon, icon_button, main_button, plain_button, sans, text};
 use crate::roll;
 use eframe::egui::{self, Align, Id, Layout, RichText, Sense, Stroke, Ui, pos2, vec2};
 use registr::choice::Folders;
-use registr::feed::{Feed, Only, Pick, Tally};
+use registr::feed::{Feed, Only, Pick, Row, Tally};
 use registr::interp::Interp;
 use registr::meta::Kind;
 use registr::report::{Span, Unit};
+use registr::usage::{Event, Part, Place};
 use registr::value::Value;
 
 type Ref = [u8; 16];
@@ -23,7 +26,7 @@ const COPY: usize = 20_000;
 const PAPER: usize = 50_000;
 
 /// What the window has to do for a list.
-pub enum Act { No, Back, Print(Rc<registr::objects::Obj>), Create, Folder, Edit(Ref), /** Something new like this. */ Copy(Ref), Open(Ref), Refresh, /** Something new on the basis of a row. */ Make(usize, Ref), /** A command of the configuration for the chosen rows. */ Own(usize, Vec<Ref>), /** In a tab of its own. */ Beside(Ref) }
+pub enum Act { No, Back, Print(Rc<registr::objects::Obj>), Create, Folder, Edit(Ref), /** Something new like this. */ Copy(Ref), Open(Ref), Refresh, /** Something new on the basis of a row. */ Make(usize, Ref), /** A command of the configuration for the chosen rows. */ Own(usize, Vec<Ref>), /** In a tab of its own. */ Beside(Ref), /** The process on its map. */ Map(Ref) }
 pub struct List {
     pub feed: Feed, pub pick: Pick,
     /// The current row, and the one a range is counted from.
@@ -34,21 +37,24 @@ pub struct List {
     /// Whether folders are left out by the person.
     flat: bool,
     sums: Vec<(String, String)>, pub note: Option<String>, reveal: bool, /** A thing is chosen here for a field, and what may be: folders, items. */ pub choosing: Option<Folders>,
-    bar: bar::Bar,
+    bar: bar::Bar, hint: hint::Hint,
+    /// The window of the settings, and the groups among the rows.
+    setup: Option<setup::Dialog>, folds: setup::Folds,
 }
 impl List {
     /// With the filters the user has left here; a search from another place is made in all rows.
     pub fn open(i: &Interp, m: usize, find: &str) -> Result<List, String> {
         let mut l = List::bare(i, m)?;
         let (known, span) = l.feed.recall(i);
-        if !find.is_empty() { l.feed.ask.only.clear(); l.feed.ask.posted = None; l.feed.ask.span = None; l.feed.ask.find = find.into() } else { l.span = span }
+        if !find.is_empty() { l.feed.ask.only.clear(); l.feed.ask.posted = None; l.feed.ask.span = None; l.feed.ask.more.iter_mut().for_each(|c| c.on = false); l.feed.ask.groups.clear(); l.feed.ask.find = find.into() } else { l.span = span }
         l.dates = roll::dates_of(l.span);
         if known || !find.is_empty() { l.feed.read(i)? }
         l.stand(i, 0);
+        l.look(i);
         Ok(l)
     }
     fn bare(i: &Interp, m: usize) -> Result<List, String> {
-        Ok( List { feed: Feed::open(i, m)?, pick: Pick::default(), at: 0, from: 0, span: None, dates: Default::default(), path: vec![], flat: false, sums: vec![], note: None, reveal: false, choosing: None, bar: bar::Bar::fresh() })
+        Ok( List { feed: Feed::open(i, m)?, pick: Pick::default(), at: 0, from: 0, span: None, dates: Default::default(), path: vec![], flat: false, sums: vec![], note: None, reveal: false, choosing: None, bar: bar::Bar::fresh(), hint: Default::default(), setup: None, folds: Default::default() })
     }
     /// The same list, where one thing is chosen for a field.
     pub fn choose(i: &Interp, m: usize, wish: &registr::choice::Wish, now: Option<Ref>) -> Result<List, String> {
@@ -106,7 +112,7 @@ impl List {
     /// Arrows; `more`: the rows between are chosen, too.
     pub fn step(&mut self, i: &Interp, by: isize, more: bool) {
         if self.feed.count == 0 { return }
-        let k = (self.at as isize).saturating_add(by).clamp(0, self.feed.count as isize - 1) as usize;
+        let k = self.folds.step(self.at, by, self.feed.count);
         if more { self.reach(i, k) } else { self.stand(i, k) }
     }
     fn reach(&mut self, i: &Interp, k: usize) {
@@ -144,27 +150,33 @@ impl List {
         self.period(i);
     }
     /// Another period is asked for.
-    fn period(&mut self, i: &Interp) { self.feed.ask.span = self.span.map(|s| (s.from, s.to)); self.dates = roll::dates_of(self.span); self.ask(i); self.keep(i) }
+    fn period(&mut self, i: &Interp) { if self.span.is_some() && self.choosing.is_none() { i.used(Place::List(self.feed.meta), Part::Field("дата"), Event::Filter) } self.feed.ask.span = self.span.map(|s| (s.from, s.to)); self.dates = roll::dates_of(self.span); self.ask(i); self.keep(i) }
     fn sort(&mut self, i: &Interp, n: usize) {
+        if self.choosing.is_none() { i.used(Place::List(self.feed.meta), Part::Field(&self.feed.fields[n].name), Event::Sort) }
         let (was, desc) = self.feed.ask.sort;
         self.feed.ask.sort = (n, if was == n { !desc } else { self.feed.fields[n].low == "дата" });
+        self.feed.ask.order.clear();
         let was = self.current(i);
         let r = self.feed.read(i).and_then(|()| self.feed.line(i, 0));
         self.said(r);
         // the place in an order without an index costs seconds in a long list, its beginning is at hand at once
         let k = was.filter(|_| !self.feed.slow()).and_then(|id| self.feed.place(i, id).ok().flatten());
         self.stand(i, k.unwrap_or(0));
+        self.keep(i);
     }
     /// Leaves the rows with the value of the current one in the column of the order.
-    pub fn only_this(&mut self, i: &Interp) { self.only(i, self.at, self.feed.ask.sort.0) }
+    pub fn only_this(&mut self, i: &Interp) { if self.feed.ask.sort.0 < self.feed.fields.len() { self.only(i, self.at, self.feed.ask.sort.0) } }
     /// Leaves the rows with the same value in a column.
     pub fn only(&mut self, i: &Interp, k: usize, n: usize) {
         let Some((p, r)) = self.feed.line(i, k).ok().flatten() else { return };
         let (value, text) = (p[r].values[n].clone(), p[r].cells[n].clone());
         self.feed.ask.only.retain(|o| o.field != n);
+        if self.choosing.is_none() { i.used_filter(Place::List(self.feed.meta), Part::Field(&self.feed.fields[n].name), &value) }
+        if self.choosing.is_none() { i.notice_filter(&self.feed.place_name(i), &self.feed.fields[n].low, &value) }
         self.feed.ask.only.push(Only { field: n, value, text });
         self.ask(i);
         self.keep(i);
+        self.look(i);
     }
     fn chosen(&mut self, i: &Interp, most: usize) -> Option<Vec<Ref>> {
         let n = self.pick.len(self.feed.count);
@@ -218,7 +230,9 @@ impl List {
         if print { act = self.print(i, base.1) }
         ui.add_space(8.0);
         self.filters(ui, l, i);
+        if self.choosing.is_none() { self.hint(ui, l, i) }
         let doc = self.doc(i);
+        match self.feed.heads(i) { Ok(h) => { if h.is_none() && !self.feed.ask.groups.is_empty() && self.feed.count > 0 { setup::crowd(ui, l) } self.folds.set(h) } Err(x) => { self.folds.set(None); self.note = Some(x) } }
         let feed = &self.feed;
         let cols = feed.fields.len();
         // a column is as wide as its texts ask, but neither a short nor a long one takes too little or too much
@@ -261,29 +275,33 @@ impl List {
         // the totals stand right under a short list and at the bottom of a long one
         let total = feed.count > 0 && feed.narrowed();
         let room = (ui.available_height() - if total { bar::TOTAL } else { 0.0 }).max(HIGH);
-        let size = vec2(ui.available_width(), if total { room.min(feed.count as f32 * HIGH) } else { room });
+        let size = vec2(ui.available_width(), if total { room.min(self.folds.len(feed.count) as f32 * HIGH) } else { room });
         let thing = signs::of(i, &i.cfg.objects[feed.meta].name, "", &registr::meta::Ty::refs(vec![feed.meta]));
         let (mut hit, mut open, mut only, mut menu, mut beside) = (None, false, None, None, None);
         let own = if self.choosing.is_none() { i.actions(feed.meta) } else { Default::default() };
         let mut run = None;
+        let (mapped, mut map) = (self.choosing.is_none() && i.has_map(self.feed.meta), None);
         let (made, mut make) = (if self.choosing.is_none() { i.makes(feed.meta) } else { vec![] }, None);
-        let reveal = std::mem::take(&mut self.reveal).then_some(self.at);
-        let (feed, pick, at) = (&self.feed, &self.pick, self.at);
+        let reveal = std::mem::take(&mut self.reveal).then(|| self.folds.place(self.at));
+        let (feed, pick, at, folds) = (&self.feed, &self.pick, self.at, &self.folds);
+        let mut turned = None;
         let long = feed.count > 0;
         let mut failed = None;
-        if long { roll::rows(ui, l, Id::unique(("list", feed.meta)), size, HIGH, feed.count, reveal, |ui, k| {
+        if long { roll::rows(ui, l, Id::unique(("list", feed.meta)), size, HIGH, folds.len(feed.count), reveal, |ui, k| {
             let r = ui.max_rect();
+            let k = match folds.at(k) { Some(Row::Data(k)) => k, Some(Row::Head(h)) => { if let Some(x) = folds.draw(ui, l, r, h) { turned = Some(x) } return } None => return };
             let e = ui.interact(r, ui.scope_id().with("row"), Sense::click());
             let (p, n) = match feed.line(i, k) { Ok(Some(x)) => x, Ok(None) => return, Err(x) => { failed = Some(x); return } };
             let x = &p[n];
             let on = pick.has(&x.id);
-            if on || e.hovered() { ui.painter().rect_filled(r, 0.0, if on { l.sel } else { l.hover }); }
+            let (ground, ink) = setup::worn(l, &feed.ask.paints, &x.paints);
+            if on || e.hovered() || ground.is_some() { ui.painter().rect_filled(r, 0.0, if on { l.sel } else { ground.unwrap_or(l.hover) }); }
             look::rule(ui, r, l);
             // where the arrows go from, when several rows are chosen
             if k == at && pick.len(feed.count) > 1 { ui.painter().rect_filled(egui::Rect::from_min_size(r.min, vec2(2.0, r.height())), 0.0, l.acc); }
             let (pic, tip) = if x.marked { (icons::TRASH_2, t!("Помечен на удаление. Del снимет пометку")) } else if x.folder { (icons::FOLDER_OPEN, t!("Папка")) } else if doc { if x.posted { (icons::CIRCLE_CHECK, t!("Проведён")) } else { (icons::CIRCLE_DASHED, t!("Записан, не проведён")) } } else { (thing, "") };
             if !pic.is_empty() { icon(ui, pos2(r.left() + 20.0, r.center().y), pic, 17.0, if x.marked { l.err } else if x.folder || doc && x.posted { l.acc } else if doc { l.warn } else { l.muted }); if e.hovered() && !tip.is_empty() { e.clone().on_hover_ui_at_pointer(|ui| { if ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| p.x < r.left() + 40.0) { ui.label(tip); } }); } }
-            let color = if x.marked { l.muted } else { l.text };
+            let color = if x.marked { l.muted } else { ink.unwrap_or(l.text) };
             for c in 0..feed.fields.len() {
                 let (a, wide) = (r.left() + edge[c] + 10.0, edge[c + 1] - edge[c] - 20.0);
                 let t = &x.cells[c];
@@ -306,6 +324,7 @@ impl List {
                 if look::line(ui, l, look::Line { icon: icons::FUNNEL, label: &t!("Только: {t}", t), ..Default::default() }).clicked() { only = Some((k, c)); ui.close() }
                 for (n, pic, t, key) in [(2, icons::PENCIL, t!("Изменить"), "F2"), (3, icons::COPY_PLUS, t!("Скопировать"), "F9"), (0, icons::COPY, t!("Копировать"), "Ctrl+C"), (1, icons::TRASH_2, if x.marked { t!("Снять пометку удаления") } else { t!("Пометить на удаление") }, "Del")] { if look::line(ui, l, look::Line { icon: pic, label: t, note: key, ..Default::default() }).clicked() { menu = Some(n); ui.close() } }
                 if self.choosing.is_none() && !x.folder && look::line(ui, l, look::Line { icon: icons::PLUS, label: t!("Открыть в новой вкладке"), ..Default::default() }).clicked() { beside = Some(x.id); ui.close() }
+                if mapped && look::line(ui, l, look::Line { icon: icons::WORKFLOW, label: t!("Карта"), ..Default::default() }).clicked() { map = Some(x.id); ui.close() }
                 if !made.is_empty() && !x.folder { ui.separator(); ui.horizontal(|ui| { ui.add_space(8.0); caption(ui, l, t!("Создать на основании")) }); if let Some(m) = crate::forms::makes_lines(ui, l, i, &made) { make = Some((m, x.id)) } }
                 if !own.is_empty() && !x.folder { if let Some(k) = crate::forms::own_lines(ui, l, i, &own, "\0") { run = Some(k) } }
             });
@@ -319,12 +338,15 @@ impl List {
         if self.foot(ui, l, i, doc) { act = self.print(i, base.1) }
         if let Some((k, m)) = hit { ui.memory_mut(|m| if let Some(f) = m.focused() { m.surrender_focus(f) }); if m.shift { self.reach(i, k) } else if m.command { self.turn(i, k) } else { self.stand(i, k) } self.reveal = false }
         self.dialog(ui.ctx(), l, i);
+        if let Some(x) = turned { self.folds.turn(x) }
+        self.settings(ui.ctx(), l, i);
         if clear { self.reset(i) }
         if open { act = self.enter(i) }
         if let Some((m, id)) = make { act = Act::Make(m, id) }
         // the row under the pointer is among the chosen ones already
         if let Some(k) = run { let ids = if i.cfg.actions[k].many { self.chosen(i, MANY) } else { self.current(i).map(|x| vec![x]) }; if let Some(ids) = ids { act = Act::Own(k, ids) } }
         if let (Some(id), None) = (beside, self.choosing) { act = Act::Beside(id) }
+        if let Some(id) = map { act = Act::Map(id) }
         if let Some(n) = sort { self.sort(i, n) }
         if let Some((k, c)) = only { self.only(i, k, c) }
         match menu { Some(0) => if let Some(t) = self.copy(i) { ui.ctx().copy_text(t) }, Some(2) => if let Some(x) = self.current(i) { act = Act::Edit(x) }, Some(3) => if let Some(x) = self.current(i) { act = Act::Copy(x) }, Some(_) => self.mark(i), None => {} }
@@ -351,7 +373,7 @@ impl List {
         ui.horizontal(|ui| {
             if self.choosing.is_some() && icon_button(ui, l, icons::ARROW_LEFT, t!("Не выбирать Esc"), false).clicked() { *act = Act::Back }
             look::trail(ui, l, way);
-            let right = 330.0 + if self.feed.tree { 80.0 } else { 0.0 } + if self.choosing.is_some() { 110.0 } else { 0.0 };
+            let right = 370.0 + if self.feed.tree { 80.0 } else { 0.0 } + if self.choosing.is_some() { 110.0 } else { 0.0 };
             let name = if self.choosing.is_some() { t!("Выбор: {title}", title = self.feed.title) } else { self.feed.title.clone() };
             if self.path.is_empty() || self.flat { look::title(ui, &name, right); } else {
                 // folders are a part of the way
@@ -362,6 +384,7 @@ impl List {
                 if let Some(n) = x.to { let was = self.path[n].0; self.path.truncate(n); self.into(i, Some(was)) }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if let Some(crate::forms::Other::Command(_)) = crate::forms::others(ui, l, i, &[], &[], &[("ListSettings", t!("Настроить список…"))]) { self.set_up(i) }
                 if let Some(f) = self.choosing {
                     if main_button(ui, l, icons::CHECK, t!("Выбрать"), "Enter").clicked() {
                         let x = self.feed.line(i, self.at).ok().flatten().map(|(p, n)| (p[n].id, p[n].folder));
@@ -371,6 +394,7 @@ impl List {
                 } else if main_button(ui, l, icons::PLUS, t!("Создать"), "Ins").clicked() { *act = Act::Create }
                 if icon_button(ui, l, icons::REFRESH_CW, t!("Обновить F5"), false).clicked() { *act = Act::Refresh }
                 if self.choosing.is_none() && self.feed.count > 0 && icon_button(ui, l, icons::PRINTER, t!("Печать Ctrl+P"), false).clicked() { *print = true }
+                if self.choosing.is_none() && self.feed.count > 0 && i.has_map(self.feed.meta) && plain_button(ui, l, icons::WORKFLOW, t!("Карта"), "").clicked() { if let Some(id) = self.current(i) { *act = Act::Map(id) } }
                 self.calculator(ui, l);
                 if self.feed.tree && !self.flat && icon_button(ui, l, icons::FOLDER_PLUS, t!("Новая папка Ctrl+F9"), false).clicked() { *act = Act::Folder }
                 if self.feed.tree && icon_button(ui, l, icons::LIST, t!("Без папок"), self.flat).clicked() { self.flat = !self.flat; let was = self.current(i); self.into(i, was) }
@@ -380,7 +404,7 @@ impl List {
     }
     /// Why nothing is seen; true: filters are to be taken off.
     fn empty(&self, ui: &mut Ui, l: &Look) -> bool {
-        let narrowed = !self.feed.ask.only.is_empty() || self.span.is_some() || self.feed.ask.posted.is_some();
+        let narrowed = !self.feed.ask.only.is_empty() || self.span.is_some() || self.feed.ask.posted.is_some() || self.feed.ask.more.iter().any(|c| c.works());
         let (a, b) = if !self.feed.ask.find.trim().is_empty() { (t!("Ничего не найдено"), t!("Измените текст поиска или нажмите Esc")) } else if narrowed { (t!("Здесь пусто"), t!("За этот период и с этим отбором ничего нет")) } else if self.path.is_empty() { (t!("Пока ничего нет"), t!("Нажмите «Создать»")) } else { (t!("В этой папке пусто"), t!("Нажмите «Создать», и новое появится здесь")) };
         ui.add_space(16.0);
         ui.label(RichText::new(a).font(bold(TEXT)));

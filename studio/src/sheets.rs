@@ -89,6 +89,13 @@ impl Draw for Lay {
         for x in &d.pictures {
             let f = self.frame(x);
             if f[3] < top || f[1] > bottom { continue }
+            if let Some(g) = &x.gantt {
+                // on a page its upper part may be on the page before
+                let r = Rect::from_min_max(at + vec2(f[0], f[1]) * z, at + vec2(f[2], f[3]) * z);
+                let p = p.with_clip_rect(Rect::from_min_max(pos2(r.left(), r.top().max(at.y + self.top(x) * z)), r.max).intersect(p.clip_rect()));
+                crate::plot::shapes(&p, &g.draw(f[2] - f[0], f[3] - f[1]), r.min, z);
+                continue
+            }
             let Some(q) = x.frame(f) else { continue };
             let r = Rect::from_min_max(at + vec2(q[0], q[1]) * z, at + vec2(q[2], q[3]) * z);
             if r.width() < 1.0 || r.height() < 1.0 { continue }
@@ -128,7 +135,7 @@ pub fn texture(p: &Painter, i: &Rc<registr::picture::Image>) -> Option<egui::Tex
 /// What the person did with a document.
 #[derive(Default)]
 pub struct Done {
-    pub chosen: bool, pub open: Option<(usize, usize)>, pub said: Option<String>, /** The document is to be seen as it is printed. */ pub print: bool,
+    pub chosen: bool, pub open: Option<(usize, usize)>, /** `Расшифровка` of a part of a drawing. */ pub part: Option<Value>, pub said: Option<String>, /** The document is to be seen as it is printed. */ pub print: bool,
     // ---- what a window wants of the drawing
     /// Rows at the top that are shown elsewhere.
     pub skip: usize, /** Charts of a report stand in their places. */ pub charts: bool,
@@ -136,18 +143,21 @@ pub struct Done {
     pub marks: Vec<[usize; 4]>, pub show: Option<usize>,
 }
 
-/// Buttons over a document: print, save. `make`: the document for a file.
-pub fn buttons(ui: &mut Ui, l: &Look, make: &dyn Fn() -> Option<Rc<Obj>>, title: &str, done: &mut Done) {
+/// Buttons over a document: print, save. `make`: the document for a file; `counted`: it is a report.
+pub fn buttons(ui: &mut Ui, l: &Look, make: &dyn Fn() -> Option<Rc<Obj>>, title: &str, counted: bool, done: &mut Done) {
     done.print |= icon_button(ui, l, icons::PRINTER, t!("Просмотр и печать"), false).clicked();
     // the choice of a file waits for the person, so it has its own thread
     type Asked = Arc<Mutex<Receiver<Option<PathBuf>>>>;
     let id = egui::Id::unique(("save", title));
     let asked: Option<Asked> = ui.data(|d| d.get_temp(id));
     if icon_button(ui, l, icons::FILE_DOWN, t!("Сохранить в файл: Excel, PDF, картинка, HTML, текст"), false).clicked() && asked.is_none() {
-        let name = format!("{}.xlsx", title.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " "));
+        let mut kinds = vec![("Excel", "xlsx"), ("PDF", "pdf"), (t!("Картинка PNG"), "png"), ("HTML", "html"), (t!("Текст"), "txt")];
+        // a printed form goes to people as PDF, figures of a report are counted further
+        if !counted { kinds.swap(0, 1) }
+        let name = format!("{}.{}", title.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " "), kinds[0].1);
         let (tx, rx) = channel();
         let ctx = ui.ctx().clone();
-        std::thread::spawn(move || { let _ = tx.send(rfd::FileDialog::new().set_file_name(name).add_filter("Excel", &["xlsx"]).add_filter("PDF", &["pdf"]).add_filter(t!("Картинка PNG"), &["png"]).add_filter("HTML", &["html"]).add_filter(t!("Текст"), &["txt"]).save_file()); ctx.request_repaint() });
+        std::thread::spawn(move || { let _ = tx.send(kinds.into_iter().fold(crate::saving::dialog().set_file_name(name), |dialog, (kind, extension)| dialog.add_filter(kind, &[extension])).save_file()); ctx.request_repaint() });
         ui.data_mut(|d| d.insert_temp::<Asked>(id, Arc::new(Mutex::new(rx))));
     }
     if l.dark {
@@ -158,7 +168,7 @@ pub fn buttons(ui: &mut Ui, l: &Look, make: &dyn Fn() -> Option<Rc<Obj>>, title:
     if let Some(p) = got {
         ui.data_mut(|d| d.remove::<Asked>(id));
         let Some(mut p) = p else { return };
-        if p.extension().is_none() { p.set_extension("xlsx"); }
+        if p.extension().is_none() { p.set_extension(if counted { "xlsx" } else { "pdf" }); }
         let kind = p.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default();
         let Some(o) = make() else { return };
         let Some(s) = sheet(&o) else { return };
@@ -223,7 +233,7 @@ pub fn view(ui: &mut Ui, l: &Look, o: &Rc<Obj>, id: egui::Id, bottom: f32, still
     egui::Frame::NONE.stroke(if still { Stroke::NONE } else { Stroke::new(1.0, l.line) }).corner_radius(if still { 0.0 } else { 4.0 }).fill(paper).inner_margin(if still { 0 } else { 1 }).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ScrollArea::both().id_salt(id).max_height(high).auto_shrink([false, !still]).show_viewport(ui, |ui, view| {
-            let (_, resp) = ui.allocate_exact_size(vec2((lay.wide * ZOOM + gutter + 8.0).max(ui.available_width()), lay.tops[rows] * ZOOM + 16.0), Sense::click_and_drag());
+            let (_, resp) = ui.allocate_exact_size(vec2((lay.wide * ZOOM + gutter + 8.0).max(ui.available_width()), lay.deep(&d) * ZOOM + 16.0), Sense::click_and_drag());
             let at = resp.rect.min + vec2(gutter, 8.0);
             let clip = ui.clip_rect();
             let y_of = |r: usize| lay.tops[r] * ZOOM;
@@ -291,7 +301,13 @@ pub fn view(ui: &mut Ui, l: &Look, o: &Rc<Obj>, id: egui::Id, bottom: f32, still
             };
             let turn = |r: usize| { let mut f = s.folded.borrow_mut(); if !f.remove(&r) { f.insert(r); } };
             let fold = |p: Pos2| if head(p) || p.x >= at.x { None } else { let r = row_at(p.y - at.y); (lay.folds.contains_key(&r) && p.x < at.x).then_some(r) };
-            if let Some(r) = over.and_then(fold) {
+            let drawn = over.filter(|p| !head(*p)).and_then(|p| d.pictures.iter().rev().filter_map(|x| x.gantt.as_ref().map(|g| (g, lay.frame(x)))).find_map(|(g, f)| { let q = (p - at) / ZOOM; (q.x >= f[0] && q.x < f[2] && q.y >= f[1] && q.y < f[3]).then(|| (g, g.at(f[2] - f[0], f[3] - f[1], q.x - f[0], q.y - f[1]))) }));
+            if let Some((g, hit)) = drawn {
+                if hit.fold.is_some() || hit.details.is_some() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand) }
+                if let Some(id) = hit.fold.filter(|_| resp.clicked()) { g.fold(id) }
+                if resp.double_clicked() { done.part = hit.details }
+                if !hit.tip.is_empty() { resp.clone().on_hover_text_at_pointer(hit.tip); }
+            } else if let Some(r) = over.and_then(fold) {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 if resp.clicked() { turn(r); done.chosen = true }
             } else if let Some(p) = resp.interact_pointer_pos() {
@@ -348,6 +364,7 @@ pub fn view(ui: &mut Ui, l: &Look, o: &Rc<Obj>, id: egui::Id, bottom: f32, still
                 let q = Rect::from_min_size(pos2(clip.left(), at.y + y_of(r) - if r >= fixed && strip > 0.0 { strip } else { 0.0 }), vec2(1.0, y_of(r + 1) - y_of(r) + if r >= fixed && strip > 0.0 { strip } else { 0.0 }));
                 if !clip.shrink2(vec2(0.0, 6.0)).contains_rect(q) { if asked { ui.scroll_to_rect(q, Some(egui::Align::Center)) } else { ui.scroll_to_rect(q.expand2(vec2(0.0, 8.0)), None) } }
             }
+            if let Some(p) = over { if fold(p).is_none() { let (r, c) = under(p); if let Some(t) = d.rows[r].cells.get(&c).and_then(|x| x.note.as_deref()) { resp.clone().on_hover_text_at_pointer(t); } } }
             if let Some(p) = over { if fold(p).is_none() { let (r, c) = under(p); if d.rows[r].cells.get(&c).is_some_and(|x| matches!(x.details, Some(Value::Ref(_, id)) if id != [0; 16])) { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand) } } }
             if resp.has_focus() {
                 // arrows go from cell to cell, not from button to button

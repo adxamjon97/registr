@@ -146,14 +146,33 @@ fn safe(name: &str) -> R<Vec<&str>> {
     if parts.iter().any(|p| p.is_empty() || matches!(*p, "." | "..") || p.contains(['\0', ':', '\\']) || p.chars().any(|c| c.is_control()) || windows(p)) { return Err(format!("Архив ZIP: недопустимое имя «{}», файл вышел бы за пределы папки", name.chars().filter(|c| !c.is_control()).collect::<String>())) }
     Ok(parts)
 }
+/// The whole archive into a new folder, with a limit for all of it together.
+pub(crate) fn unpack(file: &Path, to: &Path, max: u64, files: usize) -> R<()> {
+    let z = Unzip::read(Rc::new(Stream::open(&file.to_string_lossy())?), true, vec![])?;
+    if z.all.len() > files || z.all.iter().map(|e| e.size).sum::<u64>() > max { return Err("Архив слишком большой".into()) }
+    z.all.iter().try_for_each(|e| z.extract(e, to, true, b"", max))
+}
+/// A folder with all it has, or one file, into a new archive.
+pub(crate) fn pack(from: &Path, to: &Path) -> R<()> {
+    fn walk(d: &Path, name: &str, out: &mut Vec<(PathBuf, String)>) -> R<()> {
+        let mut v: Vec<_> = std::fs::read_dir(d).map_err(|x| format!("{}: {x}", d.display()))?.flatten().collect();
+        v.sort_by_key(|e| e.file_name());
+        for e in v { let n = format!("{name}{}", e.file_name().to_string_lossy()); if e.path().is_dir() { walk(&e.path(), &format!("{n}/"), out)? } else { out.push((e.path(), n)) } }
+        Ok(())
+    }
+    let mut files = vec![];
+    if from.is_dir() { walk(from, "", &mut files)? } else { files.push((from.into(), from.file_name().unwrap_or_default().to_string_lossy().into_owned())) }
+    Zip { to: Some((Rc::new(Stream::create(&to.to_string_lossy())?), Some(to.into()))), files, ..Default::default() }.write()
+}
 pub(crate) fn entry(z: &Rc<Obj>, i: usize) -> Option<Value> { let Obj::Wire(t) = &**z else { return None }; let Thing::Unzip(z) = &**t else { return None }; z.borrow().all.get(i).map(|e| Value::obj(obj(Thing::Entry(e.clone())))) }
 
 /// `ЗаписьZipФайла`: files wait until `Записать`.
 #[derive(Default)]
-pub struct Zip { to: Option<(Rc<Stream>, Option<PathBuf>)>, password: Vec<u8>, comment: String, store: bool, files: Vec<(PathBuf, String)> }
+pub struct Zip { to: Option<(Rc<Stream>, Option<PathBuf>)>, password: Vec<u8>, comment: String, store: bool, files: Vec<(PathBuf, String)>, /** It was written: a new one has to be opened. */ done: bool }
 impl Zip {
     fn write(&mut self) -> R<()> {
         let (s, own) = self.to.take().ok_or("Архив не открыт")?;
+        self.done = true;
         let (mut list, mut count, start) = (vec![], 0usize, s.at()?);
         const BIG: &str = "Архив ZIP больше 4 ГБ или 65534 файлов пока не поддерживается";
         for (p, name) in std::mem::take(&mut self.files) {
@@ -205,7 +224,7 @@ impl Interp {
     /// A password goes as Russian programs of Windows take it when it is not ASCII.
     fn zip_key(&self, v: Option<&Value>) -> Res<Vec<u8>> { Ok(match v { None => vec![], Some(v) => { let t = self.text(v)?; if t.is_ascii() { t.into_bytes() } else { encode(&t, Code::Oem) } } }) }
     pub(crate) fn zip_new(&self, low: &str, a: &[Value]) -> Res<Option<Thing>> {
-        let t = match low { "чтениеzipфайла" => Thing::Unzip(Default::default()), "записьzipфайла" => Thing::Zip(Default::default()), _ => return Ok(None) };
+        let t = match low { "чтениеzipфайла" | "чтениефайлаархива" => Thing::Unzip(Default::default()), "записьzipфайла" => Thing::Zip(Default::default()), _ => return Ok(None) };
         if said(a, 0).is_some() { self.zip_call(&t, "открыть", a)?; }
         Ok(Some(t))
     }
@@ -242,6 +261,16 @@ impl Interp {
                 z.extract(e, &folder(1)?, paths(2)?, if own.is_empty() { &z.password } else { &own }, max)?;
                 Value::Undefined
             }
+            (Thing::Unzip(z), "извлечьвдвоичныеданные") => {
+                let z = z.borrow();
+                let Some(Thing::Entry(e)) = thing(need(a, 0)?) else { return Err("ИзвлечьВДвоичныеДанные: нужен элемент архива".into()) };
+                if e.folder() { return Err(format!("ИзвлечьВДвоичныеДанные: «{}» — папка", e.name).into()) }
+                let max = limit(z.from.as_ref().map_or(Ok(0), |s| s.size())?);
+                let own = self.zip_key(said(a, 1))?;
+                Value::obj(Obj::Bytes(Rc::new(z.content(e, if own.is_empty() { &z.password } else { &own }, max)?)))
+            }
+            (Thing::Entry(e), "этокаталог") => Value::Bool(e.folder()),
+            (Thing::Entry(e), "этофайл") => Value::Bool(!e.folder()),
             (Thing::Unzip(z), "извлечьвсе" | "extractall") => {
                 let (z, to, paths) = (z.borrow(), folder(0)?, paths(1)?);
                 let max = limit(z.from.as_ref().ok_or("Архив не открыт")?.size()?);
@@ -271,11 +300,13 @@ impl Interp {
                 if !password.is_empty() && choice(said(a, 5), "МетодШифрованияZIP")?.is_some_and(|m| m != "Zip20") { return Err(AES.into()) }
                 let comment = said(a, 2).map_or(Ok(String::new()), |v| self.text(v))?;
                 let to = match thing(to) { Some(Thing::Stream(s)) => (s.clone(), None), _ => { let n = self.text(to)?; let s = Stream::create(&n)?; (Rc::new(s), Some(std::fs::canonicalize(&n).unwrap_or(n.into()))) } };
-                *z.borrow_mut() = Zip { to: Some(to), password, comment, store, files: vec![] };
+                *z.borrow_mut() = Zip { to: Some(to), password, comment, store, files: vec![], done: false };
                 Value::Undefined
             }
             (Thing::Zip(z), "добавить" | "add") => {
                 let mut z = z.borrow_mut();
+                // nobody named a file: the archive is made in memory, for `ПолучитьДвоичныеДанные`
+                if z.to.is_none() && !z.done { z.to = Some((Rc::new(Stream::memory(vec![])), None)) }
                 let me = z.to.as_ref().ok_or("Архив не открыт")?.1.clone();
                 let mask = self.text(need(a, 0)?)?;
                 let mode = choice(said(a, 1), "РежимСохраненияПутейZIP")?.unwrap_or("СохранятьОтносительныеПути").to_string();
@@ -298,6 +329,12 @@ impl Interp {
                     if f.is_dir() { /* a folder with something in it is known by its files */ if mode != "НеСохранятьПути" && deep && std::fs::read_dir(&f).is_ok_and(|mut d| d.next().is_none()) { z.files.push((f, name + "/")) } } else { z.files.push((f, name)) }
                 }
                 Value::Undefined
+            }
+            (Thing::Zip(z), "получитьдвоичныеданные" | "getbinarydata") => {
+                let (to, file) = z.borrow().to.clone().ok_or("Архив не открыт")?;
+                if file.is_some() { return Err("ПолучитьДвоичныеДанные: архив записывается в файл".into()) }
+                z.borrow_mut().write()?;
+                Value::obj(Obj::Bytes(Rc::new(to.close())))
             }
             (Thing::Zip(z), "записать" | "write") => { z.borrow_mut().write()?; Value::Undefined }
             _ => return Ok(None),

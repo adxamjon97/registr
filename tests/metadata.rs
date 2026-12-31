@@ -1,4 +1,5 @@
 //! `Метаданные`: whatever the files of a configuration say, collections, names in both languages, values of properties.
+use andoza::bsl_text;
 use registr::interp::Interp;
 use registr::value::Value;
 use std::path::{Path, PathBuf};
@@ -34,7 +35,14 @@ fn base(name: &str) -> (Folder, Interp) {
     object("CommandGroups/Печать.xml", "CommandGroup", "<Name>Печать</Name><Category>FormCommandBar</Category>", "");
     object("ExchangePlans/Узлы.xml", "ExchangePlan", "<Name>Узлы</Name><CodeLength>3</CodeLength><DescriptionLength>50</DescriptionLength><DistributedInfoBase>true</DistributedInfoBase>", "");
     f("ExchangePlans/Узлы/Ext/Content.xml", "<ExchangePlanContent xmlns=\"http://v8.1c.ru/8.3/xcf/extrnprops\"><Item><Metadata>Catalog.Товары</Metadata><AutoRecord>Allow</AutoRecord></Item><Item><Metadata>Document.Заказ</Metadata><AutoRecord>Deny</AutoRecord></Item></ExchangePlanContent>");
-    f("CommonModules/Проба/Ext/Module.bsl", "Функция Пуск(Текст) Экспорт\n\tПерем Р;\n\tВыполнить(Текст);\n\tВозврат Р;\nКонецФункции\n");
+    f("CommonModules/Проба/Ext/Module.bsl", bsl_text! {
+        |Функция Пуск(Текст) Экспорт
+        |  Перем Р;
+        |  Выполнить(Текст);
+        |  Возврат Р;
+        |КонецФункции
+        |
+    });
     let i = Interp::open(&d, ":memory:").unwrap();
     (Folder(d), i)
 }

@@ -57,12 +57,18 @@ fn unique(keys: &[Col]) -> String {
         let t = &f.ty;
         // no value is kept as one zero byte
         let empty = if t.mixed() || !t.refs.is_empty() { return format!("COALESCE({n}, x'00')") } else if t.num.is_some() { "0" } else if t.str.is_some() { "''" } else if t.boolean { "FALSE" } else { "0" };
-        format!("COALESCE({n}, {empty}),({n} IS NULL)")
+        let order = if t.str.is_some() { " COLLATE WORDS" } else { "" };
+        format!("COALESCE({n}, {empty}){order},({n} IS NULL)")
     }).collect::<Vec<_>>().join(",")
 }
 
 /// SQL that adds (or takes away) records under a condition to the totals.
-fn flow(m: &MetaObj, (t, pairs): &(String, bool), w: &str, away: bool) -> String {
+fn flow(m: &MetaObj, of: &(String, bool), w: &str, away: bool) -> String {
+    let (rows, set) = sums(m, of, w, away);
+    format!("{rows} ON CONFLICT({}) DO UPDATE SET {}", unique(&columns(m, of.1).0), set.join(","))
+}
+/// SQL that writes sums of records under a condition into the table of totals, and what is to be done with a row that is there already.
+fn sums(m: &MetaObj, (t, pairs): &(String, bool), w: &str, away: bool) -> (String, Vec<String>) {
     let (keys, sums) = columns(m, *pairs);
     let names: Vec<String> = keys.iter().map(|k| quoted(&k.name)).collect();
     let arms: Vec<String> = (0..keys[0].from.len()).map(|s| format!("SELECT {} FROM \"{}\" WHERE \"Активность\" = TRUE AND ({w})", keys.iter().chain(&sums).map(|c| format!("{} AS \"{}\"", c.from[s], c.name)).collect::<Vec<_>>().join(","), m.table())).collect();
@@ -76,7 +82,7 @@ fn flow(m: &MetaObj, (t, pairs): &(String, bool), w: &str, away: bool) -> String
     from.push(format!("{}COUNT(*)", if away { "-" } else { "" }));
     into.push(quoted(COUNT));
     set.push(format!("\"{COUNT}\" = \"{t}\".\"{COUNT}\" + excluded.\"{COUNT}\""));
-    format!("INSERT INTO \"{t}\"({}) SELECT {} FROM ({}) AS x WHERE TRUE GROUP BY {} ON CONFLICT({}) DO UPDATE SET {}", into.join(","), from.join(","), arms.join(" UNION ALL "), names.join(","), unique(&keys), set.join(","))
+    (format!("INSERT INTO \"{t}\"({}) SELECT {} FROM ({}) AS x WHERE TRUE GROUP BY {}", into.join(","), from.join(","), arms.join(" UNION ALL "), names.join(",")), set)
 }
 /// Before records under a condition go away. `false`: there are none, as when a new document is posted, and there is nothing to delete.
 pub fn take(c: &Db, m: &MetaObj, w: &str, p: &[Sql]) -> R<bool> {
@@ -93,17 +99,34 @@ pub fn clean(c: &Db, m: &MetaObj) -> R<()> { for (t, _) in tables(m) { c.run(&fo
 /// Makes the table when it is not there or its register has other fields now. `again`: counts the totals anew in any case.
 pub fn build(c: &Db, m: &MetaObj, of: &(String, bool), have: &[String], again: bool, column: impl Fn(&Field) -> String) -> R<()> {
     let t = &of.0;
-    let (keys, sums) = columns(m, of.1);
-    let mut want: Vec<&str> = keys.iter().chain(&sums).map(|k| k.name.as_str()).collect();
+    let (keys, resources) = columns(m, of.1);
+    let mut want: Vec<&str> = keys.iter().chain(&resources).map(|k| k.name.as_str()).collect();
     want.push(COUNT);
     if !again && have.len() == want.len() && want.iter().all(|w| have.contains(&c.name(w))) { return Ok(()) }
-    let cols: Vec<String> = keys.iter().chain(&sums).map(|k| match k.of { Some(f) => column(&Field { name: k.name.clone(), ..f.clone() }), None => format!("\"{}\" BIGINT", k.name) }).collect();
-    c.batch(&format!("DROP TABLE IF EXISTS \"{t}\"; CREATE TABLE \"{t}\"({}, \"{COUNT}\" BIGINT); CREATE UNIQUE INDEX \"{t}_k\" ON \"{t}\"({}); CREATE INDEX \"{t}_0\" ON \"{t}\"(\"{COUNT}\") WHERE \"{COUNT}\" = 0;", cols.join(","), unique(&keys)))?;
+    let cols: Vec<String> = keys.iter().chain(&resources).map(|k| match k.of { Some(f) => column(&Field { name: k.name.clone(), ..f.clone() }), None => format!("\"{}\" BIGINT", k.name) }).collect();
+    c.batch(&format!("DROP TABLE IF EXISTS \"{t}\"; CREATE TABLE \"{t}\"({}, \"{COUNT}\" BIGINT);", cols.join(",")))?;
+    // indexes come after the rows: sorted at once they are written from end to end, and row by row a big register would read its disk all over
+    c.run(&sums(m, of, "1=1", false).0, &[])?;
+    c.batch(&format!("CREATE UNIQUE INDEX \"{t}_k\" ON \"{t}\"({}); CREATE INDEX \"{t}_0\" ON \"{t}\"(\"{COUNT}\") WHERE \"{COUNT}\" = 0;", unique(&keys)))?;
     // by an item or an account, whatever the month: what a check of the balance asks for
     let dims: Vec<String> = keys.iter().filter(|k| k.name != SIDE && k.of.is_some_and(|f| !matches!(f.low.as_str(), "период" | "виддвижения")) && !k.name.starts_with("ВидСубконто")).take(8).map(|k| quoted(&k.name)).collect();
     if !dims.is_empty() { c.batch(&format!("CREATE INDEX \"{t}_d\" ON \"{t}\"({});", dims.join(",")))? }
-    c.run(&flow(m, of, "1=1", false), &[])?;
     Ok(())
+}
+
+/// How many rows of the totals differ from what the records give. Nothing is changed: the sums go into a temporary table.
+pub(crate) fn differences(c: &Db, m: &MetaObj, of: &(String, bool), column: impl Fn(&Field) -> String) -> R<i64> {
+    const FRESH: &str = "Сверка";
+    let (keys, resources) = columns(m, of.1);
+    let cols: Vec<String> = keys.iter().chain(&resources).map(|k| match k.of { Some(f) => column(&Field { name: k.name.clone(), ..f.clone() }), None => format!("\"{}\" BIGINT", k.name) }).collect();
+    c.batch(&format!("DROP TABLE IF EXISTS \"{FRESH}\"; CREATE TEMP TABLE \"{FRESH}\"({}, \"{COUNT}\" BIGINT);", cols.join(",")))?;
+    c.run(&sums(m, &(FRESH.into(), of.1), "1=1", false).0, &[])?;
+    let names: Vec<String> = keys.iter().chain(&resources).map(|k| quoted(&k.name)).chain([quoted(COUNT)]).collect();
+    let rows = |table: &str| format!("SELECT {} FROM \"{table}\" WHERE \"{COUNT}\" <> 0", names.join(","));
+    let missing = |left: &str, right: &str| -> R<i64> { Ok(match c.rows(&format!("SELECT COUNT(*) FROM ({} EXCEPT {}) AS d", rows(left), rows(right)), &[])?.into_iter().flatten().next() { Some(Sql::Int(n)) => n, _ => 0 }) };
+    let found = missing(&of.0, FRESH)?.max(missing(FRESH, &of.0)?);
+    c.batch(&format!("DROP TABLE \"{FRESH}\""))?;
+    Ok(found)
 }
 
 /// The end of a period as a query gives it.

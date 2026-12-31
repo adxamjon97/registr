@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Task uuid="40f640b7-e511-5031-9108-12406d005276">
+<Properties><Name>Поручение</Name><NumberType>String</NumberType><NumberLength>6</NumberLength><Autonumbering>true</Autonumbering><DescriptionLength>100</DescriptionLength></Properties>
+<ChildObjects>
+<AddressingAttribute uuid="e03bd850-83c0-51f4-a2e6-6092499df750"><Properties><Name>Исполнитель</Name><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></AddressingAttribute>
+<Attribute uuid="42978d6d-aaf4-5f38-9014-1409f1ff266e"><Properties><Name>Решение</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>0</v8:Length></v8:StringQualifiers></Type></Properties></Attribute>
+</ChildObjects>
+</Task>
+</MetaDataObject>

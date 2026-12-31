@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Catalog uuid="06643536-9298-5459-98fb-f5943516a479">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.Единицы" category="Object">
+				<xr:TypeId>e014bd2d-0f1e-5aa6-ad03-5a962664df6e</xr:TypeId>
+				<xr:ValueId>148148de-ba2a-5a44-b4c8-83c9d1218c3c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.Единицы" category="Ref">
+				<xr:TypeId>a42e7e62-000a-5351-a0fa-6defabf56a43</xr:TypeId>
+				<xr:ValueId>b632132b-7213-5383-a4f0-07f61ca254f2</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.Единицы" category="Selection">
+				<xr:TypeId>d417cf29-29e9-5ea5-bfe1-e8d687026015</xr:TypeId>
+				<xr:ValueId>ac508dc2-88b5-5495-a040-c467dd782f6c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.Единицы" category="List">
+				<xr:TypeId>5c34de06-0b68-5a9b-9233-e5b65cec1a72</xr:TypeId>
+				<xr:ValueId>49720646-8dca-59ba-9b5d-768f42e8ac50</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.Единицы" category="Manager">
+				<xr:TypeId>e9e14e8b-fd37-536b-8af4-8a6c0afc655e</xr:TypeId>
+				<xr:ValueId>b6d8adae-9176-5528-93ba-fd8ca689cfc6</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>Единицы</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Единицы измерения</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><CodeType>String</CodeType><DescriptionLength>25</DescriptionLength><Autonumbering>true</Autonumbering><CheckUnique>true</CheckUnique></Properties>
+		<ChildObjects/>
 	</Catalog>
 </MetaDataObject>

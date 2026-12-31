@@ -1,13 +1,44 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Document uuid="4f3bacc5-0676-56f1-9286-7a2224efa317">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.Поступление" category="Object">
+				<xr:TypeId>4ee6fe65-3e05-53ee-a5d6-e286ca086c57</xr:TypeId>
+				<xr:ValueId>31955ea8-d87f-50f8-96df-a193f8c13805</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.Поступление" category="Ref">
+				<xr:TypeId>a6e50c91-3fde-5982-a1d4-667e40058dc4</xr:TypeId>
+				<xr:ValueId>c9afc019-b1aa-584a-8644-929373749024</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.Поступление" category="Selection">
+				<xr:TypeId>bf727ea3-af8c-54dc-9b72-72f0e1bdf5ed</xr:TypeId>
+				<xr:ValueId>166b1d32-8016-55fa-b2d0-8aee424e984a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.Поступление" category="List">
+				<xr:TypeId>3a730a65-df6e-5401-b54e-512815b4c52a</xr:TypeId>
+				<xr:ValueId>ad8ccf6d-e116-57f4-b83f-2fd584c08558</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.Поступление" category="Manager">
+				<xr:TypeId>f9d3ea94-1397-5fbe-9113-10e6f1570419</xr:TypeId>
+				<xr:ValueId>ce4bb1f2-a3d7-57c8-becc-c390995507a0</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>Поступление</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Поступление товаров</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Document.Поступление.Form.ФормаДокумента</DefaultObjectForm><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.ОстаткиТоваров</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.Расчеты</xr:Item></RegisterRecords></Properties>
 		<ChildObjects>
 			<Attribute uuid="8eaeaafb-6efb-5f80-9c8f-d2209445ef1f"><Properties><Name>Контрагент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Контрагент</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Контрагенты</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
 			<Attribute uuid="7dea4978-1693-587d-be0a-8c437d365615"><Properties><Name>Склад</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Склад</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
 			<Attribute uuid="6b9b890f-6243-5d1b-b05c-294fbb1cd59b"><Properties><Name>СуммаДокумента</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
 			<Attribute uuid="169d4397-370a-58ee-9529-09c3f1ba8f25"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>200</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
-			<TabularSection uuid="9304eb4c-5be3-5c00-af07-851b6d04de0d"><Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item></Synonym><FillChecking>ShowError</FillChecking></Properties><ChildObjects>
+			<TabularSection uuid="9304eb4c-5be3-5c00-af07-851b6d04de0d"><InternalInfo>
+			<xr:GeneratedType name="DocumentTabularSection.Поступление.Товары" category="TabularSection">
+				<xr:TypeId>7ebc732b-454e-5288-a812-cfc4a461f909</xr:TypeId>
+				<xr:ValueId>4aacda82-fd2d-532d-a51f-9704d0d74a98</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentTabularSectionRow.Поступление.Товары" category="TabularSectionRow">
+				<xr:TypeId>086d9156-bf5b-55c0-aea4-a7e134ea36af</xr:TypeId>
+				<xr:ValueId>200453c5-b5bb-5d26-b582-7b1194f89de2</xr:ValueId>
+			</xr:GeneratedType>
+			</InternalInfo><Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item></Synonym><FillChecking>ShowError</FillChecking></Properties><ChildObjects>
 			<Attribute uuid="381b8e4b-6c2b-567b-9bfa-b0dfa866e663"><Properties><Name>Товар</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товар</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Товары</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
 			<Attribute uuid="79eaf341-9563-50ea-b3ea-c5da76f2e4e2"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
 			<Attribute uuid="30d96128-c4ad-58cc-8c03-660128829d06"><Properties><Name>Цена</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Цена</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>

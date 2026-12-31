@@ -1,0 +1,299 @@
+# Ready solutions: a task of a shop, how it is done and code that works. Read by src/docs/solutions.rs, checked by tests/solutions.rs: every code is run in the sample «savdo» and keeps our standards.
+# *group|icon|Russian|Uzbek|English
+# @address|ru|uz|en        a solution
+# t ru|uz|en               the task, as a person says it
+# h ru|uz|en               a step: how it is done
+# e ru|uz|en               code follows up to a line with a point; `>` lines are what it says
+# c ru|uz|en               what to look out for
+# s S-1, СтрНайти          near: standards and pages of the reference
+*stock|warehouse|Склад|Ombor|Stock
+@stock-on-date|Остаток на дату|Sanadagi qoldiq|Stock on a date
+t Сколько товара было на складе в конце выбранного дня?|Tanlangan kun oxirida omborda qança tovar bor edi?|How much was in the store at the end of a chosen day?
+h Остаток берётся из виртуальной таблицы регистра, дата передаётся первым параметром.|Qoldiq registrning virtual jadvalidan olinadi, sana birinçi parametr böladi.|The figure comes from the virtual table of the register, the date is its first parameter.
+h Чтобы вошёл весь день, к дате добавляется граница «включая»: `КонецДня` и `ВидГраницы.Включая`.|Kun töliq kirişi uçun sana «içiga oladi» çegarasi bilan beriladi: `КонецДня` va `ВидГраницы.Включая`.|To take the whole day, the date goes in with an inclusive bound: `КонецДня` and `ВидГраницы.Включая`.
+e остаток на 3 декабря|3-dekabrdagi qoldiq|stock on the 3rd of December
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Остатки.Товар.Наименование КАК Товар,
+  |  Остатки.КоличествоОстаток КАК Количество
+  |ИЗ
+  |  РегистрНакопления.ОстаткиТоваров.Остатки(&Граница) КАК Остатки
+  |УПОРЯДОЧИТЬ ПО
+  |  Товар
+  |");
+Запрос.УстановитьПараметр("Граница", Новый Граница(КонецДня(Дата(2026, 12, 3)), ВидГраницы.Включая));
+
+Выборка = Запрос.Выполнить().Выбрать();
+Пока Выборка.Следующий() Цикл
+  Сообщить(СтрШаблон("%1: %2", Выборка.Товар, Выборка.Количество));
+КонецЦикла;
+.
+>Хлеб: 50
+>Чай: 10
+c Без границы дата значит начало этой секунды: документ, проведённый ровно в это время, в остаток не попадёт.|Çegarasiz sana şu soniyaning boşini bildiradi: ayni şu vaqtda ötkazilgan hujjat qoldiqqa kirmaydi.|Without a bound the date means the beginning of that second: a document posted at that very time is not counted.
+s M-2, S-2
+@enough-goods|Хватит ли товара|Tovar yetadimi|Is there enough
+t Перед продажей узнать сразу по всем строкам, каких товаров не хватает.|Sotuvdan oldin hamma qator böyiça qaysi tovar yetmasligini birdan biliş.|Before a sale, find out for all rows at once which goods are short.
+h Нужные товары и количества кладутся во временную таблицу.|Kerakli tovar va miqdorlar vaqtinça jadvalga solinadi.|The goods and quantities that are asked for go into a temporary table.
+h Один запрос соединяет её с остатками и возвращает только нехватку.|Bitta sörov uni qoldiqlar bilan boğlaydi va faqat yetişmaganini qaytaradi.|One query joins it with the stock and gives back only what is short.
+e просят 10 пачек чая и 5 хлебов|10 paçka çoy va 5 non söralyapti|10 packs of tea and 5 loaves are asked for
+Заказ = Новый ТаблицаЗначений();
+Заказ.Колонки.Добавить("Товар", Новый ОписаниеТипов("СправочникСсылка.Товары"));
+Заказ.Колонки.Добавить("Количество", Новый ОписаниеТипов("Число"));
+Для Каждого Позиция Из СтрРазделить("Чай 10,Хлеб 5", ",") Цикл
+  СтрокаЗаказа = Заказ.Добавить();
+  СтрокаЗаказа.Товар = Справочники.Товары.НайтиПоНаименованию(СтрРазделить(Позиция, " ")[0]);
+  СтрокаЗаказа.Количество = Число(СтрРазделить(Позиция, " ")[1]);
+КонецЦикла;
+
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Заказ.Товар КАК Товар,
+  |  Заказ.Количество КАК Количество
+  |ПОМЕСТИТЬ НужныеТовары
+  |ИЗ
+  |  &Заказ КАК Заказ
+  |;
+  |ВЫБРАТЬ
+  |  НужныеТовары.Товар.Наименование КАК Товар,
+  |  НужныеТовары.Количество - ЕСТЬNULL(Остатки.КоличествоОстаток, 0) КАК Нехватка
+  |ИЗ
+  |  НужныеТовары КАК НужныеТовары
+  |    ЛЕВОЕ ВНЕШНЕЕ СОЕДИНЕНИЕ РегистрНакопления.ОстаткиТоваров.Остатки(, Товар В (ВЫБРАТЬ НужныеТовары.Товар ИЗ НужныеТовары КАК НужныеТовары)) КАК Остатки
+  |    ПО НужныеТовары.Товар = Остатки.Товар
+  |ГДЕ
+  |  НужныеТовары.Количество > ЕСТЬNULL(Остатки.КоличествоОстаток, 0)
+  |");
+Запрос.УстановитьПараметр("Заказ", Заказ);
+
+Выборка = Запрос.Выполнить().Выбрать();
+Пока Выборка.Следующий() Цикл
+  Сообщить(СтрШаблон("%1: не хватает %2", Выборка.Товар, Выборка.Нехватка));
+КонецЦикла;
+.
+>Чай: не хватает 4
+c Это ответ для человека. При проведении остаток проверяется ещё раз, уже под блокировкой.|Bu odam uçun javob. Hujjat ötkazilganda qoldiq yana bir marta, qulf ostida tekşiriladi.|This is an answer for a person. When the document is posted, the stock is checked again under a lock.
+s S-1, S-3, M-3
+@no-sales|Товары без продаж|Sotilmagan tovarlar|Goods without sales
+t Какие товары лежат и не продаются?|Qaysi tovarlar turib qolgan va sotilmayapti?|Which goods lie there and do not sell?
+h Справочник соединяется слева с оборотами продаж, остаются строки, для которых оборота нет.|Spravoçnik savdo aylanmasi bilan çapdan boğlanadi, aylanmasi yöq qatorlar qoladi.|The catalog is joined on the left with the turnover of sales, and the rows without a turnover stay.
+e за декабрь|dekabr uçun|for December
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Товары.Наименование КАК Товар
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |    ЛЕВОЕ ВНЕШНЕЕ СОЕДИНЕНИЕ РегистрНакопления.Продажи.Обороты(&Начало, &Конец) КАК Продажи
+  |    ПО Товары.Ссылка = Продажи.Товар
+  |ГДЕ
+  |  Продажи.Товар ЕСТЬ NULL
+  |  И НЕ Товары.ПометкаУдаления
+  |УПОРЯДОЧИТЬ ПО
+  |  Товар
+  |");
+Запрос.УстановитьПараметр("Начало", Дата(2026, 12, 1));
+Запрос.УстановитьПараметр("Конец", КонецМесяца(Дата(2026, 12, 1)));
+
+Сообщить(СтрСоединить(Запрос.Выполнить().Выгрузить().ВыгрузитьКолонку("Товар"), ", "));
+.
+>Соль
+c Условие `НЕ В (ВЫБРАТЬ …)` даёт тот же ответ, но на большой базе работает дольше.|`НЕ В (ВЫБРАТЬ …)` şarti ham şu javobni beradi, lekin katta bazada uzoqroq işlaydi.|`НЕ В (ВЫБРАТЬ …)` gives the same answer, but takes longer in a large base.
+s S-3, S-5
+*money|wallet|Деньги|Pul|Money
+@debts|Кто сколько должен|Kim qança qarz|Who owes how much
+t Показать долг каждого покупателя.|Har mijozning qarzini körsatiş.|Show the debt of each customer.
+h Продажа увеличивает расчёты, оплата уменьшает, поэтому остаток регистра `Расчеты` и есть долг.|Sotuv hisob-kitobni köpaytiradi, tölov kamaytiradi, şuning uçun `Расчеты` registrining qoldiği qarzning özidir.|A sale adds to the settlements and a payment takes away, so what is left in the register `Расчеты` is the debt.
+e плюс: должны нам, минус: должны мы|musbat: bizga qarz, manfiy: biz qarzdormiz|plus: they owe us, minus: we owe them
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Расчеты.Контрагент.Наименование КАК Контрагент,
+  |  Расчеты.СуммаОстаток КАК Долг
+  |ИЗ
+  |  РегистрНакопления.Расчеты.Остатки КАК Расчеты
+  |УПОРЯДОЧИТЬ ПО
+  |  Долг УБЫВ
+  |");
+
+Выборка = Запрос.Выполнить().Выбрать();
+Пока Выборка.Следующий() Цикл
+  Сообщить(СтрШаблон("%1: %2", Выборка.Контрагент, Формат(Выборка.Долг, "ЧДЦ=2; ЧРД=.; ЧГ=0")));
+КонецЦикла;
+.
+>ООО «Восток»: -170.00
+c Отрицательный остаток значит, что должны мы: например, товар поставщика ещё не оплачен.|Manfiy qoldiq biz qarzdor ekanimizni bildiradi: masalan, yetkazib beruvçining tovari hali tölanmagan.|A negative figure means that we owe: the goods of a supplier are not paid yet, for example.
+s M-2, Формат
+@profit|Прибыль по товарам|Tovarlar böyiça foyda|Profit by goods
+t На каком товаре и сколько заработали?|Qaysi tovardan qança foyda qilindi?|Which goods brought how much?
+h Регистр продаж хранит сумму и себестоимость, разницу считает запрос.|Savdo registri summa va tannarxni saqlaydi, farqini sörov hisoblaydi.|The register of sales keeps the sum and the cost; the query counts the difference.
+h Рентабельность делится на сумму, поэтому ноль проверяется заранее.|Rentabellik summaga bölinadi, şuning uçun nol oldindan tekşiriladi.|The margin is divided by the sum, so zero is checked first.
+e прибыль и рентабельность|foyda va rentabellik|profit and margin
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Продажи.Товар.Наименование КАК Товар,
+  |  Продажи.СуммаОборот - Продажи.СебестоимостьОборот КАК Прибыль,
+  |  ВЫБОР
+  |    КОГДА Продажи.СуммаОборот = 0
+  |      ТОГДА 0
+  |    ИНАЧЕ (Продажи.СуммаОборот - Продажи.СебестоимостьОборот) * 100 / Продажи.СуммаОборот
+  |  КОНЕЦ КАК Процент
+  |ИЗ
+  |  РегистрНакопления.Продажи.Обороты(&Начало, &Конец) КАК Продажи
+  |УПОРЯДОЧИТЬ ПО
+  |  Прибыль УБЫВ,
+  |  Товар
+  |");
+Запрос.УстановитьПараметр("Начало", Дата(2026, 12, 1));
+Запрос.УстановитьПараметр("Конец", КонецМесяца(Дата(2026, 12, 1)));
+
+Выборка = Запрос.Выполнить().Выбрать();
+Пока Выборка.Следующий() Цикл
+  Сообщить(СтрШаблон("%1: %2, это %3 %%", Выборка.Товар, Выборка.Прибыль, Окр(Выборка.Процент)));
+КонецЦикла;
+.
+>Хлеб: 20, это 25 %
+>Чай: 20, это 20 %
+c Себестоимость записывается при проведении. Если приход ввели задним числом, продажи после него нужно провести заново.|Tannarx hujjat ötkazilganda yoziladi. Kirim orqa sana bilan kiritilsa, undan keyingi sotuvlarni qayta ötkaziş kerak.|The cost is written when a document is posted. When a receipt is entered with an earlier date, the sales after it have to be posted again.
+s S-6, S-5
+*prices|tag|Цены|Narxlar|Prices
+@prices-from-csv|Загрузка цен из CSV|Narxlarni CSV'dan yuklaş|Prices from a CSV file
+t Поставщик прислал файл «товар;цена». Обновить цены и сказать, чего нет в базе.|Yetkazib beruvçi «tovar;narx» faylini yubordi. Narxlarni yangilaş va bazada yöqlarini aytiş.|A supplier has sent a file “goods;price”. Change the prices and tell what the base does not have.
+h Весь файл читается в соответствие, товары находятся одним запросом.|Fayl töliq moslikka öqiladi, tovarlar bitta sörov bilan topiladi.|The whole file is read into a map, and one query finds the goods.
+h Все цены пишутся в одной транзакции: либо все, либо ни одной.|Hamma narx bitta tranzaksiyada yoziladi: yo hammasi, yo birortasi ham emas.|All prices are written in one transaction: all of them or none.
+e одна цена изменилась, одного товара нет|bitta narx özgardi, bitta tovar yöq|one price has changed, one of the goods is missing
+Текст = "Чай;27.5" + Символы.ПС + "Кофе;90";
+НовыеЦены = Новый Соответствие();
+Для Каждого СтрокаФайла Из СтрРазделить(Текст, Символы.ПС, Ложь) Цикл
+  Части = СтрРазделить(СтрокаФайла, ";");
+  НовыеЦены.Вставить(СокрЛП(Части[0]), Число(Части[1]));
+КонецЦикла;
+
+Названия = Новый Массив();
+Для Каждого НоваяЦена Из НовыеЦены Цикл
+  Названия.Добавить(НоваяЦена.Ключ);
+КонецЦикла;
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Товары.Ссылка КАК Товар,
+  |  Товары.Наименование КАК Наименование
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |ГДЕ
+  |  Товары.Наименование В (&Названия)
+  |");
+Запрос.УстановитьПараметр("Названия", Названия);
+Выборка = Запрос.Выполнить().Выбрать();
+
+НачатьТранзакцию();
+Попытка
+  Пока Выборка.Следующий() Цикл
+    Товар = Выборка.Товар.ПолучитьОбъект();
+    Товар.Цена = НовыеЦены[Выборка.Наименование];
+    Товар.Записать();
+    Сообщить(СтрШаблон("%1: новая цена %2", Выборка.Наименование, Товар.Цена));
+    НовыеЦены.Удалить(Выборка.Наименование);
+  КонецЦикла;
+  ЗафиксироватьТранзакцию();
+Исключение
+  ОтменитьТранзакцию();
+  ВызватьИсключение;
+КонецПопытки;
+
+Для Каждого НоваяЦена Из НовыеЦены Цикл
+  Сообщить("Нет в базе: " + НоваяЦена.Ключ);
+КонецЦикла;
+.
+>Чай: новая цена 27,5
+>Нет в базе: Кофе
+c Искать по названию удобно для примера. В работе ищите по артикулу или штрихкоду: названия пишут по-разному.|Nom böyiça qidiriş misol uçun qulay. Işda artikul yoki ştrix-kod böyiça qidiring: nomlarni har xil yozişadi.|A name is handy for an example. At work look by the article or the barcode: people write names in different ways.
+s M-1, S-1, Соответствие
+*desk|shopping-cart|Касса|Kassa|Cash desk
+@sale-from-code|Продажа из кода|Koddan sotuv yaratiş|A sale from code
+t Другая программа прислала заказ. Создать и провести продажу.|Boşqa dastur buyurtma yubordi. Sotuv hujjatini yaratiş va ötkaziş.|Another program has sent an order. Make a sale and post it.
+h Документ заполняется целиком и записывается один раз с проведением.|Hujjat töliq töldiriladi va bir marta, ötkaziş bilan birga yoziladi.|The document is filled in whole and written once, posted at the same time.
+h Проверка остатка и проводки остаются в самом документе: код заказа их не повторяет.|Qoldiqni tekşiriş va yozuvlar hujjatning özida qoladi: buyurtma kodi ularni takrorlamaydi.|The check of the stock and the records stay in the document itself: the code of the order does not repeat them.
+e две пачки чая|ikki paçka çoy|two packs of tea
+Продажа = Документы.Реализация.СоздатьДокумент();
+Продажа.Дата = Дата(2026, 12, 10, 15, 0, 0);
+Продажа.Контрагент = Справочники.Контрагенты.НайтиПоНаименованию("ООО «Восток»");
+Продажа.Склад = Справочники.Склады.НайтиПоНаименованию("Основной");
+
+СтрокаПродажи = Продажа.Товары.Добавить();
+СтрокаПродажи.Товар = Справочники.Товары.НайтиПоНаименованию("Чай");
+СтрокаПродажи.Количество = 2;
+СтрокаПродажи.Цена = СтрокаПродажи.Товар.Цена;
+СтрокаПродажи.Сумма = СтрокаПродажи.Количество * СтрокаПродажи.Цена;
+Продажа.Записать(РежимЗаписиДокумента.Проведение);
+
+Сообщить(СтрШаблон("Проведен: %1, сумма %2", Продажа.Проведен, Продажа.СуммаДокумента));
+.
+>Проведен: Да, сумма 50
+c Чтобы заказ не создался дважды, храните его внешний номер в реквизите и сначала ищите по нему.|Buyurtma ikki marta yaratilmasligi uçun uning taşqi raqamini rekvizitda saqlang va avval şu böyiça qidiring.|To keep an order from being made twice, keep its outer number in an attribute and look for it first.
+s M-3, K-3
+@goods-by-barcode|Товар по штрихкоду|Ştrix-kod böyiça tovar|Goods by barcode
+t Сканер прочитал код. Найти товар и цену.|Skaner kodni öqidi. Tovar va narxni topiş.|The scanner has read a code. Find the goods and the price.
+h Код передаётся параметром, а не вклеивается в текст запроса.|Kod sörov matniga yopiştirilmaydi, parametr böladi.|The code goes in as a parameter and is not pasted into the text of the query.
+h Если товара нет, функция возвращает `Неопределено`, и окно само решает, что сказать кассиру.|Tovar bölmasa, funksiya `Неопределено` qaytaradi, kassirga nima deyişni oyna hal qiladi.|When there is nothing, the function gives `Неопределено`, and the window decides what to tell the cashier.
+e код есть, и кода нет|kod bor va kod yöq|a code that is there and one that is not
+Функция ТоварПоШтрихкоду(Штрихкод)
+  Запрос = Новый Запрос("
+    |ВЫБРАТЬ ПЕРВЫЕ 1
+    |  Товары.Наименование КАК Наименование,
+    |  Товары.Цена КАК Цена
+    |ИЗ
+    |  Справочник.Товары КАК Товары
+    |ГДЕ
+    |  Товары.Штрихкод = &Штрихкод
+    |  И НЕ Товары.ПометкаУдаления
+    |");
+  Запрос.УстановитьПараметр("Штрихкод", СокрЛП(Штрихкод));
+  Выборка = Запрос.Выполнить().Выбрать();
+  Возврат ?(Выборка.Следующий(), Новый Структура("Наименование, Цена", Выборка.Наименование, Выборка.Цена), Неопределено);
+КонецФункции
+
+Соль = Справочники.Товары.НайтиПоНаименованию("Соль").ПолучитьОбъект();
+Соль.Штрихкод = "4780000000019";
+Соль.Записать();
+
+Найденный = ТоварПоШтрихкоду("4780000000019");
+Сообщить(СтрШаблон("%1, цена %2", Найденный.Наименование, Найденный.Цена));
+Сообщить(ТоварПоШтрихкоду("0000000000000") = Неопределено);
+.
+>Соль, цена 2
+>Да
+c Реквизит `Штрихкод` должен быть проиндексирован, иначе на каждый писк сканера читается весь справочник.|`Штрихкод` rekvizitiga indeks qöying, aks holda skanerning har öqişida butun spravoçnik öqiladi.|The attribute `Штрихкод` has to be indexed, or the whole catalog is read at each beep of the scanner.
+s X-2, РазобратьВесовойШтрихкод
+*exchange|puzzle|Обмен|Almaşinuv|Exchange
+@stock-as-json|Остатки для сайта|Sayt uçun qoldiqlar|Stock for a web shop
+t Отдать интернет-магазину цены и остатки в JSON.|Internet-dökonga narx va qoldiqlarni JSON'da beriş.|Give a web shop prices and stock as JSON.
+h Один запрос собирает товары с остатками, товары без остатка идут с нулём.|Bitta sörov tovarlarni qoldiği bilan yiğadi, qoldiği yöqlari nol bilan ketadi.|One query takes the goods with their stock; those without any go with zero.
+h Каждая строка становится структурой, массив целиком записывается в JSON.|Har qator struktura böladi, massiv butunligiça JSON'ga yoziladi.|Each row becomes a structure, and the array is written as JSON at once.
+e эту строку отдаёт HTTP-сервис|şu satrni HTTP servis beradi|an HTTP service gives this text
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Товары.Наименование КАК Наименование,
+  |  Товары.Цена КАК Цена,
+  |  ЕСТЬNULL(Остатки.КоличествоОстаток, 0) КАК Остаток
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |    ЛЕВОЕ ВНЕШНЕЕ СОЕДИНЕНИЕ РегистрНакопления.ОстаткиТоваров.Остатки КАК Остатки
+  |    ПО Товары.Ссылка = Остатки.Товар
+  |ГДЕ
+  |  НЕ Товары.ПометкаУдаления
+  |УПОРЯДОЧИТЬ ПО
+  |  Наименование
+  |");
+
+Ответ = Новый Массив();
+Выборка = Запрос.Выполнить().Выбрать();
+Пока Выборка.Следующий() Цикл
+  Ответ.Добавить(Новый Структура("name, price, stock", Выборка.Наименование, Выборка.Цена, Выборка.Остаток));
+КонецЦикла;
+
+Запись = Новый ЗаписьJSON();
+Запись.УстановитьСтроку(Новый ПараметрыЗаписиJSON(ПереносСтрокJSON.Нет));
+ЗаписатьJSON(Запись, Ответ);
+Сообщить(Запись.Закрыть());
+.
+>[{"name":"Соль","price":2,"stock":0},{"name":"Хлеб","price":4,"stock":30},{"name":"Чай","price":25,"stock":6}]
+c Для сервиса заведите отдельного пользователя, которому можно только читать.|Servis uçun faqat öqişga huquqi bor alohida foydalanuvçi oçing.|Make a separate user for the service who may only read.
+s S-1, S-3, ЗаписатьJSON

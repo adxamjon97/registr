@@ -51,6 +51,9 @@ impl Port {
         } else { crate::allow::run(name)?; Link::Wire(system::open(name, speed, bits).map_err(fail)?) };
         Ok(Port { name: name.into(), link: Some(link), code, rest: vec![], half: false, ear: None })
     }
+    /// A device whose settings are known; one byte is eight bits without parity.
+    pub(crate) fn device(name: &str, speed: u32, code: Code) -> R<Port> { Port::open(name, speed, "8N1", code) }
+    pub(crate) fn next_line(&mut self, time: Duration) -> R<Option<String>> { self.line(time, None) }
     /// A printer: of the network, on a port, or a file of a device that is no port (`/dev/usb/lp0`, a shared printer of Windows).
     pub(crate) fn printer(name: &str, speed: u32) -> R<Port> {
         let share = name.starts_with(r"\\") && !name.starts_with(r"\\.\");
@@ -118,7 +121,7 @@ impl Port {
         }
     }
     /// Bytes: as soon as some are here, or all `count` of them.
-    fn read(&mut self, time: Duration, count: Option<usize>) -> R<Vec<u8>> {
+    pub(crate) fn read(&mut self, time: Duration, count: Option<usize>) -> R<Vec<u8>> {
         let end = Instant::now() + time;
         let want = count.unwrap_or(1).min(MOST);
         while self.rest.len() < want { if !self.wait(end)? && Instant::now() >= end { break } }
@@ -143,16 +146,18 @@ impl Port {
         }
     }
 }
+/// Ports of this computer: the name and what stands on it, when the system knows.
+pub(crate) fn list() -> Vec<(String, String)> { system::list() }
 /// Why a device does not answer, for a person.
 fn reason(e: &std::io::Error) -> String {
     match e.kind() {
-        ErrorKind::NotFound => "устройство не найдено. Проверьте имя порта и кабель".into(),
-        ErrorKind::PermissionDenied if cfg!(windows) => "порт занят другой программой".into(),
-        ErrorKind::PermissionDenied => "нет прав на порт. Добавьте пользователя в группу dialout (в некоторых системах uucp) и войдите в систему заново".into(),
-        ErrorKind::ResourceBusy => "порт занят другой программой".into(),
-        ErrorKind::ConnectionRefused => "устройство не принимает соединение".into(),
-        ErrorKind::TimedOut | ErrorKind::WouldBlock => "устройство не отвечает".into(),
-        ErrorKind::UnexpectedEof | ErrorKind::ConnectionReset | ErrorKind::BrokenPipe => "связь прервана".into(),
+        ErrorKind::NotFound => t!("устройство не найдено. Проверьте имя порта и кабель").into(),
+        ErrorKind::PermissionDenied if cfg!(windows) => t!("порт занят другой программой").into(),
+        ErrorKind::PermissionDenied => t!("нет прав на порт. Добавьте пользователя в группу dialout (в некоторых системах uucp) и войдите в систему заново").into(),
+        ErrorKind::ResourceBusy => t!("порт занят другой программой").into(),
+        ErrorKind::ConnectionRefused => t!("устройство не принимает соединение").into(),
+        ErrorKind::TimedOut | ErrorKind::WouldBlock => t!("устройство не отвечает").into(),
+        ErrorKind::UnexpectedEof | ErrorKind::ConnectionReset | ErrorKind::BrokenPipe => t!("связь прервана").into(),
         _ => e.to_string(),
     }
 }

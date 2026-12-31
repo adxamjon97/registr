@@ -55,7 +55,7 @@ pub(crate) fn sought<'a>(cfg: &Config, cols: impl Iterator<Item = (String, &'a c
         if ty.refs.len() > 1 || ty.count() > 1 { continue }
         if let Some(m) = ty.refs.first() {
             let o = &cfg.objects[*m];
-            if o.kind == Kind::Enum { any.extend(o.values.iter().filter(|v| (if v.1.is_empty() { &v.0 } else { &v.1 }).to_lowercase().contains(&low)).map(|v| format!("{x} = ЗНАЧЕНИЕ(Перечисление.{}.{})", o.name, v.0))) }
+            if o.kind.listed() { any.extend(o.values.iter().filter(|v| (if v.1.is_empty() { &v.0 } else { &v.1 }).to_lowercase().contains(&low)).map(|v| format!("{x} = ЗНАЧЕНИЕ(Перечисление.{}.{})", o.name, v.0))) }
             else if let Some(f) = ["наименование", "номер", "код"].iter().find_map(|n| o.fields.iter().find(|f| f.low == **n)).filter(|f| f.ty.str.is_some()) { any.push(format!("{x} В (ВЫБРАТЬ К.Ссылка ИЗ {}.{} КАК К ГДЕ {})", o.kind.ru(), o.name, like(&format!("К.{}", f.name)))) }
         }
         else if ty.str.is_some() { any.push(like(&x)) }
@@ -114,7 +114,7 @@ pub fn balance(i: &Interp, m: usize) -> Result<Table, String> {
 /// Sections of the program: a heading and its metadata objects, those that the user may see.
 pub fn sections(i: &Interp) -> Vec<(&'static str, Vec<usize>)> {
     let of = |k: Kind| i.cfg.objects.iter().enumerate().filter(move |(n, o)| o.kind == k && (k != Kind::Accum || o.balance) && i.can("view", *n) && i.can(if matches!(k, Kind::Report | Kind::Processor) { "use" } else { "read" }, *n)).map(|x| x.0);
-    [(t!("Документы"), of(Kind::Document).collect()), (t!("Справочники"), of(Kind::Catalog).collect()), (t!("Остатки"), of(Kind::Accum).chain(of(Kind::Ledger)).collect::<Vec<_>>()),
+    [(t!("Документы"), of(Kind::Document).collect()), (t!("Справочники"), of(Kind::Catalog).collect()), (t!("Процессы"), of(Kind::Task).chain(of(Kind::Process)).collect()), (t!("Остатки"), of(Kind::Accum).chain(of(Kind::Ledger)).collect::<Vec<_>>()),
         // these have nothing to show without a form of the configuration
         (t!("Журналы"), of(Kind::Journal).filter(|m| !i.cfg.objects[*m].forms[1].is_empty()).collect()), (t!("Отчёты"), of(Kind::Report).filter(|m| i.cfg.objects[*m].schema || !i.cfg.objects[*m].forms[0].is_empty()).collect()), (t!("Обработки"), of(Kind::Processor).filter(|m| !i.cfg.objects[*m].forms[0].is_empty()).collect()), (t!("Константы"), of(Kind::Constant).collect())].into_iter().filter(|s| !s.1.is_empty()).collect()
 }
@@ -167,7 +167,7 @@ pub fn choices(i: &Interp, m: usize) -> Result<Vec<Choice>, String> { choices_of
 /// Values whose name, code or number has a text.
 pub fn choices_of(i: &Interp, m: usize, find: &str) -> Result<Vec<Choice>, String> {
     let o = &i.cfg.objects[m];
-    if o.kind == Kind::Enum { return Ok(o.values.iter().map(|v| Choice { meta: m, id: v.2, text: if v.1.is_empty() { v.0.clone() } else { v.1.clone() } }).collect()); }
+    if o.kind.listed() { return Ok(o.values.iter().map(|v| Choice { meta: m, id: v.2, text: if v.1.is_empty() { v.0.clone() } else { v.1.clone() } }).collect()); }
     let (cond, p) = if find.trim().is_empty() { (String::new(), vec![]) } else {
         let (c, p) = sought(&i.cfg, o.fields.iter().filter(|f| matches!(f.low.as_str(), "наименование" | "код" | "номер") && f.ty.str.is_some()).map(|f| (format!("Т.{}", f.name), &f.ty)), find);
         (format!(" ГДЕ {c}"), p)
@@ -194,7 +194,7 @@ pub fn cell(i: &Interp, v: &Value, f: &Field) -> Cell {
     Cell { edit, bad: false }
 }
 /// `24.12.2026 11:30` as a person types it.
-fn typed_date(s: &str) -> Option<i64> {
+pub(crate) fn typed_date(s: &str) -> Option<i64> {
     let p: Vec<&str> = s.split(['.', ' ', ':']).filter(|s| !s.is_empty()).collect();
     if !(3..=6).contains(&p.len()) || p[2].len() != 4 { return None; }
     let g = |i: usize| p.get(i).map_or("00".into(), |s| format!("{s:0>2}"));
@@ -342,7 +342,7 @@ impl Form {
     }
     pub fn open(i: &Interp, meta: usize, id: Option<[u8; 16]>) -> Result<Form, String> {
         let e = |x: Exc| x.to_string();
-        let obj = match id { Some(id) => i.call_method(&Value::Ref(meta, id), "ПолучитьОбъект", vec![]).map_err(e)?, None => { let o = i.create_object(meta).map_err(e)?; if let (Value::Obj(x), true) = (&o, i.cfg.objects[meta].kind.stored()) { i.first_values(x, meta, Value::Undefined).map_err(e)? } o } };
+        let obj = match id { Some(id) => i.call_method(&Value::Ref(meta, id), "ПолучитьОбъект", vec![]).map_err(e)?, None => { let o = i.create_object(meta).map_err(e)?; if let (Value::Obj(x), true) = (&o, i.cfg.objects[meta].kind.stored()) { i.first_values(x, meta, Value::Undefined, Value::Undefined).map_err(e)? } o } };
         Form::of(i, meta, id, obj)
     }
     /// The form of a new thing filled as `Ask::New` says: a copy, or on the basis of another one.

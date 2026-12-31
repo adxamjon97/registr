@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<Configuration uuid="923c4a4a-eb7e-5785-9c43-cf1258ac4fd2"><Properties><Name>ПримерТестов</Name></Properties><ChildObjects><SessionParameter>Метка</SessionParameter><CommonModule>Склад</CommonModule><CommonModule>ТестыСклада</CommonModule><CommonModule>ТестыПроверок</CommonModule><Constant>Наценка</Constant><Catalog>Товары</Catalog></ChildObjects></Configuration>
+</MetaDataObject>

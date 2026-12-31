@@ -2,7 +2,7 @@
 
 [← README](../../README.uz.md)
 
-1C konfiguratsiyasining XML çiqarmasini va BSL modullarini 1C platformasisiz işlatadigan yadro (Rust, SQLite yoki PostgreSQL).
+**Oçiq korxona tizimi.** 1C konfiguratsiyasining XML çiqarmasini va BSL modullarini 1C platformasisiz işlatadigan yadro (Rust, SQLite yoki PostgreSQL).
 Noldan yozilgan: 1C platformasining kodi köçirilmagan va dekompilyatsiya qilinmagan.
 
 ## Buyruqlar
@@ -22,9 +22,13 @@ yonida, PATH'da, `~/.local/bin` da yoki `REGISTR_EDTCONV` da körsatilgan bölsi
 keyin faqat özgargan modullar köçiriladi, tahrirlar loyihaning öziga yoziladi. .cf yonida `<nom>-xml` papkasi oçiladi,
 faylning özi özgarmaydi. .cf bilan işlaş testi: `REGISTR_EDTCONV=<fayl> cargo test --test source -- --ignored`.
 
+Bazani papka qilib ham berişingiz mumkin: baza `<papka>/registr.db` da turadi, konfiguratsiya öz fayllarini yoniga yozadi. БСП asosidagi konfiguratsiyalar uçun papka kerak.
+`registr forms --press <konfiguratsiya> <baza>` har formani oçib, tugmalarini ham bosadi va xatolarni sanaydi: faqat sinov bazasida işlating.
+
 Baza örnida `postgres://foydalanuvchi@server/baza` manzili berilsa, PostgreSQL işlaydi. Buning uçun
-`cargo build --release --features postgres` kerak. Bu boğlaniş hozirça şifrlanmaydi (TLS yöq): faqat şu
-kompyuter yoki işonçli içki tarmoq uçun. Testlarni PostgreSQL'da yurgiziş (sinov bazasida, har test öz sxemasini oçadi):
+`cargo build --release --features postgres` kerak. Boğlaniş şifrlanadi (TLS): manzildagi `sslmode` libpq dagidek
+`disable`, `prefer` (standart), `require`, `verify-ca`, `verify-full` böladi, sertifikat fayli `sslrootcert` da. Taşqi tarmoqda `verify-full` qöying:
+`prefer` server şifrlaşni bilmasa oçiq ulanadi. Mijoz sertifikati hali yöq. Testlarni PostgreSQL'da yurgiziş (sinov bazasida, har test öz sxemasini oçadi):
 
     REGISTR_PG=postgres://postgres@localhost/sinov cargo test --release --features postgres
 
@@ -103,7 +107,7 @@ Har bir satr `tests/kinds.rs` va `tests/posting.rs` testlarida tekşirilgan. Haq
 | Регистр расчета | haqiqiy amal davri (вытеснение, сторно), ДанныеГрафика, База va uning разрезы, перерасчёты (avtomatik töldiriş, töplam moduli), ПолучитьБазу, ПолучитьДанныеГрафика, ПолучитьДополнение, Записать ning tört parametri | Выбрать, yozuvning ФактическийПериодДействия xossasi, перерасчётda umumiy rekvizitlar |
 | Последовательность | hujjat ötkazilganda töldiriş, çegara, Проверить, Восстановить, Границы jadvali | jadval qismidagi rekvizitga boğlaş |
 | Журнал документов | sörovda, ustunlari bilan | |
-| Задача, Бизнес-процесс | yaratiş, yoziş, bajariş hodisalari | marşrut kartasi, Старт |
+| Задача, Бизнес-процесс | yaratiş, yoziş, bajariş hodisalari, marşrut xaritasi, `Старт` ([pastda](#biznes-jarayon-sxemasi)) | |
 | Отчет, Обработка | rekvizitlar, jadval qismlari, modullar, öz formasi, maketlar, СКД | |
 | Общий реквизит, определяемый тип, нумератор | hammasida | ma'lumot ajratiş |
 | Подписка на событие | obyekt hodisalari | menejer hodisalari |
@@ -119,21 +123,39 @@ Işlaydi: guruhlar, sahifalar, maydonlar, bayroqça va tugmalar, jadval qismlari
 birinçi 1000 qator), `ПриСозданииНаСервере`, `ПриОткрытии`, `ПриИзменении`, yoziş hodisalari, forma buyruqlari,
 `ОткрытьФорму`, `ПоказатьВопрос`, `ПоказатьПредупреждение`, `ОписаниеОповещения`, elementlarni moduldan özgartiriş.
 
-Hali yöq: diagramma, HTML va rasm maydonlari (örnida izoh çiqadi), daraxt, jadval qismining
+Hali yöq: HTML va rasm maydonlari (örnida izoh çiqadi), daraxt, jadval qismining
 qöşimça ustunlari, tanlaş parametrlarining boğlanişi, şartli bezak, СКД sozlamalari.
 
 1C'dan farqi: köriniş Registr uslubida çiziladi, 1C'dagidek emas; tartibi körsatilmagan röyxatda yangi hujjatlar tepada turadi.
 Taxmin: `Group` yozilmagan oddiy guruh gorizontal deb olinadi.
 
+### Diagramma va xarita
+
+`Диаграмма` obyekti nuqta, seriya va sonlardan iborat yoki `ИсточникДанных` orqali jadvaldan olinadi. Formada turini almaştiriş tugmalari sarlavha yonida, siçqonça ustiga kelganda körinadi. Seriyaning öz rangi (`Цвет`) hozirça çizilmaydi. Misol: `examples/savdo` dagi «Рабочий стол руководителя».
+
+`ГеографическаяСхема` xaritasi dastur içida: 242 davlat, 4596 viloyat, Özbekistonning 199 tumani, 7342 şahar (1,4 MB). Modul faqat hudud kodi va sonni beradi:
+
+```
+Карта.Значения.Вставить("UZ-SA", 58);
+Карта.Область = "UZ";
+```
+
+Hudud bosilsa `Выбор` hodisasi çaqiriladi, Ctrl bilan bir neçtasi tanlanadi. Tanlov va xaritadagi joy har foydalanuvçi uçun eslab qolinadi. Batafsil xarita kerak bölsa, `ЗагрузитьКартуОбласти(Код, Адрес, SHA256)` GeoJSON faylni yuklab, diskda saqlaydi. Köça xaritasi hali yöq. Şahar nomlari rusça, 191 tasi özbekça ham.
+
+Manbalar: Natural Earth (public domain), geoBoundaries / UN OCHA (CC BY 3.0 IGO, tumanlar), Unicode CLDR (nomlar). Bu yozuv xarita burçagida turişi şart.
+
 ## Oyna: tablar, yöl, sozlamalar
 
 Kod: `studio/src/chrome.rs` (oyna ramkasi), `studio/src/work/tabs.rs`, maketi `docs/oyna.html`. Tepada bitta qator: tablar, `+`, oyna tugmalari. Boş joyidan uşlab
 oyna suriladi, ikki marta bosilsa kattalaşadi. Tizimning öz ramkasi kerak bölsa: `REGISTR_FRAME=system` (macOS'da doim tizimniki).
+Oynani OpenGL çizadi. Windows'da OpenGL 2 bölmasa (virtual kompyuter, videokarta drayverisiz kompyuter), dastur özi Direct3D 12 ga ötadi va buni eslab qoladi. Qölda tanlaş: `REGISTR_DRAW=direct3d` yoki `opengl`.
+`REGISTR_SHOT=<fayl.png>` oynaning rasmini saqlab, dasturni yopadi (odam ötirmagan kompyuterda sinaş uçun).
 
 - Bölim bosilganda: u oçiq bölsa öşa tabga ötiladi; joriy tabda faqat röyxat körilayotgan bölsa, örniga oçiladi; aks holda yangi tab. Ctrl yoki siçqonça ğildiragi bilan bosilsa doim yangi tab.
 - Röyxat qatori: ğildirak yoki menyudagi «Открыть в новой вкладке».
 - Tabdagi nuqta: yozilmagan özgariş bor. Tab yoki dastur yopilganda har bittasi alohida söraladi.
 - Sarlavhada yöl: `Реализация товаров › Реализация 000012 › ООО Сад`. Nomini bossangiz öşa joyga qaytasiz, özgariş bölsa söraladi. Esc bir qadam orqaga.
+- Bölim paneli (maketi `docs/bolimlar.html`): bölim rasmi podsistemaning `Картинка` xossasidan, faqat umumiy kartinkalardan olinadi (PNG yoki JPEG); standart kutubxona rasmi yoki rasmsiz bölimda öz belgimiz turadi. Sozlamalarda «Картинки разделов из конфигурации» öçirilsa, hammasi belgi böladi. Tepada «Часто открываю»: şu bölimda kamida ikki marta oçilganlardan 5 tagaça. Guruh nomi bosilsa yiğiladi va şunday qoladi. Qator oxiridagi «+» röyxatni oçmasdan yangisini yaratadi.
 - Çap pastda: oxirgi oçilganlar (Ctrl+E), foydalanuvçi, sozlamalar (Ctrl+,): mavzu, ölçam, bölim nomlari. Hamma klaviş: F1.
 
 | Klaviş | Iş |
@@ -153,6 +175,22 @@ Raqam: `3*4`. Tanlaş şartlari (`ChoiceParameters`, `ChoiceParameterLinks`) his
 
 Modul qiymat söraşi mumkin: `ПоказатьВводСтроки`, `ПоказатьВводЧисла`, `ПоказатьВводДаты`, `ПоказатьВводЗначения`. Enter qabul qiladi, Esc bekor qiladi (`Неопределено`).
 «Создать на основании» (`BasedOn`, `ОбработкаЗаполнения`) formadagi «Ещё» menyusida va röyxat qatorida turadi. `Асинх` variantlari hali yöq.
+
+### Oyna rejimlari
+
+Bazaning «…» menyusida «Qanday oçilsin» bor. Tanlov faqat şu kompyuterga tegişli.
+
+| Rejim | Kimga |
+|---|---|
+| Oddiy | tablar, bölimlar, qidiruv: idora |
+| Iş joyi | bölimlarsiz bitta iş: kassir, omborçi |
+| Töliq ekran | iş joyi, oyna ramkasisiz: monoblok |
+| Kioska | yopib bölmaydi: mijoz özi işlatadigan ekran |
+
+- Ustunlik: modul qöygan rejim (`КлиентскоеПриложение.УстановитьРежимОсновногоОкна`), keyin şu kompyuterdagi tanlov, keyin konfiguratsiyaning `MainClientApplicationWindowMode` xossasi. Buyruq qatorida: `registr-studio --enterprise --mode kiosk …`.
+- «Barmoq»da tugma va qatorlar bir yarim baravar kattalaşadi. Ekrandagi klaviatura maydonga tegilganda çiqadi: özbek, rus, ingliz, raqamlar.
+- Kioskadan çiqiş: yuqori öng burçakni uç soniya bosib turing va tört raqamli kodni tering. Beş xatodan keyin bir daqiqa kutiladi. Kod özi emas, uning muhri saqlanadi. Ekranga heç kim tegmasa, işi boşidan boşlanadi.
+- Windows tugmasi va Alt+Tab'ni dastur öçira olmaydi. Ommaviy joyda Windows'ning özidagi kioska sozlamasini ham yoqing.
 
 ## Табличный документ va maketlar
 
@@ -201,12 +239,15 @@ Foydalanuvçi maydonlari (`ПользовательскиеПоля`) tanlangan 
 
 Hisobotdagi diagramma (`studio/src/chart.rs`, çizmasi `src/chart.rs`): yuqoridagi uçta tugma diagramma va jadvalni, faqat diagrammani yoki faqat jadvalni körsatadi.
 Sxemasida diagrammasi bor variant diagramma va jadval bölib oçiladi. Oddiy guruhlangan variant jadval bölib oçiladi, diagrammasi tugma bilan çiqadi.
+Modul `ГенераторМакетаКомпоновкиДанныхДляКоллекцииЗначений` bilan maket olsa, `НаборыДанных` dagi sörov tayyor böladi: `{ }` siz, otbori içida, qiymatlari `ЗначенияПараметров` da (`src/dcs_run.rs`, `ready_sets`).
 Turi ma'lumotga qarab tanlanadi (vaqt böyiça ustun yoki çiziq, qismlar uçun yotiq ustun), uni ustun, yotiq ustun, çiziq, soha yoki doiraga, jamlangan yoki 100 % ga
 almaştiriş mumkin. Qator 8 tadan köp bölsa, eng katta 7 tasi va «Прочие» qoladi. Izohdagi nomni bosiş qatorni yaşiradi. Bosiş jadvaldagi kataklarni belgilaydi
 (Ctrl qöşadi) va aksinça, ikki marta bosiş yoki Enter şu son ortidagi hujjatlarni oçadi, klaviaturada strelkalar yuradi, Esc bekor qiladi.
 Tanlov har variant uçun saqlanadi, çop etiş, PDF va HTML ham şu körinişda çiqadi, yaşirilgan qatorlar «Скрыто: …» deb yoziladi.
 
-Hali yöq: diagrammani XLSX da çiziş; satr va ustunli kesma jadvaldan diagramma (sxemada özi bölmasa); radar, ölçagiç, voronka va birja diagrammalari (örnida ustunli çiqadi); `МестоВПорядке` va
+XLSX da diagramma Excelning öz diagrammasi böladi, sonlari «Данные диаграмм» yaşirin varağida; Gant rasm böladi. Maketdagi oddiy diagramma öqiladi (`src/placed.rs`; qatorlar nomlari taxmin, haqiqiy namuna yöq edi).
+
+Hali yöq: satr va ustunli kesma jadvaldan diagramma (sxemada özi bölmasa); radar, ölçagiç, voronka va birja diagrammalari (örnida ustunli çiqadi); `МестоВПорядке` va
 `ГрупповаяОбработка` da ierarxiya ifodalari; sörovda `МоментВремени`; kesma jadval tuzilişini oynada özgartiriş.
 Taxminlar (haqiqiy 1C bilan soliştiriş kerak): boğlanmagan töplamlarning qatorlari ketma-ket qöyiladi va faqat öz maydonlari böyiça guruhlanadi;
 `КлассификацияABC` da element uluşi qaysi sinf içida boşlansa, öşa sinfga kiradi; resurs böyiça tanlov maydoni guruhning jamiga qarab hisoblanadi;
@@ -223,7 +264,7 @@ Hali yöq: bir neçta guruh nomi bilan `Выбрать()`, ierarxik guruh uçun 
 ## Выполнить, daraxt va blokirovkalar
 
 `Выполнить` va `Вычислить` çaqirgan metodning lokal özgaruvçilari bilan işlaydi. Matnning özida paydo bölgan özgaruvçi matn tugagaç yöqoladi.
-Xato joyi `{Модуль(12), Выполнить(2)}` körinişida: moduldagi qator va matn içidagi qator. Otladkada matn bitta qadam hisoblanadi.
+Xato joyi `{Модуль(12), Выполнить(2)}` körinişida: moduldagi qator va matn içidagi qator. Otladkada F11 matnning içiga kiradi. Fon vazifalari ham töxtaydi: bir vaqtda bitta oqim turadi, boşqalari öz navbatini kutadi; turgan oqim tranzaksiyasini uşlab turadi, uni kutgan boşqa yozuv vaqti tugasa «Конфликт блокировок» oladi.
 
 `ДеревоЗначений`: qatorlar, ustunlar, `Уровень`, `Родитель`, içki qatorlar bilan qidiriş, jamlaş va saralaş, `Скопировать`,
 `РезультатЗапроса.Выгрузить(ОбходРезультатаЗапроса.ПоГруппировкам)`. Hali yöq: ayrim qatorlarnigina nusxalaş, `Владелец()`, formadagi daraxt.
@@ -248,7 +289,9 @@ Reglament vazifalarini faqat `registr jobs <konfiguratsiya> <baza>` işga tuşir
 `_ЗапускиЗаданий` jadvaliga yoziladi (har vazifaning oxirgi 100 tasi), xato boşqalarini töxtatmaydi. `ИмяПользователя` berilgan vazifa öşa foydalanuvçi huquqida
 işlaydi. Foydalanuvçili bazada rejalaştiruvçi va `РегламентныеЗадания` uçun `Администрирование` huquqi kerak. Formalarda `ПодключитьОбработчикОжидания` işlaydi.
 
-Hali yöq: formadan taşqaridagi `ПодключитьОбработчикОжидания`, `Новый СообщениеПользователю`, fon vazifasida töxtaş nuqtalari.
+Har işga tuşişning boşlanişi, tugaşi va xatosi qayd jurnaliga öz seans raqami bilan yoziladi. Jadval `ДиалогРасписанияРегламентногоЗадания` oynasida bir gap va keyingi işga tuşişlar bilan körinadi; uni `Показать` oçadi, `ОткрытьМодально` xato beradi.
+
+Hali yöq: formadan taşqaridagi `ПодключитьОбработчикОжидания`, `Новый СообщениеПользователю`.
 Taxminlar: yöq adresdan `Неопределено` qaytadi; `ДетальныеРасписанияДня` bölsa faqat ularning vaqti olinadi; bugun ötkazib yuborilgan vazifa keçroq işlaydi.
 
 ## Satr, vaqt va ma'lumot himoyasi
@@ -415,7 +458,18 @@ Forma `AutoSaveDataInSettings` bilan belgilangan rekvizitlarini eslab qoladi. Ko
 ```
 
 Klaviatura kabi işlaydigan skaner özi taniladi: belgilar orasi 30 ms dan kam, kamida 4 belgi, oxirida Enter. COM-portdagi skaner: `Порт.ПодключитьСобытия()`.
-Haqiqiy skaner va çek printerida hali sinalmagan. Hodisa faqat konfiguratsiyaning öz formalariga keladi.
+«Sozlamalar» menyusidagi «Qurilmalar» oynasi şu kompyuterga nima ulanganini saqlaydi: çek printeri, skaner, yorliq printeri, tarozi, xaridor ekrani. Har birini şu yerda sinab körsa böladi. Kodda manzil yozilmaydi:
+
+```bsl
+Чек = Новый ПринтерЧеков();                                          // oynada sozlangan printer
+Этикетка = Новый ПринтерЭтикеток();                                  // TSPL, ZPL, EPL
+Вес = ПолучитьВесСВесов();                                           // kilogramm
+ВесовойТовар = РазобратьВесовойШтрихкод(Данные);                     // .Код, .Вес
+ПоказатьПокупателю(Строки, "44 000", "https://example.ru/pay/154");  // ikkinçi ekran
+```
+
+Tizimda örnatilgan printer: `"printer:Nomi"`. Sozlama fayli: `devices.json`, foydalanuvçining sozlamalar papkasida.
+Haqiqiy skaner, tarozi va printerlarda hali sinalmagan. Hodisa faqat konfiguratsiyaning öz formalariga keladi.
 
 ## Jurnal, qidiruv indeksi, operativ ötkaziş
 
@@ -433,8 +487,17 @@ Konfiguratsiyaning öz matnlari (sinonimlar) foydalanuvçi tilida bölsa şu til
 - Mijoz: `HTTPСоединение`, `HTTPЗапрос`, `HTTPОтвет`, `ИнтернетПрокси`. TLS sertifikati doim tekşiriladi, bir qadam köpi bilan 180 soniya kutadi.
 - Servis: `registr http <konfiguratsiya> <baza> [manzil]`, standart `127.0.0.1:8080`. `HTTPServices/*.xml` marşrutlari, baza foydalanuvçisi bilan kiriş, har metodga huquq. TLS yöq: taşqariga oçişdan oldin oldiga proksi qöying.
 - `ЗаписьZipФайла`, `ЧтениеZipФайла`, `ХешированиеДанных`, `ПотокВПамяти`, `ФайловыйПоток`, `БуферДвоичныхДанных`.
-- `ИнтернетПочта`: SMTP orqali yuboriş. Öqiş (POP3, IMAP) hali yöq.
+- `ИнтернетПочта`: SMTP orqali yuboriş, IMAP va POP3 orqali öqiş. `Выбрать()` özi heç narsa öçirmaydi, öçiriş uçun birinçi parametrga `Истина` beriladi. Şifrlanmagan ulanişda parol boşqa kompyuterga ketmaydi, buni faqat modul `ТолькоЗащищеннаяАутентификацияIMAP` (yoki `…POP3`) = `Ложь` bilan oçadi. Haqiqiy poçta serverida hali sinalmagan.
 - `registr start <konfiguratsiya> <baza>`: konfiguratsiyaning birinçi işga tuşiş işlovlarini oynasiz bajaradi.
+
+## Tayyor PDF va Office hujjatlari
+
+- `ДокументPDF` tayyor faylni öqiydi (parolli bölsa ham), sahifalar ölçamini aytadi, `ДобавитьОтображаемыйОбъект` bilan sahifaga rasm yoki jadval qöyadi va yozadi. Parol berilsa, fayl AES-256 bilan şifrlanadi (`src/pdf_doc.rs`).
+- `Документ.Показать("Şartnoma")` hujjatni dastur oynasida oçadi: sahifalar röyxati yonda, kattalaştiriş, aylantiriş, çop etiş va saqlaş yuqorida. Oynaga taşlangan PDF, Word yoki Excel fayli ham şu yerda oçiladi, agar uni oçiq forma özi olmasa.
+- Formada `ПолеPDFДокумента` turi `ДокументPDF` bölgan rekvizitni körsatadi.
+- `Документ.Страницы[0].ПолучитьКартинку(150)` sahifani rasm qiladi, 150 bu bir dyuymdagi nuqtalar soni.
+- Word, Excel, PowerPoint va OpenDocument hujjati ham şu `Прочитать` bilan oçiladi: uni LibreOffice PDF qilib beradi (`src/office.rs`). LibreOffice PATH'da turadi yoki `REGISTR_LIBREOFFICE` da körsatiladi. U oynasiz va alohida profil bilan işlaydi, makros işga tuşmaydi degan kafolat yöq: notaniş faylni xavfsiz rejimda oçing.
+- Hali yöq: elektron imzo, ilovalar, kulrang tur, PDF/A yoziş, parolli Office hujjati.
 
 ## DOM, XDTO, sörov sxemasi, Асинх
 
@@ -448,14 +511,54 @@ Konfiguratsiyaning öz matnlari (sinonimlar) foydalanuvçi tilida bölsa şu til
 `REGISTR_PROFILE=<fayl>` seans tugaganda har bir usul, sörov va baza buyruğining çaqiruvlari soni, öz vaqti va töliq vaqtini yozadi. Til tezligi sinovi:
 `cargo test --release --test pace -- --ignored --nocapture`, `PACE=<söz>` bittasini tanlaydi.
 
+Fayl nomi `.json` bilan tugasa, ölçov töliq saqlanadi (`src/profile.rs`): har qatorning soni va vaqti, çaqiruvlar daraxti, baza vaqti alohida, bitta çaqiruv içida 10 va undan köp marta ketgan bir xil sörovlar.
+
+```
+registr profile a.json                 # hisobot
+registr profile a.json b.json          # ikki ölçovni soliştiriş: oldin, keyin, farq
+registr profile a.json --lcov a.info   # qaysi qatorlar bajarilgani, CI uçun
+```
+
+Yoqilganda kod 4 martagaça sekinlaşadi, öçiq holatda farqi ölçov xatosi atrofida. Qoplaniş ulişi faqat çaqirilgan modullar böyiça sanaladi.
+
+### Sinov ma'lumotlari va çegara
+
+```
+registr fill    examples/savdo baza.db --rows 100000 --seed 1
+registr measure examples/savdo baza.db --limit 1000
+registr grow    examples/savdo yangi.db --limit 1000 --size 4000
+```
+
+- `fill` istalgan konfiguratsiyaning spravoçnik, hujjat, jadval qismi va ma'lumot registrlarini töldiradi. Hujjatlar oddiy yöl bilan ötkaziladi, şuning uçun qoldiqlar töğri. Ötmagan hujjat ilgari kelgan tovardan oladi. Bir xil `--seed` va `--until` bir xil ma'lumot beradi. Nomlar oylab topilgan, telefon va poçta heç kimniki emas.
+- Ma'lumoti bor bazaga yozmaydi; `--add` ruxsat beradi.
+- `measure` röyxat, qidiruv, qoldiq va aylanma sörovlarini beş martadan beradi va örtasini oladi. Birortasi çegaradan sekin bölsa, çiqiş kodi 1: CI uçun qulay.
+- `grow` boş bazani 1 soniyalik çegaraga yetgunça oşiradi: avval 10 baravar, keyin 2 baravar, oxirida 5 foizdan. `--size` diskdagi eng katta hajm, MB.
+- Avtomatik testda: `cargo test --release --test fill -- --ignored --nocapture`, PostgreSQL uçun `REGISTR_PG`.
+
+## Konfiguratsiya sinovlari
+
+`registr test <konfiguratsiya> [<baza>] [--filter matn] [--junit fayl] [--jobs N]` umumiy modullardagi sinovlarni yurgizadi (`src/bsl_test.rs`, namuna `tests/bsl`). Sinov: parametrsiz eksport protsedura, ustida `// @Тест` izohi (1C uçun oddiy izoh) yoki `&Тест`. `// @ПередКаждым` va `// @ПослеКаждого` har sinovdan oldin va keyin işlaydi.
+
+```
+// @Тест
+Процедура СкладСчитаетОстаток() Экспорт
+	Проверить.Равно(Склад.Остаток("Кофе"), 5, "после поступления");
+КонецПроцедуры
+```
+
+`Проверить`: `Равно`, `НеРавно`, `ЭтоИстина`, `ЭтоЛожь`, `Заполнено`, `ВызываетИсключение`. Har sinov tranzaksiyada yuradi va oxirida qaytariladi, modulning öz tranzaksiyalari ham. Baza berilsa, nusxasi işlatiladi. Fayl va tarmoqdagi işlar qaytarilmaydi; PostgreSQL bazasi qabul qilinmaydi; osilib qolgan sinovga vaqt çegarasi yöq. Bitta sinov yiqilsa yoki sinov topilmasa, çiqiş kodi 1.
+
+Formalar ham ekransiz sinaladi (`src/form_steps.rs`, namuna `tests/forms/CommonModules/ТестыЗаказа`). Obyekt nomlari 1C ning avtomatlaştirilgan sinovidagidek: `ТестируемоеПриложение`, `ТестируемаяФорма`, `ТестируемоеПолеФормы`, `ТестируемаяКнопкаФормы`, `ТестируемаяТаблицаФормы`. Sinov formani oçadi, maydonga yozadi, tugmani bosadi, savolga javob beradi; hodisalar oynadagi kabi işlaydi. Yiqilsa, oxirgi qadam va formaning matnli körinişi çiqadi. 1C dan farqi: sinov moduli serverda turadi, alohida menejer va mijoz yöq. Öz formasi yöq obyekt va röyxatlar hali qöllanmaydi.
+
 ## Paketlar
 
-`packaging/make.sh linux x86_64 0.1.0 target/release studio/target/release` `.deb` va `.tar.gz` yasaydi, `windows` esa zip va örnatuvçi. Natija `dist/` da.
+`packaging/make.sh linux x86_64 0.2.2 target/release studio/target/release` `.deb` va `.tar.gz` yasaydi, `windows` esa zip va örnatuvçi. Natija `dist/` da.
 Örnatilgan fayllar öçirilganda bazalar joyida qoladi. Naşr uçun paket CI da yiğiladi: şu kompyuterda yiğilgani faqat yangi Linux'da (glibc 2.39) işlaydi.
 
 ## Röyxat, printer, jurnal, boş sahifa
 
 - Röyxat (`src/feed/tally.rs`, `studio/src/list/bar.rs`): filtrlar sörovning öziga qöşiladi, xotirada saralanmaydi. Jami faqat filtr yoki qidiruv yoqilganda sanaladi; narx, kurs va foiz nomiga qarab qöşilmaydi, sarlavha menyusidan özgartiriladi. Öçirişga belgilanganlar jamiga kirmaydi.
+- «Ещё» → «Настроить список…»: filtr, tartib, guruhlaş va ranglar; har foydalanuvçi uçun eslab qolinadi (`src/feed/setup.rs`, `studio/src/list/setup.rs`). 10 000 dan köp guruhda sarlavha çiqmaydi.
 - Hisob ustuni: kalkulyator tugmasi, ikki ustun va amal. Çop etiş: Ctrl+P, 50 000 qatorgaça.
 - Ikonkalar `studio/src/signs.rs` da: maydon nomi (rus, özbek, ingliz) va turiga qarab tanlanadi.
 - Printer: `studio/src/preview.rs`; tanlov printer va hujjat turi böyiça eslab qolinadi.
@@ -465,6 +568,195 @@ Konfiguratsiyaning öz matnlari (sinonimlar) foydalanuvçi tilida bölsa şu til
 
 Örnatiş, konteyner, nginx va nusxa oliş: [ornatish.md](../ornatish.md). Özgaruvçilar: `REGISTR_HTTP_PROXY` (işonçli proksilar), `REGISTR_HTTP_STOP` (töxtaşda kutiş, soniya),
 `REGISTR_PASSWORD_FILE`, `REGISTR_NEW_PASSWORD_FILE`, `REGISTR_PG_PASSWORD` va `_FILE`. Tekşiruv: `registr health [manzil]`, `/healthz`.
+
+## Token bilan kiriş
+
+1. Foydalanuvçida «Аутентификация токеном доступа» yoqilgan bölsin.
+2. Provayderni tanitiş: `registr tokens <konfiguratsiya> <baza> add https://id.example.ru my-base https://id.example.ru/jwks.json email email`. Söz tartibi: emitent, kim uçun, kalitlar (fayl yoki https manzil), token maydoni, foydalanuvçi xossasi.
+3. Söz yozilmasa röyxat körinadi, `forget <emitent>` öçiradi. Sörovda `Authorization: Bearer <token>`.
+
+Modulda: `Новый ТокенДоступа`, `ПроверитьТокенДоступа`, `Новый КлиентOAuth`. Almaşinuv fayli uçun `ЗаписатьCBOR` va `ПрочитатьCBOR` JSON dan ixçam va tez.
+
+**Taşkilot hisobi bilan kiriş (OpenID Connect).** Keycloak, Entra yoki Google hisobi bilan parolsiz kiriş. Provayder sozlangan bazada kiriş oynasida «Taşkilot hisobi bilan kiriş» tugmasi çiqadi: u brauzerni oçadi, kirgandan keyin baza özi oçiladi.
+
+1. Provayderda dasturni röyxatga oling, qaytiş manzili `http://127.0.0.1/callback`, port ixtiyoriy.
+2. `registr provider <konfiguratsiya> <baza> --set https://id.example.ru my-base`. Mijoz siri kerak bölsa `REGISTR_PROVIDER_SECRET` da beriladi, u bazada şifrlanmay turadi.
+3. Odamni boğlaş: `registr provider <konfiguratsiya> <baza> bind <foydalanuvçi> <sub>`. Rad etilgan odamning `sub` qiymati jurnalda turadi. `--mail` berilsa birinçi kirişda tasdiqlangan poçta manzili böyiça topiladi.
+
+Notaniş odam kira olmaydi, yangi foydalanuvçi özi yaratilmaydi. Haqiqiy provayder bilan hali sinalmagan.
+
+## Protobuf va Connect
+
+Boşqa tizim bilan `.proto` tavsifi asosida ixçam almaşinuv.
+
+```bsl
+Пакет = Новый ПакетProtobuf("shop.proto");
+Клиент = Новый КлиентConnect("https://api.example.ru", Пакет, Токен);
+Товар = Клиент.Вызвать("shop.v1.Shop/Find", Новый Структура("id", 15));
+```
+
+Şunday sörovga javob beriş uçun HTTP servisda `/*` şabloni va POST metodi yetadi:
+
+```bsl
+Функция Вызвать(Запрос)
+    Вызов = Новый ВызовConnect(Запрос, Новый ПакетProtobuf(ТекстПакета()));
+    Если Вызов.Отказ <> Неопределено Тогда
+        Возврат Вызов.Отказ;
+    КонецЕсли;
+    Если Вызов.Метод = "shop.v1.Shop/Find" Тогда
+        Возврат Вызов.Ответить(ДанныеТовара(Вызов.Значение.id));
+    КонецЕсли;
+    Возврат Вызов.Ошибка("unimplemented", "Метода нет");
+КонецФункции
+```
+
+**gRPC.** Mijozda `Клиент.Протокол = "grpc"` yetadi, qolgan kod özgarmaydi. `registr http` gRPC çaqiruvini şu portning özida qabul qiladi, servis moduli ham öşa.
+
+- Oddiy gRPC mijozlari manzilga qöşimça yöl qöya olmaydi. Şuning uçun HTTP servisning ildiz manzilini gRPC servisi nomi bilan ataş qulay, masalan `shop.v1.Shop`: unda `/hs` ham kerak emas.
+- Şifrlaş oldindagi proksida böladi, u HTTP/2 ni ötkazişi kerak. Haqiqiy nginx bilan hali sinalmagan.
+- `@grpc/grpc-js` bilan ikki tomonlama sinalgan.
+
+**Oqimlar.** `.proto` da `stream` yozilgan joyda qiymat xabarlar massivi böladi: mijoz massiv yuboradi yoki oladi, servisda `Вызов.Значение` va `Вызов.Ответить(Массив)` şunday işlaydi. Uzoq oqimni yiğmasdan, har bir xabarni kelişi bilan oliş uçun işlovçi beriladi:
+
+```bsl
+Обработчик = Новый ОписаниеОповещения("НоваяЦена", ЭтотОбъект);
+Клиент.Вызвать("shop.v1.Shop/Watch", Новый Структура("id", 15), 3600, Обработчик);
+```
+
+- Işlovçidagi istisno çaqiruvni töxtatadi. Xabarlar darhol kelişi uçun protokol `"grpc"` bölsin.
+- Registr servisi javob oqimini tayyor bölgaç birdan yuboradi. Ikki tomon navbat bilan gapiradi: avval mijoz hammasini aytadi, keyin server.
+
+Huquq, parol, token va hajm çegaralari HTTP servislarniki bilan bir xil. Rasmiy `@connectrpc/connect` kutubxonasi bilan ikki tomonlama sinalgan (`tests/connect_js`).
+
+## AI bilan ulaş (MCP)
+
+`registr mcp <konfiguratsiya> <baza>` AI dasturiga bazani faqat öqiş uçun oçadi, foydalanuvçining huquqlari bilan. AI dasturining sozlamasida:
+
+```json
+{ "mcpServers": { "registr": { "command": "registr", "args": ["mcp", "/yöl/konfiguratsiya", "/yöl/registr.db"],
+  "env": { "REGISTR_USER": "AI", "REGISTR_PASSWORD_FILE": "/yöl/parol" } } } }
+```
+
+AI uçun alohida, kam huquqli foydalanuvçi oçing: u körgan narsa AI provayderiga ketişi mumkin. Tarmoqda: `REGISTR_HTTP_MCP=1 registr http …`, manzil `/mcp`.
+
+## Xabarlar navbati va jadval fayllari
+
+Konfiguratsiyada integratsiya servisi bölsa, `СервисыИнтеграции.Обмен.Заказы.ОтправитьСообщение(Сообщение)` xabarni hujjat bilan bitta tranzaksiyada bazaga yozadi. Hujjat bekor qilinsa, xabar ham yöq. Aloqa uzilsa qayta yuboriladi, qabul qiluvçi takrorni taniydi va bir marta işlaydi.
+
+- Yuboruvçi: `registr http`, `registr jobs` yoki `registr queue run|once|status|retry|drop|set|on|off <konfiguratsiya> <baza>`. Qabul: `POST /queue/<servis>/<kanal>`.
+- Manzil va parol bazada turadi, konfiguratsiyada emas. Parol `REGISTR_QUEUE_SECRET` yoki standart kiriş orqali beriladi va şifrlanmay saqlanadi, bazani himoya qiling. Boşqa kompyuterga faqat `https://`.
+- 50 urinişdan (`REGISTR_QUEUE_TRIES`) keyin kanal töxtaydi, `retry` yoki `drop` kutadi: aks holda tartib buziladi. Baza nusxasi manzillarni saqlab qoladi, sinov nusxasida avval `queue off` qiling.
+- 1C:Şina protokoli emas, HTTP format özimizniki. `ИмяПользователя` hali hisobga olinmaydi.
+- `ДатаУстаревания` berilgan xabar muddati ötgaç yuborilmaydi, qabul qiluvçi ham uni bajarmaydi.
+
+`registr export <konfiguratsiya> <baza> <sörov> <fayl.parquet|.csv|.csv.gz>` sörovni faylga çiqaradi (`--text`: havolalar nomi bilan). Moduldan: `ЗаписатьТаблицуВФайл`, `ПрочитатьТаблицуИзФайла`. Ölçov: 1 million qator, 6 ustun Parquet'ga 3 soniyada, 41 MB xotira bilan çiqadi; `ИТОГИ` bor sörov hammasini xotiraga oladi. zstd, LZ4 va içma-iç ustunlar öqilmaydi.
+
+## Erkin sahifa
+
+Boş oynadagi sahifa bloklardan yiğiladi: raqam, diagramma, reyting, röyxat, tugmalar, xarita, matn, rasm. Kengligi 12 ustundan 3, 4, 6, 8 yoki 12; tor oynada bloklar ikkitadan yoki bittadan turadi. Administrator qalam belgisi bilan konstruktorni oçadi, Ctrl+Z oxirgi amalni qaytaradi.
+
+- Ma'lumot sörovdan yoki hisobot variantidan keladi, doim foydalanuvçining huquqi bilan; bir blokka 1000 qator va 20 soniya çeklovi bor.
+- Hisobotdan olingan raqam birinçi resurs yiğindisi. Örtaça qiymat uçun sörov yozing.
+- Xarita uçun ma'lumotda `UZ-SA` kabi kod bölişi kerak.
+- Sahifa bazada turadi. Konfiguratsiya bilan berilgani `Registr_Страница_…` nomli umumiy maketda JSON bölib yotadi.
+
+## Kengaytmalar (.cfe)
+
+Kengaytma bazada saqlanadi va konfiguratsiya oçilayotganda unga birlaştiriladi, şuning uçun iş paytida qöşimça vaqt ketmaydi. Asosiy konfiguratsiya fayllari özgarmaydi.
+
+```
+registr ext <konfiguratsiya> <baza> add <fayl.cfe | XML papka> [--link]
+registr ext <konfiguratsiya> <baza> list | check | remove|on|off|up|down|what <nom>
+```
+
+`--link` papkani har oçilişda qaytadan öqiydi (dasturçi uçun). `.cfe` fayl uçun `edtconv` kerak, XML papka uçun kerak emas. `check` nima qöllanmaganini aytadi; şu ogohlantirişlar qayd jurnaliga ham yoziladi.
+
+Işlaydi: `&Перед`, `&После`, `&Вместо` va `ПродолжитьВызов`, `&ИзменениеИКонтроль`; öz obyektlari; olingan obyektga yangi maydon, jadval ustuni, forma elementi, buyruq va hodisa; rol, bölim, almaşinuv rejasi tarkibi. Tartib 1C dagidek: Исправление, Адаптация, Дополнение, keyin röyxatdagi örni. Asosiy metod özgarib ketgan bölsa, `&ИзменениеИКонтроль` qöllanmaydi va ogohlantiriladi. Xato matnida kengaytma nomi va uning öz qatori körinadi. Moduldan: `РасширенияКонфигурации`.
+
+Oynasi «Расширения»: röyxatdan birini tanlasangiz, u nimani özgartirgani sözlar bilan yoziladi; qöşiş, tartib, öçirib qöyiş, faylga saqlaş va öçiriş şu yerda. Terminalda şu gapni `what <nom>` aytadi.
+
+Qöşiş va yoqişdan oldin konfiguratsiya şu kengaytma bilan oçilişi tekşiriladi, oçilmasa sababi aytilib rad etiladi. Xavfsiz rejimdagi kengaytma kodi fayl, dastur va tarmoqqa ruxsatsiz çiqolmaydi, imtiyozli rejimni yoqolmaydi; çaqirilgan konfiguratsiya kodi ham şu rejimda qoladi (taxmin, haqiqiy 1C bilan soliştirilmagan) va uni `УстановитьОтключениеБезопасногоРежима(Истина)` bilan öçira oladi.
+
+Farqlar: `ПолучитьДанные()` `.cfe` emas, XML li ZIP beradi (`Записать` ikkalasini ham oladi). Papkasi topilmagan kengaytma bilan baza oçilmaydi: `registr ext … off <nom>`.
+
+## Kod muharriri
+
+- **Til spravoçnigi: F1.** Söz ustida bossangiz, izoh, parametrlar va misol oçiladi. Nom böyiça ham, ma'nosi böyiça ham qidiriladi. «Şu konfiguratsiya» bölimida umumiy modullarning eksport metodlari öz izohi bilan turadi. Qavs içida parametrlar maslahati çiqadi (qölda: Ctrl+Shift+Space).
+- **Belgilar.** Probel nuqta, tab strelka bilan körinadi; har tab öz rangida, qavslar juft rangda; 120-ustunda çiziq turadi va uzunroq qatorga ogohlantiriş beriladi. «…» menyusi, «Modul körinişi» bandidan har birini öçiriş mumkin; ustun soni buyruqlar qatorida `|` bilan (80 dan 200 gaça).
+- **Yiğiş.** Ctrl+Shift+[ va ], hammasi: Ctrl+K Ctrl+0 va Ctrl+K Ctrl+J. **Orqaga qaytiş:** Alt+chap va Alt+öng strelka.
+- **Sörov tekşiruvi.** Matndagi yöq jadval, yöq maydon, notanış taxallus va xato sintaksis yozayotganda körinadi. Butun konfiguratsiya: `registr check <konfiguratsiya>`. Bir qismi iş paytida almaştiriladigan matnlar tekşirilmaydi.
+- **Sörov tuzuvçi: Ctrl+Shift+Q.** Kursor sörov matnida, böş satrda yoki böş qatorda tursa, oyna oçiladi: jadvallar, ulanişlar, maydonlar, şartlar, guruhlaş, tartib, birlaştiriş, vaqtinça jadvallar va paket xaritasi. Sinab köriş bazaga heç narsa yozmaydi. Ctrl+Enter matnni öz joyiga qaytaradi, bitta Ctrl+Z bekor qiladi; özgarmagan sörov harfma-harf qoladi. Özgargan sörov içidagi izohlar saqlanmaydi, oyna bundan oldin ogohlantiradi. Tuşunilmagan sörovga tegilmaydi va sababi aytiladi.
+- **Tezlik ölçovi.** Töxtatuvçi qatoridagi soat tugmasi ölçovni boşlaydi va tugatadi: usullar, qatorlar, sörovlar, takrorlangan sörovlarga maslahat, eski ölçov bilan soliştiriş. Vaqtlar kod yonida ham turadi, Esc olib taşlaydi. Alohida `registr http` jarayoni ölçanmaydi.
+- **Qator tarixi: Ctrl+Shift+H.** Joriy qatorni kim va qaçon özgartirgani, eski köriniş va u bilan soliştiriş. Ctrl+Shift+A hamma qatorning muallifini körsatadi. Kompyuterda git bölişi va papka git omborida turişi kerak.
+- **Töxtaş nuqtasi.** Raqam yonida öng tugma yoki Shift+F9: şart, neçançi ötişda, xabar. Ctrl+Shift+E xatoda töxtaydi, Ctrl+F10 kursorgaça boradi.
+
+## Forma muharriri, rol huquqlari, soliştiriş
+
+- **Forma:** daraxtdagi formani bosing yoki modulda «Вид» ni tanlang. Çapda elementlar, maʼlumot va buyruqlar, örtada haqiqiy forma, öngda xossalar va hodisalar. Suriş: siçqonça yoki Alt+↑/↓. Yangi hodisa modulga protsedurasini özi yozadi. Faylning faqat özgargan joyi yoziladi.
+- **Rol:** daraxtda «Роли». Belgi bosilsa, unga kerak huquqlar ham yoqiladi va bu haqda yoziladi. «По условию» qaysi qatorlar körinişini belgilaydi, natijasi tanlangan bazada sanab körsatiladi.
+- **Soliştiriş:** «…» → «Сравнение и объединение»: papka, `.cf` (edtconv kerak) yoki git tarmoği. Ikki tomonda ham özgargan joyni özingiz hal qilasiz. Birlaştirgandan keyin «Вернуть» hammasini joyiga qaytaradi. Terminalda: `registr compare <konfiguratsiya> <boşqasi> [--report fayl.html]`, `registr merge <konfiguratsiya> <boşqasi> [--take|--keep|--join] [--links]`, `registr merge <konfiguratsiya> --undo`.
+- **Git şoxini birlaştiriş:** `registr merge <papka> --branch <şox>`. Avval konfiguratsiyalar, keyin kengaytmalar birlaşadi, qolgan fayllarni git birlaştiradi. Bahsli joy, içi yöq havola yoki yangi konfiguratsiyaga mos kelmagan kengaytma çiqsa, heç narsa özgarmaydi va sababi yoziladi (kod 3 yoki 4). Bahsni hal qiliş: `--take` boşqa şoxnikini, `--keep` öznikini oladi. Tayyor bölgaç özingiz tekşirib `git commit` qilasiz, voz keçiş: `git merge --abort`. Papkada fiksatsiya qilinmagan iş bölmasligi kerak.
+
+## Kod uslubi
+
+Konfigurator oçiq modulda kod yoziş uslubi böyiça taklif beradi va modulni bir buyruq bilan tartibga keltiradi (`src/style.rs`).
+
+- **Uslubga keltiriş** (Alt+Shift+F): sörov matni bölimlar va maydonlar böyiça qatorlarga ajraladi, kalit sözlar katta harfda, maydonlarga `КАК`, birlaşmaga `ВНЕШНЕЕ`, tartibga `ВОЗР` qöşiladi; ketma-ket tayinlaşlarda `=` bir ustunga tuşadi; `Новый Массив` ga qavs qöşiladi; metod boşi va oxiridagi böş qatorlar olinadi. Kodning maʼnosi özgarmaydi, Ctrl+Z qaytaradi.
+- **Takliflar:** `= Истина` bilan soliştiriş, `Получить…` nomli funksiya, yaxlitlaş rejimi, köp bölakli matn, böş `Исключение`, izohsiz eksport metod. Ular özgartirilmaydi, faqat aytiladi. Xato bor modulda takliflar körinmaydi. «Uslub takliflari» buyruği ularni öçiradi.
+- AI yordamçi ham yangi kodni şu uslubda yozişga harakat qiladi.
+- Içida izoh bor, bölaklardan yiğilgan yoki öqib bölmaydigan sörovga tegilmaydi.
+
+## Biznes jarayon sxemasi
+
+Iş tartibi kodda emas, sxemada turadi: kim nima qiladi, qaysi şartda qayerga ötadi. Sxema 1C ning öz fayli `BusinessProcesses/X/Ext/Flowchart.xml`, kodi jarayon obyekti modulida.
+
+- **Çiziş.** Konfiguratorda jarayon ostidagi «Marşrut xaritasi». Blok tanlangan blokdan keyin qöşiladi, çiziq blok çetidagi nuqtadan tortiladi. Ctrl+Z, Ctrl+Y, Delete, Ctrl+S va strelkalar işlaydi.
+- **Bloklar:** vazifa, şart, variant tanlaş, parallel yöl, birlaşiş, avtomatik amal, içki jarayon, tugaş.
+- **Kodsiz şart.** Maydon, belgi va qiymat tanlanadi, Registr modulga oddiy BSL yozadi, masalan `Результат = Сумма > 10000000;`. Murakkab şart uçun «Kodni özim yozaman».
+- **Tekşiriş.** Holat satrida tugallanmagan bloklar soni körinadi, «Sinab köriş» sababini aytadi. Jarayonni işga tuşirmaydi.
+- **Işlaşi.** `Процесс.Старт()` birinçi vazifalarni yaratadi, `Задача.ВыполнитьЗадачу()` jarayonni keyingi nuqtaga ötkazadi. Har ötiş bitta tranzaksiya: xato bölsa heç narsa özgarmaydi.
+- **Kuzatiş.** Jarayon yoki vazifa kartoçkasidagi «Karta»: ötilgan yöl, hozirgi vazifa, kim va qaçon bajargani. Xodim öz vazifasini şu yerda yopadi.
+- `БизнесПроцессы.X.ТочкиМаршрута.Y` va sörovda `ЗНАЧЕНИЕ(БизнесПроцесс.X.ТочкаМаршрута.Y)` işlaydi.
+
+Taxmin bilan qilingan (haqiqiy 1C da tekşiriş kerak): variant tanlaş, parallel yöl, birlaşiş, avtomatik amal va içki jarayon bloklarining XML körinişi, çunki qölimizdagi namunada ular yöq edi; birlaşiş unga hali yetib kelişi mumkin bölgan yöllarnigina kutadi; jarayon oçiq vazifa qolmaganda tugaydi.
+Hozirça yöq: EDT va `.cf` manbada çiziş (faqat köriş), vazifaga muddat va oyna beriş (1C sxemasida bunga joy topilmadi), blok öçirilganda uning protsedurasi modulda qoladi.
+
+## AI yordamçi
+
+Standart holatda öçiq, administrator baza sozlamalarida yoqadi. Oçiş: Ctrl+I.
+
+- Model şu kompyuterda (Ollama va şunga öxşaş, `http://localhost:11434/v1`), Claude yoki `/v1/chat/completions` ni biladigan boşqa server. Kalit bazada şifrlanmay turadi; `REGISTR_AI_KEY` uni almaştiradi (Claude, şu kompyuter yoki `REGISTR_AI_URL` dagi server uçun).
+- Mijozda savol sörovga aylanadi. Registr uni foydalanuvçi huquqi bilan özi bajaradi, 200 qatorgaça. Modelga faqat savol va obyekt nomlari ketadi. Qatorlar faqat «Natijani izohlaşga ruxsat» yoqilgan bölsa va foydalanuvçi har safar rozi bölganda yuboriladi.
+- Konfiguratorda modelga savol va modul matni ketadi. Özgariş avval qizil va yaşil qatorlarda körinadi, qabul qilinganda bitta Ctrl+Z bilan qaytadi. Faqat sintaksis tekşiriladi, çaqirilgan metod borligi emas.
+- Claude tanlansa: model rad etgan savolga Anthropic boşqa Claude modeli bilan javob berişi mumkin; ma'lumot saqlaş şartlarini provayder saytida öqing.
+- Ollama'da kontekst hajmini Registr özi tanlaydi (8192 dan), uzun savol jimgina qirqilmaydi. Registr modeldan öylamasdan javob berişni söraydi (`REGISTR_AI_THINK=1` ruxsat beradi). `qwen3-vl` kabi ba'zi modellar baribir öylaydi: nomida `instruct` bor modelni tanlang.
+- Ollama şart emas. llama.cpp serveri bilan: `llama-server -m model.gguf -c 12288 -np 1 --port 8080`, Registr'da «şu kompyuterda» va manzil `http://localhost:8080/v1`. Kontekst hajmini bu yerda serverning özida berasiz (`-c`), javob şakli (`json_schema`) qöllaniladi. Boşqa server ham JSON sxema bilan `/v1/chat/completions` ni bilişi kerak.
+- Qölda işga tuşiriladigan server uçun: server yoqilmagan bölsa, yordamçi manzil va portni aytib, uni işga tuşirişni söraydi. Birinçi savolda model yuklanguniça kutadi (`REGISTR_AI_TIME`, odatda 300 s), 20 soniyadan keyin «Model yuklanyapti yoki uzoq öylayapti» deb yozadi.
+- Server javob şaklini uşlab turolmasa ham (`502 structured_output_failed`), Registr bir marta qayta söraydi, keyin şaklsiz söraydi. Javobni har doim Registr özi tekşiradi: notöğri yozilgan şart jimgina taşlab yuborilmaydi, model qayta yozadi.
+- Ollama'ning bulutda işlaydigan modellari (nomi `cloud` bilan tugaydi) «şu kompyuterda» deb qabul qilinmaydi.
+- «Şu kompyuterda» tanlansa, model sörov matnini yozmaydi: jadval, ustun, jami va şartlarni tayyor röyxatdan tanlaydi, sörovni Registr tuzadi. Savoldagi nom (`Vostok`, `Лолы`), oy, «omborlar böyiça» va «kimga qarzmiz» kabi sözlarni Registr özi taniydi. Savolda aytilgan narsa topilmasa, modelga şu spravoçnikdagi nomlar (80 tagaça) beriladi, ular kompyuterdan çiqmaydi. Bitta savolga bitta jadval işlatiladi, murakkab savolni bölib sörang.
+- Kiçik model xato qilişi mumkin: natija ustidagi sarlavha, davr va sörov matniga qarab tekşiring. `qwen3:4b-instruct` (2,5 GB) natijasi, `tests/ai` savollarida: 44 tadan 40 tasi töğri, NVIDIA videokartasida bir savolga 1,8 soniya. Bu savollar böyiça tuzatişlar qilingan, ilgari körilmagan 12 savolda 8 tasi töğri edi.
+
+Buyruq qatoridan ham sörasa böladi: `registr ask <konfiguratsiya> <baza> "savol"`, faqat jadval kerak bölsa `--rows`. Modelni tanlaş: `--set here|claude|other|off <model> [manzil]`. Modellarni soliştiriş uçun `tests/ai` papkasida 44 ta savol va töğri javob sörovlari bor (`questions.txt`, `questions2.txt`, `questions3.txt`).
+
+## Foydalaniş hisobi
+
+Qaysi oyna, röyxat va hisobot köp oçilişini, qaysi filtr va ustun köp işlatilişini sanaydi. Standart holatda öçiq, yoqiş: `registr usage <konfiguratsiya> <baza> on`, öçiriş: `off`, köriş: `show`.
+
+- Faqat kunlik sonlar yoziladi, maydon qiymatlari yozilmaydi. Ma'lumot şu bazadan taşqariga çiqmaydi va 90 kundan keyin öçadi.
+- Alohida xodimning işini körib bölmaydi: administrator umumiy sonlarni köradi, 5 kişidan kam işlatgan joylar yaşiriladi. Har kim faqat özining sonlarini köra oladi.
+- Administrator uni oynadagi sozlamalar menyusida ham yoqadi: «Odatlarga qarab taklif». Boşqa foydalanuvçi şu yerda faqat özi uçun rad etadi.
+
+**Doimiy filtr taklifi.** Hisob yoqilgan bölsa va siz bir röyxatda ayni bir filtrni ketma-ket 5 marta qöysangiz, qatorlar ustida bitta savol çiqadi: röyxat doim şunday oçilsinmi?
+
+- «Ha»: röyxat har safar şu filtr bilan oçiladi, «Qaytariş» darhol bekor qiladi. Keyinroq filtrni olib taşlasangiz, «Endi kerak emas» tugmasi çiqadi.
+- «Hozir emas»: bir oydan keyin yana söraladi. «Boşqa söralmasin»: şu filtr uçun boşqa söralmaydi. Kuniga bitta taklif.
+- Taklif uçun filtr qiymati foydalanuvçining öz sozlamalarida saqlanadi, umumiy sonlarga qöşilmaydi. Hisobni rad etsa öçadi.
+
+## Hujjatlar sayti
+
+`registr docs <papka> [konfiguratsiya …]` oddiy fayllardan sayt yasaydi: diskdan ham, nginx orqali ham oçiladi. Funksiya izohlari `src/docs/ref.txt` da, har misolni test haqiqatan bajaradi.
+Öz matnlaringiz: `docs/site/<konfiguratsiya papkasi>/<obyekt>.<uz|ru|en>.md`. Eski sahifalar öçirilmaydi, böş papkaga yasagan maʼqul.
 
 ## Hozirça yöq
 

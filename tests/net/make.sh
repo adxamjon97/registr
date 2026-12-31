@@ -15,3 +15,8 @@ cert expired ca "DNS:localhost,IP:127.0.0.1" serverAuth old 4
 cert unknown stranger "DNS:localhost,IP:127.0.0.1" serverAuth "" 5
 cert client ca "DNS:client.example.ru" clientAuth "" 6
 rm -r $T; ls -l $O
+# keys of tokens, as openssl writes them in both of its ways
+K=$O/keys; mkdir -p $K
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out $K/rsa.pem 2>/dev/null; openssl rsa -in $K/rsa.pem -traditional -out $K/rsa1.pem 2>/dev/null; openssl pkey -in $K/rsa.pem -pubout -out $K/rsa.pub; openssl rsa -in $K/rsa.pem -RSAPublicKey_out -out $K/rsa1.pub 2>/dev/null
+openssl ecparam -name prime256v1 -genkey -out $K/ec1.pem; openssl pkcs8 -topk8 -nocrypt -in $K/ec1.pem -out $K/ec.pem; openssl pkey -in $K/ec.pem -pubout -out $K/ec.pub
+openssl genpkey -algorithm ed25519 -out $K/ed.pem; openssl pkey -in $K/ed.pem -pubout -out $K/ed.pub

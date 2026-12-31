@@ -1,4 +1,5 @@
 //! External reports and processors, the safe mode they run in and the lists of what is allowed.
+use andoza::bsl_text;
 use registr::form::{form, Ask};
 use registr::interp::Interp;
 use registr::objects::Obj;
@@ -9,34 +10,38 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 const NS: &str = "xmlns=\"http://v8.1c.ru/8.3/MDClasses\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:cfg=\"http://v8.1c.ru/8.1/data/enterprise/current-config\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
-const MODULE: &str = "
-Перем Счет Экспорт;
-Функция Удвоить(Число) Экспорт Возврат Число * 2 КонецФункции
-Функция Итог() Экспорт Возврат ЭтотОбъект.Строки.Итог(\"Кол\") + Сумма КонецФункции
-Функция Макет() Экспорт Возврат ПолучитьМакет(\"Памятка\").ПолучитьТекст() КонецФункции
-Функция Режим() Экспорт Возврат БезопасныйРежим() КонецФункции
-Функция Сделать(Текст) Экспорт
-	Перем Р;
-	Выполнить(Текст);
-	Возврат Р;
-КонецФункции
-Функция Попытаться(Текст) Экспорт
-	Попытка Возврат Сделать(Текст) Исключение Возврат \"нет: \" + ИнформацияОбОшибке().Описание КонецПопытки
-КонецФункции
-Функция ЧерезБазу(Текст) Экспорт Возврат Код.Пуск(Текст) КонецФункции
-Счет = 7;
-";
-const FORM: &str = "
-&НаСервере
-Процедура ПриСозданииНаСервере(Отказ, СтандартнаяОбработка)
-	Объект.Сумма = 5;
-	Сказано = РеквизитФормыВЗначение(\"Объект\").Удвоить(21) + Параметры.Добавка;
-КонецПроцедуры
-&НаКлиенте
-Процедура Нажать(Команда)
-	Попытка Т = Новый ТекстовыйДокумент; Т.Прочитать(\"/etc/hostname\"); Сказано = \"прочел\"; Исключение Сказано = ОписаниеОшибки(); КонецПопытки;
-КонецПроцедуры
-";
+const MODULE: &str = bsl_text! {
+    |
+    |Перем Счет Экспорт;
+    |Функция Удвоить(Число) Экспорт Возврат Число * 2 КонецФункции
+    |Функция Итог() Экспорт Возврат ЭтотОбъект.Строки.Итог("Кол") + Сумма КонецФункции
+    |Функция Макет() Экспорт Возврат ПолучитьМакет("Памятка").ПолучитьТекст() КонецФункции
+    |Функция Режим() Экспорт Возврат БезопасныйРежим() КонецФункции
+    |Функция Сделать(Текст) Экспорт
+    |  Перем Р;
+    |  Выполнить(Текст);
+    |  Возврат Р;
+    |КонецФункции
+    |Функция Попытаться(Текст) Экспорт
+    |  Попытка Возврат Сделать(Текст) Исключение Возврат "нет: " + ИнформацияОбОшибке().Описание КонецПопытки
+    |КонецФункции
+    |Функция ЧерезБазу(Текст) Экспорт Возврат Код.Пуск(Текст) КонецФункции
+    |Счет = 7;
+    |
+};
+const FORM: &str = bsl_text! {
+    |
+    |&НаСервере
+    |Процедура ПриСозданииНаСервере(Отказ, СтандартнаяОбработка)
+    |  Объект.Сумма = 5;
+    |  Сказано = РеквизитФормыВЗначение("Объект").Удвоить(21) + Параметры.Добавка;
+    |КонецПроцедуры
+    |&НаКлиенте
+    |Процедура Нажать(Команда)
+    |  Попытка Т = Новый ТекстовыйДокумент; Т.Прочитать("/etc/hostname"); Сказано = "прочел"; Исключение Сказано = ОписаниеОшибки(); КонецПопытки;
+    |КонецПроцедуры
+    |
+};
 struct Base { dir: PathBuf, at: String }
 impl Drop for Base { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.dir); } }
 fn copy(from: &Path, to: &Path) {
@@ -77,7 +82,7 @@ fn base() -> (Base, Interp, PathBuf) {
     #[cfg(feature = "postgres")]
     if let Ok(url) = std::env::var("REGISTR_PG") {
         let s = dir.file_name().unwrap().to_string_lossy().into_owned();
-        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("CREATE SCHEMA {s}")).unwrap();
+        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE; CREATE SCHEMA {s}")).unwrap();
         at = format!("{url}{}options=-csearch_path%3D{s}", if url.contains('?') { "&" } else { "?" });
     }
     let b = Base { dir, at };
@@ -106,8 +111,11 @@ fn a_processor_of_a_folder_works_like_our_own() {
     let Value::Obj(o) = &v else { panic!("no form") };
     assert_eq!((i.text(&i.get(&v, "сказано").unwrap()).unwrap(), i.text(&i.get(&i.get(&v, "объект").unwrap(), "сумма").unwrap()).unwrap()), ("43".into(), "5".into()));
     assert!(form(o).def.name.starts_with("ВнешняяОбработка.Проба"), "{}", form(o).def.name);
-    // files that have changed are read again
-    write(b.dir.join("out/Проба/Ext/ObjectModule.bsl"), "Функция Удвоить(Ч) Экспорт Возврат Ч * 20 КонецФункции // другая").unwrap();
+    // files that have changed are read again, even when the clock has not moved: Windows counts time in steps of up to 16 ms
+    let module = b.dir.join("out/Проба/Ext/ObjectModule.bsl");
+    let before = std::fs::metadata(&module).unwrap().modified().unwrap();
+    write(&module, "Функция Удвоить(Ч) Экспорт Возврат Ч * 20 КонецФункции // другая").unwrap();
+    std::fs::File::options().write(true).open(&module).unwrap().set_modified(before).unwrap();
     is(&i, &format!("Р = ВнешниеОбработки.Создать({}).Удвоить(1)", q(&f)), "20");
 }
 #[test]

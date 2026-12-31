@@ -63,6 +63,7 @@ impl Value {
             (Sys(a, x), Sys(b, y)) => a == b && x == y,
             (Obj(a), Obj(b)) => Rc::ptr_eq(a, b) || match (&**a, &**b) {
                 (crate::objects::Obj::Manager(a), crate::objects::Obj::Manager(b)) => a == b,
+                (crate::objects::Obj::Own(crate::own::Own::Scheme(a)), crate::objects::Obj::Own(crate::own::Own::Scheme(b))) => a == b,
                 (crate::objects::Obj::MetaList(a), crate::objects::Obj::MetaList(b)) => a == b,
                 (crate::objects::Obj::Item(a, x), crate::objects::Obj::Item(b, y)) | (crate::objects::Obj::Command(a, x), crate::objects::Obj::Command(b, y)) | (crate::objects::Obj::Drawing(a, x), crate::objects::Obj::Drawing(b, y)) => x == y && Rc::ptr_eq(a, b),
                 // types in any order
@@ -82,7 +83,7 @@ impl Value {
             (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
             (Value::Num(a), Value::Num(b)) => a.cmp(b),
             (Value::Date(a), Value::Date(b)) => a.cmp(b),
-            (Value::Str(a), Value::Str(b)) => crate::fast::order(a, b).then_with(|| a.cmp(b)),
+            (Value::Str(a), Value::Str(b)) => crate::collate::order(a, b).then_with(|| a.cmp(b)),
             (Value::Ref(a, x), Value::Ref(b, y)) => (a, x).cmp(&(b, y)),
             _ => kind(self).cmp(&kind(o)),
         }
@@ -119,12 +120,20 @@ pub fn num_text(n: Decimal, frac: Option<u32>, group: &str, point: &str) -> Stri
     out
 }
 /// `Окр`: halves away from zero; a negative number of digits rounds tens.
-pub fn round(n: Decimal, digits: i32) -> Decimal {
-    use rust_decimal::RoundingStrategy::MidpointAwayFromZero as M;
-    if digits >= 0 { return n.round_dp_with_strategy(digits as u32, M); }
+pub fn round(n: Decimal, digits: i32) -> Decimal { round_by(n, digits, rust_decimal::RoundingStrategy::MidpointAwayFromZero) }
+/// `Окр` with `РежимОкругления.Окр15как10`: halves towards zero.
+#[must_use]
+pub fn round_half_down(n: Decimal, digits: i32) -> Decimal { round_by(n, digits, rust_decimal::RoundingStrategy::MidpointTowardZero) }
+/// `РежимОкругления.Окр15как10`: a value of the enumeration or its number, 0.
+pub(crate) fn is_half_down(mode: &Value) -> bool { match mode { Value::Num(number) => number.is_zero(), Value::Sys(_, name) => &**name == "Окр15как10", _ => false } }
+fn round_by(n: Decimal, digits: i32, halves: rust_decimal::RoundingStrategy) -> Decimal {
+    if digits >= 0 { return n.round_dp_with_strategy(digits as u32, halves); }
     let p = Decimal::from(10i64.pow((-digits).min(18) as u32));
-    (n / p).round_dp_with_strategy(0, M) * p
+    (n / p).round_dp_with_strategy(0, halves) * p
 }
+/// `x / y` as the language counts it: 27 digits after the point, measured in 1C:Enterprise 8.5.4. `None`: division by zero or a number that is too big.
+#[must_use]
+pub fn quotient(x: Decimal, y: Decimal) -> Option<Decimal> { x.checked_div(y).map(|n| if n.scale() > 27 { round(n, 27).normalize() } else { n }) }
 
 pub const DAY: i64 = 86400;
 /// Days from 01.01.0001 of a civil date.

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<BusinessProcess uuid="1d9f2898-2e5f-5e9d-86c1-a3f3fb4e42ea">
+<Properties><Name>Контроль</Name><NumberType>String</NumberType><NumberLength>6</NumberLength><Autonumbering>true</Autonumbering><Task>Task.Поручение</Task></Properties>
+<ChildObjects>
+<Attribute uuid="6ba7978a-b6e5-5dc2-9a6f-23806b582c33"><Properties><Name>Сразу</Name><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+</ChildObjects>
+</BusinessProcess>
+</MetaDataObject>

@@ -102,7 +102,7 @@ impl Schedule {
         let gone = (day - day_of(last)) / DAY;
         gone == 0 || self.days > 0 && gone >= self.days
     }
-    fn day_suits(&self, day: i64, last: Option<i64>) -> bool {
+    pub(crate) fn day_suits(&self, day: i64, last: Option<i64>) -> bool {
         let (y, m, d, ..) = value::split_date(day);
         let len = value::days_in_month(y, m);
         let week = |t: i64| t.div_euclid(7 * DAY);
@@ -121,8 +121,8 @@ impl Schedule {
 /// Names of all properties, for `ЗаполнитьЗначенияСвойств`.
 pub(crate) fn fields() -> Vec<String> { FIELDS.iter().map(|f| f.0).chain(["днинедели", "месяцы", "детальныерасписаниядня"]).map(str::to_string).collect() }
 fn at(low: &str) -> Option<usize> { FIELDS.iter().position(|f| f.0 == low || f.1 == low) }
-pub(crate) fn schedule_value(s: Schedule) -> Value { Value::obj(Obj::Job(Thing::Schedule(Box::new(RefCell::new(s))))) }
-fn schedule_of(v: &Value) -> Option<Schedule> { match v { Value::Obj(o) => match &**o { Obj::Job(Thing::Schedule(s)) => Some(s.borrow().clone()), _ => None }, _ => None } }
+pub fn schedule_value(s: Schedule) -> Value { Value::obj(Obj::Job(Thing::Schedule(Box::new(RefCell::new(s))))) }
+pub(crate) fn schedule_of(v: &Value) -> Option<Schedule> { match v { Value::Obj(o) => match &**o { Obj::Job(Thing::Schedule(s)) => Some(s.borrow().clone()), _ => None }, _ => None } }
 /// What `Новый РасписаниеРегламентногоЗадания` gives.
 pub(crate) fn new_schedule() -> Value { schedule_value(Schedule::default()) }
 
@@ -306,9 +306,21 @@ fn last(db: &Db, id: &str) -> R<Option<[Sql; 6]>> {
 
 // ---- the scheduler
 
+impl Interp {
+    /// On a server base a configuration leaves work to scheduled jobs. How many of them wait while no scheduler works; 0: there is nothing to say.
+    pub fn jobs_wait(&self) -> R<usize> {
+        if !self.db.is_pg() { return Ok(0) }
+        let key = "hashtextextended('registr.jobs:' || current_schema(), 0)";
+        // the lock is free: nobody runs them
+        if !matches!(self.db.rows(&format!("SELECT pg_try_advisory_lock({key})"), &[])?.first().map(|r| &r[0]), Some(Sql::Bool(true))) { return Ok(0) }
+        self.db.rows(&format!("SELECT pg_advisory_unlock({key})"), &[])?;
+        Ok(self.regular_jobs().map_err(|x| x.to_string())?.iter().filter(|s| s.on && s.schedule.is_some()).count())
+    }
+}
+
 struct Run { /** While it goes on, and until its end is written down. */ task: Option<Arc<Task>>, row: String, start: i64, end: i64, failed: bool, tries: i64, deadline: Option<i64> }
 /// Starts jobs that are due. There is one for a base: the second one does not start.
-pub struct Scheduler { i: Interp, runs: HashMap<String, Run>, _lock: Option<std::fs::File> }
+pub struct Scheduler { i: Interp, runs: HashMap<String, Run>, _lock: Option<std::fs::File>, /** Messages of integration services. */ _queue: Option<crate::queue::Sender> }
 impl Scheduler {
     pub fn start(i: Interp) -> R<Scheduler> {
         i.admin().map_err(|x| x.to_string())?;
@@ -323,7 +335,8 @@ impl Scheduler {
             match f.try_lock() { Ok(()) => Some(f), Err(std::fs::TryLockError::WouldBlock) => return Err(TWO.into()), Err(x) => return Err(format!("{p}: {x}")) }
         };
         i.db.run("UPDATE \"_ЗапускиЗаданий\" SET \"Состояние\" = ?1, \"Ошибка\" = ?2, \"Конец\" = \"Начало\" WHERE \"Состояние\" = ?3", &[Sql::Text(State::Failed.name().into()), Sql::Text("Работа планировщика была прервана".into()), Sql::Text(State::Active.name().into())])?;
-        Ok(Scheduler { i, runs: HashMap::new(), _lock: lock })
+        let queue = match i.jobs.file() { Some(b) => crate::queue::Sender::start(&i.cfg, b, Default::default())?, None => None };
+        Ok(Scheduler { i, runs: HashMap::new(), _lock: lock, _queue: queue })
     }
     /// Jobs that are switched on: the name, and whether there is a schedule.
     pub fn jobs(&self) -> R<Vec<(String, bool)>> { Ok(self.i.regular_jobs().map_err(|x| x.to_string())?.iter().filter(|s| s.on).map(|s| (self.name(s), s.schedule.is_some())).collect()) }
@@ -362,7 +375,7 @@ impl Scheduler {
         self.i.db.run("INSERT INTO \"_ЗапускиЗаданий\"(\"Запуск\", \"Ид\", \"Начало\", \"Состояние\", \"Повтор\") VALUES(?1, ?2, ?3, ?4, ?5)", &[Sql::Text(row.clone()), Sql::Text(s.id.clone()), Sql::Int(now), Sql::Text(State::Active.name().into()), Sql::Int(tries)])?;
         let Cargo::Array(args) = s.params.clone() else { return Err("параметры не массив".into()) };
         let title = if s.title.is_empty() { self.i.cfg.jobs[s.meta].name.clone() } else { s.title.clone() };
-        let r = self.i.start_job(Order { method: self.i.cfg.jobs[s.meta].method.clone(), args, key: s.key.clone(), title, regular: s.id.clone(), user: s.user.clone() });
+        let r = self.i.start_job(Order { method: self.i.cfg.jobs[s.meta].method.clone(), args, key: s.key.clone(), title, regular: s.id.clone(), user: s.user.clone(), about: (format!("РегламентноеЗадание.{}", self.i.cfg.jobs[s.meta].name), s.title.clone()) });
         let mut run = Run { task: None, row, start: now, end: now, failed: false, tries, deadline: schedule.deadline(now) };
         match r {
             Ok(t) => { said.push(format!("{}: начато{}", self.name(s), if again { format!(", повтор {tries}") } else { String::new() })); run.task = Some(t) }

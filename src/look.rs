@@ -7,10 +7,17 @@ use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::rc::Rc;
 
+#[derive(Default)]
+enum Home { #[default] None, Lines(std::rc::Weak<Lines>), Tree(std::rc::Weak<Obj>) }
 /// Columns of a table; its rows have them, too.
 #[derive(Default)]
-pub struct Heads { list: RefCell<Vec<Col>>, /** Changes when cells of rows may have changed anyhow. */ turn: Cell<u64>, /** Columns somebody searches by. */ keys: Cell<u64>, /** Rows whose cells in those columns have changed since. */ fresh: RefCell<Vec<*const Obj>> }
+pub struct Heads { list: RefCell<Vec<Col>>, /** Where the rows with these columns stand: `Владелец()` of a row. */ home: RefCell<Home>, /** Changes when cells of rows may have changed anyhow. */ turn: Cell<u64>, /** Columns somebody searches by. */ keys: Cell<u64>, /** Rows whose cells in those columns have changed since. */ fresh: RefCell<Vec<*const Obj>> }
 impl Heads {
+    /// The table whose rows these are; the first one stays, copies that share the columns are others.
+    pub fn settle(&self, l: &Rc<Lines>) { if matches!(&*self.home.borrow(), Home::None) { *self.home.borrow_mut() = Home::Lines(Rc::downgrade(l)) } }
+    pub fn settle_tree(&self, top: &Rc<Obj>) { *self.home.borrow_mut() = Home::Tree(Rc::downgrade(top)) }
+    pub fn lines(&self) -> Option<Rc<Lines>> { if let Home::Lines(l) = &*self.home.borrow() { l.upgrade() } else { None } }
+    pub fn top(&self) -> Option<Rc<Obj>> { if let Home::Tree(t) = &*self.home.borrow() { t.upgrade() } else { None } }
     pub fn new(list: Vec<Col>) -> Heads { Heads { list: RefCell::new(list), ..Default::default() } }
     pub fn borrow(&self) -> Ref<'_, Vec<Col>> { self.list.borrow() }
     pub fn borrow_mut(&self) -> RefMut<'_, Vec<Col>> { self.changed(); self.list.borrow_mut() }

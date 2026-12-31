@@ -15,7 +15,7 @@ Belgilar. **Hozir / keyin / yöq**: muhimligi. **S** bitta joyda kiçik iş, **M
 |---|---|---|
 | 8.5.1 | Çiqqan: yakuniy reliz e'loni 2025-12-25. Yangi interfeys "Версия 8.5" | [blog röyxati][list], [özgarişlar][upd851] |
 | 8.5.2, 8.5.3 | Çiqmagan, rejasi 8.5.4 ga qöşilgan | [infostart][r854] |
-| 8.5.4 | Sinov relizi 2026-05-04 (yiğma 8.5.4.1306). Yangi versiya e'loni 2026-12-01. Bu yakuniy relizmi, sahifada aytilmagan: tekşirilmagan | [sinov][t854], [versiya][r854] |
+| 8.5.4 | Sinov relizi 2026-05-04 (yiğma 8.5.4.1306). Yangi versiya e'loni 2026-12-01. Yakuniy reliz 2026-11-25, 8.5.4.2072 (7-bölim) | [sinov][t854], [versiya][r854] |
 | 8.5.5 | Faqat e'lon. 26 vazifadan 16 tasi tayyor, 7 tasi keyingi versiyaga köçgan, 3 tasi rejada (2026-02-26 holati) | [reja][plan855] |
 | 8.5.6 | Faqat e'lon. Röyxatda 22 vazifa, 21 tasi "выполнена". Bu iş bitgani, reliz çiqqani emas | [reja][plan856] |
 
@@ -349,6 +349,26 @@ Har bölakda uçta sozlama: joyi (ustun, kenglik, qator), içi, bosilganda nima 
 
 **Egasi hal qiladigan savollar:** (1) statistika standart holatda yoqiqmi; (2) AI uçun birinçi provayder; (3) erkin sahifa uçun maketni tasdiqlaş.
 
+## 7. Oxirgi versiyalar bilan soliştiriş (2026-12-30)
+Oxirgi çiqqanlar: platforma **8.5.4.2072** (2026-11-25, yakuniy, [manba][r854f]), EDT **2026.2.2** (2026-10-23, [manba][edtblog], [özgarişlar][edt262]), EDT **2027.1.0** esa hali reliz-nomzod (2026-12-21; uning özgarişlar sahifasi oçilmadi, mazmuni **noma'lum**). 8.5.5 va 8.5.6 çiqqani topilmadi.
+
+| Yangilik | Versiya | Bizda | Navbat |
+|---|---|---|---|
+| `Очередь`: ötkazişning bir qismi keyin, tranzaksiya bilan | 8.5.4 | yöq (`src/queue.rs` boşqa narsa: tizimlararo xabarlar) | 1 |
+| Kengaytma xatosida ham işga tuşiş; seans uçun kengaytmani öçiriş | 8.5.4 | xavfsiz rejim bor (`src/ext_safe.rs`), buyruq qatori bilan öçiriş tekşirilmagan | 2 |
+| Konfiguratsiya va kengaytma nazorat yiğindisi | 8.5.4 | **bor**: `ПолучитьКонтрольнуюСуммуКонфигурации`, `registr checksum`; yiğindini özimiz hisoblaymiz, 1C'niki bilan teng emas | tayyor |
+| `ЧтениеФайлаАрхива`: `ИзвлечьВДвоичныеДанные()`, `ЭтоКаталог()`, `ЭтоФайл()` | 8.5.4 | **bor**, faqat ZIP; `УстановитьПараметры` va nomlar kodirovkasi yöq | tayyor |
+| Parolni taxmin qilişdan himoya, sizgan parollar | 8.5.4 | kutiş bor, röyxat yöq | 3 |
+| PDF sahifani rasm qiliş, Office hujjatlarini köriş | 8.5.4 | koddan **bor** (`src/pdf_doc.rs`, `src/office.rs`), 1C'dagi metod nomi noma'lum, oynasi hali yöq | oynasi 2 |
+| Birlaştirişda avval konfiguratsiya, keyin kengaytmalar | EDT 2026.2 | **bor**: `registr merge <papka> --branch <şox>` (`src/merge_branch.rs`), oynasi hali yöq | tayyor |
+| Işga tuşirişda interfeys va mavzu tanlaş | EDT 2026.2 | mavzu bor, interfeys bitta | kerak emas |
+| Bir xil UUID li obyektlarni topiş va tuzatiş | EDT 2026.1 | tekşirilmagan | 2 |
+| Şoxlar va teglar uçun tez filtr | EDT 2026.2 | git oynasi oddiy (R-57) | 3 |
+
+**`Очередь` haqida nima ma'lum (30.12.2026).** E'londa: obyekt metama'lumotda turadi, ölçovlari bor, elementlar bazada saqlanadi va kelgan tartibda olinadi, tranzaksiya bekor bölsa element ham yöqoladi, işlov özi yoki talab bilan boşlanadi, navbat jadvaliga sörov beriş mumkin, kengaytma menejer modulini özgartira oladi, global xossa `Очереди`, fon işlari `BackgroundJob.QueueCollector` va `BackgroundJob.QueueProcessor.<nom>`. **Ma'lum emas:** XML teglari, menejer metodlari, işlov hodisasining nomi va parametrlari, xatodan keyingi tartib. Bularni taxmin qilsak, öz formatimiz paydo böladi va UT kodi işlamaydi. Kerak: 8.5.4 dan bitta navbatli böş konfiguratsiyaning XML dump'i va hujjatdagi şu bölim.
+
+**Litsenziya çegarasi.** Işlatiladi: oçiq hujjatlar, e'lonlar, özimizning konfiguratsiyalarimiz. Işlatilmaydi: 1C dasturini dekompilyatsiya qiliş, uning kodi, rasmlari, logotipi, hujjat matnini köçiriş. Bepul "Community" litsenziyasi 1C ni faqat amaliy yeçimlar işlab çiqiş va sozlaş uçun beradi, dekompilyatsiyani taqiqlaydi ([matni][comm], eski nusxa). U bilan platformalarni soliştiriş mumkinligi yozilmagan: buni huquqşunos aytadi.
+
 [list]: https://wonderland.v8.1c.ru/?SHOWALL_1=1
 [upd851]: https://dl03.1c.ru/content/Platform/8_5_1_189/1cv8upd_8_5_1_189.htm
 [t854]: https://infostart.ru/journal/news/mir-1s/opublikovan-testovyy-reliz-tekhnologicheskoy-platformy-1s-predpriyatie-8-5-4_2683946/
@@ -360,3 +380,7 @@ Har bölakda uçta sozlama: joyi (ustun, kenglik, qator), içi, bosilganda nima 
 [jwtforum]: https://forum.infostart.ru/forum15/topic281102/
 [ext855]: https://infostart.ru/journal/news/mir-1s/rasshireniya-v-8-5-5-boty-v-sisteme-vzaimodeystviya-i-podderzhka-websocket-klientov_2714278/
 [devcon]: https://infostart.ru/public/2667264/
+[r854f]: https://consulting.1c.ru/news/440979.html
+[edtblog]: https://edt.1c.ru/blog/
+[edt262]: https://its.1c.ru/db/content/edtdoc/src/topics/i156.html
+[comm]: https://interface31.ru/tech_it/files/1c/1cv83-community-license.pdf

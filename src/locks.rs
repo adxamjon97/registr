@@ -232,7 +232,7 @@ impl Interp {
     /// Whole tables, in one order for everyone.
     pub(crate) fn lock_whole(&self, metas: &std::collections::BTreeSet<usize>) -> Result<(), String> {
         if !self.db.is_pg() { return Ok(()) }
-        let by: BTreeMap<String, &MetaObj> = metas.iter().map(|m| self.meta(*m)).filter(|m| m.kind != Kind::Constant && m.kind != Kind::Enum).map(|m| (m.table(), m)).collect();
+        let by: BTreeMap<String, &MetaObj> = metas.iter().map(|m| self.meta(*m)).filter(|m| m.kind != Kind::Constant && !m.kind.listed()).map(|m| (m.table(), m)).collect();
         for (t, m) in by { self.lock_table(m, &t, &Take { all: Some(true), ..Default::default() }).map_err(|x| format!("Не удалось заблокировать «{}.{}». {x}", m.kind.ru(), m.name))?; }
         Ok(())
     }

@@ -1,0 +1,400 @@
+# Our own standards: one source for the site (`registr docs`) and for `registr check --standards`. Read by src/docs/rules.rs, checked by tests/standards.rs.
+# The texts are ours. Nothing here is copied from the standards of 1C or from other collections.
+# *group|icon|Russian|Uzbek|English
+# @number|important, speed or reading|ru|uz|en     a standard; whether a program sees it itself: `standards::CHECKED`
+# l ru|uz|en    what to do, in a line
+# w ru|uz|en    why, a paragraph
+# m ru|uz|en|as it was|as it should be    what was measured, a row of a table
+# b, g          lines of code up to a line with a point: wrong and right
+# x ru|uz|en    when it may be otherwise
+# s S-2, M-2    what is near
+*queries|database|Запросы|Sörovlar|Queries
+@S-1|important|Не выполняйте запрос в цикле|Sörovni sikl içida bajarmang|Do not run a query in a loop
+l Возьмите все нужные строки одним запросом.|Kerakli hamma qatorni bitta sörov bilan oling.|Take all the rows you need with one query.
+w Каждый запрос отдельно ходит в базу. Для 1000 товаров это 1000 походов. Если сервер базы стоит на другом компьютере, к каждому добавится дорога по сети.|Har sörov bazaga alohida borib keladi. 1000 ta tovar uçun bu 1000 marta borişdir. Baza serveri boşqa kompyuterda bölsa, har biriga tarmoq yöli ham qöşiladi.|Each query is a trip of its own to the base: 1000 goods are 1000 trips. When the server stands on another computer, the way over the network is added to each.
+m Остатки 1000 товаров, PostgreSQL на этом же компьютере|1000 ta tovar qoldiği, PostgreSQL şu kompyuterda|What is left of 1000 goods, PostgreSQL on the same computer|90 ms|11 ms
+m Остатки 1000 товаров, база в файле|1000 ta tovar qoldiği, fayldagi baza|What is left of 1000 goods, a base in a file|45 ms|17 ms
+b
+Пока Товары.Следующий() Цикл
+  Запрос = Новый Запрос("
+    |ВЫБРАТЬ
+    |  Остатки.КоличествоОстаток КАК Остаток
+    |ИЗ
+    |  РегистрНакопления.ОстаткиТоваров.Остатки(, Товар = &Товар) КАК Остатки
+    |");
+  Запрос.УстановитьПараметр("Товар", Товары.Ссылка);
+  Выборка = Запрос.Выполнить().Выбрать();
+КонецЦикла;
+.
+g
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Товары.Ссылка КАК Товар,
+  |  ЕСТЬNULL(Остатки.КоличествоОстаток, 0) КАК Остаток
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |    ЛЕВОЕ ВНЕШНЕЕ СОЕДИНЕНИЕ РегистрНакопления.ОстаткиТоваров.Остатки КАК Остатки
+  |    ПО Товары.Ссылка = Остатки.Товар
+  |");
+Выборка = Запрос.Выполнить().Выбрать();
+.
+x Цикл точно проходит один-два раза, или каждый шаг зависит от ответа предыдущего. Напишите причину рядом: `// S-1: два склада`.|Sikl bir-ikki marta aylanişi aniq bölsa yoki har qadam oldingisining javobiga boğliq bölsa. Sababini yoniga yozing: `// S-1: ikkita ombor`.|The loop surely goes round once or twice, or each step needs the answer of the one before. Say why beside it: `// S-1: two stores`.
+s S-2, M-2
+@S-2|speed|Отбор виртуальной таблицы задавайте в её параметрах|Virtual jadval şartini uning parametrida bering|Give the filter of a virtual table in its parameters
+l Условие на товар или склад пишите в скобках таблицы, а не в `ГДЕ`.|Tovar yoki ombor şartini `ГДЕ` da emas, jadval qavsi içida yozing.|Write the condition on goods or a store in the brackets of the table, not in `ГДЕ`.
+w Виртуальная таблица сначала считается, потом к ней применяется `ГДЕ`. С условием в скобках считаются только нужные строки, без него все товары на всех складах.|Virtual jadval avval hisoblanadi, `ГДЕ` keyin qöllanadi. Şart qavs içida bölsa, faqat kerakli qatorlar hisoblanadi, bölmasa hamma ombordagi hamma tovar.|A virtual table is counted first and `ГДЕ` works after that. With the condition in the brackets only the rows you need are counted, without it all goods in all stores.
+b
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Остатки.Товар КАК Товар,
+  |  Остатки.КоличествоОстаток КАК Остаток
+  |ИЗ
+  |  РегистрНакопления.ОстаткиТоваров.Остатки КАК Остатки
+  |ГДЕ
+  |  Остатки.Склад = &Склад
+  |");
+.
+g
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Остатки.Товар КАК Товар,
+  |  Остатки.КоличествоОстаток КАК Остаток
+  |ИЗ
+  |  РегистрНакопления.ОстаткиТоваров.Остатки(, Склад = &Склад) КАК Остатки
+  |");
+.
+x Условие на само число, например `КоличествоОстаток > 0`, пишется в `ГДЕ`: до подсчёта его ещё нет.|Sonning öziga şart, masalan `КоличествоОстаток > 0`, `ГДЕ` da yoziladi: hisobdan oldin u hali yöq.|A condition on the figure itself, such as `КоличествоОстаток > 0`, stands in `ГДЕ`: before the counting there is no figure yet.
+s S-1, S-4
+@S-3|important|Пустое значение после левого соединения закрывайте|Çap boğlaniş bergan böş qiymatni yoping|Close the empty value of a left join
+l Число из присоединённой таблицы берите через `ЕСТЬNULL(…, 0)`.|Boğlangan jadvaldagi sonni `ЕСТЬNULL(…, 0)` orqali oling.|Take a figure of the joined table through `ЕСТЬNULL(…, 0)`.
+w Если у товара нет строки в регистре, вместо нуля приходит `NULL`. Сумма с ним тоже `NULL`, и в отчёте пропадает вся строка расчёта, а не один товар.|Tovarning registrda qatori bölmasa, nol örniga `NULL` keladi. U qatnaşgan hisob ham `NULL` böladi va hisobotda son yöqoladi.|When goods have no row in the register, `NULL` comes instead of zero. Whatever is counted with it is `NULL`, too, and the figure is gone from the report.
+b
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Товары.Ссылка КАК Товар,
+  |  Товары.Цена * Остатки.КоличествоОстаток КАК Стоимость
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |    ЛЕВОЕ ВНЕШНЕЕ СОЕДИНЕНИЕ РегистрНакопления.ОстаткиТоваров.Остатки КАК Остатки
+  |    ПО Товары.Ссылка = Остатки.Товар
+  |");
+.
+g
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Товары.Ссылка КАК Товар,
+  |  Товары.Цена * ЕСТЬNULL(Остатки.КоличествоОстаток, 0) КАК Стоимость
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |    ЛЕВОЕ ВНЕШНЕЕ СОЕДИНЕНИЕ РегистрНакопления.ОстаткиТоваров.Остатки КАК Остатки
+  |    ПО Товары.Ссылка = Остатки.Товар
+  |");
+.
+x Нужно отличить «нет записи» от нуля. Тогда проверьте это явно: `Остатки.Товар ЕСТЬ NULL`.|«Yozuv yöq» bilan nolni ajratiş kerak bölsa. Unda buni oçiq tekşiring: `Остатки.Товар ЕСТЬ NULL`.|You have to tell “no record” from zero. Then ask it openly: `Остатки.Товар ЕСТЬ NULL`.
+s S-6
+@S-4|speed|Выбирайте только нужные поля|Faqat kerakli ustunlarni oling|Take only the fields you need
+l Перечислите поля вместо `*`.|`*` örniga ustunlarni sanab yozing.|Name the fields instead of `*`.
+w Со звёздочкой читаются все поля, в том числе табличные части и картинки. Когда в справочник добавят поле, запрос незаметно станет тяжелее.|Yulduzça hamma ustunni öqiydi, jadval qismlari va rasmlar ham kiradi. Spravoçnikka yangi ustun qöşilsa, sörov bildirmasdan oğirlaşadi.|A star reads every field, table parts and pictures among them. When a field is added to the catalog, the query grows heavier and nobody notices.
+b
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  *
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |");
+.
+g
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Товары.Ссылка КАК Товар,
+  |  Товары.Цена КАК Цена
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |");
+.
+x Разовая проверка в консоли запросов.|Sörovlar oynasida bir martalik tekşiriş.|A check for one time in the window of queries.
+s S-2
+@S-5|speed|Считайте, группируйте и сортируйте в запросе|Hisob, guruh va tartibni sörovning özida qiling|Count, group and sort in the query
+l База складывает строки быстрее, чем цикл в модуле.|Baza qatorlarni moduldagi sikldan tezroq qöşadi.|The base adds rows faster than a loop in a module.
+w Чтобы сложить строки в модуле, их сначала надо все передать из базы. Запрос с `СУММА` передаёт одну строку на товар.|Qatorlarni modulda qöşiş uçun avval hammasini bazadan olib keliş kerak. `СУММА` li sörov har tovarga bitta qator beradi.|To add rows in a module all of them have to come from the base first. A query with `СУММА` gives one row for each of the goods.
+b
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Продажи.Сумма КАК Сумма
+  |ИЗ
+  |  РегистрНакопления.Продажи КАК Продажи
+  |");
+Выборка = Запрос.Выполнить().Выбрать();
+Итого = 0;
+Пока Выборка.Следующий() Цикл
+  Итого = Итого + Выборка.Сумма;
+КонецЦикла;
+.
+g
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  СУММА(Продажи.СуммаОборот) КАК Итого
+  |ИЗ
+  |  РегистрНакопления.Продажи.Обороты КАК Продажи
+  |");
+Выборка = Запрос.Выполнить().Выбрать();
+.
+x Правило расчёта нельзя записать в запросе, например оно спрашивает другую программу.|Hisob qoidasini sörovda yozib bölmasa, masalan u boşqa dasturdan söraydi.|The rule cannot be written in a query, such as when it asks another program.
+s M-2
+@S-6|important|Перед делением проверьте ноль|Bölişdan oldin nolni tekşiring|Check for zero before a division
+l Делитель, который приходит из базы, закройте условием `ВЫБОР`.|Bazadan keladigan bölüvçini `ВЫБОР` şarti bilan yoping.|Guard a divisor that comes from the base with `ВЫБОР`.
+w Один товар с нулевым количеством останавливает весь отчёт ошибкой деления.|Miqdori nol bölgan bitta tovar butun hisobotni böliş xatosi bilan töxtatadi.|One of the goods with a zero quantity stops the whole report with an error of division.
+b
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Продажи.Товар КАК Товар,
+  |  Продажи.СуммаОборот / Продажи.КоличествоОборот КАК СредняяЦена
+  |ИЗ
+  |  РегистрНакопления.Продажи.Обороты КАК Продажи
+  |");
+.
+g
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Продажи.Товар КАК Товар,
+  |  ВЫБОР
+  |    КОГДА Продажи.КоличествоОборот = 0
+  |      ТОГДА 0
+  |    ИНАЧЕ Продажи.СуммаОборот / Продажи.КоличествоОборот
+  |  КОНЕЦ КАК СредняяЦена
+  |ИЗ
+  |  РегистрНакопления.Продажи.Обороты КАК Продажи
+  |");
+.
+x Делитель написан числом: `Сумма / 1000`.|Bölüvçi son bilan yozilgan: `Сумма / 1000`.|The divisor is written as a number: `Сумма / 1000`.
+s S-3
+*code|code|Код|Kod|Code
+@K-1|reading|Имя пишется полными словами|Nom töliq sözlardan bölsin|A name is made of whole words
+l Не короче трёх букв, по смыслу того, что внутри.|Uç harfdan kam emas, içidagi narsaning ma'nosi böyiça.|Three letters or more, after the sense of what is inside.
+w Код читают чаще, чем пишут. Через месяц `Т` может быть товаром, таблицей или типом, а `Товар` остаётся товаром.|Kod yozilgandan köra köp öqiladi. Bir oydan keyin `Т` tovar ham, jadval ham, tur ham bölişi mumkin, `Товар` esa tovarligiça qoladi.|Code is read more often than written. In a month `Т` may be goods, a table or a type, while `Товар` is still goods.
+b
+Для Каждого С Из Документ.Товары Цикл
+  Н = С.Количество * С.Цена;
+КонецЦикла;
+.
+g
+Для Каждого СтрокаТовара Из Документ.Товары Цикл
+  Стоимость = СтрокаТовара.Количество * СтрокаТовара.Цена;
+КонецЦикла;
+.
+x Счётчик короткого цикла `Для` и общепринятое `Ид`.|Qisqa `Для` siklining sanoği va hammaga tanilgan `Ид`.|The counter of a short `Для` and the well-known `Ид`.
+s K-2
+@K-2|reading|Функция называется по результату|Funksiyani natijasi bilan nomlang|A function is called by its result
+l `ЦенаТовара`, а не `ПолучитьЦенуТовара`.|`ПолучитьЦенуТовара` emas, `ЦенаТовара`.|`ЦенаТовара`, not `ПолучитьЦенуТовара`.
+w Любая функция что-то возвращает, слово «Получить» ничего не добавляет. Без него строка вызова читается как предложение.|Har funksiya nimadir qaytaradi, «Получить» sözi heç narsa qöşmaydi. Usiz çaqiruv qatori gap kabi öqiladi.|Every function gives something back, so the word “get” adds nothing. Without it the line of the call reads like a sentence.
+b
+Функция ПолучитьЦенуТовара(Товар) Экспорт
+  Возврат Товар.Цена;
+КонецФункции
+.
+g
+Функция ЦенаТовара(Товар) Экспорт
+  Возврат Товар.Цена;
+КонецФункции
+.
+x Функция идёт за данными в другую программу: тогда назовите действие точнее, `ЗагрузитьКурс`.|Funksiya boşqa dasturga ma'lumot uçun borsa: unda işni aniqroq ayting, `ЗагрузитьКурс`.|The function goes to another program for its data: then name the action, `ЗагрузитьКурс`.
+s K-1
+@K-3|important|Ошибку нельзя прятать|Xatoni yaşirmang|Never hide an error
+l Запишите её в журнал и передайте выше.|Uni jurnalga yozing va yuqoriga uzating.|Write it to the log and pass it on.
+w Пустое `Исключение` делает вид, что всё хорошо. Документ не записан, человек об этом не знает, а в журнале ничего нет.|Böş `Исключение` hammasi yaxşi degandek körsatadi. Hujjat yozilmagan, odam bilmaydi, jurnalda ham iz yöq.|An empty `Исключение` pretends that all is well. The document is not written, the person does not know, and the log is silent.
+b
+Попытка
+  Документ.Записать();
+Исключение
+КонецПопытки;
+.
+g
+Попытка
+  Документ.Записать();
+Исключение
+  ЗаписьЖурналаРегистрации("Продажи.Запись", УровеньЖурналаРегистрации.Ошибка, , , ПодробноеПредставлениеОшибки(ИнформацияОбОшибке()));
+  ВызватьИсключение;
+КонецПопытки;
+.
+x Отказ ожидаем и ничего не меняет, например проверка, есть ли файл. Напишите это рядом: `// K-3: файла может не быть`.|Rad javobi kutilgan va heç narsani özgartirmasa, masalan fayl bor-yöqligini tekşiriş. Yoniga yozing: `// K-3: fayl bölmasligi mumkin`.|The refusal is expected and changes nothing, such as when you look whether a file is there. Say it beside: `// K-3: there may be no file`.
+s M-1
+@K-4|reading|Сложному условию дайте имя|Murakkab şartga nom bering|Give a name to a complex condition
+l Сначала запишите условие в переменную, потом проверьте её.|Avval şartni özgaruvçiga yozing, keyin uni tekşiring.|Put the condition into a variable first, then check it.
+w Имя объясняет, зачем условие нужно. В отладчике видно, чему оно равно.|Nom şart nega kerakligini aytadi. Otladçikda uning qiymati körinadi.|The name says what the condition is for, and a debugger shows what it is.
+b
+Если Документ.Проведен И Документ.Дата >= НачалоМесяца(ТекущаяДата()) И Документ.Сумма > 1000000 Тогда
+  Сообщить("Нужна проверка");
+КонецЕсли;
+.
+g
+ЭтоКрупнаяПродажа = Документ.Проведен
+  И Документ.Дата >= НачалоМесяца(ТекущаяДата())
+  И Документ.Сумма > 1000000;
+
+Если ЭтоКрупнаяПродажа Тогда
+  Сообщить("Нужна проверка");
+КонецЕсли;
+.
+x Условие из одного-двух коротких сравнений.|Şart bir-ikki qisqa taqqoslaşdan iborat bölsa.|The condition is one or two short comparisons.
+s K-1
+*data|layers|Данные|Ma'lumot|Data
+@M-1|important|У транзакции должен быть путь назад|Tranzaksiyaning orqaga yöli bölsin|A transaction needs a way back
+l Начали транзакцию: закройте её в `Попытка` и отмените при ошибке.|Tranzaksiya boşladingizmi, uni `Попытка` içida yoping va xatoda bekor qiling.|Once a transaction has begun, close it inside `Попытка` and roll it back after an error.
+w Если между началом и концом случилась ошибка, транзакция остаётся открытой. Она держит блокировки, и другие люди ждут.|Boşi bilan oxiri orasida xato bölsa, tranzaksiya oçiq qoladi. U qulflarni uşlab turadi, boşqalar kutadi.|When an error comes between the beginning and the end, the transaction stays open. It keeps its locks and other people wait.
+b
+НачатьТранзакцию();
+Приход.Записать();
+Расход.Записать();
+ЗафиксироватьТранзакцию();
+.
+g
+НачатьТранзакцию();
+Попытка
+  Приход.Записать();
+  Расход.Записать();
+  ЗафиксироватьТранзакцию();
+Исключение
+  ОтменитьТранзакцию();
+  ВызватьИсключение;
+КонецПопытки;
+.
+x Транзакцию закрывает тот, кто вызвал. Тогда скажите это в комментарии к процедуре.|Tranzaksiyani çaqirgan kod yopadi. Unda buni protsedura izohida ayting.|The code that calls closes it. Then say so in the remark of the procedure.
+s M-3, K-3
+@M-2|speed|Остаток берите из регистра, а не из документов|Qoldiqni hujjatdan emas, registrdan oling|Take what is left from a register, not from documents
+l Для вопросов «сколько есть» и «сколько продано» есть регистры накопления.|«Qança bor» va «qança sotildi» savollariga jamğarma registrlari javob beradi.|Registers of accumulation answer “how much is there” and “how much was sold”.
+w Регистр хранит готовые итоги по месяцам. Сумма по документам каждый раз читает всю историю, и отчёт замедляется вместе с базой.|Registr oylik tayyor yiğindilarni saqlaydi. Hujjatlar böyiça hisob har safar butun tarixni öqiydi, baza ösgan sari hisobot sekinlaşadi.|A register keeps ready totals for each month. A sum over documents reads the whole history each time, and the report slows down as the base grows.
+b
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  СтрокиПродаж.Товар КАК Товар,
+  |  СУММА(СтрокиПродаж.Количество) КАК Продано
+  |ИЗ
+  |  Документ.Реализация.Товары КАК СтрокиПродаж
+  |ГДЕ
+  |  СтрокиПродаж.Ссылка.Проведен
+  |СГРУППИРОВАТЬ ПО
+  |  СтрокиПродаж.Товар
+  |");
+.
+g
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Продажи.Товар КАК Товар,
+  |  Продажи.КоличествоОборот КАК Продано
+  |ИЗ
+  |  РегистрНакопления.Продажи.Обороты КАК Продажи
+  |");
+.
+x Нужны сами документы: печать, проверка, сверка с регистром.|Hujjatlarning özi kerak bölsa: çop etiş, tekşiriş, registr bilan soliştiriş.|You need the documents themselves: to print, to check, to compare with the register.
+s S-5, S-2
+@M-3|important|Сначала заблокируйте, потом читайте остаток|Avval qulflang, keyin qoldiqni öqing|Lock first, then read what is left
+l Перед проверкой остатка поставьте управляемую блокировку на товар и склад.|Qoldiqni tekşirişdan oldin tovar va omborga boşqariladigan qulf qöying.|Before you check what is left, put a managed lock on the goods and the store.
+w Два кассира продают последнюю пачку одновременно. Оба прочитали «осталась одна» и оба продали. С блокировкой второй подождёт и увидит ноль.|Ikki kassir oxirgi paçkani bir vaqtda sotadi. Ikkalasi «bitta qoldi» deb öqidi va ikkalasi sotdi. Qulf bilan ikkinçisi kutadi va nolni köradi.|Two cashiers sell the last pack at once. Both have read “one left” and both have sold it. With a lock the second one waits and sees zero.
+b
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Остатки.КоличествоОстаток КАК Остаток
+  |ИЗ
+  |  РегистрНакопления.ОстаткиТоваров.Остатки(, Товар = &Товар И Склад = &Склад) КАК Остатки
+  |");
+.
+g
+Блокировка = Новый БлокировкаДанных();
+Область = Блокировка.Добавить("РегистрНакопления.ОстаткиТоваров");
+Область.Режим = РежимБлокировкиДанных.Исключительный;
+Область.УстановитьЗначение("Товар", Товар);
+Область.УстановитьЗначение("Склад", Склад);
+Блокировка.Заблокировать();
+
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Остатки.КоличествоОстаток КАК Остаток
+  |ИЗ
+  |  РегистрНакопления.ОстаткиТоваров.Остатки(, Товар = &Товар И Склад = &Склад) КАК Остатки
+  |");
+.
+x Остаток нужен только для показа: отчёт, список, подсказка.|Qoldiq faqat körsatiş uçun kerak bölsa: hisobot, röyxat, maslahat.|The figure is only shown: a report, a list, a hint.
+s M-1
+*window|app-window|Окно|Oyna|Windows
+@O-1|speed|К серверу ходите один раз|Serverga bir marta boring|Go to the server once
+l Соберите всё нужное и вызовите серверную процедуру один раз, не в цикле.|Kerakli narsani yiğing va server protsedurasini siklda emas, bir marta çaqiring.|Gather what is needed and call the procedure of the server once, not in a loop.
+w Каждый вызов ждёт сеть. Сто строк по 50 мс: пять секунд неподвижного окна.|Har çaqiruv tarmoqni kutadi. Yuzta qator 50 ms dan: beş soniya qimirlamaydigan oyna.|Each call waits for the network. A hundred rows of 50 ms each are five seconds of a window that does not move.
+b
+&НаКлиенте
+Процедура ОбновитьЦены(Команда)
+  Для Каждого СтрокаТовара Из Объект.Товары Цикл
+    СтрокаТовара.Цена = ЦенаТовара(СтрокаТовара.Товар);
+  КонецЦикла;
+КонецПроцедуры
+
+&НаСервереБезКонтекста
+Функция ЦенаТовара(Товар)
+  Возврат Товар.Цена;
+КонецФункции
+.
+g
+&НаКлиенте
+Процедура ОбновитьЦены(Команда)
+  ЗаполнитьЦены();
+КонецПроцедуры
+
+&НаСервере
+Процедура ЗаполнитьЦены()
+  Для Каждого СтрокаТовара Из Объект.Товары Цикл
+    СтрокаТовара.Цена = СтрокаТовара.Товар.Цена;
+  КонецЦикла;
+КонецПроцедуры
+.
+x Большая работа идёт порциями, и человек видит ход и может её остановить.|Katta iş bölaklab ketayotgan bölsa, odam uning borişini körsa va töxtata olsa.|Long work goes in portions, and a person sees how it goes and can stop it.
+s O-2, S-1
+@O-2|important|Долгую работу выполняйте в фоне|Uzoq işni fonda bajaring|Do long work in the background
+l Всё, что длится дольше секунды, запускайте фоновым заданием и показывайте ход.|Bir soniyadan uzoq işni fon vazifasi qilib boşlang va borişini körsating.|Start whatever takes longer than a second as a background job and show how it goes.
+w Окно, которое не отвечает, люди закрывают через диспетчер задач. Вместе с ним пропадает введённый документ.|Javob bermagan oynani odamlar vazifalar menejeri orqali yopadi. Kiritilgan hujjat ham u bilan yöqoladi.|People close a window that does not answer by the task manager, and the document they were typing goes with it.
+b
+&НаСервере
+Процедура ЗагрузитьНаСервере()
+  Загрузка.ЗагрузитьВсеЦены();
+КонецПроцедуры
+.
+g
+&НаСервере
+Процедура ЗагрузитьНаСервере()
+  Задание = ФоновыеЗадания.Выполнить("Загрузка.ЗагрузитьВсеЦены", , , "Загрузка цен");
+  ИдентификаторЗадания = Задание.УникальныйИдентификатор;
+КонецПроцедуры
+.
+x Работа по расписанию, у которой нет окна.|Jadval böyiça işlaydigan, oynasi yöq iş.|Scheduled work that has no window.
+s O-1
+*safety|key-round|Безопасность|Xavfsizlik|Safety
+@X-1|important|Пароль и ключ не хранят в коде|Parol va kalitni kodda saqlamang|No passwords or keys in the code
+l Берите их из защищённых настроек, а не из модуля.|Ularni moduldan emas, himoyalangan sozlamadan oling.|Take them from protected settings, not from a module.
+w Модуль видят все разработчики, он попадает в копии и в Git. Пароль из истории уже не убрать, его придётся менять.|Modulni hamma dasturçi köradi, u nusxalarga va Git'ga tuşadi. Tarixdagi parolni olib bölmaydi, uni almaştirişga töğri keladi.|All developers see a module, and it gets into copies and Git. A password cannot be taken out of the history, it has to be changed.
+b
+Пароль = "qwerty123";
+Соединение = Новый HTTPСоединение("api.example.ru", 443, "shop", Пароль);
+.
+g
+Пароль = Константы.ПарольОбмена.Получить();
+Соединение = Новый HTTPСоединение("api.example.ru", 443, "shop", Пароль);
+.
+x Придуманный пароль проверочной базы, которая живёт минуту.|Bir daqiqa yaşaydigan sinov bazasining öylab topilgan paroli.|A made-up password of a test base that lives for a minute.
+s X-2
+@X-2|important|Значение передают параметром, а не склеивают с запросом|Qiymatni sörovga yopiştirmang, parametr qiling|Pass a value as a parameter, do not paste it into a query
+l Пишите `&Имя` и `УстановитьПараметр`.|`&Имя` va `УстановитьПараметр` yozing.|Write `&Имя` and `УстановитьПараметр`.
+w В тексте от человека может стоять кавычка или кусок запроса: в лучшем случае ошибка, в худшем чужие данные. С параметром текст остаётся текстом.|Odam yozgan matnda qoştirnoq yoki sörov bölagi bölişi mumkin: yaxşisi xato, yomoni begona ma'lumot. Parametr bilan matn matnligiça qoladi.|What a person types may hold a quote or a piece of a query: an error at best, data of others at worst. In a parameter a text stays a text.
+b
+Запрос = Новый Запрос("ВЫБРАТЬ Товары.Ссылка КАК Товар ИЗ Справочник.Товары КАК Товары ГДЕ Товары.Наименование = """ + СтрокаПоиска + """");
+.
+g
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Товары.Ссылка КАК Товар
+  |ИЗ
+  |  Справочник.Товары КАК Товары
+  |ГДЕ
+  |  Товары.Наименование = &Наименование
+  |");
+Запрос.УстановитьПараметр("Наименование", СтрокаПоиска);
+.
+x Склеивается имя таблицы или поля из своего списка, а не то, что ввёл человек.|Odam yozgani emas, özingizning röyxatingizdagi jadval yoki ustun nomi qöşilsa.|What is added is the name of a table or a field from your own list, not what a person has typed.
+s X-1

@@ -3,7 +3,7 @@
 <setForNewObjects>false</setForNewObjects>
 <setForAttributesByDefault>true</setForAttributesByDefault>
 <independentRightsOfChildObjects>false</independentRightsOfChildObjects>
-<object><name>Configuration.МалаяТорговля</name><right><name>ThinClient</name><value>true</value></right><right><name>SaveUserData</name><value>true</value></right><right><name>Output</name><value>true</value></right></object>
+<object><name>Configuration.МалаяТорговля</name><right><name>MainWindowModeNormal</name><value>true</value></right><right><name>ThinClient</name><value>true</value></right><right><name>SaveUserData</name><value>true</value></right><right><name>Output</name><value>true</value></right></object>
 <object><name>Catalog.Единицы</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
 <object><name>Catalog.Склады</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
 <object><name>Catalog.Товары</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>

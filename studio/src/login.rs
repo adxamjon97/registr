@@ -5,6 +5,7 @@ use crate::app::hide_password;
 use crate::{bases, icons};
 use crate::look::{self, Look, SMALL, TEXT, bold, icon, icon_button, plain_button, sans, text};
 use eframe::egui::{self, Color32, Context, Event, Frame, Id, Key, Label, Layout, Margin, Modifiers, Panel, Rect, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, pos2, text_edit::TextEditState, vec2};
+use registr::provider::{self, Signing, Step};
 use registr::users::{self, Login, Pass};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -17,8 +18,8 @@ const SILENCE: Duration = Duration::from_secs(15);
 
 #[derive(Debug)]
 pub enum Out { /** To the list of bases. */ Back, Enter(Login) }
-enum News { /** Who may be offered, `None` in a base without users; then what came of the user of the environment. */ Users(Option<Vec<String>>, Option<Option<Pass>>), Checked(Option<Pass>) }
-enum State { /** The base is asked who its users are. */ Look, /** Modules of the configuration start their work, nobody was asked for a name. */ Work, Form, /** A password of so many letters is checked. */ Check(usize), /** What went wrong: title and text. */ Off(String, String) }
+enum News { /** Who may be offered, `None` in a base without users; then what came of the user of the environment. */ Users(Option<Vec<String>>, Option<Option<Pass>>, /** The provider of accounts, as he is called. */ Option<String>), Checked(Option<Pass>) }
+enum State { /** The base is asked who its users are. */ Look, /** Modules of the configuration start their work, nobody was asked for a name. */ Work, Form, /** A password of so many letters is checked. */ Check(usize), /** The person is in the browser, at this address. */ Browser(Option<String>), /** What went wrong: title and text. */ Off(String, String) }
 /// The list under the name.
 #[derive(Default)]
 struct Drop { open: bool, /** The row the keyboard is at. */ at: Option<usize>, /** All the names, not only those like the typed one. */ all: bool, reveal: bool, top: f32 }
@@ -29,6 +30,7 @@ pub struct Door {
     state: State, news: Option<Receiver<Result<News, String>>>, since: Instant, users: Vec<String>,
     /** Modules run when the base opens; how many times that was painted. */ begins: bool, painted: u8,
     user: String, password: String, /** The password is seen. */ seen: bool, error: String, /** Known after the first letter. */ caps: Option<bool>, list: Drop, focus: Option<Id>,
+    /** Accounts of an organisation let in, too. */ offer: Option<String>, signing: Option<Signing>,
 }
 fn user_id() -> Id { Id::unique("login-user") }
 fn password_id() -> Id { Id::unique("login-password") }
@@ -40,11 +42,14 @@ impl Door {
     /// `env`: the user of `REGISTR_USER` and `REGISTR_PASSWORD` is tried first.
     pub fn new(ctx: &Context, xml: PathBuf, base: &str, name: &str, dark: bool, env: bool) -> Door {
         let var = |n| std::env::var(n).unwrap_or_default();
-        Door::at(ctx, bases::users(), xml, base, name, dark, env.then(|| (var("REGISTR_USER"), var("REGISTR_PASSWORD"))).filter(|x| !x.0.trim().is_empty()))
+        let known = || (var("REGISTR_USER"), var("REGISTR_PASSWORD"));
+        let chosen = || (bases::manner(base).user, String::new());
+        let has_name = |who: &(String, String)| !who.0.trim().is_empty();
+        Door::at(ctx, bases::users(), xml, base, name, dark, env.then(|| Some(known()).filter(has_name).or_else(|| Some(chosen()).filter(has_name))).flatten())
     }
     fn at(ctx: &Context, file: PathBuf, xml: PathBuf, base: &str, name: &str, dark: bool, me: Option<(String, String)>) -> Door {
         let user = me.as_ref().map_or_else(|| bases::last_user(&file, &hide_password(base)), |m| m.0.trim().into());
-        let mut d = Door { begins: registr::launch::begins(&xml), painted: 0, xml, base: base.into(), name: name.into(), dark, out: None, file, server: host(base), state: State::Look, news: None, since: Instant::now(), users: vec![], user, password: String::new(), seen: false, error: String::new(), caps: None, list: Drop::default(), focus: None };
+        let mut d = Door { begins: registr::launch::begins(&xml), painted: 0, xml, base: base.into(), name: name.into(), dark, out: None, file, server: host(base), state: State::Look, news: None, since: Instant::now(), users: vec![], user, password: String::new(), seen: false, error: String::new(), caps: None, list: Drop::default(), focus: None, offer: None, signing: None };
         d.look(ctx, me);
         d
     }
@@ -52,8 +57,10 @@ impl Door {
         self.state = State::Look;
         self.thread(ctx, move |base| {
             let all = users::offered(base)?;
-            let me = match (me, &all) { (Some((n, mut p)), Some(_)) => { let r = users::check(base, &n, &p); wipe(&mut p); Some(r?) } _ => None };
-            Ok(News::Users(all, me))
+            let me = match (me, &all) { (Some((n, p)), Some(_)) if p.is_empty() => users::check_open(base, &n)?.map(Some), (Some((n, mut p)), Some(_)) => { let r = users::check(base, &n, &p); wipe(&mut p); Some(r?) } _ => None };
+            // a provider that cannot be read leaves the passwords
+            let offer = all.as_ref().and_then(|_| provider::offer(base).ok().flatten());
+            Ok(News::Users(all, me, offer))
         });
     }
     fn thread(&mut self, ctx: &Context, work: impl FnOnce(&str) -> Result<News, String> + Send + 'static) {
@@ -76,12 +83,31 @@ impl Door {
             _ => {}
         }
     }
+    /// The entry through the browser goes on by itself.
+    fn sign(&mut self) {
+        let Some(s) = &self.signing else { return };
+        match s.step() {
+            Step::Busy => {}
+            Step::Browser(url) => self.browse(url),
+            Step::Done(r) => { self.signing = None; match r { Ok(p) => self.out = Some(Out::Enter(Login::Provider(p))), Err(x) => self.form(&x) } }
+        }
+    }
+    fn browse(&mut self, url: String) {
+        let web = ["https://", "http://"].iter().any(|p| url.starts_with(p));
+        match if web { crate::work::links::browse(&url) } else { Err(std::io::ErrorKind::InvalidInput.into()) } { Ok(()) => self.state = State::Browser(Some(url)), Err(x) => { self.signing = None; self.form(&t!("Браузер не открылся: {x}", x)) } }
+    }
+    fn by_provider(&mut self, ctx: &Context) {
+        wipe(&mut self.password);
+        self.error.clear();
+        let c = ctx.clone();
+        match Signing::start(&self.base, move || c.request_repaint()) { Ok(s) => (self.signing, self.state, self.list) = (Some(s), State::Browser(None), Drop::default()), Err(x) => self.form(&x) }
+    }
     fn take(&mut self, r: Result<News, String>) {
         self.news = None;
         match r {
-            Ok(News::Users(None, _)) => self.out = Some(Out::Enter(Login::Env)),
-            Ok(News::Users(Some(u), me)) => {
-                self.users = u;
+            Ok(News::Users(None, ..)) => self.out = Some(Out::Enter(Login::Env)),
+            Ok(News::Users(Some(u), me, offer)) => {
+                (self.users, self.offer) = (u, offer);
                 match me { Some(r) => self.checked(r), None => { if let ("", [one]) = (&*self.user, &self.users[..]) { self.user = one.clone() } self.form("") } }
             }
             Ok(News::Checked(r)) => self.checked(r),
@@ -99,13 +125,13 @@ impl Door {
     /// The start of the work holds this thread: `None` until the person was shown that it goes on, then the one who enters.
     pub fn hold(&mut self, ctx: &Context, who: Login) -> Option<Login> {
         if !self.begins || self.painted > 1 { self.painted = 0; return Some(who) }
-        if matches!(self.state, State::Look) { self.state = State::Work }
+        if matches!(self.state, State::Look | State::Browser(_)) { self.state = State::Work }
         self.out = Some(Out::Enter(who));
         ctx.request_repaint();
         None
     }
     /// The user is known but his work did not open.
-    pub fn fail(&mut self, x: String) { if self.users.is_empty() { self.off(tr(SHUT).into(), x) } else { eprintln!("{SHUT}: {x}"); self.form(&x) } }
+    pub fn fail(&mut self, x: String) { if self.users.is_empty() && self.offer.is_none() { self.off(tr(SHUT).into(), x) } else { eprintln!("{SHUT}: {x}"); self.form(&x) } }
     /// Another try would end the same.
     pub fn broken(&self) -> bool { matches!(&self.state, State::Off(t, _) if t == tr(SHUT)) }
     /// The name comes first the next time.
@@ -133,7 +159,7 @@ impl Door {
     }
     fn keys(&mut self, ctx: &Context) {
         let hit = |k| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
-        if hit(Key::Escape) { if self.list.open { self.list.open = false; self.focus = Some(user_id()) } else { self.out = Some(Out::Back) } return }
+        if hit(Key::Escape) { if self.signing.take().is_some() { self.form("") } else if self.list.open { self.list.open = false; self.focus = Some(user_id()) } else { self.out = Some(Out::Back) } return }
         if !matches!(self.state, State::Form) { return }
         let at = ctx.memory(|m| m.focused());
         if at == Some(user_id()) {
@@ -155,6 +181,7 @@ impl Door {
         if !look::ready(&ctx, self.dark) { return }
         let l = look::of(self.dark);
         self.receive();
+        self.sign();
         if self.out.is_some() { self.painted += 1 } else { self.keys(&ctx) }
         ui.painter().rect_filled(ui.max_rect(), 0.0, l.bg);
         Panel::top("login-top").exact_size(crate::chrome::HEIGHT).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin { left: 12, right: 16, top: 0, bottom: 0 })).show(ui, |ui| ui.horizontal_centered(|ui| {
@@ -171,6 +198,21 @@ impl Door {
                 if matches!(self.state, State::Look) && self.since.elapsed() < Duration::from_millis(250) { return }
                 let t = match self.server.as_deref() { Some("") => t!("Подключаюсь к серверу").into(), Some(s) => t!("Подключаюсь к серверу {s}", s), None => t!("Открываю базу").into() };
                 middle(ui, 56.0, |ui| { let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover()); spin(ui, r.center(), 32.0, l.muted); ui.add_space(12.0); ui.label(RichText::new(t).font(bold(TEXT))); });
+            }
+            State::Browser(url) => {
+                let (mut stop, mut again) = (false, false);
+                middle(ui, 150.0, |ui| {
+                    let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
+                    spin(ui, r.center(), 32.0, l.muted);
+                    ui.add_space(12.0);
+                    ui.label(RichText::new(if url.is_some() { t!("Войдите в открывшемся браузере") } else { t!("Связываюсь с сервером учётных записей") }).font(bold(TEXT)));
+                    ui.add_space(12.0);
+                    stop = plain_button(ui, l, "", t!("Отмена"), "Esc").clicked();
+                    if url.is_some() { ui.add_space(4.0); again = look::link(ui, l, icons::REFRESH_CW, t!("Открыть браузер ещё раз")).clicked() }
+                });
+                let u = url.clone().filter(|_| again);
+                if let Some(u) = u { self.browse(u) }
+                if stop { self.signing = None; self.form("") }
             }
             State::Off(title, x) => {
                 let mut again = false;
@@ -207,8 +249,8 @@ impl Door {
         if !self.error.is_empty() { said.push((self.error.clone(), l.err)) }
         if self.caps == Some(true) && wait.is_none() { said.push((t!("Включён Caps Lock").into(), l.warn)) }
         let said: Vec<_> = said.into_iter().map(|(t, c)| { let h = ui.painter().layout(t.clone(), sans(13.0), c, w - 22.0).rows.len() as f32 * 19.0; (t, c, h) }).collect();
-        let tall = 268.0 + said.iter().map(|s| s.2 + 6.0).sum::<f32>();
-        let mut go = false;
+        let tall = 268.0 + if self.offer.is_some() { 79.0 } else { 0.0 } + said.iter().map(|s| s.2 + 6.0).sum::<f32>();
+        let (mut go, mut provider) = (false, false);
         ScrollArea::vertical().id_salt("login").auto_shrink(false).show(ui, |ui| {
             let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), tall.max(ui.available_height())), Sense::hover());
             // a little above the middle, as in the mockup, while there is room
@@ -245,9 +287,18 @@ impl Door {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.left() + 22.0, r.top()), r.max)).layout(Layout::top_down(egui::Align::Min)), |ui| ui.add(Label::new(RichText::new(t).font(sans(13.0)).line_height(Some(19.0)).color(*c)).wrap()));
             }
             go = enter(ui, l, part(20.0, 36.0), wait.is_some());
+            if let Some(n) = &self.offer {
+                let r = part(12.0, 19.0);
+                let g = ui.painter().layout_no_wrap(t!("или").into(), sans(13.0), l.muted);
+                let half = (w - g.size().x) / 2.0 - 8.0;
+                for x in [r.left()..=r.left() + half, r.right() - half..=r.right()] { ui.painter().hline(x, r.center().y, Stroke::new(1.0, l.line)); }
+                ui.painter().galley(r.center() - g.size() / 2.0, g, l.muted);
+                provider = organisation(ui, l, part(12.0, 36.0), n, wait.is_none());
+            }
             if self.list.open { self.names(l, &ctx, field) }
         });
         if go { self.submit(&ctx) }
+        if provider { self.by_provider(&ctx) }
     }
     /// The list under the field; it goes when the person looks elsewhere.
     fn names(&mut self, l: &Look, ctx: &Context, field: Rect) {
@@ -322,6 +373,21 @@ fn enter(ui: &Ui, l: &Look, r: Rect, busy: bool) -> bool {
     ui.painter().galley(pos2(left + if busy { 26.0 } else { 0.0 }, r.center().y - g.size().y / 2.0), g, white);
     if resp.has_focus() { ui.painter().rect_stroke(r, 6.0, Stroke::new(2.0, l.text), StrokeKind::Inside); }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !busy, label));
+    resp.clicked()
+}
+/// The second way in. `n`: how the administrator has called the provider.
+fn organisation(ui: &Ui, l: &Look, r: Rect, n: &str, free: bool) -> bool {
+    let resp = ui.interact(r, Id::unique("login-provider"), if free { Sense::click() } else { Sense::hover() });
+    let label = t!("Войти через учётную запись организации");
+    ui.painter().rect(r, 6.0, if free && resp.hovered() { l.hover } else { l.bg }, Stroke::new(1.0, l.ctl), StrokeKind::Inside);
+    let c = if free { l.text } else { l.muted };
+    let g = ui.painter().layout_no_wrap(label.into(), sans(TEXT), c);
+    let left = r.center().x - (g.size().x + 26.0) / 2.0;
+    icon(ui, pos2(left + 9.0, r.center().y), icons::KEY, 17.0, c);
+    ui.painter().galley(pos2(left + 26.0, r.center().y - g.size().y / 2.0), g, c);
+    if resp.has_focus() { ui.painter().rect_stroke(r, 6.0, Stroke::new(2.0, l.acc), StrokeKind::Inside); }
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, free, label));
+    let resp = if n.is_empty() { resp } else { resp.on_hover_text(n) };
     resp.clicked()
 }
 /// An icon that turns once in a second.
@@ -446,6 +512,30 @@ mod tests {
             d.wait(Duration::from_secs(60));
             assert_eq!((d.out.is_some(), d.error.as_str()), (ok, if ok { "" } else { WRONG }), "{n}");
         }
+    }
+    #[test]
+    fn the_account_of_an_organisation_is_the_second_way_in() {
+        let (b, ctx) = (Base::full("idp"), Context::default());
+        assert!(b.door(None).offer.is_none());
+        let Ok(Some(p)) = users::check(&b.data(), "Администратор", "Пароль1") else { panic!() };
+        let i = Interp::open_as(&root(), &b.data(), Login::Pass(p)).unwrap();
+        // one that takes a call and never answers, until it goes
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        i.set_provider(Some(&provider::Provider { issuer: format!("http://{}", silent.local_addr().unwrap()), client: "registr".into(), name: "Почта".into(), mail: true, secret: false }), None).unwrap();
+        drop(i);
+        let mut d = b.door(None);
+        assert_eq!(d.offer.as_deref(), Some("Почта"));
+        d.password = "начато".into();
+        for _ in 0..3 { frame(&mut d, &ctx, vec![]) }
+        d.by_provider(&ctx);
+        assert!(matches!(d.state, State::Browser(None)) && d.password.is_empty());
+        // Esc goes back to the names, not to the list of bases
+        key(&mut d, &ctx, Key::Escape);
+        assert!(d.out.is_none() && d.signing.is_none() && matches!(d.state, State::Form));
+        drop(silent);
+        d.by_provider(&ctx);
+        for _ in 0..600 { if d.signing.is_none() { break } frame(&mut d, &ctx, vec![]); std::thread::sleep(Duration::from_millis(20)) }
+        assert!(d.out.is_none() && matches!(d.state, State::Form) && !d.error.is_empty());
     }
     #[test]
     fn a_silent_server_is_named_and_asked_again() {

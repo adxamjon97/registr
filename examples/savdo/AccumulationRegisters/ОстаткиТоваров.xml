@@ -1,6 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<AccumulationRegister uuid="a3927472-abc5-5356-9736-eeff6d93b477">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.ОстаткиТоваров" category="Record">
+				<xr:TypeId>a46953a1-4f42-597e-a36e-ad0701f6cf5c</xr:TypeId>
+				<xr:ValueId>214ab6f1-fe6d-5d3c-ad87-c9bebbf89c6c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.ОстаткиТоваров" category="Manager">
+				<xr:TypeId>b9909a2c-707e-5b93-ad82-109bb61e3b2a</xr:TypeId>
+				<xr:ValueId>fdce67b9-6e73-5389-8eae-75357b4d57ad</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.ОстаткиТоваров" category="Selection">
+				<xr:TypeId>d069baf1-f8d1-56bf-8911-a564ce33234d</xr:TypeId>
+				<xr:ValueId>78a81f2d-ec78-5337-a0e7-d10a148e0283</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.ОстаткиТоваров" category="List">
+				<xr:TypeId>fc65f036-f872-54af-a9ae-aaa153001156</xr:TypeId>
+				<xr:ValueId>fc85884a-f6be-5f6b-990b-a70d05312fa7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.ОстаткиТоваров" category="RecordSet">
+				<xr:TypeId>5267ebc6-cadc-58bb-bb83-59e819234ff2</xr:TypeId>
+				<xr:ValueId>b6f6011c-cfcb-59b1-a161-748d619e0926</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.ОстаткиТоваров" category="RecordKey">
+				<xr:TypeId>e8de662d-ce12-5d71-97bb-c62bcd9a63de</xr:TypeId>
+				<xr:ValueId>1f7755b3-18a4-53cd-97d0-789a000cdd54</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>ОстаткиТоваров</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Остатки товаров</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
 		<ChildObjects>
 			<Resource uuid="1791c61d-3174-5a28-8761-3d98fecafb29"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>

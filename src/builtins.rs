@@ -29,6 +29,7 @@ const ENUMS: &[(&str, &[&str])] = &[
     ("СпособIMAPАутентификации|IMAPAuthenticationMode", &["ПоУмолчанию|Default", "CRAMMD5", "Login", "Plain"]),
     ("ТипТекстаПочтовогоСообщения|InternetMailTextType", &["ПростойТекст|PlainText", "HTML", "РазмеченныйТекст|RichText"]),
     ("ВажностьИнтернетПочтовогоСообщения|InternetMailMessageImportance", &["Высокая|High", "Наивысшая|Highest", "Наименьшая|Lowest", "Низкая|Low", "Обычная|Normal"]),
+    ("СтатусРазбораИнтернетПочтовогоСообщения|InternetMailMessageParseStatus", &["ОшибокНеОбнаружено|ErrorsNotDetected", "ОбнаруженыОшибки|ErrorsDetected"]),
     ("ОбработкаТекстаИнтернетПочтовогоСообщения|InternetMailTextProcessing", &["Обрабатывать|Process", "НеОбрабатывать|DontProcess"]),
     ("СпособКодированияНеASCIIСимволовИнтернетПочтовогоСообщения|InternetMailMessageNonASCIISymbolsEncodingMode", &["MIME", "QuotedPrintable", "БезКодирования|None"]),
     ("ВидДвиженияНакопления|AccumulationRecordType", &["Приход|Receipt", "Расход|Expense"]),
@@ -49,11 +50,12 @@ const ENUMS: &[(&str, &[&str])] = &[
     ("РежимТранзакцииЗаписиЖурналаРегистрации|EventLogEntryTransactionMode", &["Независимая|Independent", "Транзакционная|Transactional"]),
     ("ТипПлатформы|PlatformType", &["Linux_x86|Linux_x86", "Linux_x86_64|Linux_x86_64", "Linux_ARM64|Linux_ARM64", "Linux_E2K|Linux_E2K", "MacOS_x86|MacOS_x86", "MacOS_x86_64|MacOS_x86_64", "Windows_x86|Windows_x86", "Windows_x86_64|Windows_x86_64"]),
     ("СкоростьКлиентскогоСоединения|ClientConnectionSpeed", &["Обычная|Normal", "Низкая|Low"]),
+    ("РежимОсновногоОкнаКлиентскогоПриложения|MainClientApplicationWindowMode", &["Обычный|Normal", "РабочееМесто|Workplace", "ВстроенноеРабочееМесто|EmbeddedWorkplace", "ПолноэкранноеРабочееМесто|FullscreenWorkplace", "Киоск|Kiosk"]),
     ("ВидКлиентскогоПриложения|ClientApplicationType", &["ТонкийКлиент|ThinClient", "ТолстыйКлиент|ThickClient", "ВебКлиент|WebClient", "МобильныйКлиент|MobileClient"]),
     ("РежимДиалогаВопрос|QuestionDialogMode", &["ДаНет|YesNo", "ДаНетОтмена|YesNoCancel", "ОК|OK", "ОКОтмена|OKCancel", "ПовторитьОтмена|RetryCancel", "ПрерватьПовторитьПропустить|AbortRetryIgnore"]),
     ("КодВозвратаДиалога|DialogReturnCode", &["Да|Yes", "Нет|No", "ОК|OK", "Отмена|Cancel", "Повторить|Retry", "Прервать|Abort", "Пропустить|Ignore", "Таймаут|Timeout"]),
     ("РежимОткрытияОкнаФормы|FormWindowOpeningMode", &["Независимый|Independent", "БлокироватьВесьИнтерфейс|LockWholeInterface", "БлокироватьОкноВладельца|LockOwnerWindow"]),
-    ("ВидСравненияКомпоновкиДанных|DataCompositionComparisonType", &["Равно|Equal", "НеРавно|NotEqual", "Больше|Greater", "БольшеИлиРавно|GreaterOrEqual", "Меньше|Less", "МеньшеИлиРавно|LessOrEqual", "ВСписке|InList", "НеВСписке|NotInList", "Содержит|Contains", "НеСодержит|NotContains", "НачинаетсяС|BeginsWith", "НеНачинаетсяС|NotBeginsWith", "Заполнено|Filled", "НеЗаполнено|NotFilled", "ВИерархии|InHierarchy", "НеВИерархии|NotInHierarchy", "ВСпискеПоИерархии|InListByHierarchy", "НеВСпискеПоИерархии|NotInListByHierarchy"]),
+    ("ВидСравненияКомпоновкиДанных|DataCompositionComparisonType", &["Равно|Equal", "НеРавно|NotEqual", "Больше|Greater", "БольшеИлиРавно|GreaterOrEqual", "Меньше|Less", "МеньшеИлиРавно|LessOrEqual", "ВСписке|InList", "НеВСписке|NotInList", "Содержит|Contains", "НеСодержит|NotContains", "НачинаетсяС|BeginsWith", "НеНачинаетсяС|NotBeginsWith", "Заполнено|Filled", "НеЗаполнено|NotFilled", "ВИерархии|InHierarchy", "НеВИерархии|NotInHierarchy", "ВСпискеПоИерархии|InListByHierarchy", "НеВСпискеПоИерархии|NotInListByHierarchy", "Подобно|Like", "НеПодобно|NotLike"]),
     ("НаправлениеСортировки|SortDirection", &["Возр|Asc", "Убыв|Desc"]),
     ("НаправлениеСортировкиКомпоновкиДанных|DataCompositionSortDirection", &["Возр|Asc", "Убыв|Desc"]),
     ("ТипГруппыЭлементовОтбораКомпоновкиДанных|DataCompositionFilterItemsGroupType", &["ГруппаИ|AndGroup", "ГруппаИли|OrGroup", "ГруппаНе|NotGroup"]),
@@ -70,8 +72,9 @@ const ENUMS: &[(&str, &[&str])] = &[
     ("ТипЗаголовкаПолейКомпоновкиДанных|DataCompositionFieldsTitleType", &["Авто|Auto", "Полный|Full", "Краткий|Short"]),
     ("ВариантСтандартногоПериода|StandardPeriodVariant", &["Произвольный|Custom", "Сегодня|Today", "Вчера|Yesterday", "Завтра|Tomorrow", "ЭтаНеделя|ThisWeek", "ПрошлаяНеделя|LastWeek", "СледующаяНеделя|NextWeek", "ЭтотМесяц|ThisMonth", "ПрошлыйМесяц|LastMonth", "СледующийМесяц|NextMonth", "ЭтотКвартал|ThisQuarter", "ПрошлыйКвартал|LastQuarter", "СледующийКвартал|NextQuarter", "ЭтоПолугодие|ThisHalfYear", "ПрошлоеПолугодие|LastHalfYear", "СледующееПолугодие|NextHalfYear", "ЭтотГод|ThisYear", "ПрошлыйГод|LastYear", "СледующийГод|NextYear", "Последние7Дней|Last7Days", "Следующие7Дней|Next7Days", "СНачалаЭтойНедели|FromBeginningOfThisWeek", "СНачалаЭтогоМесяца|FromBeginningOfThisMonth", "СНачалаЭтогоКвартала|FromBeginningOfThisQuarter", "СНачалаЭтогоПолугодия|FromBeginningOfThisHalfYear", "СНачалаЭтогоГода|FromBeginningOfThisYear", "ДоКонцаЭтойНедели|TillEndOfThisWeek", "ДоКонцаЭтогоМесяца|TillEndOfThisMonth", "ДоКонцаЭтогоКвартала|TillEndOfThisQuarter", "ДоКонцаЭтогоПолугодия|TillEndOfThisHalfYear", "ДоКонцаЭтогоГода|TillEndOfThisYear", "ПрошлаяНеделяДоТакогоЖеДняНедели|LastWeekTillSameWeekDay", "ПрошлыйМесяцДоТакойЖеДаты|LastMonthTillSameDate", "ПрошлыйКварталДоТакойЖеДаты|LastQuarterTillSameDate", "ПрошлыйГодДоТакойЖеДаты|LastYearTillSameDate"]),
     ("ВариантСтандартнойДатыНачала|StandardBeginningDateVariant", &["ПроизвольнаяДата|Custom", "НачалоЭтогоДня|BeginningOfThisDay", "НачалоПрошлогоДня|BeginningOfLastDay", "НачалоСледующегоДня|BeginningOfNextDay", "НачалоЭтойНедели|BeginningOfThisWeek", "НачалоПрошлойНедели|BeginningOfLastWeek", "НачалоСледующейНедели|BeginningOfNextWeek", "НачалоЭтогоМесяца|BeginningOfThisMonth", "НачалоПрошлогоМесяца|BeginningOfLastMonth", "НачалоСледующегоМесяца|BeginningOfNextMonth", "НачалоЭтогоКвартала|BeginningOfThisQuarter", "НачалоПрошлогоКвартала|BeginningOfLastQuarter", "НачалоЭтогоПолугодия|BeginningOfThisHalfYear", "НачалоЭтогоГода|BeginningOfThisYear", "НачалоПрошлогоГода|BeginningOfLastYear", "НачалоСледующегоГода|BeginningOfNextYear"]),
-    ("ВидПоляФормы|FormFieldType", &["ПолеВвода|InputField", "ПолеНадписи|LabelField", "ПолеФлажка|CheckBoxField", "ПолеПереключателя|RadioButtonField", "ПолеКартинки|PictureField", "ПолеТабличногоДокумента|SpreadsheetDocumentField", "ПолеТекстовогоДокумента|TextDocumentField", "ПолеHTMLДокумента|HTMLDocumentField"]),
+    ("ВидПоляФормы|FormFieldType", &["ПолеВвода|InputField", "ПолеНадписи|LabelField", "ПолеФлажка|CheckBoxField", "ПолеПереключателя|RadioButtonField", "ПолеКартинки|PictureField", "ПолеТабличногоДокумента|SpreadsheetDocumentField", "ПолеТекстовогоДокумента|TextDocumentField", "ПолеHTMLДокумента|HTMLDocumentField", "ПолеГеографическойСхемы|GeographicalSchemaField", "ПолеPDFДокумента|PDFDocumentField"]),
     ("ВидГруппыФормы|FormGroupType", &["ОбычнаяГруппа|UsualGroup", "Страницы|Pages", "Страница|Page", "ГруппаКолонок|ColumnGroup", "КоманднаяПанель|CommandBar", "Подменю|Popup", "ГруппаКнопок|ButtonGroup"]),
+    ("ВидПереключателя|RadioButtonType", &["Авто|Auto", "Переключатель|RadioButtons", "Тумблер|Tumbler"]),
     ("ВидКнопкиФормы|FormButtonType", &["ОбычнаяКнопка|UsualButton", "Гиперссылка|Hyperlink", "КнопкаКоманднойПанели|CommandBarButton", "ГиперссылкаКоманднойПанели|CommandBarHyperlink"]),
     ("ВидДекорацииФормы|FormDecorationType", &["Надпись|Label", "Картинка|Picture"]),
     ("ГруппировкаПодчиненныхЭлементовФормы|ChildFormItemsGroup", &["Вертикальная|Vertical", "Горизонтальная|Horizontal", "ГоризонтальнаяЕслиВозможно|HorizontalIfPossible", "ГоризонтальнаяВсегда|AlwaysHorizontal"]),
@@ -84,11 +87,12 @@ const ENUMS: &[(&str, &[&str])] = &[
     ("ИсторияВыбораПриВводе|ChoiceHistoryOnInput", &["Авто|Auto", "НеИспользовать|DontUse"]),
     ("ОтображениеКнопки|ButtonRepresentation", &["Авто|Auto", "Картинка|Picture", "КартинкаИТекст|PictureAndText", "Текст|Text"]),
     ("Клавиша|Key", &["Нет|None", "A|A", "B|B", "C|C", "D|D", "E|E", "F|F", "G|G", "H|H", "I|I", "J|J", "K|K", "L|L", "M|M", "N|N", "O|O", "P|P", "Q|Q", "R|R", "S|S", "T|T", "U|U", "V|V", "W|W", "X|X", "Y|Y", "Z|Z", "_0|_0", "_1|_1", "_2|_2", "_3|_3", "_4|_4", "_5|_5", "_6|_6", "_7|_7", "_8|_8", "_9|_9", "F1|F1", "F2|F2", "F3|F3", "F4|F4", "F5|F5", "F6|F6", "F7|F7", "F8|F8", "F9|F9", "F10|F10", "F11|F11", "F12|F12", "Enter|Enter", "Esc|Esc", "Tab|Tab", "Space|Space", "Del|Del", "Ins|Ins", "BackSpace|BackSpace", "Left|Left", "Right|Right", "Up|Up", "Down|Down", "Home|Home", "End|End", "PageUp|PageUp", "PageDown|PageDown"]),
+    ("ТипФайлаДокументаPDF|PDFDocumentFileType", &["PDF|PDF", "PDF_A_1|PDF_A_1", "PDF_A_2|PDF_A_2", "PDF_A_3|PDF_A_3"]),
     ("ТипФайлаТабличногоДокумента|SpreadsheetDocumentFileType", &["MXL|MXL", "MXL7|MXL7", "XLS95|XLS95", "XLS97|XLS97", "HTML3|HTML3", "HTML4|HTML4", "PDF_A_1|PDF_A_1", "PDF_A_2|PDF_A_2", "PDF_A_3|PDF_A_3", "XLS|XLS", "XLSX|XLSX", "ODS|ODS", "PDF|PDF", "PNG|PNG", "HTML|HTML", "HTML5|HTML5", "TXT|TXT", "ANSITXT|ANSITXT", "DOCX|DOCX"]),
     ("ТипЛинииЯчейкиТабличногоДокумента|SpreadsheetDocumentCellLineType", &["НетЛинии|None", "Сплошная|Solid", "Точечная|Dotted", "РедкийПунктир|ThinDashed", "ЧастыйПунктир|ThickDashed", "БольшойПунктир|LargeDashed", "Двойная|Double"]),
     ("ТипЗаполненияОбластиТабличногоДокумента|SpreadsheetDocumentAreaFillType", &["Текст|Text", "Параметр|Parameter", "Шаблон|Template"]),
     ("ТипРазмещенияТекстаТабличногоДокумента|SpreadsheetDocumentTextPlacementType", &["Авто|Auto", "Переносить|Wrap", "Обрезать|Cut", "Забивать|Block"]),
-    ("ТипРисункаТабличногоДокумента|SpreadsheetDocumentDrawingType", &["Картинка|Picture", "Текст|Text", "Прямоугольник|Rectangle", "Овал|Oval", "Линия|Line", "Диаграмма|Chart", "Группа|Group", "ОбъектВстроенногоДокумента|EmbeddedObject", "Дендрограмма|Dendrogram", "ГеографическаяСхема|GeographicalSchema", "ГрафическаяСхема|GraphicalSchema", "Сводная|Pivot"]),
+    ("ТипРисункаТабличногоДокумента|SpreadsheetDocumentDrawingType", &["Картинка|Picture", "Текст|Text", "Прямоугольник|Rectangle", "Овал|Oval", "Линия|Line", "Диаграмма|Chart", "ДиаграммаГанта|GanttChart", "Группа|Group", "ОбъектВстроенногоДокумента|EmbeddedObject", "Дендрограмма|Dendrogram", "ГеографическаяСхема|GeographicalSchema", "ГрафическаяСхема|GraphicalSchema", "Сводная|Pivot"]),
     ("РазмерКартинки|PictureSize", &["РеальныйРазмер|RealSize", "Растянуть|Stretch", "Пропорционально|Proportionally", "АвтоРазмер|AutoSize", "Черепица|Tile"]),
     ("ФорматКартинки|PictureFormat", &["Неизвестный|Unknown", "BMP|BMP", "GIF|GIF", "JPG|JPG", "PNG|PNG", "TIFF|TIFF", "ICO|ICO", "WMF|WMF", "EMF|EMF", "SVG|SVG"]),
     ("ТипДиаграммы|ChartType", &["Гистограмма|Column", "ГистограммаОбъемная|Column3D", "ГистограммаСНакоплением|StackedColumn", "ГистограммаСНакоплениемОбъемная|StackedColumn3D", "ГистограммаНормированная|NormalizedColumn", "ГистограммаНормированнаяОбъемная|NormalizedColumn3D", "ГистограммаГоризонтальная|Bar", "ГистограммаГоризонтальнаяОбъемная|Bar3D", "ГистограммаСНакоплениемГоризонтальная|StackedBar", "ГистограммаСНакоплениемГоризонтальнаяОбъемная|StackedBar3D", "ГистограммаНормированнаяГоризонтальная|NormalizedBar", "ГистограммаНормированнаяГоризонтальнаяОбъемная|NormalizedBar3D",
@@ -173,7 +177,7 @@ const PROPS: &[(&str, &str)] = &[("osversion", "версияос"), ("appversion
     ("use", "использование"), ("usedescription", "описаниеиспользования"), ("object", "объект"), ("logfields", "полярегистрации"), ("accessfields", "полядоступа"),
     ("newlines", "переносстрок"), ("paddingsymbols", "символыотступа"), ("usedoublequotes", "использоватьдвойныекавычки"), ("escapecharacters", "экранированиесимволов"), ("escapeanglebrackets", "экранироватьугловыескобки"), ("escapelineterminators", "экранироватьразделителистрок"), ("escapeampersand", "экранироватьамперсанд"),
     ("escapesinglequotes", "экранироватьодинарныекавычки"), ("escapeslash", "экранироватьслеш"), ("dateserializationformat", "форматсериализациидаты"), ("datewritingvariant", "вариантзаписидаты"), ("serializearraysasobjects", "сериализовыватьмассивыкакобъекты"), ("encoding", "кодировка"), ("version", "версия"), ("indent", "отступ")];
-pub(crate) fn prop_ru(low: &str) -> &str { PROPS.iter().chain(&crate::modes::NAMES).find(|p| p.0 == low).map_or(low, |p| p.1) }
+pub(crate) fn prop_ru(low: &str) -> &str { PROPS.iter().find(|p| p.0 == low).map_or(low, |p| p.1) }
 /// The names a property of `СообщениеПользователю` has.
 pub(crate) fn say_ru(low: &str) -> &str { match low { "text" => "текст", "field" => "поле", "datakey" => "ключданных", "datapath" => "путькданным", "targetid" => "идентификаторназначения", x => x } }
 impl Interp {
@@ -203,6 +207,7 @@ impl Interp {
         if let Some(v) = self.wire_new(low, a)? { return Ok(v) }
         if let Some(v) = crate::typing::new_qualifiers(low, a)? { return Ok(v); }
         if let Some(v) = crate::plain::new(low, a)? { return Ok(v); }
+        if matches!(low, "диаграмма" | "chart") { return Ok(crate::board::new()) }
         if matches!(low, "генераторслучайныхпаролей" | "randompasswordgenerator") { return Ok(Value::obj(Obj::Own(crate::own::Own::Passwords))) }
         Ok(Value::obj(match low {
             "типданныхxml" | "xmldatatype" => return crate::pieces::new_type(&self.text(a.first().ok_or("Недостаточно фактических параметров")?)?, &self.text(a.get(1).ok_or("Недостаточно фактических параметров")?)?),
@@ -258,8 +263,10 @@ impl Interp {
             "хранилищезначения" | "valuestorage" => { let given = |i: usize| a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")); Obj::Store(Rc::new(self.store_new(given(0).unwrap_or(&Value::Undefined), given(1).is_some())?)) }
             "файл" | "file" => self.file_new(a)?, "чтениетекста" | "textreader" => self.reader_new(a)?, "записьтекста" | "textwriter" => self.writer_new(a)?, "последовательныйпорт" | "serialport" => self.port_new(a)?,
             "системнаяинформация" | "systeminfo" => return crate::system::info(),
+            "использованиесобытияжурналарегистрации" | "eventlogeventuse" => return props("ИспользованиеСобытияЖурналаРегистрации", vec![("Использование", Value::Bool(false)), ("ОписаниеИспользования", Value::Undefined)]),
             "описаниеиспользованиясобытиядоступжурналарегистрации" | "eventlogaccesseventusedescription" => return self.event_use_new(a),
             "принтерчеков" | "receiptprinter" => self.receipt_new(a)?,
+            "принтерэтикеток" | "labelprinter" => self.label_new(a)?,
             "соответствие" | "map" => Obj::Map(Default::default()),
             "моментвремени" | "pointintime" => { let Some(Value::Date(d)) = a.first() else { return Err("МоментВремени: нужна дата".into()) }; Obj::Moment(*d, a.get(1).cloned().unwrap_or(Value::Undefined)) }
             "граница" | "boundary" => Obj::Bound(a.first().cloned().ok_or("Граница: нужно значение")?, !matches!(a.get(1), Some(Value::Sys(_, v)) if &**v == "Исключая")),
@@ -270,6 +277,9 @@ impl Interp {
             "удалениеобъекта" | "objectdeletion" => match a.first() { Some(r @ Value::Ref(..)) => Obj::Deletion(r.clone()), _ => return Err("УдалениеОбъекта: нужна ссылка".into()) },
             "параметрызаписиxml" | "xmlwritersettings" => { let or = |i: usize, d: Value| a.get(i).filter(|v| !matches!(v, Value::Undefined) && !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")).cloned().unwrap_or(d); return props("ПараметрыЗаписиXML", vec![("Кодировка", or(0, Value::str("UTF-8"))), ("Версия", or(1, Value::str("1.0"))), ("Отступ", or(2, Value::Bool(true)))]) }
             "записьxml" | "xmlwriter" => Obj::XmlWriter(Default::default()),
+            "графическаясхема" | "graphicalschema" => return Ok(crate::route_value::plan(None, None)),
+            "записьfastinfoset" | "fastinfosetwriter" => Obj::XmlWriter(Box::new(RefCell::new(crate::xml::Writer::of_dense()))),
+            "чтениеfastinfoset" | "fastinfosetreader" => Obj::XmlReader(Box::new(RefCell::new(crate::xml::Reader::of_dense()))),
             "чтениеxml" | "xmlreader" => Obj::XmlReader(Default::default()),
             "записьсообщенияобмена" | "exchangemessagewriter" => Obj::MsgWriter(RefCell::new(crate::exchange::MsgWriter::new())),
             "чтениесообщенияобмена" | "exchangemessagereader" => Obj::MsgReader(RefCell::new(crate::exchange::MsgReader::new())),
@@ -282,7 +292,7 @@ impl Interp {
             Value::Undefined => "неопределено".into(), Value::Null => "null".into(), Value::Bool(_) => "булево".into(), Value::Num(_) => "число".into(), Value::Str(_) => "строка".into(),
             Value::Date(_) => "дата".into(), Value::Type(_) => "тип".into(), Value::Sys(t, p) if &**t == crate::metadata::META && p.is_empty() => "объектметаданныхконфигурация".into(), Value::Sys(t, _) => t.to_lowercase(),
             Value::Ref(m, _) => self.of_object(*m, "ссылка"),
-            Value::Obj(o) => match &**o { Obj::Data(d) => self.of_object(d.meta, if self.cfg.objects[d.meta].kind == Kind::Constant { "менеджерзначения" } else { "объект" }), Obj::RecordSet(s) if s.tab.is_none() => self.of_object(s.meta, "наборзаписей"), Obj::Manager(m) => self.of_object(*m, "менеджер"), Obj::Own(crate::own::Own::RecordKey(m, _)) => self.of_object(*m, "ключзаписи"), o => o.type_name().to_lowercase() },
+            Value::Obj(o) => if let Some(t) = self.type_at_client(o) { t.into() } else { match &**o { Obj::Data(d) => self.of_object(d.meta, if self.cfg.objects[d.meta].kind == Kind::Constant { "менеджерзначения" } else { "объект" }), Obj::RecordSet(s) if s.tab.is_none() => self.of_object(s.meta, "наборзаписей"), Obj::Manager(m) => self.of_object(*m, "менеджер"), Obj::Own(crate::own::Own::RecordKey(m, _)) => self.of_object(*m, "ключзаписи"), o => o.type_name().to_lowercase() } },
         }.into())
     }
     /// The types of a description as `Тип()` names them.
@@ -312,20 +322,27 @@ impl Interp {
                 "булево" | "boolean" => need(0).and_then(|v| match &v { Value::Str(t) if matches!(t.to_lowercase().as_str(), "истина" | "true" | "да") => Ok(true), Value::Str(t) if matches!(t.to_lowercase().as_str(), "ложь" | "false" | "нет") => Ok(false), v => truth(v) }).map(Value::Bool),
                 "дата" | "date" => if a.len() >= 3 {
                     (|| { let mut p = [0i64; 6]; for (i, x) in p.iter_mut().enumerate() { *x = int(i, 0)?; } date(value::parse_date(&format!("{:04}{:02}{:02}{:02}{:02}{:02}", p[0], p[1], p[2], p[3], p[4], p[5]))) })()
-                } else { need(0).and_then(|v| match v { Value::Date(d) => Ok(Value::Date(d)), v => date(value::parse_date(&self.text(&v)?)) }) },
+                } else { need(0).and_then(|v| match v { Value::Date(d) => Ok(Value::Date(d)), // a date as it is said in Russian is read, too
+                    v => { let t = self.text(&v)?; date(value::parse_date(&t).or_else(|| if t.contains('.') { crate::ui::typed_date(t.trim()) } else { None })) } }) },
                 "тип" | "type" => s(0).map(|t| Value::Type(crate::metadata::type_name(&t).into())),
                 "получитьнавигационнуюссылку" | "geturl" => match need(0) {
                     Ok(v) => arg(1).map_or(Ok(String::new()), |x| self.text(x)).and_then(|f| self.link_of(&v, &f)).map(|t| Value::str(&t)), Err(x) => Err(x),
                 },
                 "xmlтип" | "xmltype" | "xmlтипзнч" | "xmltypeof" | "изxmlтипа" | "fromxmltype" | "разделитьфайл" | "splitfile" | "объединитьфайлы" | "mergefiles" | "показатьвыборизменю" | "showchoosefrommenu" | "показатьвыборизсписка" | "showchoosefromlist" => self.pieces(low, a),
                 "записатьxml" | "writexml" | "прочитатьxml" | "readxml" | "возможностьчтенияxml" | "canreadxml" | "xmlстрока" | "xmlstring" | "xmlзначение" | "xmlvalue" => return self.xdto_call(low, a).transpose(),
+                "получитьконтрольнуюсуммуконфигурации" => self.checksum(None),
+                "получитьконтрольнуюсуммурасширенияконфигурации" => need(0).and_then(|v| self.checksum(Some(&v))),
                 "создатьфабрикуxdto" | "createxdtofactory" => self.xdto_made(a),
                 "получитьобщиймакет" | "getcommontemplate" => match need(0) { Ok(Value::Sys(k, p)) if &*k == crate::metadata::META => self.template(None, p.rsplit('.').next().unwrap_or("")), Ok(v) => self.text(&v).and_then(|t| self.template(None, &t)), Err(x) => Err(x) },
                 "типзнч" | "typeof" => need(0).map(|v| self.type_of(&v)),
                 "значениезаполнено" | "valueisfilled" => need(0).map(|v| Value::Bool(match &v {
                     Value::Undefined | Value::Null => false, Value::Str(s) => !s.trim().is_empty(), Value::Num(n) => !n.is_zero(), Value::Date(d) => *d != 0, Value::Ref(_, i) => *i != [0; 16], Value::Sys(k, x) if &**k == "УникальныйИдентификатор" => x.chars().any(|c| !matches!(c, '0' | '-')),
                     Value::Obj(o) => match match &**o { Obj::Fixed(x) => x, x => x } { Obj::Array(a) => !a.borrow().is_empty(), Obj::Struct(s) => !s.borrow().is_empty(), Obj::Map(m) => !m.borrow().index.is_empty(), Obj::Table(_) | Obj::Choice(_) | Obj::Branch(_) | Obj::RecordSet(_) => matches!(self.call_method(&v, "Количество", vec![]), Ok(Value::Num(n)) if !n.is_zero()), _ => true }, _ => true })),
-                "окр" | "round" => (|| Ok(Value::Num(value::round(n(0)?, int(1, 0)? as i32))))(),
+                "окр" | "round" => (|| {
+                    let digits = int(1, 0)? as i32;
+                    let is_down = arg(2).is_some_and(value::is_half_down);
+                    Ok(Value::Num(if is_down { value::round_half_down(n(0)?, digits) } else { value::round(n(0)?, digits) }))
+                })(),
                 "цел" | "int" => n(0).map(|x| Value::Num(x.trunc())),
                 "макс" | "max" | "мин" | "min" => (|| {
                     let mut r = need(0)?;

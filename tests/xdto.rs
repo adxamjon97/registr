@@ -1,4 +1,6 @@
 //! `ФабрикаXDTO`: packages of a configuration, schemas in files, objects and the serializer.
+#[path = "shared/gone.rs"]
+mod gone;
 use registr::{interp::Interp, value::Value};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -22,7 +24,7 @@ fn copy(from: &Path, to: &Path) { std::fs::create_dir_all(to).unwrap(); for e in
 fn cfg() -> &'static PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        let d = std::env::temp_dir().join(format!("registr-xdto-{}", std::process::id()));
+        let d = gone::later(std::env::temp_dir().join(format!("registr-xdto-{}", std::process::id())));
         copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cfg"), &d);
         let p = d.join("XDTOPackages/Shop/Ext");
         std::fs::create_dir_all(&p).unwrap();

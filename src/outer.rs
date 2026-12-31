@@ -50,13 +50,26 @@ fn dump(p: &Path) -> Result<PathBuf, String> {
     all.sort();
     match all.len() { 1 => Ok(all.remove(0)), 0 => Err(t!("{path}: здесь нет внешнего отчета или обработки", path = p.display())), _ => Err(t!("{path}: здесь несколько внешних отчетов и обработок, нужен файл одного", path = p.display())) }
 }
-/// The newest change of the files of a dump and how many there are: a folder may be edited while the session works.
+/// The name, the size and the time of every file of a dump: a folder may be edited while the session works. The newest time alone
+/// is not enough: Windows counts time in steps of up to 16 ms, and a copy of an older file brings its old time with it.
 fn stamp(file: &Path) -> String {
-    fn go(d: &Path, last: &mut std::time::SystemTime, n: &mut usize) { for e in std::fs::read_dir(d).into_iter().flatten().flatten() { let Ok(m) = e.metadata() else { continue }; if m.is_dir() { go(&e.path(), last, n) } else { *n += 1; if let Ok(t) = m.modified() { *last = t.max(*last) } } } }
-    let (mut last, mut n) = (std::time::UNIX_EPOCH, 1);
-    if let Ok(t) = file.metadata().and_then(|m| m.modified()) { last = t }
-    go(&file.with_extension(""), &mut last, &mut n);
-    format!("{n} {:?}", last.duration_since(std::time::UNIX_EPOCH).unwrap_or_default())
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    fn add(path: &Path, about: &std::fs::Metadata, sum: &mut u64) {
+        let mut hash = DefaultHasher::new();
+        (path, about.len(), about.modified().ok()).hash(&mut hash);
+        // the order of files in a folder is not promised
+        *sum = sum.wrapping_add(hash.finish());
+    }
+    fn go(folder: &Path, sum: &mut u64) {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let Ok(about) = entry.metadata() else { continue };
+            if about.is_dir() { go(&entry.path(), sum) } else { add(&entry.path(), &about, sum) }
+        }
+    }
+    let mut sum = 0_u64;
+    if let Ok(about) = file.metadata() { add(file, &about, &mut sum) }
+    go(&file.with_extension(""), &mut sum);
+    format!("{sum:x}")
 }
 
 /// The parameter that carries the object a form is made for; the form does not see it.
@@ -68,7 +81,7 @@ impl Interp {
         let t = which.filter(|v| !matches!(v, Value::Undefined)).map(|v| self.text(v)).transpose()?.unwrap_or_default();
         let name = if t.matches('.').count() > 1 { t } else if t.is_empty() { format!("{}.{}.ФормаОбъекта", o.word(), o.name) } else { format!("{}.{}.Форма.{t}", o.word(), o.name) };
         let p = RefCell::new(vec![crate::objects::Named { name: GIVEN.into(), low: GIVEN.into(), value: me.clone() }]);
-        Ok(self.create_form(&name, &Value::obj(Obj::Struct(p)))?.map_or(Value::Undefined, Value::Obj))
+        Ok(self.got_form(&name, &Value::obj(Obj::Struct(p)))?.map_or(Value::Undefined, Value::Obj))
     }
     /// The number of a connected one by its name or by that of its metadata.
     pub(crate) fn outer_by(&self, report: bool, low: &str) -> Option<usize> { let l = self.modes.outer.all.borrow(); l.iter().rev().find(|k| k.report == report && k.low == low).or_else(|| l.iter().rev().find(|k| k.report == report && self.cfg.objects[k.at].low == low)).map(|k| k.at) }
@@ -166,7 +179,7 @@ impl Interp {
         let (report, path) = if ends("erf") { (true, path.to_path_buf()) } else if ends("epf") { (false, path.to_path_buf()) } else { let f = dump(path)?; (std::fs::read_to_string(&f).is_ok_and(|t| t.contains("<ExternalReport ")), f) };
         let right = if report { "interactiveopenextreports" } else { "interactiveopenextdataprocessors" };
         if !self.can_named(right, "configuration.") { return Err(format!("{} {}", crate::rights::DENIED, if report { "Интерактивное открытие внешних отчетов" } else { "Интерактивное открытие внешних обработок" }).into()) }
-        let path = path.canonicalize().unwrap_or(path);
+        let path = path.canonicalize().map(crate::source::plain).unwrap_or(path);
         let safe = self.outer_safe(None, Some(&path))?;
         if self.modes.outer.agreed.borrow().contains(&path) { return self.outer_shown(report, &path, safe) }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();

@@ -190,13 +190,13 @@ impl Interp {
                     let desc = match w.next().map(str::to_lowercase).as_deref() { None | Some("возр" | "asc") => false, Some("убыв" | "desc") => true, _ => return Err("Неверный порядок сортировки".into()) };
                     by.push((t.col(&n.to_lowercase()).ok_or_else(|| Exc::from(format!("Колонка «{n}» не найдена")))?, desc));
                 }
-                // references go by their text, read once; texts without their capital letters, made once too
+                // references go by their text, read once; texts by their keys of the dictionary, made once too
                 let (all, wide) = (t.rows.borrow().iter().cloned().collect::<Vec<Rc<Obj>>>(), by.len());
                 let mut keys: Vec<(Value, String)> = Vec::with_capacity(all.len() * wide);
                 for r in &all {
                     for (i, _) in &by {
                         let v = cells(r)[*i].clone();
-                        let s = match &v { Value::Ref(..) => self.text(&v)?.to_lowercase(), Value::Str(s) => crate::fast::low(s), _ => String::new() };
+                        let s = match &v { Value::Ref(..) => crate::collate::key(&self.text(&v)?), Value::Str(s) => crate::collate::key(s), _ => String::new() };
                         keys.push((v, s));
                     }
                 }
@@ -297,8 +297,9 @@ impl Interp {
                 Obj::Selection { rows, .. } => rows.cols.iter().map(|c| c.0.to_lowercase()).collect(),
                 Obj::Data(d) => fields(d.meta, None),
                 Obj::Record(r) | Obj::RecordManager(r) => { let mut v = fields(r.meta, r.tab); v.extend(r.more.borrow().iter().map(|c| c.0.low.to_string())); v }
+                Obj::Part(p) => p.props.borrow().iter().map(|n| n.low.to_string()).collect(),
                 Obj::Job(crate::jobs::Thing::Schedule(_)) => crate::schedule::fields(),
-                Obj::Fixed(x) | Obj::Props(_, x) | Obj::Own(crate::own::Own::RecordKey(_, crate::own::Same(x))) => return self.names(&Value::Obj(x.clone())),
+                Obj::Fixed(x) | Obj::Props(_, x) | Obj::Say(x) | Obj::Own(crate::own::Own::RecordKey(_, crate::own::Same(x))) => return self.names(&Value::Obj(x.clone())),
                 _ => return Ok(None),
             },
             Value::Sys(..) => return Ok(None),
@@ -308,7 +309,9 @@ impl Interp {
     pub(crate) fn fill(&self, dst: &Value, src: &Value, only: Option<String>, except: Option<String>) -> Res<()> {
         let set = |s: &Option<String>| s.as_ref().map(|s| list(s).map(str::to_lowercase).collect::<Vec<_>>());
         let (only, except) = (set(&only).filter(|v| !v.is_empty()), set(&except).unwrap_or_default());
-        let (to, from) = (self.names(dst)?, self.names(src)?);
+        let (to, mut from) = (self.names(dst)?, self.names(src)?);
+        // a structure takes the rows under a row of a tree, too
+        if let (Value::Obj(d), Value::Obj(l), Some(from)) = (dst, src, &mut from) { if matches!((&**d, &**l), (Obj::Struct(_), Obj::Leaf(_))) { for n in ["строки", "родитель"] { if !from.iter().any(|f| f == n) { from.push(n.into()) } } } }
         // of the two sides at least one tells its properties, or the module does; the other is asked for each
         let all = from.clone().or_else(|| to.clone()).or_else(|| only.clone()).ok_or("Тип не поддерживается")?;
         let (sure_to, sure_from) = (to.is_some(), from.is_some());

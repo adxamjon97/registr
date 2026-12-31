@@ -2,7 +2,9 @@
 
 <h1 align="center">Registr</h1>
 
-<p align="center">Открытая среда для прикладных решений на BSL: выполняет конфигурации 1С без платформы 1С.</p>
+<p align="center"><b>Открытая система предприятия</b></p>
+
+<p align="center">Альтернатива «1С:Предприятию» с открытым кодом: выполняет конфигурации 1С на BSL без платформы 1С.</p>
 
 <p align="center">
 <a href="https://github.com/adxamjon97/registr/actions/workflows/ci.yml"><img src="https://github.com/adxamjon97/registr/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -10,9 +12,13 @@
 <a href="#лицензия"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
 </p>
 
+<p align="center"><a href="https://ochiqregistr.uz/ru/"><b>ochiqregistr.uz</b></a> · <a href="https://github.com/adxamjon97/registr/releases/latest">Скачать</a> · <a href="https://ochiqregistr.uz/docs/ru/index.html">Документация</a> · <a href="https://ochiqregistr.uz/docs/ru/standards/index.html">Стандарты</a> · <a href="https://ochiqregistr.uz/docs/ru/solutions/index.html">Готовые решения</a></p>
+
 <p align="center"><a href="README.md">English</a> · <b>Русский</b> · <a href="README.uz.md">Özbekça</a></p>
 
-> **Прототип.** Настоящий учёт в нём пока не вести. С настоящей платформой 1С результаты не сверялись.
+> **Ранняя версия.** Настоящий учёт в ней пока не вести. Из наших 202 вопросов об арифметике, датах, порядке, остатках и суммах 186 получают
+> тот же ответ, что в 1С:Предприятии 8.5.4.2072. На восемь отказалась ответить сама 1С, шесть расходятся в последних цифрах длинных дробей,
+> два в порядке слов, которые различаются только заглавной буквой ([bench](bench/README.md)). Настоящая фирма в ней ещё не работала.
 
 Registr читает XML-выгрузку конфигурации 1С:Предприятия и выполняет её: модули, запросы, документы, регистры, формы и отчёты.
 Это одна программа на Rust с файлом SQLite или с PostgreSQL. Написана с нуля: код 1С не копировался и не декомпилировался.
@@ -33,9 +39,9 @@ Registr читает XML-выгрузку конфигурации 1С:Пред�
 
 ## Установка
 
-Готовые программы — на [странице выпусков](https://github.com/adxamjon97/registr/releases): Windows (x64, ARM64), macOS
-(Apple silicon, Intel), Linux (`.deb`, `.tar.gz`, статическая командная строка). Они пока не подписаны, поэтому Windows и macOS
-предупреждают при первом запуске.
+Готовые программы есть на [странице выпусков](https://github.com/adxamjon97/registr/releases) и на [ochiqregistr.uz](https://ochiqregistr.uz/ru/): Windows x64
+(установщик, `.zip`), Linux x86_64 (`.deb`, `.rpm`, `.tar.gz`). Сертификата у них пока нет, поэтому Windows предупреждает при первом
+запуске; проверьте файлы по `SHA256SUMS`. Для macOS пакета пока нет, соберите из исходников.
 
 Из исходников, нужен [Rust](https://rustup.rs):
 

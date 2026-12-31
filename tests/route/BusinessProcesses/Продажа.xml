@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+<BusinessProcess uuid="7547183a-c677-5755-bf4a-c8af2de1bd33">
+<Properties><Name>Продажа</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Продажа</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>6</NumberLength><Autonumbering>true</Autonumbering><Task>Task.Поручение</Task></Properties>
+<ChildObjects>
+<Attribute uuid="ca73ca47-b64e-505b-8484-f464319336a2"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+<Attribute uuid="5930b83f-191e-59ad-a288-0dae80e06067"><Properties><Name>ВДолг</Name><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+<Attribute uuid="97e5c213-db26-56b0-83e5-63f36e179266"><Properties><Name>След</Name><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>0</v8:Length></v8:StringQualifiers></Type></Properties></Attribute>
+<Attribute uuid="6662351c-34c6-551d-b501-121232779e9f"><Properties><Name>Круги</Name><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits></v8:NumberQualifiers></Type></Properties></Attribute>
+</ChildObjects>
+</BusinessProcess>
+</MetaDataObject>

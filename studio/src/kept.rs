@@ -126,7 +126,7 @@ fn the_window_speaks_another_language_at_once() {
     p.w.i.call_export("Начало.Заполнить", vec![]).unwrap();
     let (order, report) = (p.meta("Заказ"), p.meta("АнализПродаж"));
     // names of the configuration and titles of its forms are the same words now and then: they are not ours
-    let own: std::collections::HashSet<String> = p.w.i.cfg.objects.iter().flat_map(|o| o.fields.iter().chain(o.tabs.iter().flat_map(|t| &t.fields)).filter(|f| f.role != registr::meta::Role::Std || !f.title.is_empty()).map(|f| f.label()).chain(o.tabs.iter().map(|t| t.label()))).chain(["Число", "Итого"].map(Into::into)).collect();
+    let own: std::collections::HashSet<String> = p.w.i.cfg.objects.iter().flat_map(|o| o.fields.iter().chain(o.tabs.iter().flat_map(|t| &t.fields)).filter(|f| f.role != registr::meta::Role::Std || !f.title.is_empty()).map(|f| f.label()).chain(o.tabs.iter().map(|t| t.label()))).chain(["Число", "Итого", "Строки"].map(Into::into)).collect();
     let mut late = vec![];
     for lang in ["uz", "en", "ru"] {
         within(lang, || {
@@ -219,11 +219,143 @@ fn a_list_of_a_form_is_filtered_and_counted_too() {
     p.wait();
     assert!(!p.seen.iter().any(|x| x.0.starts_with("Итого")) && p.has("Сбросить"));
     p.click("Проведён");
+    // the form has a field «Только срочные» of its own, so ours is not there
+    assert!(!p.has("Срочный: Да") && p.has("Клиент"));
+    let table = |p: &Person| { let Page::Own(_, w) = &p.w.page else { panic!() }; (w.f.clone(), registr::form::form(&w.f).items.borrow().iter().position(|x| x.what == registr::form::What::Table).unwrap()) };
+    // a column of two others with its total, and none when the person does not want it
+    p.click("Колонка с расчётом");
+    p.click("Показать колонку");
+    total(&mut p, 3);
+    assert!(p.has("Расчёт"), "{:?}", p.seen.iter().map(|x| &x.0).collect::<Vec<_>>());
+    let (f, k) = table(&p);
+    let first = p.w.i.list_calc(&f, k, 0).unwrap().0;
+    let by = |p: &Person| p.w.i.list_tally(&f, k, &["СуммаДокумента".into(), registr::feed::CALC.into()]).unwrap().sums[1].1;
+    assert!(first > 0.into() && by(&p) >= first);
+    let head = |p: &Person| p.seen.iter().find(|x| x.0 == "Расчёт").unwrap().1.center();
+    let at = head(&p);
+    p.point(at, PointerButton::Primary);
+    let (a, b) = (p.w.i.list_calc(&f, k, 0).unwrap().0, p.w.i.list_calc(&f, k, 2).unwrap().0);
+    assert!(a <= b && p.w.i.list_bar(&f, k).by_calc == Some(false));
+    let at = head(&p);
+    p.point(at, PointerButton::Secondary);
+    p.click("Не считать итог");
+    assert!(!p.w.i.list_bar(&f, k).adds(registr::feed::CALC, "Расчёт") && p.w.i.list_bar(&f, k).adds("СуммаДокумента", "Сумма"));
+    // the paper has the filter in words and the totals
+    for pressed in [true, false] { p.frame(vec![In::Key { key: Key::P, physical_key: None, pressed, repeat: false, modifiers: Modifiers::COMMAND }]) }
+    p.wait();
+    let sheet = p.w.paper.take().unwrap_or_else(|| panic!("{}", p.w.note)).0;
+    p.wait();
+    let text = registr::sheet::sheet(&sheet).unwrap().data.borrow().rows.iter().map(|r| r.cells.iter().map(|c| c.1.text.clone()).collect::<Vec<_>>().join("|")).collect::<Vec<_>>().join("\n");
+    assert!(text.contains("Проведён") && text.contains("Итого: 3") && text.contains("Расчёт") && text.replace('\u{a0}', " ").contains("9 000,00"), "{text:?}");
+    // only the orders of one client
+    p.click("Клиент");
+    let one = p.w.i.offer(&registr::choice::Wish { metas: vec![p.meta("Клиенты")], ..Default::default() }, "", 1).unwrap().remove(0).text;
+    p.click(&one);
+    p.wait();
+    let n = p.w.i.count_rows(&f, k).unwrap();
+    assert!(n < 3 && p.w.i.list_bar(&f, k).only.len() == 1, "{n}");
     drop(p);
     let mut p = Person::at(&d, &base);
     open(&mut p);
-    total(&mut p, 3);
+    let (f, k) = table(&p);
+    assert!(p.w.i.count_rows(&f, k).unwrap() == n && p.w.i.list_bar(&f, k).only[0].2 == one && p.has("Расчёт"));
     p.click("Сбросить");
     p.wait();
-    assert!(!p.has("Сбросить"));
+    assert!(!p.has("Сбросить") && p.has("Расчёт"));
+}
+/// What a person does in the window is counted only when the base counts, by names of the configuration.
+#[test]
+fn the_window_counts_what_is_used() {
+    let (d, base) = made("usage");
+    let mut p = Person::at(&d, &base);
+    p.w.i.call_export("Начало.Заполнить", vec![]).unwrap();
+    let (order, clients, report) = (p.meta("Заказ"), p.meta("Клиенты"), p.meta("АнализПродаж"));
+    let walk = |p: &mut Person| {
+        for m in [order, clients, report] { p.w.go(m); p.wait() }
+        p.w.go(clients);
+        p.wait();
+        p.click("Упорядочить: Код");
+        if let Page::List(x) = &mut p.w.page { x.only_this(&p.w.i) }
+        // the form of the configuration over the list, closed at once; then the one made from the metadata
+        let r = p.w.i.query("ВЫБРАТЬ ПЕРВЫЕ 1 З.Ссылка ИЗ Документ.Заказ КАК З", &Rc::new(registr::objects::Obj::Struct(Default::default()))).unwrap()[0].rows[0][0].clone();
+        let Value::Ref(_, id) = r else { panic!() };
+        p.w.open_object(order, Some(id));
+        p.wait();
+        p.w.try_go(Leave::Top);
+        p.wait();
+        p.w.plain(order, Some(id));
+        p.wait();
+        p.click("Ещё");
+        p.click("Скопировать ссылку");
+        p.w.go(order);
+        p.wait();
+        p.w.i.flush_usage().unwrap();
+    };
+    walk(&mut p);
+    assert!(p.w.i.usage_mine().unwrap().is_empty());
+    p.w.i.set_usage(true).unwrap();
+    walk(&mut p);
+    let t = p.w.i.usage_by_words("show").unwrap();
+    for x in ["Список Документ.Заказ\t\tОткрытие\t", "Список Справочник.Клиенты\t\tОткрытие\t", "Отчет Отчет.АнализПродаж\t\tОткрытие\t1", "Список Справочник.Клиенты\tКод\tСортировка\t1", "Список Справочник.Клиенты\tКод\tОтбор\t1",
+        "Форма Документ.Заказ.Форма.ФормаДокумента\t\tОткрытие\t1", "Форма Документ.Заказ.Форма.ФормаДокумента\t\tЗакрытоСразу\t1", "Форма Документ.Заказ\t\tОткрытие\t1", "Форма Документ.Заказ\t\tЗакрытоСразу\t1", "Форма Документ.Заказ\tlink\tЕще\t1"] { assert!(t.contains(x), "{x}\n{t}") }
+}
+/// A filter that is set again and again is offered for good, in a list the window makes and in one of a form; an undo takes it back.
+#[test]
+fn a_usual_filter_is_offered_to_stay() {
+    let (d, base) = made("habit");
+    let mut p = Person::at(&d, &base);
+    p.w.i.call_export("Начало.Заполнить", vec![]).unwrap();
+    let order = p.meta("Заказ");
+    let one = p.w.i.offer(&registr::choice::Wish { metas: vec![p.meta("Клиенты")], ..Default::default() }, "", 1).unwrap().remove(0);
+    let pick = |p: &mut Person| { p.click("Клиент"); p.click(&one.text); p.wait() };
+    let ask = format!("Вы часто выбираете здесь «Клиент: {}». Всегда открывать так?", one.text);
+    let plain = |p: &mut Person| { p.w.over.clear(); p.w.turn_to(Page::List(List::open(&p.w.i, order, "").unwrap().into())); p.wait() };
+    let only = |p: &Person| if let Page::List(x) = &p.w.page { x.feed.ask.only.len() } else { panic!() };
+    plain(&mut p);
+    let walk = |p: &mut Person, n: usize| for _ in 0..n { if p.has("Сбросить") { p.click("Сбросить") } pick(p) };
+    // nobody is watched until it is turned on
+    walk(&mut p, 5);
+    assert!(!p.has(&ask));
+    p.w.i.set_usage(true).unwrap();
+    walk(&mut p, 4);
+    assert!(!p.has(&ask));
+    walk(&mut p, 1);
+    assert!(p.has(&ask), "{:?}", p.seen.iter().map(|x| &x.0).collect::<Vec<_>>());
+    p.click("Да");
+    let stays = format!("Теперь список открывается с отбором «Клиент: {}».", one.text);
+    assert!(p.has(&stays) && only(&p) == 1);
+    // the last filters were none, the list opens with it all the same, and says so when it is taken off
+    p.click("Сбросить");
+    let off = format!("Этот список открывается с отбором «Клиент: {}».", one.text);
+    assert!(only(&p) == 0 && p.has(&off));
+    p.click("Оставить");
+    assert!(!p.has(&off));
+    plain(&mut p);
+    assert!(only(&p) == 1 && !p.has(&off) && !p.has(&ask));
+    p.click("Сбросить");
+    p.click("Больше не нужно");
+    plain(&mut p);
+    assert!(only(&p) == 0 && !p.has(&off) && !p.has(&ask));
+    // the list of a form has habits of its own; an undo leaves it as it was
+    p.w.go(order);
+    p.wait();
+    assert!(matches!(p.w.page, Page::Own(..)));
+    walk(&mut p, 5);
+    // one thing a day: the other one was offered today
+    assert!(!p.has(&ask));
+    p.w.i.db.batch("DELETE FROM \"_Настройки\" WHERE \"Объект\" = 'предложено'").unwrap();
+    walk(&mut p, 1);
+    assert!(p.has(&ask), "{:?}", p.seen.iter().map(|x| &x.0).collect::<Vec<_>>());
+    p.click("Сбросить");
+    assert!(p.has(&ask));
+    p.click("Да");
+    let on = |p: &Person| { let Page::Own(_, w) = &p.w.page else { panic!() }; let k = registr::form::form(&w.f).items.borrow().iter().position(|x| x.what == registr::form::What::Table).unwrap(); p.w.i.list_bar(&w.f, k).only.len() };
+    assert!(p.has(&stays) && on(&p) == 1);
+    p.click("Вернуть");
+    assert!(!p.has(&stays) && !p.has(&ask) && on(&p) == 0);
+    drop(p);
+    let mut p = Person::at(&d, &base);
+    p.w.go(order);
+    p.wait();
+    assert!(on(&p) == 0 && !p.has(&ask));
 }

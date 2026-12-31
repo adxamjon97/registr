@@ -1,13 +1,13 @@
 //! PostgreSQL. Rewrites the SQL the runtime makes for SQLite; numbers are `numeric`, dates `bigint` seconds.
 use crate::db::{e, Sql, R};
 use postgres::types::{ToSql, Type};
-use postgres::{Client, NoTls, Statement};
+use postgres::{Client, Statement};
 use rust_decimal::Decimal;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write;
 
-pub struct Pg { client: RefCell<Client>, cache: RefCell<HashMap<String, Statement>> }
+pub struct Pg { client: RefCell<Client>, tls: crate::pg_tls::Tls, cache: RefCell<HashMap<String, Statement>> }
 
 /// The functions the runtime uses in SQL. 62135596800: seconds from 01.01.0001 to 01.01.1970.
 ///
@@ -22,10 +22,11 @@ pub struct Pg { client: RefCell<Client>, cache: RefCell<HashMap<String, Statemen
 ///
 /// `live_take`: the next moment for operative posting, see `live.rs`.
 const SETUP: &str = r#"
+CREATE COLLATION IF NOT EXISTS registr_words (provider = icu, locale = 'und-u-ks-level2', deterministic = false);
 CREATE OR REPLACE FUNCTION dec_add(numeric, numeric) RETURNS numeric LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT $1 + $2';
 CREATE OR REPLACE FUNCTION dec_sub(numeric, numeric) RETURNS numeric LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT $1 - $2';
 CREATE OR REPLACE FUNCTION dec_mul(numeric, numeric) RETURNS numeric LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT $1 * $2';
-CREATE OR REPLACE FUNCTION dec_div(numeric, numeric) RETURNS numeric LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT round($1, 27) / $2';
+CREATE OR REPLACE FUNCTION dec_div(numeric, numeric) RETURNS numeric LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT round(round($1, 27) / $2, 27)';
 CREATE OR REPLACE FUNCTION dec_cmp(numeric, numeric) RETURNS integer LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT CASE WHEN $1 < $2 THEN -1 WHEN $1 = $2 THEN 0 WHEN $1 > $2 THEN 1 END';
 CREATE OR REPLACE FUNCTION dec_round(numeric, integer) RETURNS numeric LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT round($1, $2)';
 CREATE OR REPLACE FUNCTION date_ts(bigint) RETURNS timestamp LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT timestamp '0001-01-01' + make_interval(days => ($1 / 86400)::int, secs => ($1 % 86400)::int) $$;
@@ -66,11 +67,12 @@ CREATE OR REPLACE FUNCTION like_set(m text, s text, e text) RETURNS boolean LANG
         IF i = length(m) THEN RETURN FALSE; END IF;
         o := o || regexp_replace(substr(m, i + 1, 1), '([^[:alnum:][:space:]_])', '\\\1'); i := i + 2; CONTINUE;
       END IF;
+      -- letters with marks stand inside the alphabet, as in SQLite
       IF c = '[' THEN
         b := CASE WHEN substr(m, i + 1, 1) = '^' THEN '[^' ELSE '[' END;
         n := strpos(substr(m, i + length(b) + 1), ']');
         IF n > 0 THEN
-          o := o || b || regexp_replace(substr(m, i + length(b), n), '([]\\[^])', '\\\1', 'g') || ']'; i := i + length(b) + n + 1; CONTINUE;
+          o := o || b || replace(replace(regexp_replace(substr(m, i + length(b), n), '([]\\[^])', '\\\1', 'g'), 'а-я', 'а-яѐ-ԯ'), 'a-z', 'a-zß-ɏ') || ']'; i := i + length(b) + n + 1; CONTINUE;
         END IF;
       END IF;
       o := o || CASE c WHEN '%' THEN '.*' WHEN '_' THEN '.' ELSE regexp_replace(c, '([^[:alnum:][:space:]_])', '\\\1') END;
@@ -126,7 +128,7 @@ CREATE OR REPLACE FUNCTION value_lock(tab text, rel text, hard boolean, keys big
     END LOOP;
     PERFORM set_config('lock_timeout', was, true);
   END $$;
-CREATE OR REPLACE FUNCTION number_take(series text, last text, own bigint, block bigint) RETURNS numeric LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION number_take(series text, last text, own bigint, block bigint) RETURNS numeric LANGUAGE plpgsql SET enable_sort = off AS $$
   DECLARE mutex bigint := hashtextextended(current_schema() || ' numbers of ' || series, 0); room bigint := mutex & 4294967295; taken bigint; n numeric;
   BEGIN
     BEGIN
@@ -194,7 +196,7 @@ fn translate(sql: &str, p: &[Sql]) -> (String, Vec<usize>) {
                 let _ = write!(o, "${}::{ty}", k + 1);
             }
             s = &s[n..];
-        } else if let Some((a, b)) = [(" COLLATE DEC", ""), ("dec_sum(", "sum("), ("dec_avg(", "avg("), ("temp.vt", "pg_temp.vt")].iter().find(|x| s.starts_with(x.0)) {
+        } else if let Some((a, b)) = [(" COLLATE DEC", ""), (" COLLATE WORDS", " COLLATE registr_words"), ("dec_sum(", "sum("), ("dec_avg(", "avg("), ("temp.vt", "pg_temp.vt")].iter().find(|x| s.starts_with(x.0)) {
             o += b;
             s = &s[a.len()..];
         } else {
@@ -206,7 +208,7 @@ fn translate(sql: &str, p: &[Sql]) -> (String, Vec<usize>) {
 }
 fn err(x: postgres::Error) -> String {
     use postgres::error::SqlState as S;
-    let Some(d) = x.as_db_error() else { return e(&x) };
+    let Some(d) = x.as_db_error() else { return crate::pg_tls::told(&x).unwrap_or_else(|| e(&x)) };
     match d.code() {
         c if *c == S::LOCK_NOT_AVAILABLE => crate::db::BUSY.into(),
         c if *c == S::T_R_DEADLOCK_DETECTED => crate::db::CROSS.into(),
@@ -216,15 +218,20 @@ fn err(x: postgres::Error) -> String {
 }
 impl Pg {
     pub fn open(url: &str) -> R<Pg> {
-        let mut c: postgres::Config = url.parse().map_err(err)?;
+        let (mut c, tls, plain) = crate::pg_tls::read(url)?;
         // an address stands in the list of processes, so the password may come by itself
         if c.get_password().is_none() { if let Some(p) = crate::host::secret("REGISTR_PG_PASSWORD")? { c.password(p); } }
-        let mut client = c.connect(NoTls).map_err(err)?;
+        let mut client = match c.connect(tls.clone()) {
+            // the server cannot greet us, or its rules want no TLS from here
+            Err(x) if plain && (tls.failed() || x.code() == Some(&postgres::error::SqlState::INVALID_AUTHORIZATION_SPECIFICATION)) => c.ssl_mode(postgres::config::SslMode::Disable).connect(tls.clone()),
+            r => r,
+        }.map_err(err)?;
         // the lock: two programs that start together would replace the same functions
         client.batch_execute(&format!("SET client_min_messages = warning; BEGIN; SELECT pg_advisory_xact_lock(1163021131); {SETUP}{} COMMIT;", crate::query::scalar::setup())).map_err(err)?;
-        Ok(Pg { client: RefCell::new(client), cache: Default::default() })
+        Ok(Pg { client: RefCell::new(client), tls, cache: Default::default() })
     }
-    pub fn token(&self) -> postgres::CancelToken { self.client.borrow().cancel_token() }
+    /// What stops a statement: it goes by a connection of its own, as safe as this one.
+    pub fn token(&self) -> (postgres::CancelToken, crate::pg_tls::Tls) { (self.client.borrow().cancel_token(), self.tls.clone()) }
     pub fn batch(&self, sql: &str) -> R<()> { self.client.borrow_mut().batch_execute(&translate(sql, &[]).0).map_err(err) }
     fn with<T>(&self, sql: &str, p: &[Sql], f: impl FnOnce(&mut Client, &Statement, &[&(dyn ToSql + Sync)]) -> Result<T, postgres::Error>) -> R<T> {
         let (sql, used) = translate(sql, p);

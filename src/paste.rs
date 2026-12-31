@@ -2,7 +2,7 @@
 use crate::choice::{beyond, Folders, Wish};
 use crate::form::{form, What};
 use crate::interp::{Interp, Res};
-use crate::meta::{Field, Kind};
+use crate::meta::Field;
 use crate::objects::{Named, Obj};
 use crate::ui::{asked, masked};
 use crate::value::{parse_date, Value};
@@ -121,7 +121,7 @@ impl Interp {
     fn known(&self, m: usize, low: &[String], texts: &[&str], found: &mut HashMap<String, Vec<(usize, Ref)>>) -> Result<(), String> {
         let o = &self.cfg.objects[m];
         let put = |found: &mut HashMap<String, Vec<(usize, Ref)>>, t: &str, id: Ref| { let v = found.entry(t.to_string()).or_default(); if !v.contains(&(m, id)) { v.push((m, id)) } };
-        if o.kind == Kind::Enum {
+        if o.kind.listed() {
             for t in low { for v in o.values.iter().filter(|v| v.0.to_lowercase() == *t || v.1.to_lowercase() == *t) { put(found, t, v.2) } }
             return Ok(())
         }

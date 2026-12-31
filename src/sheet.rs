@@ -7,7 +7,7 @@ use crate::picture::{Fit, Image, Picture};
 use crate::value::Value;
 use rust_decimal::prelude::ToPrimitive;
 use std::cell::{Cell as Slot, RefCell};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -47,9 +47,27 @@ pub struct Cell {
     pub value: Option<Value>, pub details: Option<Value>,
     /// The groups of a report whose number it is.
     pub key: Option<Rc<crate::report::Key>>,
+    /// `Примечание`: what is said about the cell, seen under the pointer.
+    pub note: Option<Rc<str>>,
+}
+/// `Область.Примечание`.
+struct Note(Rc<Obj>, (usize, usize));
+impl crate::extra::Extra for Note {
+    fn kind(&self) -> &'static str { "РисунокТабличногоДокумента" }
+    fn any(&self) -> &dyn std::any::Any { self }
+    fn get(&self, _: &Interp, _: &Rc<Obj>, low: &str) -> Res<Option<Value>> {
+        if !matches!(low, "текст" | "text") { return Ok(None) }
+        Ok(Some(Value::str(&sheet(&self.0).and_then(|s| s.data.borrow().rows.get(self.1.0)?.cells.get(&self.1.1)?.note.clone()).unwrap_or_default())))
+    }
+    fn set(&self, i: &Interp, _: &Rc<Obj>, low: &str, v: &Value) -> Res<bool> {
+        if !matches!(low, "текст" | "text") { return Ok(false) }
+        let t = i.text(v)?;
+        if let Some(s) = sheet(&self.0) { s.data.borrow_mut().row(self.1.0).cells.at(self.1.1).note = Some(t.into()).filter(|t: &Rc<str>| !t.is_empty()) }
+        Ok(true)
+    }
 }
 #[derive(Clone, Default)]
-pub struct Row { pub cells: BTreeMap<usize, Cell>, pub height: Option<f32>, /** Widths of columns, in eighths of a character. */ pub cols: Rc<Vec<f32>>, /** A page ends after it. */ pub page: bool, /** How deep the row is among the groups of a report: the ones under it may be folded. */ pub level: Option<u8>, /** A chart that stands here. Its row is hidden (height 0): a window that draws charts gives it the room it asks for. */ pub chart: Option<Rc<crate::chart::Chart>> }
+pub struct Row { pub cells: crate::cells::Cells, pub height: Option<f32>, /** Widths of columns, in eighths of a character. */ pub cols: Rc<Vec<f32>>, /** A page ends after it. */ pub page: bool, /** How deep the row is among the groups of a report: the ones under it may be folded. */ pub level: Option<u8>, /** A chart that stands here. Its row is hidden (height 0): a window that draws charts gives it the room it asks for. */ pub chart: Option<Rc<crate::chart::Chart>> }
 /// Rows and columns from 0, both ends belong to it. `None`: whole columns or whole rows.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Area { pub rows: Option<(usize, usize)>, pub cols: Option<(usize, usize)> }
@@ -82,6 +100,27 @@ pub fn pictures_of_rows(d: &Data, rows: &[usize]) -> Vec<Picture> {
     }).collect()
 }
 impl Data {
+    /// `УдалитьОбласть`: whole rows and whole columns go away; the cells of a part of them leave their place to those on the right or below, when it is asked for.
+    fn remove(&mut self, a: Area, shift: &str) {
+        let [t, l, b, r] = self.bounds(a);
+        let (n, wide) = (self.rows.len(), r + 1 - l);
+        if a.cols.is_none() { self.rows.drain(t.min(n)..(b + 1).min(n)); return }
+        let whole = a.rows.is_none() || shift == "ПоГоризонтали" && t == 0 && b + 1 >= n;
+        for x in self.rows.iter_mut().skip(t).take(b + 1 - t) {
+            let cells = std::mem::take(&mut x.cells);
+            x.cells = cells.into_iter().filter(|(c, _)| *c < l || *c > r).map(|(c, mut v)| {
+                // a cell that reaches over the place gets narrower
+                if whole && c < l && c + v.span.0 >= l { v.span.0 -= (c + v.span.0).min(r) + 1 - l }
+                (if (whole || shift == "ПоГоризонтали") && c > r { c - wide } else { c }, v)
+            }).collect();
+            if whole && x.cols.len() > l { let mut w = x.cols.to_vec(); w.drain(l..(r + 1).min(w.len())); x.cols = Rc::new(w) }
+        }
+        if whole { self.names.retain(|n| n.1.cols.is_none_or(|c| c.0 < l || c.1 > r)); for n in &mut self.names { if let Some(c) = &mut n.1.cols { if c.0 > r { *c = (c.0 - wide, c.1 - wide) } } } }
+        if shift == "ПоВертикали" && !whole {
+            let high = b + 1 - t;
+            for y in t..n { let v: Vec<(usize, Cell)> = self.rows.get(y + high).map(|x| x.cells.range(l..=r).map(|(c, v)| (*c, v.clone())).collect()).unwrap_or_default(); let to = &mut self.rows[y].cells; to.retain(|c, _| *c < l || *c > r); to.extend(v) }
+        }
+    }
     pub fn size(&self) -> (usize, usize) { (self.rows.len(), self.rows.iter().map(|r| r.cols.len().max(r.cells.last_key_value().map_or(0, |(c, x)| c + 1 + x.span.0))).max().unwrap_or(0)) }
     /// The width of a column of a row; one nobody has set (or set to 0) is of the usual width.
     pub fn col(&self, row: usize, c: usize) -> f32 { self.rows.get(row).and_then(|r| r.cols.get(c)).copied().filter(|w| *w > 0.0).unwrap_or(if self.width > 0.0 { self.width } else { WIDTH }) }
@@ -103,7 +142,10 @@ impl Data {
         if a.rows.is_some() { let cols = rows.last().map(|r| r.cols.clone()).unwrap_or_default(); rows.resize_with(b + 1 - t, || Row { cols: cols.clone(), ..Default::default() }) }
         // pictures that begin in the area come with it
         let pictures = self.pictures.iter().filter(|p| (t..=b).contains(&p.rows.0) && (l..=r).contains(&p.cols.0)).map(|p| { let mut p = p.clone(); p.rows = (p.rows.0 - t, p.rows.1.saturating_sub(t)); p.cols = (p.cols.0 - l, p.cols.1.saturating_sub(l)); p }).collect();
-        Data { rows, names: vec![], width: self.width, pictures, breaks: self.breaks.iter().filter(|c| (l..r).contains(c)).map(|c| c - l).collect(), setup: vec![], from: self.from.clone() }
+        // names that lie in the area whole stay with it
+        let inside = |x: Option<(usize, usize)>, a: usize, b: usize| match x { None => Some(None), Some(x) if x.0 >= a && x.1 <= b => Some(Some((x.0 - a, x.1 - a))), _ => None };
+        let names = self.names.iter().filter_map(|(n, x)| Some((n.clone(), Area { rows: inside(x.rows, t, b)?, cols: inside(x.cols, l, r)? }))).collect();
+        Data { rows, names, width: self.width, pictures, breaks: self.breaks.iter().filter(|c| (l..r).contains(c)).map(|c| c - l).collect(), setup: vec![], from: self.from.clone() }
     }
     /// `R1C1`, `R1C1:R3C5`, `R2`, `C2:C4`, a name, or two names: `Строка|Колонка`.
     pub(crate) fn find(&self, t: &str) -> Option<Area> {
@@ -165,7 +207,7 @@ fn font(cfg: &Config, n: N) -> Font {
     let g = |k: &str| own.get(k).or_else(|| base.get(k)).map(String::as_str);
     let d = Font::default();
     let on = |k: &str| g(k) == Some("true");
-    Font { name: g("faceName").unwrap_or(&d.name).into(), size: g("height").and_then(|h| h.parse().ok()).unwrap_or(d.size), bold: on("bold"), italic: on("italic"), under: on("underline"), strike: on("strikeout") }
+    Font { name: g("faceName").unwrap_or(&d.name).into(), size: g("height").and_then(|h| h.parse().ok()).unwrap_or(d.size) * own.get("scale").filter(|_| !own.contains_key("height")).and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.0).unwrap_or(100.0) / 100.0, bold: on("bold"), italic: on("italic"), under: on("underline"), strike: on("strikeout") }
 }
 pub(crate) fn font_node(cfg: &Config, n: N) -> Value { font_value(&font(cfg, n)) }
 /// Reads `Template.xml` of a spreadsheet document.
@@ -250,18 +292,18 @@ pub fn read(cfg: &Config, p: &Path) -> Result<Data, String> {
         let (Some(r), Some(c)) = (num(m, "r"), num(m, "c")) else { continue };
         // a row of -1 is all of them
         if r < 0 || c < 0 { continue }
-        out.row(r as usize).cells.entry(c as usize).or_default().span = (num(m, "w").unwrap_or(0).max(0) as usize, num(m, "h").unwrap_or(0).max(0) as usize);
+        out.row(r as usize).cells.at(c as usize).span = (num(m, "w").unwrap_or(0).max(0) as usize, num(m, "h").unwrap_or(0).max(0) as usize);
     }
     let mut drawing_names: HashMap<i64, String> = HashMap::new();
     for n in each("namedItem") {
         if let Some(id) = num(n, "drawingID") { drawing_names.insert(id, txt(n, "name")); continue }
         let Some(a) = child(n, "area") else { continue };
-        let pair = |a1: &str, a2: &str| num(a, a1).zip(num(a, a2)).filter(|x| x.0 >= 0 && x.1 >= x.0).map(|x| (x.0 as usize, x.1 as usize));
+        let pair = |a1: &str, a2: &str| num(a, a1).zip(num(a, a2)).filter(|x| x.0 >= 0 && x.1 >= 0).map(|x| (x.0.min(x.1) as usize, x.0.max(x.1) as usize));
         out.names.push((txt(n, "name"), Area { rows: pair("beginRow", "endRow"), cols: pair("beginColumn", "endColumn") }));
     }
     // pictures of the template by their numbers; an empty one is filled by a module later
     let images: HashMap<i64, Rc<Image>> = each("picture").filter_map(|n| { let i = num(n, "index")?; let t = child(n, "picture")?.text()?.trim().to_string(); Some((i, Rc::new(Image::new(crate::picture::unbase64(&t).ok()?).ok()?))) }).collect();
-    for n in each("drawing").filter(|n| txt(*n, "drawingType") == "Picture") {
+    for n in each("drawing").filter(|n| matches!(txt(*n, "drawingType").as_str(), "Picture" | "GanttChart" | "Chart")) {
         let at = |t: &str| num(n, t).unwrap_or(0).max(0) as usize;
         // offsets inside the cells: taken as tenths of a point
         let off = |t: &str| num(n, t).unwrap_or(0) as f32 / 7.5;
@@ -270,6 +312,7 @@ pub fn read(cfg: &Config, p: &Path) -> Result<Data, String> {
             name: drawing_names.get(&id).cloned().unwrap_or_else(|| format!("Рисунок{id}")), image: num(n, "pictureIndex").and_then(|i| images.get(&i)).cloned(),
             rows: (at("beginRow"), at("endRow")), cols: (at("beginColumn"), at("endColumn")), offset: [off("beginColumnOffset"), off("beginRowOffset"), off("endColumnOffset"), off("endRowOffset")],
             fit: match txt(n, "pictureSize").as_str() { "RealSize" | "Tile" => Fit::Real, "Proportionally" => Fit::Keep, _ => Fit::Stretch },
+            gantt: child(n, "object").and_then(|o| crate::placed::read(cfg, &txt(n, "drawingType"), o)),
         });
     }
     if let Some(n) = child(r, "printSettings") { out.setup = setup(n) }
@@ -343,18 +386,26 @@ impl Sheet {
         for r in 0..d.rows.len() { if let (Some(l), Some(next)) = (d.rows[r].level, d.rows.get(r + 1).and_then(|n| n.level)) { if next > l && l >= level { f.insert(r); } } }
     }
 }
+/// `Рисунки` of a document: its pictures, then the charts a report has put into its rows.
+fn drawn(d: &Data) -> usize { d.pictures.len() + d.rows.iter().filter(|r| r.chart.is_some()).count() }
+/// The row of the chart with this number among the drawings.
+fn chart_row(d: &Data, k: usize) -> Option<usize> { let n = k.checked_sub(d.pictures.len())?; d.rows.iter().enumerate().filter(|r| r.1.chart.is_some()).nth(n).map(|r| r.0) }
+/// `sizes`: endings of names in a set of pictures, the best one first: `200.png` is made for a screen of double density.
+pub fn common_picture(i: &Interp, name: &str, sizes: &[&str]) -> Res<Rc<Image>> {
+    // a common picture of the configuration: the file beside its description, the name in any case
+    let low = name.to_lowercase();
+    let all = i.cfg.root.join("CommonPictures");
+    let dir = std::fs::read_dir(&all).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.is_dir() && p.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == low)).map(|p| p.join("Ext").join("Picture"));
+    let p = dir.and_then(|dir| std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg") || e.eq_ignore_ascii_case("svg") || e.eq_ignore_ascii_case("zip")))).ok_or_else(|| format!("Картинка «{name}» не найдена в общих картинках"))?;
+    Ok(Rc::new(if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) { Image::new(crate::zip::one_of(std::fs::read(&p).map_err(|e| e.to_string())?, sizes)?)? } else { Image::read(&p)? }))
+}
 /// A picture of the language: `Новый Картинка`, `БиблиотекаКартинок.Имя`.
 pub(crate) fn picture_of(i: &Interp, v: &Value) -> Res<Option<Rc<Image>>> {
     Ok(match v {
         Value::Undefined => None,
         Value::Obj(o) => match &**o { Obj::Picture(p) => p.clone(), Obj::Bytes(b) => Some(Rc::new(Image::new((**b).clone())?)), _ => return Err("Нужна картинка".into()) },
         Value::Sys(k, name) if &**k == "Картинка" => {
-            // a common picture of the configuration: the file beside its description, the name in any case
-            let low = name.to_lowercase();
-            let all = i.cfg.root.join("CommonPictures");
-            let dir = std::fs::read_dir(&all).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.is_dir() && p.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == low)).map(|p| p.join("Ext").join("Picture"));
-            let p = dir.and_then(|dir| std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg") || e.eq_ignore_ascii_case("svg") || e.eq_ignore_ascii_case("zip")))).ok_or_else(|| format!("Картинка «{name}» не найдена в общих картинках"))?;
-            Some(Rc::new(if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) { Image::new(crate::zip::one_of(std::fs::read(&p).map_err(|e| e.to_string())?, &["100.png", "picture.png", ".png", ".svg"])?)? } else { Image::read(&p)? }))
+            return common_picture(i, name, &["100.png", "picture.png", ".png", ".svg"]).map(Some)
         }
         Value::Str(p) => Some(Rc::new(Image::read(Path::new(&**p))?)),
         _ => return Err("Нужна картинка".into()),
@@ -419,7 +470,7 @@ impl Interp {
             "параметры" | "parameters" => Value::obj(Obj::Params(s.params.clone())),
             "высотатаблицы" | "tableheight" => Value::int(s.data.borrow().size().0 as i64),
             "ширинатаблицы" | "tablewidth" => Value::int(s.data.borrow().size().1 as i64),
-            "области" | "areas" => { let v = RefCell::new(vec![]); for (n, a) in &s.data.borrow().names { struct_put(&v, n, Value::obj(Obj::Area(o.clone(), *a)))? } Value::obj(Obj::Struct(v)) }
+            "области" | "areas" => { let v = RefCell::new(vec![]); for (n, a) in &s.data.borrow().names { struct_put(&v, n, Value::obj(Obj::Area(o.clone(), *a)))? } for (k, p) in s.data.borrow().pictures.iter().enumerate().filter(|p| p.1.gantt.is_some()) { struct_put(&v, &p.name, Value::obj(Obj::Drawing(o.clone(), k)))? } Value::obj(Obj::Struct(v)) }
             "рисунки" | "drawings" => Value::obj(Obj::Drawings(o.clone())),
             "текущаяобласть" | "currentarea" => { let c = s.chosen.borrow(); let [t, l, b, r] = c.last().copied().unwrap_or_default(); Value::obj(Obj::Area(o.clone(), Area { rows: Some((t, b)), cols: Some((l, r)) })) }
             "выделенныеобласти" | "selectedareas" => self.selected(o),
@@ -507,7 +558,7 @@ impl Interp {
                 for (k, r) in x.rows.into_iter().enumerate() { d.row(top + k).cells.extend(r.cells.into_iter().map(|(c, x)| (c + left, x))) }
                 Value::Undefined
             }
-            "удалитьобласть" | "deletearea" => { let Some(Value::Obj(x)) = a.first() else { return Err("Нужна область".into()) }; if let Obj::Area(_, a) = &**x { let mut d = s.data.borrow_mut(); let [t, l, b, r] = d.bounds(*a); if a.cols.is_none() { let n = d.rows.len(); d.rows.drain(t.min(n)..(b + 1).min(n)); } else { for x in d.rows.iter_mut().skip(t).take(b + 1 - t) { x.cells.retain(|c, _| *c < l || *c > r) } } } Value::Undefined }
+            "удалитьобласть" | "deletearea" => { let Some(Value::Obj(x)) = a.first() else { return Err("Нужна область".into()) }; if let Obj::Area(_, x) = &**x { s.data.borrow_mut().remove(*x, match a.get(1) { Some(Value::Sys(_, h)) => h, _ => "" }) } Value::Undefined }
             "очистить" | "clear" => { s.clear(); Value::Undefined }
             "вывестигоризонтальныйразделительстраниц" | "puthorizontalpagebreak" => { if let Some(r) = s.data.borrow_mut().rows.last_mut() { r.page = true } Value::Undefined }
             // a page ends after the last column that was joined
@@ -526,8 +577,10 @@ impl Interp {
                 Value::Undefined
             }
             "закончитьгруппустрок" | "endrowgroup" => { s.group.set(s.group.get().map(|d| d.saturating_sub(1))); Value::Undefined }
-            "показатьуровеньгруппировокстрок" | "showrowgrouplevel" => { s.show_level(a.first().map_or(Ok(0), crate::interp::idx)?.min(255) as u8); Value::Undefined }
+            "показатьуровеньгруппировокстрок" | "showrowgrouplevel" => { s.show_level(a.first().map_or(Ok(0), crate::interp::secs)?.clamp(0, 255) as u8); Value::Undefined }
+            "количествоуровнейгруппировокстрок" | "rowgrouplevelcount" => Value::int(s.data.borrow().rows.iter().filter_map(|r| r.level).max().map_or(0, |l| l as i64)),
             // columns are not grouped
+            "количествоуровнейгруппировокколонок" | "columngrouplevelcount" => Value::int(0),
             "начатьавтогруппировкуколонок" | "startcolumnautogrouping" | "закончитьавтогруппировкуколонок" | "endcolumnautogrouping" | "начатьгруппуколонок" | "startcolumngroup" | "закончитьгруппуколонок" | "endcolumngroup" | "показатьуровеньгруппировокколонок" | "showcolumngrouplevel" => Value::Undefined,
             "проверитьвывод" | "checkput" | "проверитьприсоединение" | "checkjoin" => {
                 // a document, an area or an array of them
@@ -555,11 +608,18 @@ impl Interp {
             }
             "напечатать" | "print" => { self.asks.borrow_mut().push(crate::form::Ask::Sheet { sheet: o.clone(), title: "Печать".into(), print: true }); Value::Undefined }
             "записать" | "write" => {
-                let p = self.text(a.first().ok_or("Недостаточно фактических параметров")?)?;
+                let to = a.first().ok_or("Недостаточно фактических параметров")?;
+                if let Some(crate::wire::Thing::Stream(stream)) = crate::wire::thing(to) {
+                    // a stream has no name whose end could say the format; 1C writes MXL then, we do not have it
+                    let Some(Value::Sys(_, kind)) = a.get(1) else { return Err(t!("Записать: для потока укажите тип файла табличного документа").to_string().into()) };
+                    stream.write(&crate::sheet_out::save_sheet(s, &kind.to_uppercase(), "")?)?;
+                    return Ok(Some(Value::Undefined))
+                }
+                let p = self.text(to)?;
                 let kind = match a.get(1) { Some(Value::Sys(_, k)) => k.to_uppercase(), _ => Path::new(&p).extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default() };
                 let bytes = crate::sheet_out::save_sheet(s, &kind, &Path::new(&p).file_stem().unwrap_or_default().to_string_lossy())?;
                 crate::allow::write(&p)?;
-                std::fs::write(&p, bytes).map_err(|e| format!("{p}: {e}"))?;
+                std::fs::write(&p, bytes).map_err(|e| format!("{p}: {}", crate::files::why(std::path::Path::new(&p), e)))?;
                 Value::Undefined
             }
             _ => return Ok(None),
@@ -576,6 +636,7 @@ impl Interp {
             "текст" | "text" => Value::str(&c.text),
             "значение" | "value" => c.value.unwrap_or(Value::Undefined),
             "расшифровка" | "details" => c.details.unwrap_or(Value::Undefined),
+            "примечание" | "comment" => crate::extra::value(Note(o.clone(), (t, l))),
             "параметр" | "parameter" => Value::str(&c.param), "параметррасшифровки" | "detailsparameter" => Value::str(&c.detail),
             "верх" | "top" => Value::int(t as i64 + 1), "лево" | "left" => Value::int(l as i64 + 1), "низ" | "bottom" => Value::int(b as i64 + 1), "право" | "right" => Value::int(r as i64 + 1),
             "имя" | "name" => Value::str(&d.names.iter().find(|n| n.1 == a).map_or_else(|| match (a.rows, a.cols) { (Some(_), None) => format!("R{}:R{}", t + 1, b + 1), (None, Some(_)) => format!("C{}:C{}", l + 1, r + 1), _ if (t, l) == (b, r) => format!("R{}C{}", t + 1, l + 1), _ => format!("R{}C{}:R{}C{}", t + 1, l + 1, b + 1, r + 1) }, |n| n.0.clone())),
@@ -583,10 +644,13 @@ impl Interp {
             "шрифт" | "font" => font_value(&c.style.font.clone().unwrap_or_default()),
             "горизонтальноеположение" | "horizontalalign" => side(c.style.across, "ГоризонтальноеПоложение", "Авто"), "вертикальноеположение" | "verticalalign" => side(c.style.down, "ВертикальноеПоложение", "Авто"),
             "ширинаколонки" | "columnwidth" => Value::Num(rust_decimal::Decimal::from(d.col(t, l) as i64) / rust_decimal::Decimal::from(8)), "высотастроки" | "rowheight" => Value::Num(rust_decimal::Decimal::from(d.rows.get(t).and_then(|r| r.height).unwrap_or(0.0) as i64) / rust_decimal::Decimal::from(4)),
+            "размещениетекста" | "textplacement" => Value::Sys("ТипРазмещенияТекстаТабличногоДокумента".into(), if c.style.wrap { "Переносить" } else if c.style.cut { "Обрезать" } else { "Авто" }.into()),
             "формат" | "format" => Value::str(&c.style.format), "отступ" | "indent" => Value::int(c.style.indent as i64),
             "границаслева" | "leftborder" => line(0), "границасверху" | "topborder" => line(1), "границасправа" | "rightborder" => line(2), "границаснизу" | "bottomborder" => line(3),
             "заполнение" | "filltype" => Value::Sys("ТипЗаполненияОбластиТабличногоДокумента".into(), match c.fill { Fill::Text => "Текст", Fill::Param => "Параметр", Fill::Template => "Шаблон" }.into()),
             "видимость" | "visible" => Value::Bool(true),
+            // our composition makes no headers whose width changes the whole document
+            "режимизмененияразмераколонки" | "columnsizechangemode" => crate::dcs::sys("РежимИзмененияРазмера", "Обычный"),
             _ => return Ok(None),
         }))
     }
@@ -617,7 +681,7 @@ impl Interp {
         for y in t..=b { for x in l..=r {
             // a text of an area goes to its first cell
             if matches!(low, "текст" | "text" | "значение" | "value" | "расшифровка" | "details" | "параметр" | "parameter") && (y, x) != (t, l) { continue }
-            let c = d.row(y).cells.entry(x).or_default();
+            let c = d.row(y).cells.at(x);
             match low {
                 "текст" | "text" => { c.text = text.clone(); continue }
                 "значение" | "value" => { c.text = if c.style.format.is_empty() { self.text(&v)? } else { self.text(&self.format(&v, &c.style.format)?)? }; c.value = Some(v.clone()); continue }
@@ -637,7 +701,7 @@ impl Interp {
                 "размещениетекста" | "textplacement" => { let k = if let Value::Sys(_, k) = &v { &**k } else { "" }; (n.wrap, n.cut) = (k == "Переносить", matches!(k, "Обрезать" | "Забивать")) }
                 "границаслева" | "leftborder" => n.border[0] = line(&v), "границасверху" | "topborder" => n.border[1] = line(&v), "границасправа" | "rightborder" => n.border[2] = line(&v), "границаснизу" | "bottomborder" => n.border[3] = line(&v),
                 "ориентациятекста" | "textorientation" => n.turned = number(&v)? != 0.0,
-                "цветрамки" | "bordercolor" | "защита" | "protection" | "гиперссылка" | "hyperlink" | "узор" | "pattern" | "содержитзначение" | "containsvalue" | "типзначения" | "valuetype" | "автовысотастроки" | "autorowheight" => return Ok(()),
+                "цветрамки" | "bordercolor" | "защита" | "protection" | "гиперссылка" | "hyperlink" | "узор" | "pattern" | "содержитзначение" | "containsvalue" | "типзначения" | "valuetype" | "автовысотастроки" | "autorowheight" | "режимизмененияразмераколонки" | "columnsizechangemode" => return Ok(()),
                 _ => return Err("Поле объекта не обнаружено".into()),
             }
             let n = Rc::new(n);
@@ -653,7 +717,7 @@ impl Interp {
         match low {
             "объединить" | "merge" => {
                 for y in t..=b { d.row(y).cells.retain(|c, _| (y, *c) == (t, l) || *c < l || *c > r) }
-                d.row(t).cells.entry(l).or_default().span = (r - l, b - t);
+                d.row(t).cells.at(l).span = (r - l, b - t);
             }
             "разъединить" | "unmerge" => { if let Some(c) = d.row(t).cells.get_mut(&l) { c.span = (0, 0) } }
             // each area keeps the widths of its columns anyway
@@ -664,7 +728,7 @@ impl Interp {
                 let Value::Sys(_, w) = v else { continue };
                 if omitted(v) { continue }
                 let w = Some(if &**w == "НетЛинии" { 0 } else { w.split(' ').nth(1).and_then(|w| w.parse().ok()).unwrap_or(1) });
-                for y in t..=b { for x in l..=r { if [x == l, y == t, x == r, y == b][k] { let c = d.row(y).cells.entry(x).or_default(); let mut n = (*c.style).clone(); n.border[k] = w; c.style = Rc::new(n) } } }
+                for y in t..=b { for x in l..=r { if [x == l, y == t, x == r, y == b][k] { let c = d.row(y).cells.at(x); let mut n = (*c.style).clone(); n.border[k] = w; c.style = Rc::new(n) } } }
             },
             _ => return Ok(None),
         }
@@ -677,17 +741,17 @@ impl Interp {
         let k = s.data.borrow().pictures.iter().position(|p| p.name.to_lowercase() == low)?;
         Some(Value::obj(Obj::Drawing(o.clone(), k)))
     }
-    pub(crate) fn drawings_nth(&self, o: &Rc<Obj>, i: usize) -> Option<Value> { sheet(o).filter(|s| i < s.data.borrow().pictures.len()).map(|_| Value::obj(Obj::Drawing(o.clone(), i))) }
+    pub(crate) fn drawings_nth(&self, o: &Rc<Obj>, i: usize) -> Option<Value> { sheet(o).filter(|s| i < drawn(&s.data.borrow())).map(|_| Value::obj(Obj::Drawing(o.clone(), i))) }
     pub(crate) fn drawings_call(&self, o: &Rc<Obj>, low: &str, a: &[Value]) -> Res<Option<Value>> {
         let Some(s) = sheet(o) else { return Ok(None) };
         let need = |i: usize| a.get(i).ok_or("Недостаточно фактических параметров");
         Ok(Some(match low {
-            "количество" | "count" => Value::int(s.data.borrow().pictures.len() as i64),
+            "количество" | "count" => Value::int(drawn(&s.data.borrow()) as i64),
             "добавить" | "add" | "вставить" | "insert" => {
-                if let Some(Value::Sys(_, k)) = a.first() { if !matches!(&**k, "Картинка" | "Picture") { return Err(format!("Рисунок «{k}» пока не поддерживается: есть только картинки").into()) } }
+                let chart = match a.first() { Some(Value::Sys(_, k)) if !matches!(&**k, "Картинка" | "Picture") => Some(crate::placed::Placed::new(k).ok_or_else(|| format!("Рисунок «{k}» пока не поддерживается: есть картинки и диаграммы"))?), _ => None };
                 let mut d = s.data.borrow_mut();
                 let name = (1..).map(|n| format!("Р{n}")).find(|n| !d.pictures.iter().any(|p| p.name == *n)).unwrap_or_default();
-                d.pictures.push(Picture::new(&name));
+                d.pictures.push(Picture { gantt: chart, ..Picture::new(&name) });
                 Value::obj(Obj::Drawing(o.clone(), d.pictures.len() - 1))
             }
             "найти" | "find" => { let n = self.text(need(0)?)?.to_lowercase(); self.drawings_get(o, &n).unwrap_or(Value::Undefined) }
@@ -695,7 +759,11 @@ impl Interp {
             "удалить" | "delete" => {
                 let k = match need(0)? { Value::Obj(x) => match &**x { Obj::Drawing(_, k) => *k, _ => return Err("Нужен рисунок".into()) }, v => crate::interp::idx(v)? };
                 let mut d = s.data.borrow_mut();
-                if k < d.pictures.len() { d.pictures.remove(k); }
+                if k < d.pictures.len() { d.pictures.remove(k); } else if let Some(r) = chart_row(&d, k) {
+                    // the rows a report has left for its chart stay
+                    let high = crate::pages::Lay::with_charts(&d, &Default::default()).high(r);
+                    (d.rows[r].chart, d.rows[r].height) = (None, Some(high * 3.0));
+                }
                 Value::Undefined
             }
             "очистить" | "clear" => { s.data.borrow_mut().pictures.clear(); Value::Undefined }
@@ -705,8 +773,14 @@ impl Interp {
     pub(crate) fn drawing_get(&self, o: &Rc<Obj>, k: usize, low: &str) -> Res<Option<Value>> {
         let Some(s) = sheet(o) else { return Ok(None) };
         let d = s.data.borrow();
+        let lay = || crate::pages::Lay::with_charts(&d, &Default::default());
+        if let Some(r) = chart_row(&d, k) {
+            let q = || lay().plot(r).unwrap_or_default().map(|x| x / crate::pages::MM);
+            let mm = |x: f32| Value::Num(rust_decimal::Decimal::from_f32_retain(x).unwrap_or_default().round_dp(2).normalize());
+            return Ok(Some(match low { "имя" | "name" => Value::str(&format!("Диаграмма{}", k + 1 - d.pictures.len())), "типрисунка" | "drawingtype" => Value::Sys("ТипРисункаТабличногоДокумента".into(), "Диаграмма".into()), "лево" | "left" => mm(q()[0]), "верх" | "top" => mm(q()[1]), "ширина" | "width" => { let q = q(); mm(q[2] - q[0]) } "высота" | "height" => { let q = q(); mm(q[3] - q[1]) } _ => return Ok(None) }))
+        }
         let Some(p) = d.pictures.get(k) else { return Err("Рисунок удалён".into()) };
-        let frame = || crate::pages::Lay::of(&d, &Default::default()).frame(p);
+        let frame = || lay().frame(p);
         // as in 1C: millimetres, not dots
         let mm = |x: f32| Value::Num(rust_decimal::Decimal::from_f32_retain(x / crate::pages::MM).unwrap_or_default().round_dp(2).normalize());
         Ok(Some(match low {
@@ -714,7 +788,8 @@ impl Interp {
             "картинка" | "picture" => Value::obj(Obj::Picture(p.image.clone())),
             "лево" | "left" => mm(frame()[0]), "верх" | "top" => mm(frame()[1]), "ширина" | "width" => { let f = frame(); mm(f[2] - f[0]) } "высота" | "height" => { let f = frame(); mm(f[3] - f[1]) }
             "размеркартинки" | "picturesize" => Value::Sys("РазмерКартинки".into(), match p.fit { Fit::Real => "РеальныйРазмер", Fit::Stretch => "Растянуть", Fit::Keep => "Пропорционально" }.into()),
-            "типрисунка" | "drawingtype" => Value::Sys("ТипРисункаТабличногоДокумента".into(), "Картинка".into()),
+            "типрисунка" | "drawingtype" => Value::Sys("ТипРисункаТабличногоДокумента".into(), p.gantt.as_ref().map_or("Картинка", |g| g.kind()).into()),
+            "объект" | "object" if p.gantt.is_some() => p.gantt.as_ref().map_or(Value::Undefined, |g| g.value()),
             "текст" | "text" | "подсказка" | "tooltip" | "расшифровка" | "details" => Value::str(""),
             _ => return Ok(None),
         }))
@@ -723,7 +798,7 @@ impl Interp {
         let Some(s) = sheet(o) else { return Ok(()) };
         let image = if matches!(low, "картинка" | "picture") { picture_of(self, &v)? } else { None };
         let mut d = s.data.borrow_mut();
-        let lay = crate::pages::Lay::of(&d, &Default::default());
+        let lay = crate::pages::Lay::with_charts(&d, &Default::default());
         let Some(p) = d.pictures.get_mut(k) else { return Err("Рисунок удалён".into()) };
         let number = |v: &Value| -> Res<f32> { crate::interp::num(v).map(|n| n.to_f32().unwrap_or(0.0).max(0.0) * crate::pages::MM) };
         let f = lay.frame(p);
@@ -759,8 +834,10 @@ impl Interp {
     pub(crate) fn picture_call(&self, p: &Option<Rc<Image>>, low: &str, a: &[Value]) -> Res<Option<Value>> {
         Ok(Some(match low {
             "получитьдвоичныеданные" | "getbinarydata" => Value::obj(Obj::Bytes(Rc::new(p.as_ref().map(|i| i.bytes.clone()).unwrap_or_default()))),
-            "записать" | "write" => { let path = self.text(a.first().ok_or("Недостаточно фактических параметров")?)?; crate::allow::write(&path)?; std::fs::write(&path, p.as_ref().map(|i| &i.bytes[..]).unwrap_or(&[])).map_err(|e| format!("{path}: {e}"))?; Value::Undefined }
+            "записать" | "write" => { let path = self.text(a.first().ok_or("Недостаточно фактических параметров")?)?; crate::allow::write(&path)?; std::fs::write(&path, p.as_ref().map(|i| &i.bytes[..]).unwrap_or(&[])).map_err(|e| format!("{path}: {}", crate::files::why(std::path::Path::new(&path), e)))?; Value::Undefined }
             "формат" | "format" => Value::Sys("ФорматКартинки".into(), match p.as_ref().map(|i| i.kind) { Some(crate::picture::Kind::Png) => "PNG", Some(crate::picture::Kind::Jpeg) => "JPG", None => "Неизвестный" }.into()),
+            "ширина" | "width" => Value::int(p.as_ref().map_or(0, |image| image.width).into()),
+            "высота" | "height" => Value::int(p.as_ref().map_or(0, |image| image.height).into()),
             "размер" | "size" => { let s = RefCell::new(vec![]); let (w, h) = p.as_ref().map_or((0, 0), |i| (i.width, i.height)); struct_put(&s, "Ширина", Value::int(w as i64))?; struct_put(&s, "Высота", Value::int(h as i64))?; Value::obj(Obj::Struct(s)) }
             _ => return Ok(None),
         }))
@@ -768,7 +845,7 @@ impl Interp {
     pub(crate) fn bytes_call(&self, b: &Rc<Vec<u8>>, low: &str, a: &[Value]) -> Res<Option<Value>> {
         Ok(Some(match low {
             "размер" | "size" => Value::int(b.len() as i64),
-            "записать" | "write" => { let path = self.text(a.first().ok_or("Недостаточно фактических параметров")?)?; crate::allow::write(&path)?; std::fs::write(&path, &b[..]).map_err(|e| format!("{path}: {e}"))?; Value::Undefined }
+            "записать" | "write" => { let path = self.text(a.first().ok_or("Недостаточно фактических параметров")?)?; crate::allow::write(&path)?; std::fs::write(&path, &b[..]).map_err(|e| format!("{path}: {}", crate::files::why(std::path::Path::new(&path), e)))?; Value::Undefined }
             "открытьпотокдлячтения" | "openstreamforread" => Value::obj(Obj::Wire(Box::new(crate::wire::Thing::Stream(Rc::new(crate::raw::Stream::shared(b.clone())))))),
             _ => return Ok(None),
         }))
@@ -821,6 +898,13 @@ impl Interp {
             "BinaryData" | "AddIn" => { let p = ext.join("Template.bin"); Ok(Value::obj(Obj::Bytes(std::fs::read(&p).map_err(|x| format!("{}: {x}", p.display()))?.into()))) }
             k => Err(format!("Макет «{name}»: тип {k} пока не поддерживается").into()),
         }
+    }
+    /// `Показать` of a text document: its lines on a sheet that can only be read.
+    pub(crate) fn show_words(&self, text: &str, title: &str) -> Res<()> {
+        let title = if title.is_empty() { "Текстовый документ" } else { title };
+        let lines = text.lines().map(|l| vec![l.to_string()]).collect();
+        self.asks.borrow_mut().push(crate::form::Ask::Sheet { sheet: crate::feed::paper(title, &[(String::new(), false)], lines, &Default::default()), title: title.into(), print: false });
+        Ok(())
     }
     pub(crate) fn text_call(&self, t: &RefCell<String>, low: &str, a: &[Value]) -> Res<Option<Value>> {
         let arg = |i: usize| a.get(i).map_or(Ok(String::new()), |v| self.text(v));
@@ -883,6 +967,8 @@ pub(crate) fn new_look(i: &Interp, low: &str, a: &[Value]) -> Res<Option<Value>>
             let mut f = match has(0) { Some(Value::Sys(_, f)) => font_of(f).unwrap_or_default(), Some(v) => Font { name: i.text(v)?, ..Default::default() }, None => Font::default() };
             if has(1).is_some() { f.size = n(1)? }
             for (k, to) in [(2, &mut f.bold), (3, &mut f.italic), (4, &mut f.under), (5, &mut f.strike)] { if let Some(v) = has(k) { *to = truth(v)? } }
+            // `Масштаб`, in percent
+            if has(6).is_some() { f.size *= n(6)? / 100.0 }
             font_value(&f)
         }
         "линия" | "line" => match has(0) { Some(Value::Sys(k, v)) => Value::Sys(k.clone(), if &**v == "НетЛинии" { v.clone() } else { format!("{v} {}", n(1)?.max(1.0)).into() }), _ => return Err("Нужен тип линии".into()) },
@@ -891,8 +977,12 @@ pub(crate) fn new_look(i: &Interp, low: &str, a: &[Value]) -> Res<Option<Value>>
 }
 pub(crate) fn look_get(kind: &str, v: &str, low: &str) -> Option<Value> {
     match kind {
+        // a colour of a style is kept as the colour itself
+        "Цвет" if matches!(low, "вид" | "type") => Some(crate::dcs::sys("ВидЦвета", if v.is_empty() { "АвтоЦвет" } else { "Абсолютный" })),
         "Цвет" => { let n = u32::from_str_radix(v.trim_start_matches('#'), 16).unwrap_or(0); Some(Value::int(match low { "к" | "красный" | "r" | "red" => n >> 16, "з" | "зеленый" | "g" | "green" => n >> 8, "с" | "синий" | "b" | "blue" => n, _ => return None } as u8 as i64)) }
-        "Шрифт" => { let f = font_of(v)?; Some(match low { "имя" | "name" => Value::str(&f.name), "размер" | "size" => Value::Num(rust_decimal::Decimal::from_f32_retain(f.size)?.round_dp(1).normalize()), "жирный" | "bold" => Value::Bool(f.bold), "наклонный" | "italic" => Value::Bool(f.italic), "подчеркивание" | "underline" => Value::Bool(f.under), "зачеркивание" | "strikeout" => Value::Bool(f.strike), _ => return None }) }
+        "Шрифт" if matches!(low, "вид" | "type") => Some(crate::dcs::sys("ВидШрифта", if v.is_empty() { "АвтоШрифт" } else { "Абсолютный" })),
+        // an automatic one has the properties of the usual one
+        "Шрифт" => { let f = if v.is_empty() { Font::default() } else { font_of(v)? }; Some(match low { "имя" | "name" => Value::str(&f.name), "размер" | "size" => Value::Num(rust_decimal::Decimal::from_f32_retain(f.size)?.round_dp(1).normalize()), "жирный" | "полужирный" | "bold" => Value::Bool(f.bold), "наклонный" | "italic" => Value::Bool(f.italic), "подчеркивание" | "underline" => Value::Bool(f.under), "зачеркивание" | "strikeout" => Value::Bool(f.strike), _ => return None }) }
         _ => None,
     }
 }

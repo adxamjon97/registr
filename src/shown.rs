@@ -41,6 +41,8 @@ pub(crate) fn read(cfg: &Config, n: roxmltree::Node, to: &mut Vec<(String, Value
     if let Some(p) = child(n, "RowPictureDataPath").and_then(|c| c.text()) { to.push(("\0rowpicture".into(), Value::str(&p.trim().to_lowercase()))) }
     if child(n, "Collapsed").and_then(|c| c.text()).map(str::trim) == Some("true") { to.push(("\0hidden".into(), Value::Bool(true))) }
 }
+/// `Отображение` that sets a group off from the others: `СлабоеВыделение`, `ОбычноеВыделение`, `СильноеВыделение`. Only when the form says so.
+pub fn set_off(i: &Item) -> bool { i.what == crate::form::What::Group && matches!(word(i, "отображение"), "СлабоеВыделение" | "ОбычноеВыделение" | "СильноеВыделение") }
 /// A group that folds: `Some(true)` when it is folded. Those that pop up are folded until someone asks.
 pub fn folded(i: &Item) -> Option<bool> {
     if i.what != crate::form::What::Group || i.title.is_empty() && !i.look.iter().any(|x| x.0 == "\0hidden") { return None }
@@ -138,7 +140,7 @@ impl Interp {
     fn holds_item(&self, o: &Rc<Obj>, mut k: usize, low: &str) -> bool { let i = form(o).items.borrow(); while k != 0 { k = i[k].parent; if i[k].low == low { return k != 0 } } false }
     /// Whether a filter lets a thing through; `at` gives its fields.
     fn holds(&self, filter: &Value, at: &dyn Fn(&str) -> Value) -> bool { part_of(filter).map(Part::list).unwrap_or_default().iter().all(|x| self.holds_one(x, at)) }
-    fn holds_one(&self, x: &Value, at: &dyn Fn(&str) -> Value) -> bool {
+    pub(crate) fn holds_one(&self, x: &Value, at: &dyn Fn(&str) -> Value) -> bool {
         let Some(p) = part_of(x).filter(|p| p.used()) else { return true };
         if p.kind != "ЭлементОтбораКомпоновкиДанных" {
             let v: Vec<bool> = p.list().iter().filter(|x| part_of(x).is_some_and(Part::used)).map(|x| self.holds_one(x, at)).collect();

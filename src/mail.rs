@@ -1,23 +1,24 @@
 //! `ИнтернетПочта`: letters go out by SMTP (RFC 5321), over TLS or STARTTLS, with attachments and pictures inside (RFC 5322, 2045, 2047, 2231).
-//! The certificate of the server is always checked. Letters are written in 7 bits, so any server takes them. Reading of a box (POP3, IMAP) is not here yet.
+//! The certificate of the server is always checked. Letters are written in 7 bits, so any server takes them. Reading of a box (POP3, IMAP) is in `mailin.rs`.
 //! Nothing that a person has typed gets into a head as a line of its own, and a password never gets into the text of an error.
 use crate::hash::md5;
 use crate::http::{self, Link};
 use crate::http_client::new_map;
 use crate::interp::{idx, map_put, truth, Exc, Interp, Res};
 use crate::jobs::need;
+use crate::letter::Letter;
+use crate::mailin::{Held, Inbox};
 use crate::objects::{MapObj, Obj};
 use crate::picture::base64;
 use crate::value::Value;
-use crate::wire::{as_bag, bag, bytes, choice, said, Bag, Thing};
+use crate::wire::{as_bag, bag, bytes, choice, said, Bag, Body, Thing};
 use std::cell::RefCell;
 use std::io::{BufRead, Read, Write};
 use std::rc::Rc;
 use std::time::Duration;
 
 type R<T> = Result<T, String>;
-const ALL: Duration = Duration::from_secs(1800);
-const READING: &str = "Ошибка работы с Интернет: чтение почты (POP3, IMAP) пока не поддерживается, есть только отправка";
+pub(crate) const ALL: Duration = Duration::from_secs(1800);
 
 /// One answer of the server: its code and what it says.
 fn heard(l: &mut Link) -> R<(u16, Vec<String>)> {
@@ -44,7 +45,8 @@ fn hello(l: &mut Link) -> R<Vec<String>> {
     let own = l.r.get_ref().own();
     match say(l, &format!("EHLO {own}"))? { (200..=299, a) => Ok(a.iter().skip(1).map(|x| x.to_uppercase()).collect()), _ => must(l, &format!("HELO {own}"), "приветствие").map(|_| vec![]) }
 }
-struct Door { host: String, port: u16, user: String, password: String, token: bool, ssl: bool, safe: bool, how: String, wait: Duration }
+/// Where a server is and how to come in.
+pub struct Door { pub host: String, pub port: u16, pub user: String, pub password: String, pub token: bool, pub ssl: bool, pub safe: bool, pub how: String, pub wait: Duration }
 fn enter(d: &Door) -> R<Link> {
     let tls = || http::trust(None, None);
     crate::allow::net(&d.host, d.port)?;
@@ -84,7 +86,7 @@ fn enter(d: &Door) -> R<Link> {
     }
     Ok(l)
 }
-fn hmac(key: &[u8], t: &[u8]) -> String {
+pub(crate) fn hmac(key: &[u8], t: &[u8]) -> String {
     let mut k = if key.len() > 64 { md5(key).to_vec() } else { key.to_vec() };
     k.resize(64, 0);
     let with = |x: u8, t: &[u8]| md5(&k.iter().map(|b| b ^ x).chain(t.iter().copied()).collect::<Vec<_>>());
@@ -133,7 +135,7 @@ fn joined(kind: &str, mut p: Vec<String>) -> R<String> {
     for x in p { o += &format!("--{b}\r\n{x}"); if !o.ends_with("\r\n") { o += "\r\n" } }
     Ok(o + &format!("--{b}--\r\n"))
 }
-const LISTS: [&str; 5] = ["Получатели", "Копии", "СлепыеКопии", "ОбратныйАдрес", "АдресаУведомленияОПрочтении"];
+const LISTS: [&str; 6] = ["Получатели", "Копии", "СлепыеКопии", "ОбратныйАдрес", "АдресаУведомленияОПрочтении", "АдресаУведомленияОДоставке"];
 
 impl Interp {
     pub(crate) fn mail_new(&self, low: &str, a: &[Value]) -> Res<Option<Thing>> {
@@ -143,16 +145,21 @@ impl Interp {
             "интернетпочтовыйпрофиль" => {
                 let b = Bag::new("ИнтернетПочтовыйПрофиль", vec![("ПортSMTP", Value::int(25)), ("ПортPOP3", Value::int(110)), ("ПортIMAP", Value::int(143)), ("Таймаут", Value::int(30))]);
                 for n in ["АдресСервераSMTP", "ПользовательSMTP", "ПарольSMTP", "Пользователь", "Пароль", "АдресСервераPOP3", "АдресСервераIMAP", "ПользовательIMAP", "ПарольIMAP", "ТокенДоступа"] { b.put(n, empty()) }
-                for n in ["ИспользоватьSSLSMTP", "ТолькоЗащищеннаяАутентификацияSMTP", "POP3ПередSMTP", "ИспользоватьSSLPOP3", "ТолькоЗащищеннаяАутентификацияPOP3", "ИспользоватьSSLIMAP", "ТолькоЗащищеннаяАутентификацияIMAP", "АутентификацияПоТокену"] { b.put(n, Value::Bool(false)) }
+                for n in ["ИспользоватьSSLSMTP", "ТолькоЗащищеннаяАутентификацияSMTP", "POP3ПередSMTP", "ИспользоватьSSLPOP3", "ИспользоватьSSLIMAP", "АутентификацияПоТокену"] { b.put(n, Value::Bool(false)) }
+                // the password to a box goes without TLS only when a module says so itself
+                for n in ["ТолькоЗащищеннаяАутентификацияPOP3", "ТолькоЗащищеннаяАутентификацияIMAP"] { b.put(n, Value::Bool(true)) }
+                b.put("АутентификацияPOP3", Value::Sys("СпособPOP3Аутентификации".into(), "Обычная".into()));
+                b.put("АутентификацияIMAP", Value::Sys("СпособIMAPАутентификации".into(), "ПоУмолчанию".into()));
                 b.put("АутентификацияSMTP", Value::Sys("СпособSMTPАутентификации".into(), "ПоУмолчанию".into()));
                 b
             }
             "интернетпочтовоесообщение" => {
-                let b = Bag::new("ИнтернетПочтовоеСообщение", vec![("Отправитель", self.address(said(a, 0), None)?), ("Вложения", bag("ИнтернетПочтовыеВложения", vec![])), ("Тексты", bag("ИнтернетТекстыПочтовогоСообщения", vec![])), ("Поля", new_map()), ("Важность", Value::Sys("ВажностьИнтернетПочтовогоСообщения".into(), "Обычная".into())), ("УведомитьОДоставке", Value::Bool(false)), ("УведомитьОПрочтении", Value::Bool(false)), ("Кодировка", Value::str("UTF-8"))]);
+                let b = Bag::new("ИнтернетПочтовоеСообщение", vec![("Отправитель", self.address(said(a, 0), None)?), ("Вложения", bag("ИнтернетПочтовыеВложения", vec![])), ("Тексты", bag("ИнтернетТекстыПочтовогоСообщения", vec![])), ("Поля", new_map()), ("Важность", Value::Sys("ВажностьИнтернетПочтовогоСообщения".into(), "Обычная".into())), ("УведомитьОДоставке", Value::Bool(false)), ("УведомитьОПрочтении", Value::Bool(false)), ("Частичное", Value::Bool(false)), ("Идентификатор", crate::wire::list(vec![])), ("Кодировка", Value::str("UTF-8"))]);
                 for n in LISTS { b.put(n, bag("ИнтернетПочтовыеАдреса", vec![])) }
-                for n in ["Тема", "ИмяОтправителя", "Организация", "ИдентификаторСообщения", "Категории"] { b.put(n, empty()) }
+                for n in ["Тема", "ИмяОтправителя", "Организация", "ИдентификаторСообщения", "Категории", "Заголовок"] { b.put(n, empty()) }
                 b
             }
+            "флагиинтернетпочтовогосообщения" => Bag::new("ФлагиИнтернетПочтовогоСообщения", vec![]),
             _ => return Ok(None),
         })))
     }
@@ -167,6 +174,8 @@ impl Interp {
     pub(crate) fn mail_fit(&self, b: &Bag, prop: &str, v: Value) -> Res<Value> {
         Ok(match (b.shape.ru, prop) {
             ("ИнтернетПочтовоеСообщение", "Отправитель") => if as_bag(&v, "ИнтернетПочтовыйАдрес").is_some() { v } else { self.address(Some(&v), None)? },
+            ("ИнтернетПочтовоеВложение", "Данные") if as_bag(&v, "ИнтернетПочтовоеСообщение").is_some() => v,
+            ("ИнтернетПочта", "ТекущийПочтовыйЯщик") => { let n = self.text(&v)?; self.mail_with(b, |s| s.folder(&n))?; Value::str(&n) }
             ("ИнтернетПочтовоеВложение", "Данные") => bytes(self.bytes_of(&v)?.to_vec()),
             _ => v,
         })
@@ -176,10 +185,11 @@ impl Interp {
             "ИнтернетПочтовыеАдреса" | "ИнтернетПочтовыеВложения" | "ИнтернетТекстыПочтовогоСообщения" => return self.mail_items(b, low, a),
             "ИнтернетПочтовоеСообщение" => return Ok(Some(match low {
                 "установитьполезаголовка" | "setfield" => { let n = self.text(need(a, 0)?)?; if !http::token(&n) { return Err("Недопустимое имя поля заголовка".into()) } let v = Value::str(&flat(&self.text(need(a, 1)?)?)); if let Value::Obj(m) = b.at("Поля") { if let Obj::Map(m) = &*m { map_put(&mut m.borrow_mut(), Value::str(&n), v) } } Value::Undefined }
-                "получитьполезаголовка" | "getfield" => { let n = self.text(need(a, 0)?)?; self.fields(&b.at("Поля"))?.into_iter().find(|f| f.0.eq_ignore_ascii_case(&n)).map_or(Value::Undefined, |f| Value::str(&f.1)) }
+                "получитьполезаголовка" | "getfield" => { let n = self.text(need(a, 0)?)?; self.fields(&b.at("Поля"))?.into_iter().find(|f| f.0.eq_ignore_ascii_case(&n)).map(|f| Value::str(&f.1)).map_or_else(|| self.mail_field(b, &n), |v| Ok(Some(v)))?.unwrap_or(Value::Undefined) }
                 // texts are kept as they were given
                 "обработатьтексты" | "processtexts" => Value::Undefined,
-                "получитьисходныеданные" | "getsourcedata" => bytes(self.letter(b)?.into_bytes()),
+                "получитьисходныеданные" | "getsourcedata" => { let came = match &*b.body.borrow() { Body::Bytes(b) => Some(b.clone()), _ => None }; match came { Some(x) => Value::obj(Obj::Bytes(x)), None => bytes(self.letter(b)?.into_bytes()) } }
+                "установитьисходныеданные" | "setsourcedata" => { self.mail_fill(b, Letter::new(self.bytes_of(need(a, 0)?)?.to_vec()), None, false)?; Value::Undefined }
                 _ => return Ok(None),
             })),
             "ИнтернетПочта" => {}
@@ -190,28 +200,27 @@ impl Interp {
             "подключиться" | "logon" | "connect" => {
                 let p = need(a, 0)?;
                 let door = as_bag(p, "ИнтернетПочтовыйПрофиль").ok_or("Нужен ИнтернетПочтовыйПрофиль")?;
-                let imap = choice(said(a, 1), "ПротоколИнтернетПочты")? == Some("IMAP");
-                *b.link.borrow_mut() = None;
-                let text = |n: &str| self.text(&door.at(n));
-                let host = text("АдресСервераSMTP")?;
-                if host.trim().is_empty() { return Err(if text(if imap { "АдресСервераIMAP" } else { "АдресСервераPOP3" })?.trim().is_empty() { failed("не указан адрес сервера SMTP".into()) } else { READING.into() }) }
-                if truth(&door.at("POP3ПередSMTP"))? { return Err(failed("вход POP3 перед отправкой пока не поддерживается".into())) }
-                let wait = rust_decimal::prelude::ToPrimitive::to_f64(&crate::interp::num(&door.at("Таймаут"))?).filter(|w| *w > 0.0).unwrap_or(30.0);
-                let token = truth(&door.at("АутентификацияПоТокену"))?;
-                let port = crate::interp::secs(&door.at("ПортSMTP"))?;
-                let d = Door {
-                    host: http::host(&host)?, port: u16::try_from(port).map_err(|_| "Неверный порт SMTP")?, user: text("ПользовательSMTP")?, password: text(if token { "ТокенДоступа" } else { "ПарольSMTP" })?, token,
-                    ssl: truth(&door.at("ИспользоватьSSLSMTP"))?, safe: truth(&door.at("ТолькоЗащищеннаяАутентификацияSMTP"))?, how: choice(Some(&door.at("АутентификацияSMTP")).filter(|v| !matches!(v, Value::Undefined)), "СпособSMTPАутентификации")?.unwrap_or("").into(), wait: Duration::from_secs_f64(wait.clamp(0.001, 3600.0)),
-                };
-                let l = enter(&d).map_err(|x| failed(format!("{}: {x}", d.host)))?;
-                *b.link.borrow_mut() = Some(l);
+                let way = choice(said(a, 1), "ПротоколИнтернетПочты")?.unwrap_or("POP3");
+                self.mail_off(b)?;
+                let named = |way: &str, d: &Door, x: String| failed(format!("{way}, {}: {x}", d.host));
+                let smtp = self.smtp_door(door)?;
+                let before = if smtp.is_some() && truth(&door.at("POP3ПередSMTP"))? { Some(self.mail_door(door, false)?.ok_or_else(|| failed("не указан адрес сервера POP3".into()))?) } else { None };
+                let inbox = if way == "SMTP" { None } else { self.mail_door(door, way == "IMAP")? };
+                match (inbox, smtp) {
+                    (None, None) => return Err(failed(format!("не указан адрес сервера {way}"))),
+                    // letters go out only if a module sends some: a box can be read when there is no way out
+                    (Some(d), smtp) => { let s = Inbox::enter(&d, way == "IMAP").map_err(|x| named(way, &d, x))?; *b.mail.borrow_mut() = Held { inbox: Some(s), smtp: smtp.map(|s| (before.filter(|_| way != "POP3"), s)) }; self.mail_sign(b) }
+                    (None, Some(d)) => *b.link.borrow_mut() = Some(way_out(before.as_ref(), &d).map_err(failed)?),
+                }
                 b.put("Профиль", p.clone());
                 Value::Undefined
             }
-            "отключиться" | "logoff" | "disconnect" => { if let Some(mut l) = b.link.borrow_mut().take() { l.r.get_mut().idle = Duration::from_secs(3); let _ = say(&mut l, "QUIT"); } Value::Undefined }
+            "отключиться" | "logoff" | "disconnect" => { self.mail_off(b)?; Value::Undefined }
             "послать" | "send" => {
                 let m = need(a, 0)?;
                 let m = as_bag(m, "ИнтернетПочтовоеСообщение").ok_or("Нужно ИнтернетПочтовоеСообщение")?;
+                match choice(said(a, 2), "ПротоколИнтернетПочты")? { Some("IMAP") => { self.mail_append(b, self.letter(m)?.into_bytes())?; return Ok(Some(new_map())) } Some("POP3") => return Err(failed("по POP3 письма не отправляются".into())), _ => {} }
+                if b.link.borrow().is_none() { if let Some((before, d)) = &b.mail.borrow().smtp { *b.link.borrow_mut() = Some(way_out(before.as_ref(), d).map_err(failed)?) } }
                 let mut l = b.link.borrow_mut().take().ok_or_else(|| failed("почта не подключена".into()))?;
                 // the letter is composed first: a mistake in it leaves the connection as it was
                 let ready = (|| -> Res<_> { let mut to: Vec<String> = vec![]; for n in &LISTS[..3] { for x in self.addresses(m, n)? { if !to.iter().any(|t| t.eq_ignore_ascii_case(&x.0)) { to.push(x.0) } } } if to.is_empty() { return Err(failed("у письма нет получателей".into())) } Ok((self.sender(m)?, to, self.letter(m)?, truth(&m.at("УведомитьОДоставке"))?)) })();
@@ -225,9 +234,27 @@ impl Interp {
                 for (n, t) in refused { map_put(&mut out, Value::str(&n), Value::str(&t)) }
                 Value::obj(Obj::Map(RefCell::new(out)))
             }
-            "выбрать" | "get" | "получить" | "получитьзаголовки" | "getheaders" | "получитьидентификаторы" | "getuidls" | "удалитьсообщения" | "deletemessages" | "получитьколичествосообщений" | "getmessagecount" | "получитьпочтовыеящики" | "getmailboxes" | "установитьфлагисообщений" | "setmessagesflags" | "получитьфлагисообщений" | "getmessagesflags" | "очиститьудаленныесообщения" | "expungemessages" | "получитьидентификаторысообщений" => return Err(READING.into()),
-            _ => return Ok(None),
+            low => return self.mail_read(b, low, a),
         }))
+    }
+    /// How long one step may take.
+    pub(crate) fn mail_wait(&self, p: &Bag) -> Res<Duration> { Ok(Duration::from_secs_f64(rust_decimal::prelude::ToPrimitive::to_f64(&crate::interp::num(&p.at("Таймаут"))?).filter(|w| *w > 0.0).unwrap_or(30.0).clamp(0.001, 3600.0))) }
+    /// `None`: the profile has no server for letters that go out.
+    fn smtp_door(&self, p: &Bag) -> Res<Option<Door>> {
+        let text = |n: &str| self.text(&p.at(n));
+        let host = text("АдресСервераSMTP")?;
+        if host.trim().is_empty() { return Ok(None) }
+        let token = truth(&p.at("АутентификацияПоТокену"))?;
+        Ok(Some(Door {
+            host: http::host(&host)?, port: u16::try_from(crate::interp::secs(&p.at("ПортSMTP"))?).map_err(|_| "Неверный порт SMTP")?, user: text("ПользовательSMTP")?, password: text(if token { "ТокенДоступа" } else { "ПарольSMTP" })?, token,
+            ssl: truth(&p.at("ИспользоватьSSLSMTP"))?, safe: truth(&p.at("ТолькоЗащищеннаяАутентификацияSMTP"))?, how: choice(Some(&p.at("АутентификацияSMTP")).filter(|v| !matches!(v, Value::Undefined)), "СпособSMTPАутентификации")?.unwrap_or("").into(), wait: self.mail_wait(p)?,
+        }))
+    }
+    /// Says goodbye to all servers.
+    fn mail_off(&self, b: &Bag) -> Res<()> {
+        if let Some(mut l) = b.link.borrow_mut().take() { l.r.get_mut().idle = Duration::from_secs(3); let _ = say(&mut l, "QUIT"); }
+        let held = b.mail.take();
+        match held.inbox { Some(s) => s.quit().map_err(|x| Exc::from(format!("Ошибка работы с Интернет: {x}"))), None => Ok(()) }
     }
     fn mail_items(&self, b: &Bag, low: &str, a: &[Value]) -> Res<Option<Value>> {
         let at = |v: &Value| -> Res<usize> { match v { Value::Obj(o) => b.items.borrow().iter().position(|x| Rc::ptr_eq(x, o)).ok_or_else(|| "Элемента нет в коллекции".into()), v => idx(v).map(|i| i.min(usize::MAX - 1)) } };
@@ -310,7 +337,11 @@ impl Interp {
             let good = |k: &str| { let (a, b) = k.split(';').next().unwrap_or("").trim().split_once('/').unwrap_or(("", "")); http::token(a) && http::token(b) && k.is_ascii() && !a.eq_ignore_ascii_case("multipart") };
             let kind = if good(&kind) { kind } else { kind_of(&name).into() };
             let cid: String = cid.trim_matches(['<', '>']).chars().filter(|c| c.is_ascii_graphic() && !"<>".contains(*c)).take(200).collect();
-            let data = self.bytes_of(&b.at("Данные"))?;
+            // a letter inside goes as it has come, as a file: base64 is not for `message/rfc822`
+            let data = b.at("Данные");
+            let inner = as_bag(&data, "ИнтернетПочтовоеСообщение").map(|m| match &*m.body.borrow() { Body::Bytes(b) => Ok(b.clone()), _ => Err(Exc::from("Во вложение можно поместить только полученное письмо")) }).transpose()?;
+            let (kind, name) = if inner.is_some() || kind.to_ascii_lowercase().starts_with("message/") { ("application/octet-stream".to_string(), if name.is_empty() { "message.eml".into() } else { name }) } else { (kind, name) };
+            let data = match inner { Some(b) => b, None => self.bytes_of(&data)? };
             let head = format!("Content-Type: {kind}{}\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: {}{}\r\n", param("name", &name), if cid.is_empty() { "attachment" } else { "inline" }, param("filename", &name));
             if cid.is_empty() { beside.push(format!("{head}\r\n{}", wrapped(&data))) } else { inside.push(format!("{head}Content-ID: <{cid}>\r\n\r\n{}", wrapped(&data))) }
         }
@@ -320,6 +351,11 @@ impl Interp {
         m.put("ИдентификаторСообщения", Value::str(&id));
         Ok(h.iter().map(|(n, v)| format!("{n}: {v}\r\n")).collect::<String>() + "MIME-Version: 1.0\r\n" + &body)
     }
+}
+/// A connection for letters that go out. `before`: a server that wants to see the box opened first.
+fn way_out(before: Option<&Door>, d: &Door) -> R<Link> {
+    if let Some(p) = before { let _ = Inbox::enter(p, false).map_err(|x| format!("POP3, {}: {x}", p.host))?.quit(); }
+    enter(d).map_err(|x| format!("{}: {x}", d.host))
 }
 /// `Err` outside: the connection is lost. Those whom the server has refused, and whether the letter went to the rest.
 type Sent = (Vec<(String, String)>, R<()>);

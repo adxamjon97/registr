@@ -1,4 +1,5 @@
 //! A report as a person works with it: what is chosen, how it is kept, and the thread that composes.
+use andoza::bsl_text;
 use registr::interp::Interp;
 use registr::report::{Cond, Drill, Item, Key, Made, Maker, Plain, Report, Setup, Sort, Span, Unit};
 use registr::chart::Chart;
@@ -256,7 +257,21 @@ fn stock(name: &str, query: &str, fields: &str, set: &str) -> (PathBuf, Interp, 
     let dir = probe(name, "cfg", query, fields, set);
     let m = dir.join("CommonModules/Тест/Ext/Module.bsl");
     let t = std::fs::read_to_string(&m).unwrap();
-    std::fs::write(&m, t + "\nПроцедура ПродатьПотом() Экспорт\n\tД = Документы.Продажа.СоздатьДокумент();\n\tД.Дата = '20260215';\n\tД.Склад = Справочники.Склады.НайтиПоНаименованию(\"Главный\");\n\tС = Д.Товары.Добавить();\n\tС.Товар = Справочники.Товары.НайтиПоНаименованию(\"Кольцо\");\n\tС.Количество = 3;\n\tД.Записать(РежимЗаписиДокумента.Проведение);\nКонецПроцедуры\n").unwrap();
+    std::fs::write(&m, t + bsl_text!(
+        r#"
+        |
+        |Процедура ПродатьПотом() Экспорт
+        |  Д = Документы.Продажа.СоздатьДокумент();
+        |  Д.Дата = '20260215';
+        |  Д.Склад = Справочники.Склады.НайтиПоНаименованию("Главный");
+        |  С = Д.Товары.Добавить();
+        |  С.Товар = Справочники.Товары.НайтиПоНаименованию("Кольцо");
+        |  С.Количество = 3;
+        |  Д.Записать(РежимЗаписиДокумента.Проведение);
+        |КонецПроцедуры
+        |
+        "#
+    )).unwrap();
     let i = Interp::open(&dir, ":memory:").unwrap();
     i.call_export("Тест.Начать", vec![]).unwrap();
     for (n, c) in [("Кольцо", 2), ("Цепь", 0), ("Кольцо", 1)] { if c > 0 { i.call_export("Тест.Продать", vec![Value::str(n), Value::int(c)]).unwrap_or_else(|x| panic!("{}", x.text)); } }
@@ -327,7 +342,15 @@ fn entries_and_folders_are_broken_down() {
     let dir = probe("ledger", "kinds", query, "Счет,Клиент,Х", "Клиент^");
     let m = dir.join("CommonModules/Виды/Ext/Module.bsl");
     let text = std::fs::read_to_string(&m).unwrap();
-    std::fs::write(&m, text + "\nФункция ВПапку() Экспорт\n\tОбъект = Справочники.Клиенты.НайтиПоНаименованию(\"Борис\").ПолучитьОбъект();\n\tОбъект.Родитель = Справочники.Клиенты.НайтиПоНаименованию(\"Оптовые\");\n\tОбъект.Записать();\nКонецФункции\n").unwrap();
+    std::fs::write(&m, text + bsl_text! {
+        |
+        |Функция ВПапку() Экспорт
+        |  Объект = Справочники.Клиенты.НайтиПоНаименованию("Борис").ПолучитьОбъект();
+        |  Объект.Родитель = Справочники.Клиенты.НайтиПоНаименованию("Оптовые");
+        |  Объект.Записать();
+        |КонецФункции
+        |
+    }).unwrap();
     let i = Interp::open(&dir, ":memory:").unwrap();
     for f in ["ПроСправочник", "ПроСчета", "ВПапку"] { i.call_export(&format!("Виды.{f}"), vec![]).unwrap_or_else(|x| panic!("{}", x.text)); }
     let r = found(&i);

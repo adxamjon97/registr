@@ -65,6 +65,8 @@ pub(crate) fn plain(p: PathBuf) -> PathBuf {
 }
 impl Source {
     pub fn find(path: &Path) -> Result<Source, String> {
+        // a folder of the agent holds several versions and says which one works
+        let path = crate::release::follow(path);
         let path = path.canonicalize().map(plain).map_err(|e| format!("{}: {e}", path.display()))?;
         let is_cf = path.is_file() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("cf"));
         // a folder of a project, its `src` or what is in it
@@ -195,18 +197,20 @@ fn run(op: &[&str], from: &Path, to: &Path, cancel: &AtomicBool) -> Result<Optio
     r
 }
 /// The dump of an external report or processor: made once for the same file, wherever it lies.
-pub(crate) fn outer(file: &Path, report: bool) -> Result<PathBuf, String> { outer_of(&std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?, Some(file), report) }
-pub(crate) fn outer_bytes(b: &[u8], report: bool) -> Result<PathBuf, String> { outer_of(b, None, report) }
-fn outer_of(b: &[u8], file: Option<&Path>, report: bool) -> Result<PathBuf, String> {
+pub(crate) fn outer(file: &Path, report: bool) -> Result<PathBuf, String> { outer_of(&std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?, Some(file), if report { "erf" } else { "epf" }) }
+pub(crate) fn outer_bytes(b: &[u8], report: bool) -> Result<PathBuf, String> { outer_of(b, None, if report { "erf" } else { "epf" }) }
+/// The dump of an extension, a file .cfe.
+pub(crate) fn extension(b: &[u8]) -> Result<PathBuf, String> { outer_of(b, None, "cfe") }
+fn outer_of(b: &[u8], file: Option<&Path>, kind: &str) -> Result<PathBuf, String> {
     use sha2::Digest;
     let own = cache().join("external").join(crate::value::hex(&sha2::Sha256::digest(b)[..16]));
     if own.is_dir() { return Ok(own) }
     let new = own.with_extension(format!("new-{}-{}", std::process::id(), nanos(SystemTime::now())));
     std::fs::create_dir_all(&new).map_err(|e| format!("{}: {e}", new.display()))?;
     let r = (|| {
-        let (from, to) = (new.join(if report { "file.erf" } else { "file.epf" }), new.join("xml"));
+        let (from, to) = (new.join(format!("file.{kind}")), new.join("xml"));
         let from = match file { Some(f) => f, None => { std::fs::write(&from, b).map_err(|e| format!("{}: {e}", from.display()))?; &from } };
-        run(&[if report { "erf2xml" } else { "epf2xml" }], from, &to, &AtomicBool::new(false))?;
+        run(&[&format!("{kind}2xml")], from, &to, &AtomicBool::new(false))?;
         // another program may have done it by now
         std::fs::rename(&to, &own).or_else(|e| if own.is_dir() { Ok(()) } else { Err(e) }).map_err(|e| format!("{}: {e}", own.display()))
     })();

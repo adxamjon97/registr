@@ -13,15 +13,16 @@ use std::rc::Rc;
 
 const TABLE: &str = "_Настройки";
 /// Names in both languages and the mark in the table.
-const STORES: [(&str, &str, &str); 5] = [
+const STORES: [(&str, &str, &str); 6] = [
     ("ХранилищеОбщихНастроек", "CommonSettingsStorage", "Общие"), ("ХранилищеСистемныхНастроек", "SystemSettingsStorage", "Системные"), ("ХранилищеНастроекДанныхФорм", "FormDataSettingsStorage", "ДанныеФорм"),
     ("ХранилищеВариантовОтчетов", "ReportsVariantsStorage", "ВариантыОтчетов"), ("ХранилищеПользовательскихНастроекОтчетов", "ReportsUserSettingsStorage", "НастройкиОтчетов"),
+    ("ХранилищеПользовательскихНастроекДинамическихСписков", "DynamicListsUserSettingsStorage", "НастройкиСписков"),
 ];
 /// Properties of `ОписаниеНастроек`, columns of `ВыборкаНастроек`.
 const PARTS: [(&str, &str); 6] = [("КлючОбъекта", "objectkey"), ("КлючНастроек", "settingskey"), ("Представление", "presentation"), ("Пользователь", "user"), ("ДополнительныеСвойства", "additionalproperties"), ("Настройки", "settings")];
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Store { Common, System, FormData, Variants, Reports }
-const ALL: [Store; 5] = [Store::Common, Store::System, Store::FormData, Store::Variants, Store::Reports];
+pub enum Store { Common, System, FormData, Variants, Reports, Lists }
+const ALL: [Store; 6] = [Store::Common, Store::System, Store::FormData, Store::Variants, Store::Reports, Store::Lists];
 impl Store {
     pub(crate) fn by_name(low: &str) -> Option<Store> { STORES.iter().position(|s| crate::fast::is(s.0, low) || crate::fast::is(s.1, low)).map(|k| ALL[k]) }
     fn mark(self) -> Sql { Sql::Text(STORES[self as usize].2.into()) }
@@ -34,8 +35,16 @@ pub(crate) fn table(c: &Db) -> String {
     let (text, blob) = if c.is_pg() { ("text COLLATE \"C\"", "bytea") } else { ("TEXT", "BLOB") };
     format!("CREATE TABLE IF NOT EXISTS \"{TABLE}\"(\"Вид\" {text}, \"Кто\" {text}, \"Объект\" {text}, \"Ключ\" {text}, \"Представление\" {text}, \"Свойства\" {blob}, \"Значение\" {blob}, PRIMARY KEY(\"Вид\", \"Кто\", \"Объект\", \"Ключ\"));")
 }
+/// What the program itself keeps about the base as a text, for those who have no interpreter.
+pub(crate) fn note(c: &Db, what: &str) -> Result<Option<String>, String> {
+    Ok(c.rows(&format!("SELECT \"Значение\" FROM \"{TABLE}\" WHERE \"Вид\" = 'Служба' AND \"Объект\" = ?1"), &[Sql::Text(what.into())])?.pop().and_then(|mut r| if let Some(Sql::Blob(b)) = r.pop() { String::from_utf8(b).ok() } else { None }))
+}
+pub(crate) fn put_note(c: &Db, what: &str, text: &str) -> Result<(), String> {
+    c.run(&format!("INSERT INTO \"{TABLE}\"(\"Вид\", \"Кто\", \"Объект\", \"Ключ\", \"Представление\", \"Свойства\", \"Значение\") VALUES('Служба', '', ?1, '', '', ?2, ?3) ON CONFLICT(\"Вид\", \"Кто\", \"Объект\", \"Ключ\") DO UPDATE SET \"Значение\" = excluded.\"Значение\""), &[Sql::Text(what.into()), Sql::Blob(vec![]), Sql::Blob(text.as_bytes().to_vec())]).map(|_| ())
+}
+pub(crate) fn drop_note(c: &Db, what: &str) -> Result<(), String> { c.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Вид\" = 'Служба' AND \"Объект\" = ?1"), &[Sql::Text(what.into())]).map(|_| ()) }
 /// A user who is gone leaves nothing behind.
-pub(crate) fn forget(c: &Db, id: &[u8; 16]) -> Result<(), String> { c.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Кто\" = ?1"), &[Sql::Text(crate::value::hex(id))]).map(|_| ()) }
+pub(crate) fn forget(c: &Db, id: &[u8; 16]) -> Result<(), String> { crate::usage::forget(c, &crate::value::hex(id))?; c.run(&format!("DELETE FROM \"{TABLE}\" WHERE \"Кто\" = ?1"), &[Sql::Text(crate::value::hex(id))]).map(|_| ()) }
 /// The owner of settings kept for a name before there is such a user; `meet` gives them to him when he is written.
 fn waiting(low: &str) -> String { format!("имя:{low}") }
 pub(crate) fn meet(c: &Db, name: &str, id: &[u8; 16]) -> Result<(), String> {
@@ -54,7 +63,7 @@ pub(crate) fn description() -> Obj {
 
 impl Interp {
     /// The owner of what is kept now, empty in a base without users.
-    fn owner(&self) -> String { self.access.user.borrow().as_ref().map(|u| crate::value::hex(&u.id)).unwrap_or_default() }
+    pub(crate) fn owner(&self) -> String { self.access.user.borrow().as_ref().map(|u| crate::value::hex(&u.id)).unwrap_or_default() }
     /// The owner by the name a module gives; settings of others are for an administrator.
     fn owner_named(&self, name: Option<&Value>) -> Res<String> {
         let n = match name { None | Some(Value::Undefined) => return Ok(self.owner()), Some(v) => self.text(v)? };

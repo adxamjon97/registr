@@ -32,6 +32,8 @@ pub(super) struct Hands {
     pub seek: bool,
     /// The list, its column and whether it goes down.
     pub sorted: Option<(usize, usize, bool)>,
+    /// «Настроить список…» of a list, and the groups among rows of lists.
+    pub setup: Option<(usize, crate::list::setup::Dialog)>, pub folds: HashMap<usize, crate::list::setup::Folds>,
     /// The menu of this place is asked for by a key.
     menu: Option<Place>,
 }
@@ -60,6 +62,7 @@ impl Managed {
             if k == 0 { return true }
             if !self.shown(k) { return false }
             let p = self.items[k].parent;
+            if registr::shown::folded(&self.items[p]) == Some(true) { return false }
             if self.items[p].what == What::Pages && self.items[p].row.map_or_else(|| self.kids(p).first() != Some(&k), |r| r != k) { return false }
             k = p;
         }
@@ -93,6 +96,8 @@ impl Managed {
         }
         const NO: Modifiers = Modifiers::NONE;
         let hit = |m, k| struck(ctx, m, k);
+        // a group that has popped up goes first
+        if !crate::fields::busy(ctx) { if let Some(k) = self.popped() { if hit(NO, Key::Escape) { return registr::shown::fold(&self.f, k, true) } } }
         let focus = ctx.memory(|m| m.focused());
         let was = self.hands.here;
         let here = was.filter(|h| focus == Some(self.place(h.0, h.1)));
@@ -104,6 +109,7 @@ impl Managed {
         if !self.is_list(i) && hit(Modifiers::COMMAND, Key::S) { return self.write() }
         if hit(NO, Key::Insert) { return self.insert(i) }
         if hit(NO, Key::F5) { return self.refresh(i) }
+        if hit(Modifiers::COMMAND, Key::P) { if let Some(x) = self.print_list(i) { self.error = Some((t!("Ошибка").into(), vec![x])) } return }
         // the system gives a text for Ctrl+V only
         if hit(Modifiers::SHIFT, Key::Insert) { ctx.send_viewport_cmd(ViewportCommand::RequestPaste) }
         if hit(Modifiers::COMMAND, Key::Insert) { ctx.input_mut(|k| k.events.push(Event::Copy)) }
@@ -138,7 +144,7 @@ impl Managed {
     fn step(&mut self, i: &Interp, t: usize, by: isize, more: bool) {
         let n = i.count_rows(&self.f, t).unwrap_or(0);
         if n == 0 { return }
-        let at = form(&self.f).items.borrow()[t].row.map_or(0, |r| (r as isize).saturating_add(by).clamp(0, n as isize - 1) as usize);
+        let at = form(&self.f).items.borrow()[t].row.map_or(0, |r| match self.hands.folds.get(&t) { Some(f) => f.step(r, by, n), None => (r as isize).saturating_add(by).clamp(0, n as isize - 1) as usize });
         self.hands.table = Some(t);
         self.reveal = true;
         self.acts.push(if more { Act::Range(t, at) } else { Act::Stand(t, at) });
@@ -214,6 +220,7 @@ impl Managed {
         match c {
             "change" => self.into_row(i, t, false),
             "find" => { self.hands.seek = true; self.go = Some(Id::unique(format!("find{t}").as_str())) }
+            "listsettings" => self.hands.setup = i.list_settings(&self.f, t).map(|s| (t, crate::list::setup::Dialog::new(s))),
             "cancelsearch" => { self.find.clear(); self.hands.seek = false }
             "findbycurrentvalue" => if let (Some(k), Some(r)) = (i.column(&self.f, t), self.items[t].row) { self.find = i.show_text(&self.f, k, Some(r)); self.hands.seek = true },
             "copytoclipboard" => self.copy(i, t),

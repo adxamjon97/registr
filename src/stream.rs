@@ -81,17 +81,27 @@ impl Src {
     pub fn line(&self) -> usize { self.lines + self.text[..self.at].matches('\n').count() + 1 }
 }
 
+struct Into(std::rc::Rc<crate::raw::Stream>);
+impl Write for Into {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> { self.0.write(b).map(|_| b.len()).map_err(std::io::Error::other) }
+    fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+}
 /// A text that is written: whole in memory, or into a file piece by piece.
 #[derive(Default)]
-pub struct Out { pub text: String, to: Option<(std::fs::File, String)>, code: Code }
+pub struct Out { pub text: String, to: Option<(Box<dyn Write>, String)>, code: Code }
 impl Out {
     /// `mark`: the bytes that tell the encoding go first.
     pub fn file(path: &str, code: Code, mark: bool) -> R<Out> {
-        let bad = |e| format!("Не удалось записать файл «{path}»: {e}");
+        let bad = |e| format!("Не удалось записать файл «{path}»: {}", crate::files::why(std::path::Path::new(path), e));
         crate::allow::write(path)?;
         let mut f = std::fs::File::create(path).map_err(bad)?;
         if mark || code == Code::Utf16 { f.write_all(head(if code == Code::Utf8Bare { Code::Utf8 } else { code })).map_err(bad)? }
-        Ok(Out { text: String::new(), to: Some((f, path.into())), code })
+        Ok(Out { text: String::new(), to: Some((Box::new(f), path.into())), code })
+    }
+    /// Into a stream of a module, which stays open.
+    pub fn stream(s: std::rc::Rc<crate::raw::Stream>, code: Code, mark: bool) -> R<Out> {
+        if mark || code == Code::Utf16 { s.write(head(if code == Code::Utf8Bare { Code::Utf8 } else { code }))? }
+        Ok(Out { text: String::new(), to: Some((Box::new(Into(s)), "поток".into())), code })
     }
     pub fn flush(&mut self, all: bool) -> R<()> {
         let Some((f, name)) = &mut self.to else { return Ok(()) };

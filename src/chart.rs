@@ -24,6 +24,10 @@ pub struct Chart {
     pub title: String, pub points: Vec<String>, pub series: Vec<Series>,
     /// Names of the resources. What each point is of; empty when nobody knows. Whether the points are periods that go one after another.
     pub sums: Vec<String>, pub keys: Vec<Key>, pub time: bool,
+    /// The points stay as they came, also when a person has chosen a view: a module has put them so.
+    pub still: bool,
+    /// Colours that a module or a template has given to series or points, by their names; the legend may be switched off. Only a drawing of a document heeds both.
+    pub tints: Vec<(String, [u8; 3])>, pub legend: bool,
     /// What a person has chosen; nothing: all sums are drawn as they came.
     pub view: Option<View>,
 }
@@ -114,7 +118,7 @@ impl Chart {
         let has = |w: &[&str]| w.iter().any(|w| low.contains(w));
         let form = if has(&["кругов"]) { Form::Pie } else if has(&["горизонтальн"]) { Form::Bar } else if has(&["график"]) { if has(&["област"]) { Form::Area } else { Form::Line } } else { Form::Column };
         let share = has(&["нормированн"]);
-        Chart { stacked: share || has(&["накоплен"]), share, form, kind: kind.into(), title, points, series, sums: vec![], keys: vec![], time: false, view: None }
+        Chart { stacked: share || has(&["накоплен"]), share, form, kind: kind.into(), title, points, series, sums: vec![], keys: vec![], time: false, still: false, tints: vec![], legend: true, view: None }
     }
     /// The chart as a person has chosen it, for paper and files.
     pub fn with(&self, v: &View) -> Chart {
@@ -153,7 +157,7 @@ impl Chart {
         let whole = |p: usize| -> Decimal { s.iter().filter_map(|s| at(s, p)).sum() };
         // parts of a whole: the biggest is the first
         let mut order: Vec<usize> = (0..n).collect();
-        if v.is_some() && !self.time { order.sort_by_key(|p| std::cmp::Reverse(whole(*p))) }
+        if v.is_some() && !self.time && !self.still { order.sort_by_key(|p| std::cmp::Reverse(whole(*p))) }
         let short = if self.time && self.keys.len() == n { months(&self.keys) } else { None };
         let points: Vec<Point> = order.iter().map(|p| Point { name: short.as_ref().map_or_else(|| self.points[*p].clone(), |s| s[*p].clone()), full: self.points[*p].clone() }).collect();
         let key = |p: usize, s: &[&Series]| -> Vec<Key> { match self.keys.get(p) { Some(k) => s.iter().filter(|s| at(s, p).is_some()).map(|s| [k.as_slice(), &s.key].concat()).filter(|k| !k.is_empty()).collect(), None => vec![] } };
@@ -193,7 +197,15 @@ impl Chart {
         out
     }
     /// The sum that is drawn; nothing when all are.
-    fn caption(&self) -> &str { self.view.as_ref().and_then(|v| self.sums.get(v.sum).or(self.sums.first())).map_or("", |s| s) }
+    pub(crate) fn caption(&self) -> &str { self.view.as_ref().and_then(|v| self.sums.get(v.sum).or(self.sums.first())).map_or("", |s| s) }
+    /// The title, when it says more than the name of what is drawn.
+    pub(crate) fn heading(&self) -> Option<&str> { Some(&*self.title).filter(|t| !t.is_empty() && (self.view.is_none() || *t != self.sums.join(", "))) }
+    /// The colours of paper with the own ones of the series.
+    pub(crate) fn ink(&self, s: &Shown) -> Paint {
+        let mut p = PRINT;
+        for e in &s.entries { if let Some((_, c)) = self.tints.iter().find(|t| t.0 == e.name) { p.series[e.color.min(OWN)] = *c } }
+        p
+    }
     /// The size it asks for on paper, in pixels.
     pub fn size(&self) -> (f32, f32) {
         let s = self.show(self.view.as_ref());
@@ -201,10 +213,11 @@ impl Chart {
     }
     /// The title and the legend, and how high they are.
     fn header(&self, s: &Shown, w: f32) -> (Vec<Shape>, f32) {
+        let ink = self.ink(s);
         let mut out = vec![];
         let mut top = 4.0;
         let text = |x: f32, y: f32, t: String, color: [u8; 3]| Shape::Text { x, y, text: t, size: SMALL, bold: false, anchor: Anchor::Start, color };
-        if !self.title.is_empty() && (self.view.is_none() || self.title != self.sums.join(", ")) { out.push(Shape::Text { x: 0.0, y: top + 13.0, text: self.title.clone(), size: 13.0, bold: true, anchor: Anchor::Start, color: PRINT.ink }); top += 24.0 }
+        if let Some(t) = self.heading() { out.push(Shape::Text { x: 0.0, y: top + 13.0, text: t.into(), size: 13.0, bold: true, anchor: Anchor::Start, color: PRINT.ink }); top += 24.0 }
         let mut x = 0.0;
         let mut any = false;
         let mut put = |out: &mut Vec<Shape>, t: &str, mark: Option<usize>| {
@@ -212,13 +225,13 @@ impl Chart {
             let room = wide(&t) + if mark.is_some() { 16.0 } else { 0.0 };
             if x > 0.0 && x + room > w { x = 0.0; top += 18.0 }
             let mut at = x;
-            if let Some(c) = mark { out.push(if s.form == Form::Line { Shape::Line { points: vec![(x, top + 7.0), (x + 12.0, top + 7.0)], color: PRINT.series[c], width: 3.0 } } else { Shape::Rect { x, y: top + 2.0, w: 10.0, h: 10.0, fill: PRINT.series[c], round: [3.0; 4], tip: String::new() } }); at += 16.0 }
+            if let Some(c) = mark { out.push(if s.form == Form::Line { Shape::Line { points: vec![(x, top + 7.0), (x + 12.0, top + 7.0)], color: ink.series[c], width: 3.0 } } else { Shape::Rect { x, y: top + 2.0, w: 10.0, h: 10.0, fill: ink.series[c], round: [3.0; 4], tip: String::new() } }); at += 16.0 }
             out.push(text(at, top + 11.5, t, if mark.is_some() { PRINT.ink } else { PRINT.soft }));
             x += room + 16.0;
             any = true;
         };
         if !self.caption().is_empty() { put(&mut out, self.caption(), None) }
-        if s.many || s.form == Form::Pie { for e in s.entries.iter().filter(|e| !e.off) { put(&mut out, &e.name, Some(e.color)) } }
+        if self.legend && (s.many || s.form == Form::Pie) { for e in s.entries.iter().filter(|e| !e.off) { put(&mut out, &e.name, Some(e.color)) } }
         let off: Vec<&str> = s.entries.iter().filter(|e| e.off).map(|e| e.name.as_str()).collect();
         if !off.is_empty() { put(&mut out, &t!("Скрыто: {off}", off = off.join(", ")), None) }
         if any { top += 22.0 }
@@ -228,8 +241,18 @@ impl Chart {
     pub fn draw(&self, w: f32, h: f32) -> Vec<Shape> {
         let s = self.show(self.view.as_ref());
         let (mut out, top) = self.header(&s, w);
-        out.extend(s.draw(w, (h - top).max(40.0), &PRINT, true).shapes.into_iter().map(|s| s.down(top)));
+        out.extend(s.draw(w, (h - top).max(40.0), &self.ink(&s), true).shapes.into_iter().map(|s| s.moved(0.0, top)));
         out
+    }
+    /// What lies at a place of the drawing for paper: the key of the number and what is said of it.
+    pub fn at(&self, w: f32, h: f32, x: f32, y: f32) -> Option<(Key, String)> {
+        let s = self.show(self.view.as_ref());
+        let top = self.header(&s, w).1;
+        let d = s.draw(w, (h - top).max(40.0), &PRINT, true);
+        let k = d.hit(&s, x, y - top)?;
+        let m = &d.marks[k];
+        let tip = d.shapes.iter().zip(&d.of).filter(|(_, of)| **of == Some(k)).find_map(|(s, _)| match s { Shape::Rect { tip, .. } | Shape::Dot { tip, .. } | Shape::Slice { tip, .. } if !tip.is_empty() => Some(tip.clone()), _ => None });
+        Some((s.entries[m.entry].keys.get(m.point)?.first()?.clone(), tip.unwrap_or_else(|| if m.pie.is_some() { String::new() } else { s.tip(m.entry, m.point) })))
     }
     /// The drawing for a page of HTML.
     pub fn svg(&self) -> String {
@@ -240,10 +263,10 @@ impl Chart {
     }
 }
 impl Shape {
-    fn down(mut self, by: f32) -> Shape {
+    pub(crate) fn moved(mut self, dx: f32, dy: f32) -> Shape {
         match &mut self {
-            Shape::Rect { y, .. } | Shape::Dot { y, .. } | Shape::Slice { y, .. } | Shape::Text { y, .. } => *y += by,
-            Shape::Line { points, .. } | Shape::Area { points, .. } => for p in points { p.1 += by },
+            Shape::Rect { x, y, .. } | Shape::Dot { x, y, .. } | Shape::Slice { x, y, .. } | Shape::Text { x, y, .. } => { *x += dx; *y += dy }
+            Shape::Line { points, .. } | Shape::Area { points, .. } => for p in points { p.0 += dx; p.1 += dy },
         }
         self
     }

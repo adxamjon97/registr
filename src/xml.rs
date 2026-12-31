@@ -32,7 +32,7 @@ const TAGS: &[(&str, &str)] = &[
     ("этотузел", "ThisNode"), ("номеротправленного", "SentNo"), ("номерпринятого", "ReceivedNo"), ("значение", "Value"),
 ];
 
-fn esc(s: &str, attr: bool) -> String {
+pub(crate) fn esc(s: &str, attr: bool) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
         match c { '<' => o += "&lt;", '>' => o += "&gt;", '&' => o += "&amp;", '"' if attr => o += "&quot;", '\r' if attr => o += "&#13;", '\n' if attr => o += "&#10;", '\t' if attr => o += "&#9;", c => o.push(c) }
@@ -50,10 +50,16 @@ pub struct Writer {
     begun: bool,
     /// `ЗаписьHTML`: elements that hold nothing are not closed, others always are.
     pub html: bool,
+    /// `ЗаписьFastInfoset`: the text becomes bytes at the end.
+    pub dense: Option<Dense>,
 }
+/// Where the bytes of `ЗаписьFastInfoset` go.
+#[derive(Clone, Default)]
+pub enum Dense { #[default] Bytes, File(String), Stream(Rc<crate::raw::Stream>) }
 impl Writer {
     pub fn of_text() -> Writer { Writer { ready: true, ..Default::default() } }
     pub fn of_html() -> Writer { Writer { html: true, ..Default::default() } }
+    pub fn of_dense() -> Writer { Writer { dense: Some(Dense::Bytes), ..Default::default() } }
     pub fn begun(&self) -> bool { self.begun }
     pub fn set_head(&mut self, version: &str) { if self.version.is_empty() { self.version = version.into() } }
     /// A comment or an instruction as it is written.
@@ -103,6 +109,10 @@ impl Writer {
     pub fn close(&mut self) -> Result<Value, String> {
         self.finish_tag();
         if !self.ready { return Err("Запись XML не открыта".into()); }
+        if let Some(to) = self.dense.take() {
+            let b = crate::fast_infoset::encode(&std::mem::replace(self, Writer::of_dense()).out.text)?;
+            return Ok(match to { Dense::Bytes => Value::obj(Obj::Bytes(Rc::new(b))), Dense::File(f) => { std::fs::write(&f, b).map_err(|e| format!("Не удалось записать файл «{f}»: {}", crate::files::why(std::path::Path::new(&f), e)))?; Value::Undefined } Dense::Stream(s) => { s.write(&b)?; Value::Undefined } })
+        }
         Ok(std::mem::take(self).out.close()?.map_or(Value::Undefined, |t| Value::str(&t)))
     }
 }
@@ -125,8 +135,10 @@ pub struct Reader {
     empty: bool, over: bool, any: bool,
     /// `ПрочитатьАтрибут` stands at this one.
     attr: Option<usize>,
+    /// `ЧтениеFastInfoset`.
+    pub dense: bool,
 }
-impl Default for Reader { fn default() -> Reader { Reader { src: Src::default(), ready: false, node: Node::Nothing, open: vec![], spaces: vec![], empty: false, over: false, any: false, attr: None } } }
+impl Default for Reader { fn default() -> Reader { Reader { src: Src::default(), ready: false, node: Node::Nothing, open: vec![], spaces: vec![], empty: false, over: false, any: false, attr: None, dense: false } } }
 fn letters(s: &str) -> bool { s.chars().next().is_some_and(|c| c.is_alphabetic() || matches!(c, '_' | ':')) && s.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | ':' | '-' | '.' | '\u{b7}')) }
 /// The encoding that the declaration of a document names.
 fn encoding(b: &[u8]) -> Result<Code, String> {
@@ -135,6 +147,7 @@ fn encoding(b: &[u8]) -> Result<Code, String> {
     crate::files::code_named(n).ok_or_else(|| format!("Кодировка «{n}» документа XML не поддерживается"))
 }
 impl Reader {
+    pub fn of_dense() -> Reader { Reader { dense: true, ..Default::default() } }
     pub fn open(text: &str) -> Reader { Reader { src: Src::text(text), ready: true, ..Default::default() } }
     pub fn file(path: &str) -> Result<Reader, String> { Ok(Reader { src: Src::file(path, encoding)?, ready: true, ..Default::default() }) }
     /// Prefixes the current element declares.
@@ -332,8 +345,8 @@ pub(crate) fn writer(o: &Rc<Obj>) -> Res<&RefCell<Writer>> { if let Obj::XmlWrit
 pub(crate) fn field_tag(f: &crate::meta::Field) -> String { if f.role != crate::meta::Role::Std { return f.name.clone() } TAGS.iter().find(|t| t.0 == f.low).map_or_else(|| f.name.clone(), |t| t.1.to_string()) }
 impl Interp {
     /// The text of a reference: a value of an enumeration goes by its name.
-    fn ref_text(&self, m: usize, id: &[u8; 16]) -> String { let o = self.meta(m); if o.kind != Kind::Enum { return uuid_text(id) } if *id == [0; 16] { return String::new() } o.values.iter().find(|v| v.2 == *id).map_or_else(|| uuid_text(id), |v| v.0.clone()) }
-    fn ref_of(&self, m: usize, t: &str) -> Result<Value, String> { let (o, t) = (self.meta(m), t.trim()); if o.kind == Kind::Enum { if t.is_empty() { return Ok(Value::Ref(m, [0; 16])) } if let Some(v) = o.values.iter().find(|v| v.0 == t) { return Ok(Value::Ref(m, v.2)) } if crate::meta::uuid(t).is_none() { return Err(format!("Нет значения «{t}» в перечислении «{}»", o.name)) } } Ok(Value::Ref(m, id_of(t)?)) }
+    fn ref_text(&self, m: usize, id: &[u8; 16]) -> String { let o = self.meta(m); if !o.kind.listed() { return uuid_text(id) } if *id == [0; 16] { return String::new() } o.values.iter().find(|v| v.2 == *id).map_or_else(|| uuid_text(id), |v| v.0.clone()) }
+    fn ref_of(&self, m: usize, t: &str) -> Result<Value, String> { let (o, t) = (self.meta(m), t.trim()); if o.kind.listed() { if t.is_empty() { return Ok(Value::Ref(m, [0; 16])) } if let Some(v) = o.values.iter().find(|v| v.0 == t) { return Ok(Value::Ref(m, v.2)) } if crate::meta::uuid(t).is_none() { return Err(format!("Нет значения «{t}» в перечислении «{}»", o.name)) } } Ok(Value::Ref(m, id_of(t)?)) }
     /// `CatalogRef.Товары`: the type of a reference in XML.
     pub(crate) fn xml_type(&self, m: usize, what: &str) -> String { let o = self.meta(m); format!("{}{what}.{}", o.kind.tag(), o.name) }
     /// The metadata object of `CatalogObject.Товары`, with the word after the kind.
@@ -685,18 +698,30 @@ impl Interp {
             Obj::XmlWriter(w) => {
                 let mut w = w.borrow_mut();
                 match low {
-                    "установитьстроку" | "setstring" | "открытьфайл" | "openfile" => {
-                        let file = if low.starts_with("открыть") || low == "openfile" { Some(s(0)?) } else { None };
+                    "установитьдвоичныеданные" | "setbinarydata" | "открытьфайл" | "openfile" | "открытьпоток" | "openstream" if w.dense.is_some() => {
+                        let to = match low {
+                            "открытьфайл" | "openfile" => { let f = s(0)?; crate::allow::write(&f)?; Dense::File(f) }
+                            "открытьпоток" | "openstream" => Dense::Stream(self.source(arg(0).ok_or("Недостаточно фактических параметров")?)?.0),
+                            _ => Dense::Bytes,
+                        };
+                        *w = Writer { ready: true, dense: Some(to), ..Default::default() };
+                        Value::Undefined
+                    }
+                    "установитьстроку" | "setstring" if w.dense.is_some() => return Ok(None),
+                    "установитьстроку" | "setstring" | "открытьфайл" | "openfile" | "открытьпоток" | "openstream" => {
+                        let file = if matches!(low, "открытьфайл" | "openfile") { Some(s(0)?) } else { None };
+                        let stream = if matches!(low, "открытьпоток" | "openstream") { Some(self.source(arg(0).ok_or("Недостаточно фактических параметров")?)?.0) } else { None };
                         let mut n = Writer { ready: true, pretty: w.pretty, html: w.html, ..Default::default() };
                         let mut code = Code::Utf8Bare;
                         // the name of an encoding or ПараметрыЗаписиXML
-                        if let Some(v) = arg(file.is_some() as usize).filter(|v| !matches!(v, Value::Undefined)) {
+                        if let Some(v) = arg((file.is_some() || stream.is_some()) as usize).filter(|v| !matches!(v, Value::Undefined)) {
                             let c = if matches!(v, Value::Obj(o) if matches!(&**o, Obj::Props("ПараметрыЗаписиXML", _))) { n.version = self.text(&self.get(v, "версия")?)?; n.pretty = crate::interp::truth(&self.get(v, "отступ")?)?; self.get(v, "кодировка")? } else { v.clone() };
                             code = self.code(Some(&c))?;
                             n.encoding = match code { Code::Utf8 | Code::Utf8Bare => "UTF-8", Code::Utf16 => "UTF-16", Code::Ansi => "windows-1251", Code::Oem => "cp866" }.into();
                             if code == Code::Utf8 { code = Code::Utf8Bare }
                         }
                         if let Some(f) = file { n.out = Out::file(&f, code, false)? }
+                        if let Some(f) = stream { let mark = arg(2).map_or(Ok(false), crate::interp::truth)?; n.out = Out::stream(f, code, mark)? }
                         *w = n;
                         Value::Undefined
                     }
@@ -730,10 +755,17 @@ impl Interp {
             Obj::XmlReader(r) => {
                 let mut r = r.borrow_mut();
                 match low {
+                    "установитьдвоичныеданные" | "setbinarydata" | "открытьфайл" | "openfile" | "открытьпоток" | "openstream" if r.dense => {
+                        let b = if matches!(low, "открытьфайл" | "openfile") { let f = s(0)?; crate::allow::read(&f)?; Rc::new(std::fs::read(&f).map_err(|e| format!("Не удалось прочитать файл «{f}»: {e}"))?) } else { self.bytes_of(arg(0).ok_or("Недостаточно фактических параметров")?)? };
+                        *r = Reader { dense: true, ..Reader::open(&crate::fast_infoset::decode(&b)?) };
+                        Value::Undefined
+                    }
+                    "установитьстроку" | "setstring" if r.dense => return Ok(None),
                     "установитьстроку" | "setstring" => { *r = Reader::open(&s(0)?); Value::Undefined }
                     "открытьфайл" | "openfile" => { *r = Reader::file(&s(0)?)?; Value::Undefined }
+                    "открытьпоток" | "openstream" => { let b = self.bytes_of(arg(0).ok_or("Недостаточно фактических параметров")?)?; *r = Reader { src: Src::text(&crate::files::decode(&b, encoding(&b[..b.len().min(1024)])?)), ready: true, ..Default::default() }; Value::Undefined }
                     "прочитать" | "read" => Value::Bool(r.read()?),
-                    "закрыть" | "close" => { *r = Reader::default(); Value::Undefined }
+                    "закрыть" | "close" => { *r = Reader { dense: r.dense, ..Default::default() }; Value::Undefined }
                     "перейтиксодержимому" | "movetocontent" => { r.skip_space()?; Value::Sys("ТипУзлаXML".into(), r.node().kind().into()) }
                     // over the element; the next Прочитать goes to what follows it
                     "пропустить" | "skip" => {

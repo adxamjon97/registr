@@ -5,32 +5,40 @@ use std::sync::Arc;
 #[derive(Clone, Copy)]
 pub struct Look {
     pub dark: bool, pub bg: Color32, pub side: Color32, pub line: Color32, pub text: Color32, pub muted: Color32, pub sel: Color32, pub hover: Color32,
-    pub acc: Color32, pub main: Color32, pub ctl: Color32, pub err: Color32, pub warn: Color32, pub stop: Color32, pub point: Color32,
+    pub acc: Color32, pub main: Color32, pub ctl: Color32, pub err: Color32, pub warn: Color32, pub stop: Color32, pub point: Color32, /** The ground of lines that go away and that come. */ pub gone: Color32, pub come: Color32,
     /// Colours of code, by the numbers of `bsl`.
     pub code: [Color32; 7],
+    /// Colours of depth, in a circle: lines of levels and brackets.
+    pub deep: [Color32; 4], /** How strong the ground of a level is: `LEVELS` go there as they are. */ pub tint: f32,
 }
 const fn c(x: u32) -> Color32 { Color32::from_rgb((x >> 16) as u8, (x >> 8) as u8, x as u8) }
+/// Colours of levels of indent.
+pub const LEVELS: [Color32; 4] = [c(0xffd700), c(0x4cc38a), c(0xda70d6), c(0x179fff)];
 pub const DARK: Look = Look {
     dark: true, bg: c(0x1e1f20), side: c(0x191a1b), line: c(0x2c2e30), text: c(0xdcdcdc), muted: c(0x9da1a5), sel: c(0x2c3533), hover: c(0x262829),
-    acc: c(0x5bb8a6), main: c(0x1f7567), ctl: c(0x777c80), err: c(0xf0907c), warn: c(0xdcb14a), stop: c(0x3b3a20), point: c(0xe0503c),
+    acc: c(0x5bb8a6), main: c(0x1f7567), ctl: c(0x777c80), err: c(0xf0907c), warn: c(0xdcb14a), stop: c(0x3b3a20), point: c(0xe0503c), gone: c(0x3b2f2d), come: c(0x2d342d),
     code: [c(0x7ab0e0), c(0xd3a07f), c(0xb5cea8), c(0x7da56f), c(0xdcd9a8), c(0xc99bd0), c(0x5bb8a6)],
+    deep: LEVELS, tint: 0.07,
 };
 pub const LIGHT: Look = Look {
     dark: false, bg: c(0xffffff), side: c(0xfafafa), line: c(0xe6e7e8), text: c(0x24272a), muted: c(0x63686d), sel: c(0xe2efec), hover: c(0xf1f2f3),
-    acc: c(0x0b6b5d), main: c(0x0b6b5d), ctl: c(0x83888c), err: c(0xb3261e), warn: c(0x7a5c00), stop: c(0xfff4c4), point: c(0xd93a26),
+    acc: c(0x0b6b5d), main: c(0x0b6b5d), ctl: c(0x83888c), err: c(0xb3261e), warn: c(0x7a5c00), stop: c(0xfff4c4), point: c(0xd93a26), gone: c(0xf5dfdd), come: c(0xdce8dc),
     code: [c(0x1550b8), c(0x9a3324), c(0x08734a), c(0x2c6e2c), c(0x6d5320), c(0x8a2aa0), c(0x0b6b5d)],
+    // the same four, dark enough to be read on white
+    deep: [c(0x8a6a00), c(0x0f7a4c), c(0xa3309f), c(0x0b63c4)], tint: 0.14,
 };
 
 pub fn sans(size: f32) -> FontId { FontId::proportional(size) }
 pub fn bold(size: f32) -> FontId { FontId::new(size, FontFamily::Name("bold".into())) }
 pub fn mono(size: f32) -> FontId { FontId::monospace(size) }
-fn icons(size: f32) -> FontId { FontId::new(size, FontFamily::Name("icons".into())) }
+pub fn icons(size: f32) -> FontId { FontId::new(size, FontFamily::Name("icons".into())) }
 /// The common sizes of text.
 pub const TEXT: f32 = 14.0;
 pub const SMALL: f32 = 12.0;
 pub const ROW: f32 = 28.0;
 
-fn install(ctx: &egui::Context) {
+/// The fonts of the window.
+pub fn fonts() -> FontDefinitions {
     let mut f = FontDefinitions::empty();
     for (n, b) in [("inter", registr::face::REGULAR), ("bold", registr::face::BOLD), ("mono", include_bytes!("../fonts/JetBrainsMono-Regular.ttf").as_slice()), ("icons", include_bytes!("../fonts/lucide.ttf"))] {
         f.font_data.insert(n.into(), Arc::new(FontData::from_static(b)));
@@ -40,14 +48,14 @@ fn install(ctx: &egui::Context) {
     f.families.insert(FontFamily::Monospace, list(&["mono", "inter"]));
     f.families.insert(FontFamily::Name("bold".into()), list(&["bold", "mono"]));
     f.families.insert(FontFamily::Name("icons".into()), list(&["icons"]));
-    ctx.set_fonts(f);
+    f
 }
 /// Fonts and colours of the window; false: they come with the next frame, there is nothing to draw with yet.
 pub fn ready(ctx: &egui::Context, dark: bool) -> bool {
     let id = egui::Id::unique("look");
     let was: Option<bool> = ctx.data(|d| d.get_temp(id));
     if was == Some(dark) { return true }
-    if was.is_none() { install(ctx) }
+    if was.is_none() { ctx.set_fonts(fonts()) }
     apply(ctx, of(dark));
     ctx.data_mut(|d| d.insert_temp(id, dark));
     ctx.request_repaint();
@@ -168,10 +176,12 @@ pub fn icon_button(ui: &mut Ui, l: &Look, i: &str, name: &str, on: bool) -> Resp
 /// The one filled button of a window.
 pub fn main_button(ui: &mut Ui, l: &Look, i: &str, label: &str, hint: &str) -> Response {
     let g = ui.painter().layout_no_wrap(label.into(), bold(TEXT), Color32::WHITE);
-    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 48.0, 32.0), Sense::click());
+    // without an icon the words stand in the middle
+    let left = if i.is_empty() { 14.0 } else { 36.0 };
+    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + left + if i.is_empty() { 14.0 } else { 12.0 }, 32.0), Sense::click());
     ui.painter().rect_filled(r, 6.0, if resp.hovered() { l.main.lerp_to_gamma(Color32::WHITE, 0.1) } else { l.main });
     icon(ui, pos2(r.left() + 20.0, r.center().y), i, 17.0, Color32::WHITE);
-    ui.painter().galley(pos2(r.left() + 36.0, r.center().y - g.size().y / 2.0), g, Color32::WHITE);
+    ui.painter().galley(pos2(r.left() + left, r.center().y - g.size().y / 2.0), g, Color32::WHITE);
     if resp.has_focus() { ui.painter().rect_stroke(r, 6.0, Stroke::new(2.0, l.text), egui::StrokeKind::Inside); }
     let resp = named(resp, egui::Role::Button, label);
     if hint.is_empty() { resp } else { resp.on_hover_text(hint) }
@@ -206,10 +216,11 @@ pub fn tile(ui: &mut Ui, l: &Look, i: &str, label: &str, on: bool, high: f32) ->
 /// An action in the text: an icon and a word.
 pub fn link(ui: &mut Ui, l: &Look, i: &str, label: &str) -> Response {
     let g = ui.painter().layout_no_wrap(label.into(), sans(TEXT), l.acc);
-    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 30.0, 32.0), Sense::click());
+    let left = if i.is_empty() { 0.0 } else { 22.0 };
+    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + left + 8.0, 32.0), Sense::click());
     if resp.hovered() { ui.painter().rect_filled(r, 6.0, l.hover); }
     icon(ui, pos2(r.left() + 10.0, r.center().y), i, 15.0, l.acc);
-    ui.painter().galley(pos2(r.left() + 22.0, r.center().y - g.size().y / 2.0), g, l.acc);
+    ui.painter().galley(pos2(r.left() + left, r.center().y - g.size().y / 2.0), g, l.acc);
     focus(ui, &resp, l);
     named(resp, egui::Role::Button, label)
 }
@@ -226,7 +237,7 @@ pub fn text(ui: &Ui, at: egui::Pos2, t: &str, font: FontId, color: Color32, widt
     s.x
 }
 #[derive(Default, Clone, Copy)]
-pub struct Line<'a> { pub depth: usize, /** Has something under it; true: open. */ pub fold: Option<bool>, pub icon: &'a str, pub tint: Option<Color32>, pub label: &'a str, pub note: &'a str, pub on: bool }
+pub struct Line<'a> { pub depth: usize, /** Has something under it; true: open. */ pub fold: Option<bool>, /** Nothing is under it, but its name stands with those that have the mark. */ pub leaf: bool, pub icon: &'a str, pub tint: Option<Color32>, pub label: &'a str, pub note: &'a str, pub on: bool }
 /// A line of a list or a tree.
 pub fn line(ui: &mut Ui, l: &Look, x: Line) -> Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
@@ -235,6 +246,7 @@ pub fn line(ui: &mut Ui, l: &Look, x: Line) -> Response {
     let y = r.center().y;
     let mut at = r.left() + 8.0 + x.depth as f32 * 16.0;
     if let Some(open) = x.fold { icon(ui, pos2(at + 6.0, y), if open { crate::icons::CHEVRON_DOWN } else { crate::icons::CHEVRON_RIGHT }, 13.0, l.muted); at += 20.0 }
+    if x.leaf { at += 20.0 }
     if !x.icon.is_empty() { icon(ui, pos2(at + 8.0, y), x.icon, 16.0, x.tint.unwrap_or(if x.on { l.acc } else { l.muted })); at += 24.0 }
     let mut right = r.right() - 8.0;
     if !x.note.is_empty() {
@@ -284,7 +296,18 @@ pub fn step(ui: &mut Ui, l: &Look, t: &str, most: f32) -> Response {
     focus(ui, &resp, l);
     named(resp, egui::Role::Link, t).on_hover_text(t)
 }
-/// The title of a page after its way; `right`: the place of the buttons.
+/// The title of a page after its way; `right`: the place of the buttons. A long one goes without the name of its kind, the number is what tells one document from another.
+pub fn title_of(ui: &mut Ui, t: &str, kind: &str, right: f32) {
+    let wide = ui.painter().layout_no_wrap(t.into(), bold(20.0), Color32::PLACEHOLDER).size().x;
+    let own = t.strip_prefix(kind).map(str::trim_start).filter(|own| !own.is_empty() && !kind.is_empty() && wide > (ui.available_width() - right).max(80.0));
+    title(ui, own.unwrap_or(t), right)
+}
+/// The words, or the short ones when there is no room for them.
+pub fn fitting(ui: &Ui, words: String, size: f32, room: f32, short: impl FnOnce() -> String) -> String {
+    let wide = ui.painter().layout_no_wrap(words.clone(), bold(size), Color32::PLACEHOLDER).size().x;
+    if wide > room { short() } else { words }
+}
+/// The title as it is.
 pub fn title(ui: &mut Ui, t: &str, right: f32) { let w = (ui.available_width() - right).max(80.0); ui.allocate_ui(vec2(w, 32.0), |ui| ui.add(egui::Label::new(egui::RichText::new(t).font(bold(20.0))).truncate())); }
 /// The search in a heading: as wide as the place allows. Nothing is drawn where there is no place.
 pub fn search(ui: &mut Ui, l: &Look, t: &mut String) {

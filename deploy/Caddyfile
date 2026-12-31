@@ -7,6 +7,14 @@ example.ru {
 	request_body {
 		max_size 64MB
 	}
+	# gRPC goes to the same port over HTTP/2
+	@grpc {
+		header Content-Type application/grpc*
+		path_regexp ^/[A-Za-z0-9_.]+\.[A-Za-z0-9_]+/[A-Za-z0-9_]+$
+	}
+	handle @grpc {
+		reverse_proxy h2c://127.0.0.1:8080
+	}
 	@services path_regexp ^(/[^/]+)?/hs/
 	handle @services {
 		reverse_proxy 127.0.0.1:8080 {

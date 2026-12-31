@@ -22,7 +22,7 @@ pub enum Thing {
     Unzip(RefCell<zip::Unzip>), Entries(Rc<Obj>), Entry(Rc<zip::Entry>), Zip(RefCell<zip::Zip>),
 }
 /// A thing that is known by its properties. `body`: of a message; `link`: what a connection has open.
-pub struct Bag { pub shape: &'static Shape, pub values: RefCell<Vec<Value>>, pub body: RefCell<Body>, pub link: RefCell<Option<crate::http::Link>>, /** The items of a collection. */ pub items: RefCell<Vec<Rc<Obj>>> }
+pub struct Bag { pub shape: &'static Shape, pub values: RefCell<Vec<Value>>, pub body: RefCell<Body>, pub link: RefCell<Option<crate::http::Link>>, /** Of `ИнтернетПочта`: the box it reads. */ pub mail: RefCell<crate::mailin::Held>, /** The items of a collection. */ pub items: RefCell<Vec<Rc<Obj>>> }
 #[derive(Default, Clone)]
 pub enum Body { #[default] None, Bytes(Rc<Vec<u8>>), File(String), /** A module writes it piece by piece. */ Stream(Rc<raw::Stream>) }
 /// `fixed`: a module only reads it.
@@ -43,12 +43,15 @@ const SHAPES: &[(&str, &str, &str)] = &[
     ("СертификатыУдостоверяющихЦентровWindows", "WindowsCertificationAuthorityCertificates", ""),
     ("HTTPСервисЗапрос", "HTTPServiceRequest", "*HTTPМетод|HTTPMethod *БазовыйURL|BaseURL *ОтносительныйURL|RelativeURL *Заголовки|Headers *ПараметрыURL|URLParameters *ПараметрыЗапроса|QueryOptions"),
     ("HTTPСервисОтвет", "HTTPServiceResponse", "КодСостояния|StatusCode Причина|Reason Заголовки|Headers"),
+    ("СообщениеСервисаИнтеграции", "IntegrationServiceMessage", "*Идентификатор|ID КодОтправителя|SenderCode КодПолучателя|RecipientCode *Параметры|Parameters *ДатаОтправки|SendDate ДатаУстаревания|ExpirationDate"),
+    ("НастройкиСервисаИнтеграции", "IntegrationServiceSettings", "АдресВнешнегоСервисаИнтеграции|ExternalIntegrationServiceAddress ИмяПользователяВнешнегоСервисаИнтеграции|ExternalIntegrationServiceUserName ПарольПользователяВнешнегоСервисаИнтеграции|ExternalIntegrationServiceUserPassword ИмяПользователя|UserName"),
     ("ИнтернетПочтовыйПрофиль", "InternetMailProfile", "АдресСервераSMTP|SMTPServerAddress ПортSMTP|SMTPPort ПользовательSMTP|SMTPUser ПарольSMTP|SMTPPassword ИспользоватьSSLSMTP|SMTPUseSSL ТолькоЗащищеннаяАутентификацияSMTP|SMTPSecureAuthenticationOnly АутентификацияSMTP|SMTPAuthentication POP3ПередSMTP|POP3BeforeSMTP Пользователь|User Пароль|Password АдресСервераPOP3|POP3ServerAddress ПортPOP3|POP3Port АутентификацияPOP3|POP3Authentication ИспользоватьSSLPOP3|POP3UseSSL ТолькоЗащищеннаяАутентификацияPOP3|POP3SecureAuthenticationOnly АдресСервераIMAP|IMAPServerAddress ПортIMAP|IMAPPort ПользовательIMAP|IMAPUser ПарольIMAP|IMAPPassword АутентификацияIMAP|IMAPAuthentication ИспользоватьSSLIMAP|IMAPUseSSL ТолькоЗащищеннаяАутентификацияIMAP|IMAPSecureAuthenticationOnly Таймаут|Timeout АутентификацияПоТокену|TokenAuthentication ТокенДоступа|AccessToken"),
-    ("ИнтернетПочта", "InternetMail", "*Профиль|Profile *Сообщения|Messages"),
-    ("ИнтернетПочтовоеСообщение", "InternetMailMessage", "Тема|Subject Отправитель|From ИмяОтправителя|SenderName Организация|Organization *Получатели|To *Копии|Cc *СлепыеКопии|Bcc *ОбратныйАдрес|ReplyTo *АдресаУведомленияОПрочтении|ReadReceiptAddresses *Вложения|Attachments *Тексты|Texts Важность|Importance Кодировка|Encoding УведомитьОДоставке|RequestDeliveryReceipt УведомитьОПрочтении|RequestReadReceipt ИдентификаторСообщения|MessageID ДатаОтправления|PostingDate Категории|Categories СпособКодированияНеASCIIСимволов|NonASCIISymbolsEncodingMode *Поля|Fields"),
+    ("ИнтернетПочта", "InternetMail", "*Профиль|Profile *Сообщения|Messages ТекущийПочтовыйЯщик|CurrentMailbox *СимволРазделитель|DelimiterChar"),
+    ("ИнтернетПочтовоеСообщение", "InternetMailMessage", "Тема|Subject Отправитель|From ИмяОтправителя|SenderName Организация|Organization *Получатели|To *Копии|Cc *СлепыеКопии|Bcc *ОбратныйАдрес|ReplyTo *АдресаУведомленияОПрочтении|ReadReceiptAddresses *Вложения|Attachments *Тексты|Texts Важность|Importance Кодировка|Encoding УведомитьОДоставке|RequestDeliveryReceipt УведомитьОПрочтении|RequestReadReceipt ИдентификаторСообщения|MessageID ДатаОтправления|PostingDate Категории|Categories СпособКодированияНеASCIIСимволов|NonASCIISymbolsEncodingMode *Поля|Fields *АдресаУведомленияОДоставке|DeliveryReceiptAddresses *Идентификатор|UID *Заголовок|Header *Размер|Size *ДатаПолучения|ReceivingDate *СмещениеДатыОтправления|PostingDateOffset *СтатусРазбора|ParseStatus *Частичное|Partial"),
+    ("ФлагиИнтернетПочтовогоСообщения", "InternetMailMessageFlags", "Прочитанное|Seen Отвеченное|Answered Удаленное|Deleted Черновик|Draft Помеченное|Flagged Недавнее|Recent"),
     ("ИнтернетПочтовыйАдрес", "InternetMailAddress", "Адрес|Address ОтображаемоеИмя|DisplayName Кодировка|Encoding"),
     ("ИнтернетПочтовоеВложение", "InternetMailAttachment", "Имя|Name ИмяФайла|FileName Данные|Data Идентификатор|CID ТипСодержимого|ContentType Кодировка|Encoding"),
-    ("ИнтернетТекстПочтовогоСообщения", "InternetMailText", "Текст|Text ТипТекста|TextType Кодировка|Encoding"),
+    ("ИнтернетТекстПочтовогоСообщения", "InternetMailText", "Текст|Text ТипТекста|TextType Кодировка|Encoding *Данные|Data"),
     ("ИнтернетПочтовыеАдреса", "InternetMailAddresses", ""), ("ИнтернетПочтовыеВложения", "InternetMailAttachments", ""), ("ИнтернетТекстыПочтовогоСообщения", "InternetMailTexts", ""),
 ];
 fn shapes() -> &'static [Shape] {
@@ -63,7 +66,7 @@ impl Bag {
         let shape = shape(kind).unwrap_or(&shapes()[0]);
         let mut values = vec![Value::Undefined; shape.props.len()];
         for (n, v) in v { if let Some(k) = shape.at(n) { values[k] = v } }
-        Bag { shape, values: RefCell::new(values), body: Default::default(), link: Default::default(), items: Default::default() }
+        Bag { shape, values: RefCell::new(values), body: Default::default(), link: Default::default(), mail: Default::default(), items: Default::default() }
     }
     /// A property by its Russian name.
     pub fn at(&self, name: &str) -> Value { self.shape.at(name).map_or(Value::Undefined, |k| self.values.borrow()[k].clone()) }
@@ -149,5 +152,5 @@ impl Interp {
     /// `Буфер[i] = x`
     pub(crate) fn wire_put(&self, t: &Thing, i: usize, v: &Value) -> Res<()> { if let Thing::Buffer(b) = t { return b.put(i, &[raw::byte(v)?]) } Err("Индекс здесь не поддерживается".into()) }
     /// Functions of the global context.
-    pub(crate) fn wire_function(&self, low: &str, a: &[Value]) -> Option<Res> { self.raw_function(low, a).or_else(|| self.url_function(low, a)) }
+    pub(crate) fn wire_function(&self, low: &str, a: &[Value]) -> Option<Res> { self.raw_function(low, a).or_else(|| self.map_function(low, a)).or_else(|| self.url_function(low, a)).or_else(|| self.token_function(low, a)).or_else(|| self.cbor_function(low, a)).or_else(|| self.table_file_function(low, a)) }
 }

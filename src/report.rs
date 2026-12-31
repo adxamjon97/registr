@@ -11,7 +11,7 @@ use crate::ui::label;
 use crate::tr;
 use crate::value::{self, DAY, Value};
 use rust_decimal::Decimal;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::rc::Rc;
 use crate::users::Login;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -304,11 +304,13 @@ impl Report {
         self.types.borrow_mut().insert(low, t.clone());
         t
     }
+    /// The composer of a report gets these settings, with every parameter of the schema: its module looks also for those that the variant does not name.
+    fn fill(&self, c: &Value, s: &Setup) -> Res<()> { let c = part_of(c).ok_or("Нужен компоновщик настроек")?; c.put("настройки", self.settings(s)?); crate::dcs::all_params(c); Ok(()) }
     /// Makes the document: the handler of the report's module goes first.
     pub fn compose(&self, i: &Interp, s: &Setup) -> Res<Page> {
         let o = i.new_report(self.meta)?;
         let c = i.get(&Value::Obj(o.clone()), "компоновщикнастроек")?;
-        part_of(&c).ok_or("Нужен компоновщик настроек")?.put("настройки", self.settings(s)?);
+        self.fill(&c, s)?;
         let to = i.create("табличныйдокумент", &[])?;
         *i.extra.borrow_mut() = crate::dcs_run::Extra { auto: Some(vec![]), ..Default::default() };
         let r = i.compose_report(&o, &to);
@@ -316,17 +318,16 @@ impl Report {
         r?;
         let Value::Obj(o) = &to else { return Err("Нужен табличный документ".into()) };
         let x = sheet(o).ok_or("Нужен табличный документ")?;
-        let d = x.data.borrow();
-        let mut p = Page::of(&d, x.number("фиксациясверху"));
+        let mut p = Page::of(x.data.take(), x.number("фиксациясверху"));
         // a module may make several documents: which one is this is not known then
-        if auto.len() == 1 && !d.rows.iter().any(|r| r.chart.is_some()) { p.auto = auto.pop().flatten() }
+        if auto.len() == 1 && !p.rows.iter().any(|r| r.chart.is_some()) { p.auto = auto.pop().flatten() }
         Ok(p)
     }
     /// The documents that make up a number: `keys` of its cells or marks (several are added up, none is the whole report), `sum`: the title or the path of its resource. The module and the rights are those of the report.
     pub fn drill(&self, i: &Interp, s: &Setup, keys: &[Key], sum: &str) -> Res<Drill> {
         let o = i.new_report(self.meta)?;
         let c = i.get(&Value::Obj(o.clone()), "компоновщикнастроек")?;
-        part_of(&c).ok_or("Нужен компоновщик настроек")?.put("настройки", self.settings(s)?);
+        self.fill(&c, s)?;
         let to = i.create("табличныйдокумент", &[])?;
         *i.extra.borrow_mut() = crate::dcs_run::Extra { ask: Some((keys.to_vec(), sum.into())), ..Default::default() };
         let r = i.compose_report(&o, &to);
@@ -393,22 +394,32 @@ const NONE: u32 = u32::MAX;
 struct Lane { cells: Vec<Spot>, height: Option<f32>, cols: usize, page: bool, level: Option<u8>, chart: Option<crate::chart::Chart> }
 pub struct Page { rows: Vec<Lane>, cols: Vec<Vec<f32>>, styles: Vec<Style>, keys: Vec<Key>, width: f32, pub fixed: usize, pictures: Vec<crate::picture::Pack>, /** A report without a chart as one: its first groups are the points, the second ones the series. */ pub auto: Option<crate::chart::Chart> }
 impl Page {
-    pub fn of(d: &Data, fixed: usize) -> Page {
-        let (mut cols, mut styles) = (vec![], vec![]);
-        let (mut c, mut s) = (HashMap::new(), HashMap::new());
-        let (mut keys, mut at) = (vec![], HashMap::new());
-        let rows = d.rows.iter().map(|r| Lane {
-            height: r.height, page: r.page, level: r.level, chart: r.chart.as_deref().cloned(), cols: *c.entry(Rc::as_ptr(&r.cols)).or_insert_with(|| { cols.push((*r.cols).clone()); cols.len() - 1 }),
-            cells: r.cells.iter().map(|(k, x)| Spot { col: *k, text: x.text.clone(), span: x.span, value: x.value.as_ref().map_or(Plain::None, Plain::of), details: x.details.as_ref().map_or(Plain::None, Plain::of), style: *s.entry(Rc::as_ptr(&x.style)).or_insert_with(|| { styles.push((*x.style).clone()); styles.len() - 1 }), key: x.key.as_ref().map_or(NONE, |k| *at.entry(Rc::as_ptr(k)).or_insert_with(|| { keys.push((**k).clone()); keys.len() as u32 - 1 })) }).collect(),
+    /// Takes a document apart: its rows go away one by one as the page grows, so there are never two whole ones.
+    pub fn of(document: Data, fixed: usize) -> Page {
+        // what was met first and its number; the owners stay here, so no address is given to another
+        fn number<T>(all: &mut Vec<Rc<T>>, known: &mut HashMap<*const T, usize>, one: Rc<T>) -> usize {
+            *known.entry(Rc::as_ptr(&one)).or_insert_with(|| { all.push(one); all.len() - 1 })
+        }
+        fn own<T: Clone>(all: Vec<Rc<T>>) -> Vec<T> { all.into_iter().map(Rc::unwrap_or_clone).collect() }
+        let (mut cols, mut styles, mut keys) = (vec![], vec![], vec![]);
+        let (mut known_cols, mut known_styles, mut known_keys) = (HashMap::new(), HashMap::new(), HashMap::new());
+        let plain = |value: Option<Value>| value.as_ref().map_or(Plain::None, Plain::of);
+        let tight = |mut cells: Vec<Spot>| { cells.shrink_to_fit(); cells };
+        let rows = document.rows.into_iter().map(|row| Lane {
+            height: row.height, page: row.page, level: row.level, chart: row.chart.map(Rc::unwrap_or_clone), cols: number(&mut cols, &mut known_cols, row.cols),
+            cells: tight(row.cells.into_iter().map(|(col, cell)| Spot {
+                col, text: cell.text, span: cell.span, value: plain(cell.value), details: plain(cell.details), style: number(&mut styles, &mut known_styles, cell.style),
+                key: cell.key.map_or(NONE, |key| number(&mut keys, &mut known_keys, key) as u32),
+            }).collect()),
         }).collect();
-        Page { rows, cols, styles, keys, width: d.width, fixed, auto: None, pictures: d.pictures.iter().map(|p| p.pack()).collect() }
+        Page { rows, cols: own(cols), styles: own(styles), keys: own(keys), width: document.width, fixed, auto: None, pictures: document.pictures.iter().map(|picture| picture.pack()).collect() }
     }
     pub fn data(self) -> Data {
         let cols: Vec<Rc<Vec<f32>>> = self.cols.into_iter().map(Rc::new).collect();
         let styles: Vec<Rc<Style>> = self.styles.into_iter().map(Rc::new).collect();
         let keys: Vec<Rc<Key>> = self.keys.into_iter().map(Rc::new).collect();
         let some = |p: Plain| if p == Plain::None { None } else { Some(p.value()) };
-        let rows = self.rows.into_iter().map(|r| Row { height: r.height, page: r.page, level: r.level, chart: r.chart.map(Rc::new), cols: cols[r.cols].clone(), cells: r.cells.into_iter().map(|x| (x.col, Cell { text: x.text, style: styles[x.style].clone(), span: x.span, value: some(x.value), details: some(x.details), key: keys.get(x.key as usize).cloned(), ..Default::default() })).collect::<BTreeMap<_, _>>() }).collect();
+        let rows = self.rows.into_iter().map(|r| Row { height: r.height, page: r.page, level: r.level, chart: r.chart.map(Rc::new), cols: cols[r.cols].clone(), cells: r.cells.into_iter().map(|x| (x.col, Cell { text: x.text, style: styles[x.style].clone(), span: x.span, value: some(x.value), details: some(x.details), key: keys.get(x.key as usize).cloned(), ..Default::default() })).collect() }).collect();
         Data { rows, width: self.width, pictures: self.pictures.iter().map(|p| p.picture()).collect(), ..Default::default() }
     }
 }

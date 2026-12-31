@@ -12,7 +12,7 @@ use std::sync::Arc;
 pub const PAGE: (f32, f32) = (794.0, 1123.0);
 pub const EDGE: f32 = 45.0;
 /// Pixels in an eighth of a character and in a quarter of a point.
-const X: f32 = 0.875;
+pub(crate) const X: f32 = 0.875;
 const Y: f32 = 1.0 / 3.0;
 /// Between the border of a cell and its text.
 pub const PAD: f32 = 4.0;
@@ -134,6 +134,10 @@ impl Lay {
         let (x1, y1) = (self.x_of(p.rows.1, p.cols.1) + p.offset[2], self.y_of(p.rows.1) + p.offset[3]);
         [x0, y0, x1.max(x0), y1.max(y0)]
     }
+    /// Where the row begins that a picture is anchored to: above it lie rows of another part of the document.
+    pub fn top(&self, p: &Picture) -> f32 { self.y_of(p.rows.0) }
+    /// How high the document is with the pictures that go on under its last row.
+    pub fn deep(&self, d: &Data) -> f32 { d.pictures.iter().filter(|p| p.seen()).map(|p| self.frame(p)[3]).fold(self.tops[self.rows()], f32::max) }
     /// Anchors a picture to the cells under the corners of `q`.
     pub fn anchor(&self, p: &mut Picture, q: [f32; 4]) {
         let row_at = |y: f32| { let r = self.tops.partition_point(|t| *t <= y).saturating_sub(1).min(self.rows()); (r, y - self.tops[r]) };
@@ -370,7 +374,7 @@ pub fn strip(d: &Data, x0: f32, x1: f32, fixed: std::ops::Range<usize>) -> Data 
             v.extend((first..last).map(|c| d.col(r, c)));
             (Rc::new(v), first, last, base, again)
         }).clone();
-        let mut cells = std::collections::BTreeMap::new();
+        let mut cells = crate::cells::Cells::default();
         for (c, x) in &row.cells {
             if again && fixed.contains(c) { let mut x = x.clone(); x.span.0 = x.span.0.min(fixed.end - 1 - c); cells.insert(c - fixed.start, x); }
             else if (first..last).contains(c) { let mut x = x.clone(); x.span.0 = x.span.0.min(last - 1 - c); cells.insert(base + c - first, x); }
@@ -385,6 +389,26 @@ pub fn strip(d: &Data, x0: f32, x1: f32, fixed: std::ops::Range<usize>) -> Data 
     }
     out
 }
+/// The document with empty rows under a chart that goes on after the last one: it needs paper, too.
+fn roomy(d: &Data) -> Option<Data> {
+    if !d.pictures.iter().any(|p| p.gantt.is_some()) { return None }
+    let lay = Lay::with_charts(d, &Default::default());
+    let more = ((lay.deep(d) - lay.tops[lay.rows()]) / 15.0).ceil().max(0.0) as usize;
+    let mut d = d.clone();
+    let cols = d.rows.last().map(|r| r.cols.clone()).unwrap_or_default();
+    d.rows.extend((0..more).map(|_| crate::sheet::Row { cols: cols.clone(), height: Some(45.0), ..Default::default() }));
+    Some(d)
+}
+/// A page `p` made of `rows` with its part of a chart: one that is cut by the end of a page goes on at the next one, in its own size.
+fn going_on(mut p: Data, g: &Picture, lay: &Lay, rows: &[usize]) -> Data {
+    let q = lay.frame(g);
+    let Some(k) = rows.iter().position(|r| *r >= g.rows.0 && lay.tops[*r + 1] > q[1] && lay.tops[*r] < q[3]) else { return p };
+    let y = lay.tops[rows[k]];
+    let mut g = g.clone();
+    (g.rows, g.offset[1], g.offset[3]) = ((k, k), q[1] - y, q[3] - y);
+    p.pictures.push(g);
+    p
+}
 /// A document divided into pages. `wide`: they lie on their side, `scale`: how big things are on them.
 pub struct Paged { pub wide: bool, pub scale: f32, pub pages: Vec<(Data, Lay)>, /** How many pages stand side by side. */ pub across: usize, pub paper: Paper, /** When it was printed. */ pub now: i64, /** The only pages that go to a printer or into a file, from 0. Empty: all. */ pub only: Vec<usize> }
 impl Paged {
@@ -396,7 +420,9 @@ impl Paged {
     pub fn given(&self) -> Vec<usize> { if self.only.is_empty() { (0..self.pages.len()).collect() } else { self.only.iter().copied().filter(|k| *k < self.pages.len()).collect() } }
     pub fn of(s: &Sheet, wide: bool) -> Paged { Paged::set(s, wide, &Setup::default()) }
     pub fn set(s: &Sheet, wide: bool, by: &Setup) -> Paged {
-        let d = s.data.borrow();
+        let held = s.data.borrow();
+        let own = roomy(&held);
+        let d = own.as_ref().unwrap_or(&held);
         let lay = Lay::of(&d, &s.folded.borrow());
         let has = d.rows.iter().any(|r| r.chart.is_some());
         let paper = Paper::set(s, wide, by);
@@ -415,7 +441,9 @@ impl Paged {
         let breaks: Vec<f32> = d.breaks.iter().filter_map(|c| edges.get(c + 1)).copied().filter(|x| *x > 0.5 && *x < lay.wide - 0.5).collect();
         // strips of columns, in pixels; the last goes on to the right edge
         let mut strips: Vec<(f32, f32)> = vec![];
-        let whole = out.paper.whole(lay.wide);
+        let gantts: Vec<&Picture> = d.pictures.iter().filter(|p| p.gantt.is_some()).collect();
+        // a chart is not cut into strips: the page is made smaller
+        let whole = out.paper.whole(lay.wide).or_else(|| (!gantts.is_empty() && d.breaks.is_empty()).then(|| (page_w / lay.wide.max(1.0)).min(1.0)));
         if !breaks.is_empty() {
             let mut x0 = 0.0;
             for b in breaks { strips.push((x0, b)); x0 = b }
@@ -447,7 +475,9 @@ impl Paged {
         // pages go down a strip, then to the next strip
         for (x0, x1) in strips {
             for rows in &all {
-                let p = crate::sheet_out::part(&d, rows, |r| if lay.plot(r).is_some() { 0.0 } else { lay.high(r) * 3.0 });
+                let mut p = crate::sheet_out::part(&d, rows, |r| if lay.plot(r).is_some() { 0.0 } else { lay.high(r) * 3.0 });
+                p.pictures.retain(|x| x.gantt.is_none());
+                let p = gantts.iter().fold(p, |p, g| going_on(p, g, &lay, rows));
                 let p = if x0 > 0.5 || x1.is_finite() { strip(&p, x0, x1, fixed.clone()) } else { p };
                 let l = Lay::build(&p, &Default::default(), charts);
                 out.pages.push((p, l));
@@ -525,9 +555,9 @@ mod tests {
         // the page is made smaller as a whole, so the drawing is as much bigger in it
         assert_eq!((h.matches("<svg ").count(), h.matches("viewBox=\"0 0 1033 270\"").count()), (1, 1));
         assert!(h.contains(&format!("width=\"{:.2}\"", 1033.0 / p.scale)) && h.find("Отчёт</td>") < h.find("<svg ") && h.find("<svg ") < h.find("Шапка"));
-        // rows of a file keep their numbers, that of the chart is hidden
+        // rows of a file keep their numbers, that of the chart has its room
         let x = crate::sheet_out::save_sheet(&s, "XLSX", "").unwrap();
-        assert!(x.starts_with(b"PK") && x.windows(22).any(|w| w == b"<row r=\"2\" hidden=\"1\">"));
+        assert!(x.starts_with(b"PK") && x.windows(13).any(|w| w == b"<row r=\"2\" ht") && x.windows(20).any(|w| w == b"xl/charts/chart1.xml"));
     }
     #[test]
     fn parts_of_a_circle_have_paper_between_them() {

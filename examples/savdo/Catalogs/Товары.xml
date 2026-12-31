@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Catalog uuid="1a1083d9-7119-59b4-a0eb-0816d02470cc">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.Товары" category="Object">
+				<xr:TypeId>367c0ef4-45b5-53d8-94aa-f15c42d8ab8a</xr:TypeId>
+				<xr:ValueId>c45e20da-25a2-5968-9a4f-7fa4121aa2e4</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.Товары" category="Ref">
+				<xr:TypeId>07e231c7-a0c0-5dcf-b787-fea9efbb2c44</xr:TypeId>
+				<xr:ValueId>91b70d98-5d21-52ba-93f5-7c29e728cf1d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.Товары" category="Selection">
+				<xr:TypeId>ecbfe203-24f6-55ee-a45d-7d6456a04380</xr:TypeId>
+				<xr:ValueId>63cd02a6-6c95-5818-8ba5-ca96d0449efb</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.Товары" category="List">
+				<xr:TypeId>71216365-9138-506c-9058-0505b1570a15</xr:TypeId>
+				<xr:ValueId>32d0cbc0-e119-50e7-a436-0d24045f8123</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.Товары" category="Manager">
+				<xr:TypeId>6150baa7-d445-55f0-8c04-312fa12b410f</xr:TypeId>
+				<xr:ValueId>ca40a897-f605-597d-83b0-38626b913004</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item></Synonym><CodeLength>6</CodeLength><CodeType>String</CodeType><DescriptionLength>100</DescriptionLength><Autonumbering>true</Autonumbering><CheckUnique>true</CheckUnique><Hierarchical>true</Hierarchical><HierarchyType>HierarchyFoldersAndItems</HierarchyType></Properties>
 		<ChildObjects>
 			<Attribute uuid="656a0800-fcdb-57cb-bc77-ab436110c318"><Properties><Name>Артикул</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Артикул</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>25</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type><Indexing>Index</Indexing></Properties></Attribute>

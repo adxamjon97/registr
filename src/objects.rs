@@ -64,11 +64,13 @@ pub struct Col { pub name: Text, pub low: Text, pub ty: Ty }
 pub type Cols = Rc<crate::look::Heads>;
 /// `ТаблицаЗначений`. Its rows and its `Колонки` share the list of columns.
 #[derive(Clone, Default)]
-pub struct Table { pub cols: Cols, pub rows: Rc<crate::look::Lines>, /** `Индексы`: names of columns. Rows are found without them, see `look.rs`. */ pub indexes: Rc<RefCell<Vec<String>>>, /** Titles and widths of columns somebody has set, by the name of the column. */ pub titles: Rc<RefCell<HashMap<Text, (Option<String>, i64)>>> }
+pub struct Table { pub cols: Cols, pub rows: Rc<crate::look::Lines>, /** `Индексы`: names of columns. Rows are found without them, see `look.rs`. */ pub indexes: Rc<RefCell<Vec<String>>>, /** Titles and widths of columns somebody has set, by the name of the column. */ pub titles: Rc<RefCell<HashMap<Text, (Option<String>, i64)>>>, /** Columns that tables in a column of a form have in every new row. */ pub inner: Rc<RefCell<Vec<(Text, Col)>>> }
 impl Table {
     pub fn col(&self, low: &str) -> Option<usize> { self.cols.borrow().iter().position(|c| *c.low == *low) }
     pub fn push(&self, cells: Vec<Value>) -> Rc<Obj> {
+        for (n, col) in self.inner.borrow().iter() { if let Some(Value::Obj(x)) = self.col(n).and_then(|k| cells.get(k)) { if let Obj::Table(x) = &**x { if x.col(&col.low).is_none() { x.cols.borrow_mut().push(col.clone()) } } } }
         let r = Rc::new(Obj::Row(self.cols.clone(), Cells::new(cells)));
+        self.cols.settle(&self.rows);
         self.rows.push(r.clone());
         r
     }
@@ -152,6 +154,8 @@ pub enum Obj {
     Port(Box<RefCell<crate::port::Port>>),
     /// `ПринтерЧеков`: ours, too
     Receipt(RefCell<crate::receipt::Receipt>),
+    /// `ПринтерЭтикеток`
+    Label(Box<RefCell<crate::label::Label>>),
     /// `ТекстовыйДокумент`
     Text(RefCell<String>),
     /// `Движения` of a document.
@@ -235,10 +239,10 @@ impl Obj {
             Obj::Settings(_) => "СтандартноеХранилищеНастроекМенеджер", Obj::Described(_) => "ОписаниеНастроек",
             Obj::Users => "МенеджерПользователейИнформационнойБазы", Obj::User(_) => "ПользовательИнформационнойБазы", Obj::UserRoles(_) => "КоллекцияОписанийМетаданных",
             Obj::Deletion(_) => "УдалениеОбъекта", Obj::Recipients(..) => "ПолучателиОбменаДанными", Obj::Changes { .. } => "ВыборкаИзменений",
-            Obj::XmlWriter(w) => if w.try_borrow().is_ok_and(|w| w.html) { "ЗаписьHTML" } else { "ЗаписьXML" }, Obj::XmlReader(_) => "ЧтениеXML", Obj::MsgWriter(_) => "ЗаписьСообщенияОбмена", Obj::MsgReader(_) => "ЧтениеСообщенияОбмена",
+            Obj::XmlWriter(w) => if w.try_borrow().is_ok_and(|w| w.html) { "ЗаписьHTML" } else if w.try_borrow().is_ok_and(|w| w.dense.is_some()) { "ЗаписьFastInfoset" } else { "ЗаписьXML" }, Obj::XmlReader(r) => if r.try_borrow().is_ok_and(|r| r.dense) { "ЧтениеFastInfoset" } else { "ЧтениеXML" }, Obj::MsgWriter(_) => "ЗаписьСообщенияОбмена", Obj::MsgReader(_) => "ЧтениеСообщенияОбмена",
             Obj::Column(..) => "Колонка", Obj::Tree(_) => "ДеревоЗначений", Obj::TreeColumns(_) => "КоллекцияКолонокДереваЗначений", Obj::Branch(_) => "КоллекцияСтрокДереваЗначений", Obj::Leaf(_) => "СтрокаДереваЗначений",
             Obj::Locks(_) => "БлокировкаДанных", Obj::Lock(_) => "ЭлементБлокировкиДанных", Obj::Range(..) => "Диапазон", Obj::Table(_) => "ТаблицаЗначений", Obj::Types(_) => "ОписаниеТипов", Obj::Columns(_) => "КоллекцияКолонокТаблицыЗначений", Obj::Row(c, _) => if of_choice(c) { "ЭлементСпискаЗначений" } else { "СтрокаТаблицыЗначений" }, Obj::Random(_) => "ГенераторСлучайныхЧисел", Obj::Error(_) => "ИнформацияОбОшибке", Obj::Match(_) => "РезультатПоискаПоРегулярномуВыражению",
-            Obj::Receipt(_) => "ПринтерЧеков",
+            Obj::Receipt(_) => "ПринтерЧеков", Obj::Label(_) => "ПринтерЭтикеток",
         }
     }
 }

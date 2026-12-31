@@ -52,7 +52,7 @@ const BEGINS: &[(&str, &str, &str, &str)] = &[
     ("начатьудалениефайлов", "begindeletingfiles", "удалитьфайлы", ""), ("начатькопированиефайла", "begincopyingfile", "копироватьфайл", "1"), ("начатьперемещениефайла", "beginmovingfile", "переместитьфайл", "1"),
     ("начатьсозданиекаталога", "begincreatingdirectory", "создатькаталог", "0"), ("начатьпоискфайлов", "beginfindingfiles", "найтифайлы", "r"), ("начатьполучениекаталогавременныхфайлов", "begingettingtempfilesdir", "каталогвременныхфайлов", "r"),
     ("начатьполучениекаталогадокументов", "begingettingdocumentsdir", "каталогдокументов", "r"), ("начатьполучениерабочегокаталогаданныхпользователя", "begingettinguserdataworkdir", "рабочийкаталогданныхпользователя", "r"),
-    ("начатьсозданиедвоичныхданныхизфайла", "begincreatebinarydatafromfile", "создатьдвоичныеданныеизфайла", "r"), ("начатьзапускприложения", "beginrunningapplication", "запуститьприложение", "r"),
+    ("начатьсозданиедвоичныхданныхизфайла", "begincreatebinarydatafromfile", "создатьдвоичныеданныеизфайла", "r"),
     ("начатьподключениерасширенияработысфайлами", "beginattachingfilesystemextension", "подключитьрасширениеработысфайлами", "r"), ("начатьустановкурасширенияработысфайлами", "begininstallfilesystemextension", "установитьрасширениеработысфайлами", ""),
     ("начатьподключениерасширенияработыскриптографией", "beginattachingcryptoextension", "подключитьрасширениеработыскриптографией", "r"), ("начатьустановкурасширенияработыскриптографией", "begininstallcryptoextension", "установитьрасширениеработыскриптографией", ""),
     ("начатьподключениевнешнейкомпоненты", "beginattachingaddin", "подключитьвнешнююкомпоненту", "r"), ("начатьустановкувнешнейкомпоненты", "begininstalladdin", "установитьвнешнююкомпоненту", ""),
@@ -108,9 +108,12 @@ impl Interp {
         self.hand(&p, a.first().cloned().unwrap_or(Value::Undefined), move |_, r| Ok(how.chars().map(|c| match c.to_digit(10) { None => r.clone(), Some(n) => args.get(n as usize).cloned().unwrap_or(Value::Undefined) }).collect()))?;
         Ok(Value::Undefined)
     }
+    /// The handler gets what the promise brings.
+    pub(crate) fn handed(&self, p: &Value, notify: Value) -> Res<()> { self.hand(p, notify, |_, r| Ok(vec![r])) }
     /// `None`: there is no such function.
     pub(crate) fn later_function(&self, low: &str, a: &mut Vec<Value>) -> Option<Res> {
         if let Some((f, how)) = begins(BEGINS, low) { let p = self.promised(f, a.get_mut(1..).unwrap_or_default()); return Some(self.begun_by(p, how, a)) }
+        if let "запуститьприложениеасинх" | "runappasync" | "beginrunapp" = low { return self.program_call(low, a) }
         if let Some(r) = self.put_now(low, a) { return Some(r) }
         if let Some(r) = self.carry(low, a) { return Some(r) }
         if let "подключитьрасширениеработысфайлами" | "attachfilesystemextension" | "подключитьрасширениеработыскриптографией" | "attachcryptoextension" | "подключитьвнешнююкомпоненту" | "attachaddin" = low { return self.plainly(low, a) }
@@ -119,7 +122,7 @@ impl Interp {
         if let Some((_, _, to)) = ASKS.iter().find(|x| x.0 == f || x.1 == f || x.1.strip_prefix("input").is_some_and(|x| f.strip_prefix("enter") == Some(x))) { return ask(to, a) }
         match f {
             "выбратьизсписка" | "choosefromlist" | "выбратьизменю" | "choosefrommenu" => return ask("показатьвыборизсписка", a),
-            "открытьзначение" | "openvalue" => { let r = self.client("показатьзначение", &mut [Value::Undefined, a.first()?.clone()])?; return Some(Ok(Promise::done(r))) }
+            "открытьзначение" | "openvalue" => { let r = self.client("показатьзначение", &mut [Value::Undefined, a.first().cloned().unwrap_or(Value::Undefined)])?; return Some(Ok(Promise::done(r))) }
             _ => {}
         }
         let r = self.plainly(f, a)?;

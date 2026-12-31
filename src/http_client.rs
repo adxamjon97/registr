@@ -4,6 +4,7 @@
 //! Passwords and addresses of resources (they may hold keys) are never in the text of an error.
 use crate::files::{decode, encode, head as mark, Code};
 use crate::http::{self, Link, Size};
+use crate::http2;
 use crate::interp::{map_put, truth, Exc, Interp, Res};
 use crate::jobs::need;
 use crate::objects::{MapObj, Obj};
@@ -25,7 +26,7 @@ struct Proxy { host: String, port: u16, user: String, password: String }
 impl Proxy { fn field(&self) -> Option<String> { (!self.user.is_empty()).then(|| basic(&self.user, &self.password)) } }
 pub(crate) fn basic(user: &str, password: &str) -> String { format!("Basic {}", crate::picture::base64(format!("{user}:{password}").as_bytes())) }
 /// One request, ready to go. `secure`: whose certificates are trusted.
-struct Order<'a> { host: String, port: u16, secure: Option<(Option<String>, Option<String>)>, proxy: Option<Proxy>, idle: Duration, method: &'a str, target: String, fields: Vec<(String, String)>, body: &'a Body, out: Option<String> }
+struct Order<'a> { host: String, port: u16, secure: Option<(Option<String>, Option<String>)>, proxy: Option<Proxy>, idle: Duration, method: &'a str, target: String, fields: Vec<(String, String)>, body: &'a Body, out: Option<String>, /** Bytes of the answer, when it is not a module that asks. */ max: Option<u64>, /** When the whole exchange must be over. */ till: Option<Instant> }
 struct Answer { code: u16, fields: Vec<(String, String)>, body: Body }
 
 /// Bytes of a body to be sent and how many there are.
@@ -42,11 +43,14 @@ pub(crate) fn whole(b: &Body) -> R<Rc<Vec<u8>>> {
     Ok(match b {
         Body::None => Default::default(), Body::Bytes(b) => b.clone(),
         Body::File(n) => Rc::new(std::fs::read(n).map_err(|x| format!("{n}: {x}"))?),
-        Body::Stream(s) => { let at = s.at()?; s.seek(0)?; let d = s.take(usize::MAX)?; s.seek(at)?; Rc::new(d) }
+        Body::Stream(s) => s.all()?,
     })
 }
-fn opens(o: &Order) -> R<Link> {
-    let c = match &o.proxy { Some(p) => http::connect(&p.host, p.port, o.idle, ALL).map_err(|x| format!("прокси: {x}"))?, None => http::connect(&o.host, o.port, o.idle, ALL)? };
+fn opens(o: &Order) -> R<Link> { opens_as(o, None) }
+/// `speak`: the protocol to agree upon under TLS.
+fn opens_as(o: &Order, speak: Option<&[u8]>) -> R<Link> {
+    let all = o.till.map_or(ALL, |t| t.saturating_duration_since(Instant::now()));
+    let c = match &o.proxy { Some(p) => http::connect(&p.host, p.port, o.idle, all).map_err(|x| format!("прокси: {x}"))?, None => http::connect(&o.host, o.port, o.idle, all)? };
     let Some((roots, client)) = &o.secure else { return Ok(Link::new(c, String::new())) };
     let c = match &o.proxy {
         None => c,
@@ -64,7 +68,9 @@ fn opens(o: &Order) -> R<Link> {
             r.into_inner()
         }
     };
-    Ok(Link::new(c.secure(&o.host, http::trust(roots.as_deref(), client.as_deref())?)?, String::new()))
+    let mut trust = http::trust(roots.as_deref(), client.as_deref())?;
+    if let Some(p) = speak { std::sync::Arc::make_mut(&mut trust).alpn_protocols = vec![p.to_vec()] }
+    Ok(Link::new(c.secure(&o.host, trust)?, String::new()))
 }
 fn code_of(first: &str) -> Option<u16> { let mut p = first.split_whitespace(); p.next().filter(|v| v.starts_with("HTTP/1."))?; p.next().filter(|c| c.len() == 3)?.parse().ok().filter(|c| (100..=999).contains(c)) }
 /// Why a request failed, and whether the server has said nothing yet.
@@ -72,7 +78,8 @@ struct Fault(String, bool);
 fn talk(l: &mut Link, o: &Order) -> Result<(Answer, bool), Fault> {
     let quiet = |x: std::io::Error| Fault(http::why(&x), !matches!(x.kind(), std::io::ErrorKind::TimedOut));
     let (mut body, size) = opened(o.body).map_err(|x| Fault(x, false))?;
-    l.r.get_mut().till = Instant::now() + ALL;
+    // what the platform itself asks for is short
+    l.r.get_mut().till = o.till.unwrap_or_else(|| Instant::now() + if o.max.is_some() && o.out.is_none() { Duration::from_secs(600) } else { ALL });
     l.r.get_mut().idle = o.idle;
     let port = if o.port == if o.secure.is_some() { 443 } else { 80 } { String::new() } else { format!(":{}", o.port) };
     // to a proxy without a tunnel the whole address is said
@@ -108,7 +115,7 @@ fn talk(l: &mut Link, o: &Order) -> Result<(Answer, bool), Fault> {
     let size = if none { Size::Exact(0) } else { http::size(&h).map_err(lost)?.unwrap_or(Size::Close) };
     let coded = !none && (h.says("Content-Encoding", "gzip") || h.says("Content-Encoding", "x-gzip") || h.says("Content-Encoding", "deflate")) && h.all("Content-Encoding").count() == 1;
     let mut fields = h.fields.clone();
-    let max = limit(o.out.is_some() && !coded);
+    let max = o.max.unwrap_or_else(|| limit(o.out.is_some() && !coded));
     let keep = |n: &str, d: &[u8]| std::fs::write(n, d).map_err(|x| Fault(format!("{n}: {x}"), false));
     let body = match &o.out {
         Some(n) if !coded => {
@@ -138,9 +145,11 @@ fn talk(l: &mut Link, o: &Order) -> Result<(Answer, bool), Fault> {
     l.since = Instant::now();
     Ok((Answer { code, fields, body }, stays))
 }
-fn exchange(slot: &RefCell<Option<Link>>, o: &Order) -> R<Answer> {
+fn exchange(slot: &RefCell<Option<Link>>, o: &Order) -> R<Answer> { exchange_by(slot, o, matches!(o.method, "GET" | "HEAD" | "PUT" | "DELETE" | "OPTIONS")) }
+/// `twice`: nothing is spoiled when the server gets the request two times.
+fn exchange_by(slot: &RefCell<Option<Link>>, o: &Order, twice: bool) -> R<Answer> {
     let old = slot.borrow_mut().take().filter(Link::fresh);
-    let mut again = old.is_some() && matches!(o.method, "GET" | "HEAD" | "PUT" | "DELETE" | "OPTIONS");
+    let mut again = old.is_some() && twice;
     crate::allow::net(&o.host, o.port)?;
     if let Some(f) = &o.out { crate::allow::write(f)? }
     if let Some((roots, client)) = &o.secure { for f in roots.iter().chain(client) { crate::allow::read(f)? } }
@@ -153,6 +162,83 @@ fn exchange(slot: &RefCell<Option<Link>>, o: &Order) -> R<Answer> {
             Err(Fault(x, _)) => return Err(x),
         }
     }
+}
+/// The parts of an address: whether it is `https`, the host, the port, the rest. Plain `http` is only for this computer; a name with a password in it is refused.
+pub(crate) fn address(url: &str) -> R<(bool, String, u16, String)> {
+    let bad = |x: &str| format!("Неверный адрес «{}»: {x}", url.split('?').next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
+    let (kind, rest) = url.split_once("://").ok_or_else(|| bad("нужен https://"))?;
+    let secure = match kind { "https" => true, "http" => false, _ => return Err(bad("нужен https://")) };
+    if url.contains(|c: char| c.is_whitespace() || c.is_control() || !c.is_ascii()) || url.contains('#') { return Err(bad("недопустимый знак")) }
+    let (at, path) = rest.find(['/', '?']).map_or((rest, ""), |k| rest.split_at(k));
+    if at.contains('@') { return Err(bad("имя и пароль в адресе не разрешены")) }
+    let (h, p) = match at.rsplit_once(':') { Some((h, p)) if !p.ends_with(']') => (h, p.parse().ok().filter(|p| *p > 0).ok_or_else(|| bad("порт"))?), _ => (at, if secure { 443 } else { 80 }) };
+    let h = http::host(h)?;
+    if !secure && !local(&h) { return Err(bad("без шифрования (http) можно только к этому компьютеру")) }
+    Ok((secure, h, p, if path.starts_with('/') { path.into() } else { format!("/{path}") }))
+}
+/// One request of the platform itself, in any thread: the code and the body, no longer than a megabyte. Nobody goes where a redirect leads.
+pub(crate) fn fetch(method: &str, url: &str, fields: Vec<(String, String)>, body: Vec<u8>) -> R<(u16, Vec<u8>)> { fetch_within(method, url, fields, body, Duration::from_secs(15), 1 << 20) }
+/// The same for a server that may think for as long as `idle`; `max`: bytes of the answer.
+pub(crate) fn fetch_within(method: &str, url: &str, mut fields: Vec<(String, String)>, body: Vec<u8>, idle: Duration, max: u64) -> R<(u16, Vec<u8>)> {
+    let (secure, host, port, target) = address(url)?;
+    fields.push(("Accept".into(), "application/json".into()));
+    let body = Body::Bytes(Rc::new(body));
+    let o = Order { proxy: system_proxy(&host, secure), host, port, secure: secure.then_some((None, None)), idle, method, target, fields, body: &body, out: None, max: Some(max), till: None };
+    let a = exchange(&RefCell::new(None), &o).map_err(|x| format!("{}: {x}", o.host))?;
+    Ok((a.code, whole(&a.body)?.to_vec()))
+}
+/// Gives a message to its receiver, who may think it over for two minutes: the code of the answer. `slot`: the connection, for the next message to the same address.
+/// A message has an id, by which the receiver knows it: so when the server has closed an old connection, it goes once more by a new one.
+pub(crate) fn deliver(slot: &RefCell<Option<Link>>, url: &str, fields: Vec<(String, String)>, body: Vec<u8>) -> R<u16> {
+    let (secure, host, port, target) = address(url)?;
+    let body = Body::Bytes(Rc::new(body));
+    let o = Order { proxy: system_proxy(&host, secure), host, port, secure: secure.then_some((None, None)), idle: Duration::from_secs(120), method: "POST", target, fields, body: &body, out: None, max: Some(1 << 20), till: None };
+    exchange_by(slot, &o, true).map(|a| a.code).map_err(|x| format!("{}: {x}", o.host))
+}
+/// One call of a method: the code, the fields and the body of the answer; all of it is over by `till`. `slot`: the connection, for the next call to the same server.
+pub(crate) fn call(slot: &RefCell<Option<Link>>, url: &str, fields: Vec<(String, String)>, body: Vec<u8>, till: Instant) -> R<(u16, Vec<(String, String)>, Rc<Vec<u8>>)> {
+    let (secure, host, port, target) = address(url)?;
+    let body = Body::Bytes(Rc::new(body));
+    let idle = till.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+    let o = Order { proxy: system_proxy(&host, secure), host, port, secure: secure.then_some((None, None)), idle, method: "POST", target, fields, body: &body, out: None, max: Some(limit(false)), till: Some(till) };
+    let a = exchange(slot, &o).map_err(|x| format!("{}: {x}", o.host))?;
+    Ok((a.code, a.fields, whole(&a.body)?))
+}
+/// One call by HTTP/2: `more` are fields besides those of the protocol. The faults of a call are told apart, those of a connection are only words.
+pub(crate) fn call2(slot: &RefCell<Option<http2::Client>>, url: &str, more: &[(String, String)], body: &[u8], till: Instant, take: &mut dyn FnMut(&mut http2::Answer) -> bool) -> Result<http2::Answer, http2::Fault> {
+    use http2::Fault;
+    let (secure, host, port, target) = address(url).map_err(Fault::Net)?;
+    let told = |x: String| Fault::Net(format!("{host}: {x}"));
+    let open = || -> Result<http2::Client, Fault> {
+        crate::allow::net(&host, port).map_err(Fault::Net)?;
+        let idle = till.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+        let o = Order { proxy: if secure { system_proxy(&host, true) } else { None }, host: host.clone(), port, secure: secure.then_some((None, None)), idle, method: "POST", target: String::new(), fields: vec![], body: &Body::None, out: None, max: None, till: Some(till) };
+        let c = opens_as(&o, Some(b"h2")).map_err(told)?.r.into_inner();
+        if secure && !c.speaks(b"h2") { return Err(told("сервер не говорит HTTP/2".into())) }
+        Ok(http2::Client::new(c))
+    };
+    let at = if port == if secure { 443 } else { 80 } { host.clone() } else { format!("{host}:{port}") };
+    let mut fields: Vec<(String, String)> = [(":method", "POST"), (":scheme", if secure { "https" } else { "http" }), (":path", &target), (":authority", &at)].map(|f| (f.0.into(), f.1.into())).into();
+    fields.extend(more.iter().cloned());
+    let old = slot.borrow_mut().take();
+    let mut again = true;
+    let mut c = match old { Some(mut c) => if c.ready() { c } else { open()? }, None => open()? };
+    loop {
+        match c.call(&fields, body, limit(false), till, take) {
+            Err(Fault::Again(_)) if again => { again = false; c = open()? }
+            Err(Fault::Net(x)) => return Err(told(x)),
+            r => { *slot.borrow_mut() = Some(c); return r }
+        }
+    }
+}
+/// The same with the body of the answer in a file, no longer than `max`; what is not 200 leaves no file.
+pub(crate) fn fetch_file(url: &str, fields: Vec<(String, String)>, to: &std::path::Path, max: u64) -> R<u16> {
+    let (secure, host, port, target) = address(url)?;
+    let to = to.to_string_lossy().into_owned();
+    let o = Order { proxy: system_proxy(&host, secure), host, port, secure: secure.then_some((None, None)), idle: Duration::from_secs(60), method: "GET", target, fields, body: &Body::None, out: Some(to.clone()), max: Some(max), till: None };
+    let a = exchange(&RefCell::new(None), &o).map_err(|x| format!("{}: {x}", o.host))?;
+    if a.code != 200 { let _ = std::fs::remove_file(&to); }
+    Ok(a.code)
 }
 fn local(host: &str) -> bool { let h = host.trim_matches(['[', ']']); h == "localhost" || h.parse::<std::net::IpAddr>().is_ok_and(|a| a.is_loopback()) }
 /// What the variables of the system say, as other programs read them.
@@ -185,7 +271,7 @@ pub(crate) fn new_map() -> Value { Value::obj(Obj::Map(Default::default())) }
 /// `ПолучитьТелоКак…` and `УстановитьТелоИз…` of requests and answers on both sides.
 pub(crate) fn body_call(i: &Interp, b: &Bag, low: &str, a: &[Value]) -> Res<Option<Value>> {
     // what the platform made is only read
-    let mine = matches!(b.shape.ru, "HTTPЗапрос" | "HTTPСервисОтвет");
+    let mine = matches!(b.shape.ru, "HTTPЗапрос" | "HTTPСервисОтвет" | "СообщениеСервисаИнтеграции");
     if !mine && !matches!(b.shape.ru, "HTTPОтвет" | "HTTPСервисЗапрос") { return Ok(None) }
     let set = |x: Body| -> Res<Option<Value>> { *b.body.borrow_mut() = x; Ok(Some(Value::Undefined)) };
     Ok(Some(match low {
@@ -197,7 +283,8 @@ pub(crate) fn body_call(i: &Interp, b: &Bag, low: &str, a: &[Value]) -> Res<Opti
         }
         "установитьтелоиздвоичныхданных" | "setbodyfrombinarydata" if mine => return set(Body::Bytes(i.bytes_of(need(a, 0)?)?)),
         "установитьимяфайлатела" | "setbodyfilename" if mine => { let n = i.text(need(a, 0)?)?; crate::allow::read(&n)?; if !std::path::Path::new(&n).is_file() { return Err(format!("{n}: нет такого файла").into()) } return set(Body::File(n)) }
-        "получитьтелокакпоток" | "getbodyasstream" if mine => { let old = b.body.borrow().clone(); let s = match old { Body::Stream(s) => s, x => { let s = Rc::new(Stream::memory(whole(&x)?.to_vec())); *b.body.borrow_mut() = Body::Stream(s.clone()); s } }; Value::obj(obj(Thing::Stream(s))) }
+        "добавитьтокендоступа" | "addaccesstoken" if b.is("HTTPЗапрос") => { i.add_token(&b.at("Заголовки"), need(a, 0)?)?; Value::Undefined }
+        "получитьтелокакпоток" | "getbodyasstream" if mine => { let old = b.body.borrow().clone(); let s = match old { Body::Stream(s) => s, x => { let s = Rc::new(Stream::lasting(whole(&x)?.to_vec())); *b.body.borrow_mut() = Body::Stream(s.clone()); s } }; Value::obj(obj(Thing::Stream(s))) }
         "получитьтелокакпоток" | "getbodyasstream" => { let s = match &*b.body.borrow() { Body::File(n) => Stream::open(n)?, x => Stream::shared(whole(x)?) }; Value::obj(obj(Thing::Stream(Rc::new(s)))) }
         "получитьтелокакдвоичныеданные" | "getbodyasbinarydata" => Value::obj(Obj::Bytes(whole(&b.body.borrow())?)),
         "получитьтелокакстроку" | "getbodyasstring" => {
@@ -243,7 +330,7 @@ impl Interp {
                 if as_bag(&c, "СертификатКлиентаWindows").is_some() { return Err("СертификатКлиентаWindows пока не поддерживается: выгрузите сертификат с ключом в файл PEM и укажите СертификатКлиентаФайл".into()) }
                 if !matches!(c, Value::Undefined) && as_bag(&c, "СертификатКлиентаФайл").is_none() { return Err("ЗащищенноеСоединениеOpenSSL: нужен СертификатКлиентаФайл".into()) }
                 if !matches!(r, Value::Undefined) && !["ОС", "Файл", "Windows"].iter().any(|k| as_bag(&r, &format!("СертификатыУдостоверяющихЦентров{k}")).is_some()) { return Err("ЗащищенноеСоединениеOpenSSL: нужны СертификатыУдостоверяющихЦентровОС или СертификатыУдостоверяющихЦентровФайл".into()) }
-                Bag::new("ЗащищенноеСоединениеOpenSSL", vec![("СертификатКлиента", c), ("СертификатыУдостоверяющихЦентров", r)])
+                Bag::new("ЗащищенноеСоединениеOpenSSL", vec![("СертификатКлиента", c), ("СертификатыУдостоверяющихЦентров", r), ("РежимПроверкиОтзываСертификата", or(2, Value::Undefined))])
             }
             "сертификатклиентафайл" => file("СертификатКлиентаФайл")?, "сертификатыудостоверяющихцентровфайл" => file("СертификатыУдостоверяющихЦентровФайл")?,
             "сертификатклиентаwindows" => Bag::new("СертификатКлиентаWindows", vec![("СпособВыбора", or(0, Value::Undefined))]),
@@ -323,7 +410,7 @@ impl Interp {
         let body = from.body.borrow();
         let o = Order {
             proxy: self.way(&b.at("Прокси"), &host, secure.is_some())?, host, port: crate::interp::secs(&b.at("Порт"))? as u16, secure, idle: Duration::from_secs_f64(wait.clamp(0.001, 86_400.0)), method: &method, target, fields, body: &body,
-            out: out.map(|v| self.text(v)).transpose()?.filter(|n| !n.trim().is_empty()),
+            out: out.map(|v| self.text(v)).transpose()?.filter(|n| !n.trim().is_empty()), max: None, till: None,
         };
         let r = exchange(&b.link, &o).map_err(|x| Exc::from(format!("Ошибка работы с Интернет: {x}")))?;
         let answer = Bag::new("HTTPОтвет", vec![("КодСостояния", Value::int(r.code as i64)), ("Заголовки", Value::obj(Obj::Map(RefCell::new(map(&r.fields)))))]);

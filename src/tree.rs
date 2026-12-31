@@ -17,7 +17,7 @@ fn leaf(cols: &Cols, cells: Vec<Value>, up: Option<Up>) -> Rc<Obj> {
     Rc::new_cyclic(|me| Obj::Leaf(Leaf { cols: cols.clone(), cells: crate::look::Cells::new(cells), up: RefCell::new(up), rows: branch(cols, Some(me.clone())) }))
 }
 fn branch(cols: &Cols, owner: Option<Up>) -> Rc<Obj> { Rc::new(Obj::Branch(Branch { rows: Table { cols: cols.clone(), ..Default::default() }, owner })) }
-pub(crate) fn new_tree(cols: Vec<Col>) -> Obj { let cols: Cols = Rc::new(crate::look::Heads::new(cols)); let rows = branch(&cols, None); Obj::Tree(Tree { cols, rows }) }
+pub(crate) fn new_tree(cols: Vec<Col>) -> Obj { let cols: Cols = Rc::new(crate::look::Heads::new(cols)); let rows = branch(&cols, None); cols.settle_tree(&rows); Obj::Tree(Tree { cols, rows }) }
 impl Branch {
     fn put(&self, at: usize, cells: Vec<Value>) -> Rc<Obj> {
         let r = leaf(&self.rows.cols, cells, self.owner.clone());
@@ -77,6 +77,8 @@ impl Interp {
     pub(crate) fn tree_call(&self, t: &Tree, low: &str, a: &[Value]) -> Res<Option<Value>> {
         if matches!(low, "получитьэлементы" | "getitems") { return Ok(Some(Value::Obj(t.rows.clone()))) }
         if matches!(low, "найтипоидентификатору" | "findbyid") {
+            // a table where no row is current
+            if matches!(a.first(), Some(Value::Undefined)) { return Ok(Some(Value::Undefined)) }
             fn seek(b: &Obj, id: usize) -> Option<Rc<Obj>> { let Obj::Branch(b) = b else { return None }; let all = b.rows.rows.borrow(); all.iter().find_map(|r| if crate::interp::row_id(r) == id { Some(r.clone()) } else if let Obj::Leaf(l) = &**r { seek(&l.rows, id) } else { None }) }
             return Ok(Some(seek(&t.rows, idx(need(a, 0)?)?).map_or(Value::Undefined, Value::Obj)));
         }
@@ -122,7 +124,8 @@ impl Interp {
     }
     /// `РезультатЗапроса.Выгрузить()`: a table, or a tree where the rows of a group stand under its total.
     pub(crate) fn unload(&self, r: &Rows, tree: bool) -> Res {
-        let cols: Vec<Col> = r.cols.iter().map(|c| { let s = Sym::new(&c.0); Col { name: s.name, low: s.low, ty: Ty { any: true, ..Default::default() } } }).collect();
+        // what the query knows of a column stays with it, so that an empty table can be asked again; a value of another type may still come in
+        let cols: Vec<Col> = r.cols.iter().map(|c| { let s = Sym::new(&c.0); Col { name: s.name, low: s.low, ty: Ty { any: true, num: c.1.num, str: c.1.str, date: c.1.date, boolean: c.1.boolean, refs: c.1.refs.clone(), ..Default::default() } } }).collect();
         // a tabular section among the fields becomes a table, too
         let cells = |i: usize| r.rows[i].iter().map(|v| match v { Value::Obj(o) => match &**o { Obj::Result(x) => self.unload(x, false), _ => Ok(v.clone()) }, v => Ok(v.clone()) }).collect::<Res<Vec<_>>>();
         if !tree {

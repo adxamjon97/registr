@@ -1,0 +1,17 @@
+[package]
+name = "andoza"
+description = "Kod biznes tilida öqilsin: takrorlanadigan Rust qoliplari uçun on uçta makros"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+andoza-macros = { version = "0.6.0", path = "../andoza-macros" }
+
+[dev-dependencies]
+regex = "1"
+
+[lints]
+workspace = true

@@ -1,4 +1,5 @@
 //! What a big standard library asks of the platform: modes of a session, reuse of values, plural forms, types, settings of data composition, forms with all their properties, lists, trees and options kept in registers.
+use andoza::bsl_text;
 use registr::form::{form, Ask};
 use registr::interp::Interp;
 use registr::users::Login;
@@ -13,61 +14,70 @@ fn copy(from: &Path, to: &Path) {
     for e in std::fs::read_dir(from).unwrap().flatten() { let (p, t) = (e.path(), to.join(e.file_name())); if p.is_dir() { copy(&p, &t) } else { std::fs::copy(&p, &t).unwrap(); } }
 }
 const HEAD: &str = r#"<?xml version="1.0" encoding="UTF-8"?><MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">"#;
-const CODE: &str = "
-Функция Пуск(Текст) Экспорт
-	Перем Р;
-	Выполнить(Текст);
-	Возврат Р;
-КонецФункции
-Функция Набор(Текст) Экспорт
-	Возврат Новый Структура(\"Текст\", Текст);
-КонецФункции
-Процедура ЗаменитьТекст(Текст) Экспорт
-	Текст = СтрЗаменить(Текст, \"А\", \"Б\");
-КонецПроцедуры
-";
-const MEMO: &str = "
-Функция Метка(Что) Экспорт
-	Возврат Новый УникальныйИдентификатор;
-КонецФункции
-";
-const THING: &str = "
-Процедура ПередЗаписью(Отказ)
-	Если ДополнительныеСвойства.Свойство(\"Внутри\") Тогда
-		НачатьТранзакцию();
-		ЗафиксироватьТранзакцию();
-		ДополнительныеСвойства.Внутри = ТранзакцияАктивна();
-	КонецЕсли;
-КонецПроцедуры
-";
+const CODE: &str = bsl_text! {
+    |
+    |Функция Пуск(Текст) Экспорт
+    |  Перем Р;
+    |  Выполнить(Текст);
+    |  Возврат Р;
+    |КонецФункции
+    |Функция Набор(Текст) Экспорт
+    |  Возврат Новый Структура("Текст", Текст);
+    |КонецФункции
+    |Процедура ЗаменитьТекст(Текст) Экспорт
+    |  Текст = СтрЗаменить(Текст, "А", "Б");
+    |КонецПроцедуры
+    |
+};
+const MEMO: &str = bsl_text! {
+    |
+    |Функция Метка(Что) Экспорт
+    |  Возврат Новый УникальныйИдентификатор;
+    |КонецФункции
+    |
+};
+const THING: &str = bsl_text! {
+    |
+    |Процедура ПередЗаписью(Отказ)
+    |  Если ДополнительныеСвойства.Свойство("Внутри") Тогда
+    |    НачатьТранзакцию();
+    |    ЗафиксироватьТранзакцию();
+    |    ДополнительныеСвойства.Внутри = ТранзакцияАктивна();
+    |  КонецЕсли;
+    |КонецПроцедуры
+    |
+};
 const FORM: &str = r#"<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:dcscor="http://v8.1c.ru/8.1/data-composition-system/core" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <AutoCommandBar name="ФормаКоманднаяПанель" id="-1"/>
 <Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
-<ChildItems><InputField name="Имя" id="1"><DataPath>Имя</DataPath></InputField><UsualGroup name="Группа" id="2"/><Table name="Список" id="3"><DataPath>Список</DataPath></Table></ChildItems>
+<ChildItems><InputField name="Имя" id="1"><DataPath>Имя</DataPath></InputField><UsualGroup name="Группа" id="2"/><Table name="Список" id="3"><DataPath>Список</DataPath></Table><InputField name="Первый" id="4"><DataPath>Строки[0].Код</DataPath></InputField></ChildItems>
 <Attributes>
 <Attribute name="Имя" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Как зовут</v8:content></v8:item></Title><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
 <Attribute name="Дерево" id="2"><Type><v8:Type>v8:ValueTree</v8:Type></Type><Columns><Column name="Код" id="1"><Type><v8:Type>xs:decimal</v8:Type></Type></Column></Columns></Attribute>
 <Attribute name="Период" id="3"><Type><v8:Type>v8:StandardPeriod</v8:Type></Type></Attribute>
 <Attribute name="Список" id="4"><Type><v8:Type>cfg:DynamicList</v8:Type></Type><Settings xsi:type="DynamicList"><MainTable>Catalog.Товары</MainTable></Settings></Attribute>
 <Attribute name="Запрос" id="5"><Type><v8:Type>cfg:DynamicList</v8:Type></Type><Settings xsi:type="DynamicList"><ManualQuery>true</ManualQuery><QueryText>ВЫБРАТЬ Т.Ссылка, Т.Наименование, Т.Цена ИЗ Справочник.Товары КАК Т ГДЕ Т.Цена > &amp;Порог</QueryText></Settings></Attribute>
+<Attribute name="Строки" id="7"><Type><v8:Type>v8:ValueTable</v8:Type></Type><Columns><Column name="Код" id="1"><Type><v8:Type>xs:decimal</v8:Type></Type></Column></Columns></Attribute>
 <Attribute name="Итог" id="6"><Type><v8:Type>xs:string</v8:Type></Type></Attribute>
 </Attributes>
 <Commands><Command name="Пуск" id="1"/></Commands>
 <Parameters><Parameter name="Перечень"><Type><v8:Type>v8:ValueListType</v8:Type></Type></Parameter></Parameters>
 </Form>"#;
-const MODULE: &str = "
-&НаСервере
-Процедура ПриСозданииНаСервере(Отказ, СтандартнаяОбработка)
-	Р = \"\";
-	Выполнить(Параметры.Текст);
-	Итог = Р;
-КонецПроцедуры
-&НаКлиентеНаСервереБезКонтекста
-Функция Имена(Форма)
-	Элементы = Форма.Элементы;
-	Возврат Элементы.Имя.Имя;
-КонецФункции
-";
+const MODULE: &str = bsl_text! {
+    |
+    |&НаСервере
+    |Процедура ПриСозданииНаСервере(Отказ, СтандартнаяОбработка)
+    |  Р = "";
+    |  Выполнить(Параметры.Текст);
+    |  Итог = Р;
+    |КонецПроцедуры
+    |&НаКлиентеНаСервереБезКонтекста
+    |Функция Имена(Форма)
+    |  Элементы = Форма.Элементы;
+    |  Возврат Элементы.Имя.Имя;
+    |КонецФункции
+    |
+};
 fn thing(tag: &str, uuid: &str, body: &str) -> String { format!("{HEAD}<{tag} uuid=\"{uuid}\">{body}</{tag}></MetaDataObject>") }
 fn base() -> Base {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -88,9 +98,11 @@ fn base() -> Base {
     put("InformationRegisters/Настройки.xml", thing("InformationRegister", "00000000-0000-4000-8000-000000000003", &format!("<Properties><Name>Настройки</Name></Properties><ChildObjects><Dimension uuid=\"00000000-0000-4000-8000-000000000004\"><Properties><Name>Товар</Name>{of}</Properties></Dimension><Resource uuid=\"00000000-0000-4000-8000-000000000005\"><Properties><Name>Вести</Name><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Resource></ChildObjects>")));
     put("FunctionalOptions/Вести.xml", thing("FunctionalOption", "00000000-0000-4000-8000-000000000006", "<Properties><Name>Вести</Name><Location>InformationRegister.Настройки.Resource.Вести</Location><PrivilegedGetMode>true</PrivilegedGetMode><Content><xr:Object>Catalog.Товары</xr:Object></Content></Properties>"));
     put("FunctionalOptionsParameters/Товар.xml", thing("FunctionalOptionsParameter", "00000000-0000-4000-8000-000000000007", "<Properties><Name>Товар</Name><Use><xr:Item xsi:type=\"xr:MDObjectRef\">InformationRegister.Настройки.Dimension.Товар</xr:Item></Use></Properties>"));
+    put("DataProcessors/Правила.xml", thing("DataProcessor", "00000000-0000-4000-8000-000000000008", "<Properties><Name>Правила</Name></Properties><ChildObjects><Attribute uuid=\"00000000-0000-4000-8000-000000000009\"><Properties><Name>Таблица</Name><Type><v8:Type>v8:ValueTable</v8:Type></Type></Properties></Attribute><Attribute uuid=\"00000000-0000-4000-8000-00000000000a\"><Properties><Name>Дерево</Name><Type><v8:Type>v8:ValueTree</v8:Type></Type></Properties></Attribute></ChildObjects>"));
+    put("ChartsOfCharacteristicTypes/Свойства.xml", thing("ChartOfCharacteristicTypes", "00000000-0000-4000-8000-00000000000b", "<Properties><Name>Свойства</Name><CodeLength>9</CodeLength><DescriptionLength>50</DescriptionLength><Type><v8:Type>xs:string</v8:Type><v8:Type>xs:decimal</v8:Type></Type></Properties>"));
     #[cfg(feature = "postgres")]
     if let Ok(url) = std::env::var("REGISTR_PG") {
-        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("CREATE SCHEMA {s}")).unwrap();
+        postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE; CREATE SCHEMA {s}")).unwrap();
         return Base { dir, at: format!("{url}{}options=-csearch_path%3D{s}", if url.contains('?') { "&" } else { "?" }) };
     }
     let at = dir.join("base.db").to_string_lossy().into();
@@ -261,5 +273,50 @@ fn a_list_filters_by_groups_and_parameters() {
         ("Р = \"\" + Запрос.Параметры.ДоступныеПараметры.Элементы.Найти(\"Порог\").Параметр + Запрос.КомпоновщикНастроек.Настройки.ДоступныеПоляОтбора.НайтиПоле(Новый ПолеКомпоновкиДанных(\"Цена\")).ТипЗначения.СодержитТип(Тип(\"Число\"))", "ПорогДа"),
         ("Список.УстановитьОграниченияИспользованияВОтборе(СтрРазделить(\"Цена,Код\", \",\")); Р = СтрСоединить(Список.ПолучитьОграниченияИспользованияВОтборе(), \" \")", "Цена Код"),
         ("П = Список.КомпоновщикНастроек.Настройки.Порядок.Элементы.Добавить(Тип(\"ЭлементПорядкаКомпоновкиДанных\")); П.Поле = Новый ПолеКомпоновкиДанных(\"Цена\"); П.РежимОтображения = РежимОтображенияЭлементаНастройкиКомпоновкиДанных.Недоступный; Р = Список.Порядок.Элементы.Количество()", "1"),
+    ]);
+}
+#[test]
+fn a_form_may_hold_everything_else() {
+    let b = base();
+    let i = b.open();
+    let mut said = vec![];
+    for more in ["", ", , , , , , РежимОткрытияОкнаФормы.БлокироватьВесьИнтерфейс", ", , , , , , РежимОткрытияОкнаФормы.БлокироватьОкноВладельца"] {
+        assert_eq!(run(&i, &format!("ОткрытьФорму(\"ОбщаяФорма.Проба\", Новый Структура(\"Текст\", \"\"){more}); Р = 1")), "1");
+        let f = i.asks.borrow_mut().drain(..).find_map(|a| if let Ask::Open(f) = a { Some(f) } else { None }).expect("a form");
+        said.push(i.blocks_all(&f));
+        i.close_form(&f, Value::Undefined, true).unwrap();
+    }
+    assert_eq!(said, [false, true, false]);
+}
+#[test]
+fn a_field_shows_a_row_by_its_number() {
+    let b = base();
+    let i = b.open();
+    for (text, want) in [("", ""), ("С = Строки.Добавить(); С.Код = 5; С = Строки.Добавить(); С.Код = 6", "5")] {
+        let p = i.call_export("Код.Набор", vec![Value::str(text)]).unwrap();
+        let f = i.create_form("ОбщаяФорма.Проба", &p).unwrap().unwrap();
+        let k = form(&f).items.borrow().iter().position(|x| x.name == "Первый").unwrap();
+        assert_eq!(i.text(&i.show_value(&f, k, None).unwrap()).unwrap(), want);
+        assert_eq!(i.path_field(&f, "строки[0].код").unwrap().0.name, "Код");
+        if !want.is_empty() { i.enter(&f, k, None, Value::int(9)).unwrap(); assert_eq!(i.text(&i.path_value(&f, "строки[0].код").unwrap()).unwrap(), "9") }
+        i.close_form(&f, Value::Undefined, true).unwrap();
+    }
+}
+#[test]
+fn trees_and_tables_inside_of_forms_and_processors() {
+    let b = base();
+    let i = b.open();
+    all(|t| inside(&i, t), &[
+        ("Т = Новый ДеревоЗначений; Т.Колонки.Добавить(\"Код\"); С = Т.Строки.Добавить(); С.Код = 1; С.Строки.Добавить().Код = 2; Дерево.ПолучитьЭлементы().Добавить(); ЗначениеВДанныеФормы(Т, Дерево); Э = Дерево.ПолучитьЭлементы(); Р = \"\" + Э.Количество() + Э[0].Код + Э[0].ПолучитьЭлементы()[0].Код", "112"),
+        ("А = Новый Массив; А.Добавить(Новый РеквизитФормы(\"Кэш\", Новый ОписаниеТипов(\"ТаблицаЗначений\"))); А.Добавить(Новый РеквизитФормы(\"Поля\", Новый ОписаниеТипов(\"ТаблицаЗначений\"), \"Кэш\")); А.Добавить(Новый РеквизитФормы(\"Имя\", Новый ОписаниеТипов(\"Строка\"), \"Кэш.Поля\")); ИзменитьРеквизиты(А); ЭтотОбъект.Кэш.Добавить(); П = ЭтотОбъект.Кэш[0].Поля; П.Добавить().Имя = \"а\"; Р = П[0].Имя + П.Количество()", "а1"),
+        // a tree with columns, made at once or in two calls: rows that are there already get the new column, at every depth
+        ("А = Новый Массив; А.Добавить(Новый РеквизитФормы(\"Ветви\", Новый ОписаниеТипов(\"ДеревоЗначений\"))); А.Добавить(Новый РеквизитФормы(\"Имя\", Новый ОписаниеТипов(\"Строка\"), \"Ветви\", \"Название\")); ИзменитьРеквизиты(А); В = ЭтотОбъект.Ветви.ПолучитьЭлементы().Добавить(); В.Имя = \"а\"; Г = В.ПолучитьЭлементы().Добавить(); Г.Имя = \"б\"; А = Новый Массив; А.Добавить(Новый РеквизитФормы(\"Вес\", Новый ОписаниеТипов(\"Число\"), \"Ветви\")); ИзменитьРеквизиты(А); Г.Вес = Г.Вес + 5; Т = РеквизитФормыВЗначение(\"Ветви\"); Р = В.Имя + В.Вес + Г.Имя + Г.Вес + Т.Колонки.Количество() + Т.Строки[0].Строки[0].Вес + ПолучитьРеквизиты(\"Ветви\").Количество()", "а0б5252"),
+        // an element shows the new column, and the column goes away again
+        ("А = Новый Массив; А.Добавить(Новый РеквизитФормы(\"Лес\", Новый ОписаниеТипов(\"ДеревоЗначений\"))); А.Добавить(Новый РеквизитФормы(\"Имя\", Новый ОписаниеТипов(\"Строка\"), \"Лес\")); ИзменитьРеквизиты(А); Т = Элементы.Добавить(\"Лес\", Тип(\"ТаблицаФормы\")); Т.ПутьКДанным = \"Лес\"; П = Элементы.Добавить(\"ЛесИмя\", Тип(\"ПолеФормы\"), Т); П.ПутьКДанным = \"Лес.Имя\"; П.Вид = ВидПоляФормы.ПолеВвода; Р = П.ПутьКДанным; У = Новый Массив; У.Добавить(\"Лес.Имя\"); ИзменитьРеквизиты(, У); Р = Р + ПолучитьРеквизиты(\"Лес\").Количество()", "лес.имя0"),
+    ]);
+    all(|t| run(&i, t), &[
+        ("О = Обработки.Правила.Создать(); О.Таблица.Колонки.Добавить(\"А\"); О.Таблица.Добавить(); О.Дерево.Строки.Добавить(); Р = \"\" + О.Таблица.Количество() + О.Дерево.Строки.Количество()", "11"),
+        ("О = ПланыВидовХарактеристик.Свойства.СоздатьЭлемент(); Р = \"\" + ТипЗнч(О.ТипЗначения) + О.ТипЗначения.СодержитТип(Тип(\"Число\"))", "Описание типовНет"),
+        ("Д = Документы.Заказ.СоздатьДокумент(); Для Н = 1 По 3 Цикл С = Д.Товары.Добавить(); С.Количество = Н; КонецЦикла; Д.Товары.Свернуть(\"Товар\", \"Количество\"); Р = \"\" + Д.Товары.Количество() + Д.Товары[0].Количество", "16"),
     ]);
 }

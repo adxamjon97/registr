@@ -14,20 +14,27 @@ pub struct Part { pub kind: &'static str, pub props: RefCell<Vec<Named>>, pub it
 /// Kinds: `Русское|English`, properties, the kind of an element that `Добавить()` makes.
 /// First values: `+` true, `-` false, `=` an empty text, `@Вид` an object of this kind, `!Перечисление.Значение`, nothing: Неопределено.
 const KINDS: &[(&str, &str, &str)] = &[
-    ("СхемаКомпоновкиДанных|DataCompositionSchema", "ИсточникиДанных|DataSources@ИсточникиДанныхСхемыКомпоновкиДанных НаборыДанных|DataSets@НаборыДанныхСхемыКомпоновкиДанных СвязиНаборовДанных|DataSetLinks@СвязиНаборовДанныхСхемыКомпоновкиДанных ВычисляемыеПоля|CalculatedFields@ВычисляемыеПоляСхемыКомпоновкиДанных ПоляИтога|TotalFields@ПоляИтогаСхемыКомпоновкиДанных Параметры|Parameters@ПараметрыСхемыКомпоновкиДанных ВариантыНастроек|SettingVariants@ВариантыНастроекКомпоновкиДанных НастройкиПоУмолчанию|DefaultSettings@НастройкиКомпоновкиДанных", ""),
+    ("СхемаКомпоновкиДанных|DataCompositionSchema", "ИсточникиДанных|DataSources@ИсточникиДанныхСхемыКомпоновкиДанных НаборыДанных|DataSets@НаборыДанныхСхемыКомпоновкиДанных СвязиНаборовДанных|DataSetLinks@СвязиНаборовДанныхСхемыКомпоновкиДанных ВычисляемыеПоля|CalculatedFields@ВычисляемыеПоляСхемыКомпоновкиДанных ПоляИтога|TotalFields@ПоляИтогаСхемыКомпоновкиДанных Параметры|Parameters@ПараметрыСхемыКомпоновкиДанных Макеты|Templates@МакетыСхемыКомпоновкиДанных МакетыПолей|FieldTemplates@МакетыПолейСхемыКомпоновкиДанных МакетыГруппировок|GroupTemplates@МакетыГруппировокСхемыКомпоновкиДанных МакетыЗаголовковГруппировок|GroupHeaderTemplates@МакетыЗаголовковГруппировокСхемыКомпоновкиДанных МакетыПолейИтога|TotalFieldsTemplates@МакетыПолейИтогаСхемыКомпоновкиДанных ВариантыНастроек|SettingVariants@ВариантыНастроекКомпоновкиДанных НастройкиПоУмолчанию|DefaultSettings@НастройкиКомпоновкиДанных", ""),
     ("ИсточникиДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSources", "", "ИсточникДанныхСхемыКомпоновкиДанных"), ("ИсточникДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSource", "Имя|Name= ТипИсточникаДанных|DataSourceType= СтрокаСоединения|ConnectionString=", ""),
     ("НаборыДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSets", "", "НаборДанныхЗапросСхемыКомпоновкиДанных"),
     ("НаборДанныхЗапросСхемыКомпоновкиДанных|DataCompositionSchemaDataSetQuery", "Имя|Name= Запрос|Query= ИсточникДанных|DataSource= АвтоЗаполнениеДоступныхПолей|AutoFillAvailableFields+ Поля|Fields@ПоляНабораДанныхСхемыКомпоновкиДанных", ""),
     ("НаборДанныхОбъектСхемыКомпоновкиДанных|DataCompositionSchemaDataSetObject", "Имя|Name= ИмяОбъекта|ObjectName= ИсточникДанных|DataSource= Поля|Fields@ПоляНабораДанныхСхемыКомпоновкиДанных", ""),
     ("НаборДанныхОбъединениеСхемыКомпоновкиДанных|DataCompositionSchemaDataSetUnion", "Имя|Name= Элементы|Items@НаборыДанныхСхемыКомпоновкиДанных Поля|Fields@ПоляНабораДанныхСхемыКомпоновкиДанных", ""),
     ("ПоляНабораДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSetFields", "", "ПолеНабораДанныхСхемыКомпоновкиДанных"),
-    ("ПолеНабораДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSetField", "Поле|Field= ПутьКДанным|DataPath= Заголовок|Title= Оформление|Appearance@ОформлениеКомпоновкиДанных ВыражениеПредставления|PresentationExpression= ВыраженияУпорядочивания|OrderExpressions= Роль|Role= ТипЗначения|ValueType", ""),
+    ("ПолеНабораДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSetField", "Поле|Field= ПутьКДанным|DataPath= Заголовок|Title= Оформление|Appearance@ОформлениеКомпоновкиДанных ВыражениеПредставления|PresentationExpression= ВыраженияУпорядочивания|OrderExpressions= Роль|Role@РольПоляНабораДанныхСхемыКомпоновкиДанных ТипЗначения|ValueType ОграничениеИспользования|UseRestriction@ОграничениеИспользованияПоляСхемыКомпоновкиДанных ОграничениеИспользованияРеквизитов|AttributeUseRestriction@ОграничениеИспользованияПоляСхемыКомпоновкиДанных ДоступныеЗначения|\0choices", ""),
+    // what a field may not be used for; the settings still take it, nothing is hidden by it yet
+    ("ОграничениеИспользованияПоляСхемыКомпоновкиДанных|DataCompositionSchemaFieldUseRestriction", "Поле|Field- Условие|Condition- Группировка|Group- Порядок|Order-", ""),
     ("СвязиНаборовДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSetLinks", "", "СвязьНаборовДанныхСхемыКомпоновкиДанных"),
     ("СвязьНаборовДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSetLink", "НаборДанныхИсточник|SourceDataSet= НаборДанныхПриемник|DestinationDataSet= ВыражениеИсточник|SourceExpression= ВыражениеПриемник|DestinationExpression= Параметр|Parameter= СписокПараметров|ParameterList- Обязательная|Required+", ""),
     ("ВычисляемыеПоляСхемыКомпоновкиДанных|DataCompositionSchemaCalculatedFields", "", "ВычисляемоеПолеСхемыКомпоновкиДанных"),
-    ("ВычисляемоеПолеСхемыКомпоновкиДанных|DataCompositionSchemaCalculatedField", "ПутьКДанным|DataPath= Выражение|Expression= Заголовок|Title= Оформление|Appearance@ОформлениеКомпоновкиДанных ВыражениеПредставления|PresentationExpression= ТипЗначения|ValueType", ""),
+    ("РольПоляНабораДанныхСхемыКомпоновкиДанных|DataCompositionSchemaDataSetFieldRole", "Измерение|Dimension- РеквизитИзмерения|DimensionAttribute- РодительскоеИзмерение|ParentDimension= НомерПериода|PeriodNumber# ТипПериода|PeriodType Остаток|Balance- ГруппаОстатка|BalanceGroup= ТипОстатка|BalanceType ТипБухгалтерскогоОстатка|AccountingBalanceType ВыражениеВидаСчета|AccountTypeExpression= ПолеСчета|AccountField= Счет|Account- ИгнорироватьЗначенияNULL|IgnoreNullValues- Обязательное|Required-", ""),
+    ("ВычисляемоеПолеСхемыКомпоновкиДанных|DataCompositionSchemaCalculatedField", "ПутьКДанным|DataPath= Выражение|Expression= Заголовок|Title= Оформление|Appearance@ОформлениеКомпоновкиДанных ВыражениеПредставления|PresentationExpression= ТипЗначения|ValueType ОграничениеИспользования|UseRestriction@ОграничениеИспользованияПоляСхемыКомпоновкиДанных ДоступныеЗначения|\0choices", ""),
+    // areas drawn by hand: only for a module that looks whether there are any
+    ("МакетыСхемыКомпоновкиДанных|DataCompositionSchemaTemplates", "", "МакетСхемыКомпоновкиДанных"), ("МакетыПолейСхемыКомпоновкиДанных|DataCompositionSchemaFieldTemplates", "", "МакетСхемыКомпоновкиДанных"), ("МакетыГруппировокСхемыКомпоновкиДанных|DataCompositionSchemaGroupTemplates", "", "МакетСхемыКомпоновкиДанных"),
+    ("МакетыЗаголовковГруппировокСхемыКомпоновкиДанных|DataCompositionSchemaGroupHeaderTemplates", "", "МакетСхемыКомпоновкиДанных"), ("МакетыПолейИтогаСхемыКомпоновкиДанных|DataCompositionSchemaTotalFieldsTemplates", "", "МакетСхемыКомпоновкиДанных"),
+    ("МакетСхемыКомпоновкиДанных|DataCompositionSchemaTemplate", "Имя|Name= Поле|Field= ИмяГруппировки|GroupName= ТипМакета|TemplateType Макет|Template", ""),
     ("ПоляИтогаСхемыКомпоновкиДанных|DataCompositionSchemaTotalFields", "", "ПолеИтогаСхемыКомпоновкиДанных"),
-    ("ПолеИтогаСхемыКомпоновкиДанных|DataCompositionSchemaTotalField", "ПутьКДанным|DataPath= Выражение|Expression= Группировки|Groups", ""),
+    ("ПолеИтогаСхемыКомпоновкиДанных|DataCompositionSchemaTotalField", "ПутьКДанным|DataPath= Выражение|Expression= Группировки|Groups[", ""),
     ("ПараметрыСхемыКомпоновкиДанных|DataCompositionSchemaParameters", "", "ПараметрСхемыКомпоновкиДанных"),
     ("ПараметрСхемыКомпоновкиДанных|DataCompositionSchemaParameter", "Имя|Name= Заголовок|Title= Значение|Value Выражение|Expression= ОграничениеИспользования|UseRestriction- ДоступенСписокЗначений|ValueListAllowed- Использование|Use!ИспользованиеПараметраКомпоновкиДанных.Авто ЗапрещатьНезаполненныеЗначения|DenyIncompleteValues- ВключатьВДоступныеПоля|IncludeInAvailableFields+ ТипЗначения|ValueType ДоступныеЗначения|AvailableValues", ""),
     ("ВариантыНастроекКомпоновкиДанных|DataCompositionSettingVariants", "", "ВариантНастроекКомпоновкиДанных"),
@@ -58,7 +65,7 @@ const KINDS: &[(&str, &str, &str)] = &[
     ("ЭлементПорядкаКомпоновкиДанных|DataCompositionOrderItem", "Поле|Field ТипУпорядочивания|OrderType!НаправлениеСортировкиКомпоновкиДанных.Возр Использование|Use+ РежимОтображения|ViewMode", ""),
     ("АвтоЭлементПорядкаКомпоновкиДанных|DataCompositionAutoOrderItem", "Использование|Use+", ""),
     ("УсловноеОформлениеКомпоновкиДанных|DataCompositionConditionalAppearance", "ИдентификаторПользовательскойНастройки|UserSettingID= РежимОтображения|ViewMode ПредставлениеПользовательскойНастройки|UserSettingPresentation=", "ЭлементУсловногоОформленияКомпоновкиДанных"),
-    ("ЭлементУсловногоОформленияКомпоновкиДанных|DataCompositionConditionalAppearanceItem", "Поля|Fields@ОформляемыеПоляКомпоновкиДанных Отбор|Filter@ОтборКомпоновкиДанных Оформление|Appearance@ОформлениеКомпоновкиДанных Использование|Use+ Представление|Presentation= РежимОтображения|ViewMode ИспользоватьВГруппировке|UseInGroup+ ИспользоватьВОбщемИтоге|UseInOverall+ ИспользоватьВЗаголовке|UseInHeader+ ИспользоватьВЗаголовкеПолей|UseInFieldsHeader+ ИспользоватьВОтборе|UseInFilter+ ИспользоватьВПараметрах|UseInParameters+ ИспользоватьВИерархическойГруппировке|UseInHierarchicalGroup+ ИдентификаторПользовательскойНастройки|UserSettingID= ПредставлениеПользовательскойНастройки|UserSettingPresentation=", ""),
+    ("ЭлементУсловногоОформленияКомпоновкиДанных|DataCompositionConditionalAppearanceItem", "Поля|Fields@ОформляемыеПоляКомпоновкиДанных Отбор|Filter@ОтборКомпоновкиДанных Оформление|Appearance@ОформлениеКомпоновкиДанных Использование|Use+ Представление|Presentation= РежимОтображения|ViewMode ИспользоватьВГруппировке|UseInGroup!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВОбщемИтоге|UseInOverall!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВЗаголовке|UseInHeader!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВЗаголовкеПолей|UseInFieldsHeader!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВОтборе|UseInFilter!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВПараметрах|UseInParameters!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВИерархическойГруппировке|UseInHierarchicalGroup!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВЗаголовкеОбщегоИтога|UseInOverallHeader!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВЗаголовкеПолейРесурсов|UseInResourceFieldsHeader!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИспользоватьВЗаголовкеПолейРесурсовОбщегоИтога|UseInOverallResourceFieldsHeader!ИспользованиеУсловногоОформленияКомпоновкиДанных.Использовать ИдентификаторПользовательскойНастройки|UserSettingID= ПредставлениеПользовательскойНастройки|UserSettingPresentation=", ""),
     ("ОформляемыеПоляКомпоновкиДанных|DataCompositionAppearanceFields", "", "ОформляемоеПолеКомпоновкиДанных"),
     ("ОформляемоеПолеКомпоновкиДанных|DataCompositionAppearanceField", "Поле|Field Использование|Use+", ""),
     ("ОформлениеКомпоновкиДанных|DataCompositionAppearance", "", "ЗначениеПараметраКомпоновкиДанных"),
@@ -80,10 +87,10 @@ const KINDS: &[(&str, &str, &str)] = &[
     ("ДоступныеПоляКомпоновкиДанных|DataCompositionAvailableFields", "", ""),
     // `НайтиПараметры()` of a query
     ("ОписаниеПараметровЗапроса|QueryParametersDescription", "", ""), ("ОписаниеПараметраЗапроса|QueryParameterDescription", "Имя|Name= ТипЗначения|ValueType", ""),
-    ("ДоступноеПолеКомпоновкиДанных|DataCompositionAvailableField", "Поле|Field Заголовок|Title= ТипЗначения|ValueType Папка|Folder- Ресурс|Resource- Таблица|Table- Родитель|Parent ДоступныеЗначения|AvailableValues", ""),
-    ("ДоступноеПолеОтбораКомпоновкиДанных|DataCompositionFilterAvailableField", "Поле|Field Заголовок|Title= ТипЗначения|ValueType Папка|Folder- Ресурс|Resource- Таблица|Table- Родитель|Parent ДоступныеЗначения|AvailableValues", ""),
+    ("ДоступноеПолеКомпоновкиДанных|DataCompositionAvailableField", "Поле|Field Заголовок|Title= ТипЗначения|ValueType Папка|Folder- Ресурс|Resource- Таблица|Table- Родитель|Parent ДоступныеЗначения|AvailableValues ФормаВыбора|ChoiceForm= Формат|Format= ФорматРедактирования|EditFormat= ПараметрыВыбора|ChoiceParameters СвязиПараметровВыбора|ChoiceParameterLinks", ""),
+    ("ДоступноеПолеОтбораКомпоновкиДанных|DataCompositionFilterAvailableField", "Поле|Field Заголовок|Title= ТипЗначения|ValueType Папка|Folder- Ресурс|Resource- Таблица|Table- Родитель|Parent ДоступныеЗначения|AvailableValues ФормаВыбора|ChoiceForm= Формат|Format= ФорматРедактирования|EditFormat= ПараметрыВыбора|ChoiceParameters СвязиПараметровВыбора|ChoiceParameterLinks", ""),
     ("ДоступныеПараметрыКомпоновкиДанных|DataCompositionAvailableParameters", "", ""),
-    ("ДоступныйПараметрКомпоновкиДанных|DataCompositionAvailableParameter", "Параметр|Parameter Заголовок|Title= Значение|Value ТипЗначения|ValueType ДоступныеЗначения|AvailableValues ДоступенСписокЗначений|ValueListAllowed- ЗапрещатьНезаполненныеЗначения|DenyIncompleteValues- Использование|Use", ""),
+    ("ДоступныйПараметрКомпоновкиДанных|DataCompositionAvailableParameter", "Параметр|Parameter Заголовок|Title= Значение|Value ТипЗначения|ValueType ДоступныеЗначения|AvailableValues ДоступенСписокЗначений|ValueListAllowed- ЗапрещатьНезаполненныеЗначения|DenyIncompleteValues- Использование|Use ФормаВыбора|ChoiceForm= Формат|Format= ФорматРедактирования|EditFormat= ПараметрыВыбора|ChoiceParameters СвязиПараметровВыбора|ChoiceParameterLinks", ""),
     ("СтандартныйПериод|StandardPeriod", "Вариант|Variant!ВариантСтандартногоПериода.Произвольный ДатаНачала|StartDate0 ДатаОкончания|EndDate0", ""),
     ("СтандартнаяДатаНачала|StandardBeginningDate", "Вариант|Variant!ВариантСтандартнойДатыНачала.ПроизвольнаяДата Дата|Date0", ""),
 ];
@@ -96,7 +103,7 @@ pub fn kind(low: &str) -> Option<&'static str> { spec(low).map(|k| k.0.split('|'
 /// Properties of a kind: Russian name, English name, first value.
 fn props(kind: &str) -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
     spec(&kind.to_lowercase()).map_or("", |k| k.1).split(' ').filter(|p| !p.is_empty()).map(|p| {
-        let at = p.find(['+', '-', '=', '@', '!', '{', '0']).unwrap_or(p.len());
+        let at = p.find(['+', '-', '=', '@', '!', '{', '0', '#']).unwrap_or(p.len());
         let (r, e) = p[..at].split_once('|').unwrap_or((&p[..at], ""));
         (r, e, &p[at..])
     })
@@ -110,7 +117,7 @@ impl Part {
         let name = k.0.split('|').next().unwrap_or("");
         let props = props(name).map(|(r, _, d)| {
             let v = match d.chars().next() {
-                Some('+') => Value::Bool(true), Some('-') => Value::Bool(false), Some('=') => Value::str(""), Some('0') => Value::Date(0), Some('{') => Value::obj(Obj::Struct(Default::default())),
+                Some('+') => Value::Bool(true), Some('-') => Value::Bool(false), Some('=') => Value::str(""), Some('0') => Value::Date(0), Some('#') => Value::int(0), Some('{') => Value::obj(Obj::Struct(Default::default())),
                 Some('@') => Part::new(&d[1..]), Some('!') => { let (e, v) = d[1..].split_once('.').unwrap_or((d, "")); sys(e, v) } _ => Value::Undefined,
             };
             let s = Sym::new(r);
@@ -199,6 +206,15 @@ fn period_get(p: &Part, low: &str) -> Option<Value> {
         ("СтандартнаяДатаНачала", "дата") => Some(beginning(&v, value::now()).map_or_else(|| p.at(low), Value::Date)),
         _ => None,
     }
+}
+/// What a person reads: the name of the variant, or both days.
+pub(crate) fn period_text(v: &Value) -> Option<String> {
+    let p = part_of(v).filter(|p| p.kind == "СтандартныйПериод")?;
+    let name = p.str("вариант");
+    if name != "Произвольный" { return Some(crate::change::title_of(&name)) }
+    let day = |n: &str| match p.at(n) { Value::Date(d) if d != 0 => value::date_text(d, "dd.MM.yyyy"), _ => String::new() };
+    let (a, b) = (day("датаначала"), day("датаокончания"));
+    Some(if a.is_empty() && b.is_empty() { a } else { format!("{a} - {b}") })
 }
 pub fn new_period(variant: &str, start: i64, end: i64) -> Value {
     let v = Part::new("СтандартныйПериод");
@@ -309,7 +325,7 @@ fn read_looks(cfg: &Config, to: &Part, n: Option<N>) {
             if let Some(f) = part_of(&p.at("оформление")) { read_params(cfg, f, child(i, "appearance")) }
             p.put("представление", Value::str(&text(cfg, i, "presentation")));
             use_of(p, i);
-            for (low, t) in [("использоватьвгруппировке", "useInGroup"), ("использоватьвобщемитоге", "useInOverall"), ("использоватьвзаголовке", "useInHeader"), ("использоватьвзаголовкеполей", "useInFieldsHeader"), ("использоватьвотборе", "useInFilter"), ("использоватьвпараметрах", "useInParameters"), ("использоватьвиерархическойгруппировке", "useInHierarchicalGroup")] { if txt(i, t) == "DontUse" { p.put(low, Value::Bool(false)) } }
+            for (low, t) in [("использоватьвгруппировке", "useInGroup"), ("использоватьвзаголовкеобщегоитога", "useInOverallHeader"), ("использоватьвзаголовкеполейресурсов", "useInResourceFieldsHeader"), ("использоватьвзаголовкеполейресурсовобщегоитога", "useInOverallResourceFieldsHeader"), ("использоватьвобщемитоге", "useInOverall"), ("использоватьвзаголовке", "useInHeader"), ("использоватьвзаголовкеполей", "useInFieldsHeader"), ("использоватьвотборе", "useInFilter"), ("использоватьвпараметрах", "useInParameters"), ("использоватьвиерархическойгруппировке", "useInHierarchicalGroup")] { if txt(i, t) == "DontUse" { p.put(low, sys("ИспользованиеУсловногоОформленияКомпоновкиДанных", "НеИспользовать")) } }
         });
         to.items.borrow_mut().push(v);
     }
@@ -373,6 +389,13 @@ fn read_item(cfg: &Config, n: N, of_table: bool) -> Value {
     make(k, |p| read_common(cfg, p, n))
 }
 pub(crate) fn settings(cfg: &Config, n: N) -> Value { make("НастройкиКомпоновкиДанных", |p| read_common(cfg, p, n)) }
+/// `useRestriction` of a field and of what lies under it.
+fn read_limits(p: &Part, n: N) {
+    for (low, t) in [("ограничениеиспользования", "useRestriction"), ("ограничениеиспользованияреквизитов", "attributeUseRestriction")] {
+        let (Some(to), Some(n)) = (part_of(&p.at(low)).map(|_| p.at(low)), child(n, t)) else { continue };
+        if let Some(to) = part_of(&to) { for (low, t) in [("поле", "field"), ("условие", "condition"), ("группировка", "group"), ("порядок", "order")] { to.put(low, Value::Bool(txt(n, t) == "true")) } }
+    }
+}
 fn read_set(cfg: &Config, n: N) -> Value {
     let k = match xtype(n) { "DataSetObject" => "НаборДанныхОбъектСхемыКомпоновкиДанных", "DataSetUnion" => "НаборДанныхОбъединениеСхемыКомпоновкиДанных", _ => "НаборДанныхЗапросСхемыКомпоновкиДанных" };
     make(k, |p| {
@@ -387,15 +410,28 @@ fn read_set(cfg: &Config, n: N) -> Value {
                     p.put("путькданным", Value::str(&txt(x, "dataPath")));
                     p.put("заголовок", Value::str(&text(cfg, x, "title")));
                     p.put("выражениепредставления", Value::str(&txt(x, "presentationExpression")));
-                    if let Some(r) = child(x, "role") { let on = |t: &str| txt(r, t) == "true"; p.put("роль", Value::str(if on("balance") { if txt(r, "balanceType") == "ClosingBalance" { "closing" } else { "opening" } } else if child(r, "periodNumber").is_some() { "period" } else if on("dimension") { "dimension" } else { "" })) }
+                    if let (Some(r), Some(to)) = (child(x, "role"), part_of(&p.at("роль"))) { read_role(to, r) }
                     // the first word tells the direction
                     p.put("выраженияупорядочивания", Value::str(&each(x, "orderExpression").map(|o| format!("{} {}", txt(o, "orderType"), txt(o, "expression"))).next().unwrap_or_default()));
                     if let Some(a) = part_of(&p.at("оформление")) { read_params(cfg, a, child(x, "appearance")) }
+                    read_limits(p, x);
                 });
                 f.items.borrow_mut().push(v);
             }
         }
     })
+}
+fn read_role(p: &Part, r: N) {
+    for (at, tag) in [("измерение", "dimension"), ("реквизитизмерения", "dimensionAttribute"), ("остаток", "balance"), ("счет", "account"), ("игнорироватьзначенияnull", "ignoreNullsInGroups"), ("обязательное", "required")] { p.put(at, Value::Bool(txt(r, tag) == "true")) }
+    for (at, tag) in [("родительскоеизмерение", "parentDimension"), ("группаостатка", "balanceGroupName"), ("выражениевидасчета", "accountTypeExpression"), ("полесчета", "accountField")] { p.put(at, Value::str(&txt(r, tag))) }
+    p.put("номерпериода", Value::int(txt(r, "periodNumber").parse().unwrap_or(0)));
+    enum_put(p, "типпериода", "ТипПериодаКомпоновкиДанных", r, "periodType"); enum_put(p, "типостатка", "ТипОстаткаКомпоновкиДанных", r, "balanceType"); enum_put(p, "типбухгалтерскогоостатка", "ТипБухгалтерскогоОстаткаКомпоновкиДанных", r, "accountingBalanceType");
+}
+/// What the role of a field means for totals: "opening" and "closing" balance, "period", "dimension" or nothing.
+pub(crate) fn role_of(field: &Part) -> &'static str {
+    let r = field.at("роль");
+    let Some(r) = part_of(&r) else { return "" };
+    if r.on("остаток") { if r.str("типостатка") == "КонечныйОстаток" { "closing" } else { "opening" } } else if matches!(r.at("номерпериода"), Value::Num(n) if !n.is_zero()) { "period" } else if r.on("измерение") { "dimension" } else { "" }
 }
 /// Reads a template of the type `DataCompositionSchema`.
 pub fn read(cfg: &Config, path: &Path) -> Result<Value, String> {
@@ -419,6 +455,7 @@ fn schema(cfg: &Config, r: N) -> Value {
                 for (low, t) in [("путькданным", "dataPath"), ("выражение", "expression"), ("выражениепредставления", "presentationExpression")] { p.put(low, Value::str(&txt(n, t))) }
                 p.put("заголовок", Value::str(&text(cfg, n, "title")));
                 if let Some(a) = part_of(&p.at("оформление")) { read_params(cfg, a, child(n, "appearance")) }
+                read_limits(p, n);
             }));
         }
         for n in each(r, "totalField") {
@@ -474,7 +511,7 @@ pub fn effective(composer: &Part) -> Value {
     r
 }
 /// `ПараметрыДанных` of a composer has every parameter of its schema: those that the settings do not name have the value of the schema.
-fn all_params(composer: &Part) {
+pub(crate) fn all_params(composer: &Part) {
     let (Some(schema), Some(set)) = (part_of(&composer.at("схема")).map(|s| s.inside("параметры")), part_of(&composer.at("настройки")).map(|s| s.at("параметрыданных"))) else { return };
     let Some(given) = part_of(&set) else { return };
     for p in schema.iter().filter_map(part_of) {
@@ -487,7 +524,7 @@ fn all_params(composer: &Part) {
     }
 }
 /// What an appearance may say, both names.
-const LOOKS: [(&str, &str); 25] = [("ЦветФона", "BackColor"), ("ЦветТекста", "TextColor"), ("ЦветВДиаграмме", "ColorInChart"), ("ЦветГраницы", "BorderColor"), ("СтильГраницы", "BorderStyle"), ("Шрифт", "Font"), ("Отступ", "Indent"), ("АвтоОтступ", "AutoIndent"), ("ГоризонтальноеПоложение", "HorizontalAlign"), ("ВертикальноеПоложение", "VerticalAlign"), ("Размещение", "Placement"), ("ОриентацияТекста", "TextOrientation"), ("Формат", "Format"),
+pub(crate) const LOOKS: [(&str, &str); 25] = [("ЦветФона", "BackColor"), ("ЦветТекста", "TextColor"), ("ЦветВДиаграмме", "ColorInChart"), ("ЦветГраницы", "BorderColor"), ("СтильГраницы", "BorderStyle"), ("Шрифт", "Font"), ("Отступ", "Indent"), ("АвтоОтступ", "AutoIndent"), ("ГоризонтальноеПоложение", "HorizontalAlign"), ("ВертикальноеПоложение", "VerticalAlign"), ("Размещение", "Placement"), ("ОриентацияТекста", "TextOrientation"), ("Формат", "Format"),
     ("ВыделятьОтрицательные", "MarkNegatives"), ("МинимальнаяШирина", "MinimumWidth"), ("МаксимальнаяШирина", "MaximumWidth"), ("МинимальнаяВысота", "MinimumHeight"), ("МаксимальнаяВысота", "MaximumHeight"), ("Текст", "Text"), ("Видимость", "Visible"), ("Доступность", "Enabled"), ("ТолькоПросмотр", "ReadOnly"), ("Отображать", "Show"), ("ОтметкаНезаполненного", "MarkIncomplete"), ("РасшифровкаИспользование", "DrillDownUse")];
 /// A parameter of an appearance: there are all of them, those nobody has set are not in use.
 fn look_of(p: &Part, low: &str) -> Option<Value> {
@@ -509,11 +546,21 @@ fn out_param(p: &Part, low: &str) -> Option<Value> {
     p.items.borrow_mut().push(v.clone());
     Some(v)
 }
-/// Elements of settings one after another: the place is the identifier.
-fn all_in(v: &Value, out: &mut Vec<Value>) {
-    let Some(p) = part_of(v) else { return };
-    for n in p.props.borrow().iter() { all_in(&n.value, out) }
-    for i in p.items.borrow().iter() { out.push(i.clone()); all_in(i, out) }
+/// Where an element of the settings stands under `p`, as a text: `структура/0/порядок/2`. A name and a number go in turns, so what the settings add by themselves later changes nothing.
+fn way_to(p: &Part, x: &Value, me: &Value) -> Option<String> {
+    fn go(p: &Part, x: &Value, way: &mut String) -> bool {
+        for (n, i) in p.items.borrow().iter().enumerate() { let l = way.len(); *way += &format!("/{n}"); if i.eq(x) || part_of(i).is_some_and(|i| go(i, x, way)) { return true } way.truncate(l) }
+        for n in p.props.borrow().iter().filter(|n| &*n.low != "схема") { let l = way.len(); *way += &format!("/{}", n.low); if n.value.eq(x) && part_of(x).is_some() || part_of(&n.value).is_some_and(|i| go(i, x, way)) { return true } way.truncate(l) }
+        false
+    }
+    let mut w = String::new();
+    (me.eq(x) || go(p, x, &mut w)).then_some(w)
+}
+fn by_way(from: &Value, way: &str) -> Option<Value> {
+    let mut at = from.clone();
+    for s in way.split('/').skip(1) { let next = { let p = part_of(&at)?; match s.parse::<usize>() { Ok(n) => p.items.borrow().get(n).cloned()?, Err(_) => p.at(s) } }; at = next }
+    part_of(&at)?;
+    Some(at)
 }
 impl Interp {
     pub(crate) fn new_part(&self, low: &str, a: &[Value]) -> Res<Option<Value>> {
@@ -536,6 +583,8 @@ impl Interp {
         match low {
             // the elements of a collection are in it
             "элементы" | "items" => Some(Value::Obj(o.clone())),
+            // a parameter of a layout has a name where one of the settings has a parameter
+            "имя" | "name" if p.slot("параметр").is_some() => Some(Value::str(&p.str("параметр"))),
             "пользовательскиенастройки" | "usersettings" if p.kind.starts_with("КомпоновщикН") => { let v = Part::new("ПользовательскиеНастройкиКомпоновкиДанных"); let mut found = vec![]; user_items(&p.at("настройки"), &mut found); if let Some(u) = part_of(&v) { *u.items.borrow_mut() = found; u.put("дополнительныесвойства", p.at("дополнительныесвойства")) } Some(v) }
             _ => p.items.borrow().iter().find(|i| part_of(i).is_some_and(|i| i.label().to_lowercase() == low)).cloned().map(|v| from(o, v)).or_else(|| matches!(low, "родитель" | "parent").then(|| parent(p))),
         }
@@ -560,17 +609,23 @@ impl Interp {
         if let Some(v) = self.avail_call(p, low, a)? { return Ok(Some(v)) }
         Ok(Some(match (p.kind, low) {
             ("КомпоновщикНастроекКомпоновкиДанных", _) => match low {
-                "инициализировать" | "initialize" => { let s = need(0)?; p.put("схема", part_of(s).filter(|s| s.kind.starts_with("Источник")).map_or(s.clone(), |s| s.at("схема"))); all_params(p); Value::Undefined }
+                "инициализировать" | "initialize" => { let s = need(0)?; let s = part_of(s).filter(|s| s.kind.starts_with("Источник")).map_or(s.clone(), |s| s.at("схема")); p.put("схема", self.schema_of(&s)); all_params(p); Value::Undefined }
                 "загрузитьнастройки" | "loadsettings" => { p.put("настройки", copy(need(0)?)); all_params(p); Value::Undefined }
                 "загрузитьфиксированныенастройки" | "loadfixedsettings" => { p.put("фиксированныенастройки", copy(need(0)?)); Value::Undefined }
                 "загрузитьпользовательскиенастройки" | "loadusersettings" => {
+                    if let Some(u) = part_of(need(0)?) { if p.slot("дополнительныесвойства").is_some() { p.put("дополнительныесвойства", u.at("дополнительныесвойства")) } }
                     // the same elements by their identifiers
                     let mut mine = vec![];
                     user_items(&p.at("настройки"), &mut mine);
                     for u in part_of(need(0)?).map(Part::list).unwrap_or_default() {
                         let Some(u) = part_of(&u) else { continue };
                         let id = u.str("идентификаторпользовательскойнастройки");
-                        for m in mine.iter().filter_map(part_of).filter(|m| m.str("идентификаторпользовательскойнастройки") == id) { if let Some(m2) = part_of(&copy(&Value::obj(Obj::Part(Box::new(Part { kind: u.kind, props: RefCell::new(u.props.borrow().clone()), items: RefCell::new(u.list()), home: u.home.clone(), up: Default::default() }))))) { *m.props.borrow_mut() = m2.props.borrow().clone(); *m.items.borrow_mut() = m2.list() } }
+                        for m in mine.iter().filter_map(part_of).filter(|m| m.str("идентификаторпользовательскойнастройки") == id) {
+                            // what is given may be these very elements
+                            let v = Value::obj(Obj::Part(Box::new(Part { kind: u.kind, props: RefCell::new(u.props.borrow().clone()), items: RefCell::new(u.list()), home: u.home.clone(), up: Default::default() })));
+                            let v = copy(&v);
+                            if let Some(v) = part_of(&v) { let (p, i) = (v.props.borrow().clone(), v.list()); *m.props.borrow_mut() = p; *m.items.borrow_mut() = i }
+                        }
                     }
                     Value::Undefined
                 }
@@ -581,7 +636,11 @@ impl Interp {
             },
             ("КомпоновщикМакетаКомпоновкиДанных", "выполнить" | "execute") => {
                 let (s, n) = (copy(need(0)?), copy(need(1)?));
-                make("МакетКомпоновкиДанных", |t| { t.put("наборыданных", part_of(&s).map_or(Value::Undefined, |s| s.at("наборыданных"))); t.put("значенияпараметров", part_of(&n).map_or(Value::Undefined, |n| n.at("параметрыданных"))); t.put("схема", s.clone()); t.put("настройки", n.clone()) })
+                if let Some(d) = arg(2).and_then(part_of).filter(|d| d.kind.starts_with("ДанныеРасшифровки")) { d.put("настройки", n.clone()) }
+                // `ГенераторМакетаКомпоновкиДанныхДляКоллекцииЗначений`: modules take the queries of such a layout and run them themselves
+                let bare = arg(4).is_some_and(|v| matches!(v, Value::Type(t) if t.contains("коллекциизначений") || t.contains("valuecollection")));
+                let ready = if bare { let v = part_of(&n).map(|n| n.at("параметрыданных")); v.as_ref().and_then(part_of).and_then(|v| self.ready_sets(&s, &n, v).ok()) } else { None };
+                make("МакетКомпоновкиДанных", |t| { t.put("наборыданных", ready.clone().or_else(|| part_of(&s).map(|s| s.at("наборыданных"))).unwrap_or(Value::Undefined)); t.put("значенияпараметров", part_of(&n).map_or(Value::Undefined, |n| n.at("параметрыданных"))); t.put("схема", s.clone()); t.put("настройки", n.clone()) })
             }
             ("ПроцессорКомпоновкиДанных", "инициализировать" | "initialize") => { p.put("отдан", Value::Undefined); p.put("макет", need(0)?.clone()); p.put("наборы", arg(1).cloned().unwrap_or(Value::Undefined)); Value::Undefined }
             ("ПроцессорКомпоновкиДанных", "сбросить" | "reset") => { p.put("отдан", Value::Undefined); Value::Undefined }
@@ -595,6 +654,7 @@ impl Interp {
                 let t = part_of(&t).ok_or("Процессор компоновки не инициализирован")?;
                 let to = p.at("приемник");
                 let schema = t.at("схема");
+                self.changed_sets(&t.at("наборыданных"), &schema, &t.at("настройки"));
                 self.extra.borrow_mut().rows = 0;
                 self.compose(&schema, &t.at("настройки"), &sets, &to)?;
                 // what a module asks of the result: is there anything in it
@@ -617,9 +677,9 @@ impl Interp {
                 (_, Some(n)) if p.slot(n).is_some() => self.part_get(o, n).unwrap_or(Value::Undefined),
                 _ => return Ok(None),
             },
-            (_, "получитьидентификаторпообъекту" | "getidbyobject") => { let mut v = vec![]; all_in(&Value::Obj(o.clone()), &mut v); let x = need(0)?; v.iter().position(|i| i.eq(x)).map_or(Value::Undefined, |k| Value::int(k as i64)) }
-            (_, "получитьобъектпоидентификатору" | "getobjectbyid") => { let mut v = vec![]; all_in(&Value::Obj(o.clone()), &mut v); match need(0)? { k @ Value::Num(_) => v.get(idx(k)?).cloned().unwrap_or(Value::Undefined), _ => Value::Undefined } }
-            (k, low) if spec(&k.to_lowercase()).is_some_and(|s| !s.2.is_empty()) => match low {
+            (_, "получитьидентификаторпообъекту" | "getidbyobject") => way_to(p, need(0)?, &Value::Obj(o.clone())).map_or(Value::Undefined, |w| sys("ИдентификаторКомпоновкиДанных", &w)),
+            (_, "получитьобъектпоидентификатору" | "getobjectbyid") => match need(0)? { Value::Sys(k, w) if &**k == "ИдентификаторКомпоновкиДанных" => by_way(&Value::Obj(o.clone()), w).unwrap_or(Value::Undefined), _ => Value::Undefined },
+            (k, low) if spec(&k.to_lowercase()).is_some_and(|s| !s.2.is_empty()) || k == "ПользовательскиеНастройкиКомпоновкиДанных" && !matches!(low, "добавить" | "add" | "вставить" | "insert") => match low {
                 "добавить" | "add" | "вставить" | "insert" => {
                     let at = if matches!(low, "вставить" | "insert") { Some(idx(need(0)?)?) } else { None };
                     let t = arg(at.is_some() as usize);
@@ -639,7 +699,7 @@ impl Interp {
                 "количество" | "count" => Value::int(p.items.borrow().len() as i64),
                 "получить" | "get" => from(o, p.items.borrow().get(idx(need(0)?)?).cloned().ok_or("Индекс за границами")?),
                 "индекс" | "indexof" => { let v = need(0)?; Value::int(p.items.borrow().iter().position(|i| i.eq(v)).map_or(-1, |i| i as i64)) }
-                "найти" | "find" => { let n = name(need(0)?)?; self.part_get(o, &n).unwrap_or(Value::Undefined) }
+                "найти" | "find" => { let n = name(need(0)?)?; if k == "ЗначенияПараметровВыводаКомпоновкиДанных" { if let Some(v) = out_param(p, &n) { return Ok(Some(v)) } } self.part_get(o, &n).unwrap_or(Value::Undefined) }
                 _ => return Ok(None),
             },
             _ => return Ok(None),

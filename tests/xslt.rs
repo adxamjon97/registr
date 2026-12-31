@@ -40,3 +40,11 @@ fn refused() {
     bad("<xsl:template match=\"/\" name=\"a\"><xsl:call-template name=\"a\"/></xsl:template>", "глубокая");
     bad("<xsl:template match=\"/\"><xsl:value-of select=\"$нет\"/></xsl:template>", "нет переменной");
 }
+/// `str:tokenize` and `str:split` of EXSLT.
+#[test]
+fn a_text_is_cut_into_parts() {
+    let each = |f: &str| format!("<xsl:template match=\"/\"><xsl:for-each select=\"{f}\"><xsl:value-of select=\"concat('[', ., ']')\"/></xsl:for-each></xsl:template>");
+    is(&each("str:tokenize('а, б;в', ',;')").replace("match", "xmlns:str=\"http://exslt.org/strings\" match"), DOC, "[а][ б][в]");
+    is(&each("str:tokenize('а  б')").replace("match", "xmlns:str=\"http://exslt.org/strings\" match"), DOC, "[а][б]");
+    is(&each("str:split('а--б-в', '--')").replace("match", "xmlns:str=\"http://exslt.org/strings\" match"), DOC, "[а][б-в]");
+}

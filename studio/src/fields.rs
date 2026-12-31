@@ -112,7 +112,9 @@ fn whole(ui: &Ui, r: &Response, id: Id, s: &str) {
 #[allow(clippy::too_many_arguments)]
 fn input(ui: &mut Ui, l: &Look, id: Id, s: &mut String, hint: &str, right: bool, buttons: usize, a: &Around) -> Response {
     let m = a.margin(ui, buttons);
-    ui.add(egui::TextEdit::singleline(s).id(id).hint_text(RichText::new(hint).color(l.muted)).desired_width(f32::INFINITY).margin(m).align(if right { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER }))
+    let field = ui.add(egui::TextEdit::singleline(s).id(id).hint_text(RichText::new(hint).color(l.muted)).desired_width(f32::INFINITY).margin(m).align(if right { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER }));
+    crate::keyboard::show_field(ui, &field);
+    field
 }
 /// A small button inside the field; `n`: its place from the right.
 fn small(ui: &Ui, l: &Look, r: Rect, id: Id, n: usize, pic: &str, tip: &str) -> bool {
@@ -188,6 +190,7 @@ fn typed(ui: &mut Ui, l: &Look, i: &Interp, id: Id, x: &Field, c: &mut Cell, a: 
         return if r.changed() { Did::Changed } else { Did::No }
     }
     let r = if is(|r| r.secret) { ui.add(egui::TextEdit::singleline(s).id(id).password(true).desired_width(f32::INFINITY).margin(a.margin(ui, 0))) } else { input(ui, l, id, s, if a.hint.is_empty() { mask } else { a.hint }, x.ty.num.is_some(), 0, a) };
+    crate::keyboard::show_field(ui, &r);
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, x.label()));
     if r.changed() && !mask.is_empty() {
         let t = ui::masked(mask, s);

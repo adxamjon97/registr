@@ -1,14 +1,16 @@
 //! HTTP services of a configuration: `registr http`. `HTTPServices/*.xml` say which address runs which function of which module.
 //! A thread for each connection only reads and writes; a few workers, each a session of its own, run modules. So a slow client holds nobody but himself.
-//! Heads, bodies, times, connections and the memory of all of them together have limits. Every request is one user's: his name and password come with it (Basic).
+//! Heads, bodies, times, connections and the memory of all of them together have limits. Every request is one user's: his name and password come with it (Basic), or a token of a provider the administrator trusts (Bearer, see `bearer.rs`).
 //! No TLS here: this program listens on this computer, and what stands before it (nginx, Caddy, IIS) speaks HTTPS to others.
 use crate::db::Db;
 use crate::host::Nets;
 use crate::http::{self, Conn, Head, Size};
+use crate::http2;
 use crate::http_client::{map, new_map, whole};
 use crate::interp::{map_put, Exc, Interp, Res};
 use crate::jobs::{unbroken, Task};
 use crate::journal::{Journal, Level, Said};
+use crate::mcp;
 use crate::meta::Config;
 use crate::objects::{MapObj, Obj};
 use crate::parser::Module;
@@ -42,12 +44,23 @@ pub struct Limits {
     pub body: u64, pub memory: u64,
     /// Whose word about the client and his protocol is taken: `X-Forwarded-For`, `X-Forwarded-Proto`.
     pub proxies: Nets,
+    /// `/mcp`, see `mcp.rs`: only when the administrator has turned it on. `origins`: other sites whose pages may ask.
+    pub mcp: bool, pub origins: Vec<String>,
+    /// HTTPS without another web server.
+    pub seal: Option<Arc<crate::seal::Seal>>,
+    /// Only these services answer, by their root URLs; empty: all.
+    pub only: Vec<String>,
+    /// Root URLs that anybody may open, each with the user whose rights a nameless request has there. The service decides whom it lets further.
+    pub guests: Vec<(String, String)>,
+    /// How messages of integration services are sent.
+    pub sender: crate::queue::Rules,
 }
 impl Default for Limits {
     fn default() -> Limits {
         let var = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.trim().parse().ok()).filter(|n| *n > 0).unwrap_or(d);
         let body = var("REGISTR_HTTP_BODY", 64) << 20;
-        Limits { workers: var("REGISTR_HTTP_WORKERS", 4).min(64) as usize, queue: 64, connections: 256, head: Duration::from_secs(10), request: Duration::from_secs(300), work: Duration::from_secs(var("REGISTR_HTTP_TIME", 300)), body, memory: body.max(512 << 20), proxies: Default::default() }
+        Limits { workers: var("REGISTR_HTTP_WORKERS", 4).min(64) as usize, queue: 64, connections: 256, head: Duration::from_secs(10), request: Duration::from_secs(300), work: Duration::from_secs(var("REGISTR_HTTP_TIME", 300)), body, memory: body.max(512 << 20), proxies: Default::default(),
+            mcp: std::env::var("REGISTR_HTTP_MCP").is_ok_and(|v| matches!(v.trim(), "1" | "yes" | "true")), origins: std::env::var("REGISTR_HTTP_ORIGINS").map(|v| v.split(',').map(|o| o.trim().trim_end_matches('/').to_lowercase()).filter(|o| !o.is_empty()).collect()).unwrap_or_default(), seal: None, guests: Vec::new(), only: std::env::var("REGISTR_HTTP_ONLY").map(|v| v.split(',').map(|o| o.trim().trim_matches('/').to_lowercase()).filter(|o| !o.is_empty()).collect()).unwrap_or_default(), sender: Default::default() }
     }
 }
 
@@ -119,37 +132,53 @@ fn aim(all: &[Service], method: &str, target: &str) -> Result<Aim, Miss> {
     Err(if allowed.is_empty() { Miss::Nothing } else { Miss::Method(allowed.join(", ")) })
 }
 
+enum Goal { Service(Aim), /** A message for a channel: numbers of the service and the channel. */ Message((usize, usize)), Mcp(mcp::Call) }
 /// One request on its way to a worker.
-struct Work { who: Pass, aim: Aim, method: String, host: String, safe: bool, fields: Vec<(String, String)>, body: Vec<u8>, task: Arc<Task>, back: SyncSender<Reply> }
+struct Work { who: Pass, aim: Goal, method: String, host: String, safe: bool, fields: Vec<(String, String)>, body: Vec<u8>, task: Arc<Task>, back: SyncSender<Reply> }
 enum Load { Bytes(Vec<u8>), File(std::fs::File, u64) }
 struct Reply { code: u16, reason: String, fields: Vec<(String, String)>, body: Load, /** Lines of ours. */ own: String }
 fn short(code: u16, text: &str) -> Reply { Reply { code, reason: String::new(), fields: vec![("Content-Type".into(), "text/plain; charset=utf-8".into())], body: Load::Bytes(text.as_bytes().to_vec()), own: String::new() } }
 struct Shared {
-    cfg: Arc<Config>, base: String, limits: Limits, all: Vec<Service>, journal: Arc<Journal>, stop: AtomicBool,
-    queue: SyncSender<Work>, next: Mutex<Receiver<Work>>, open: AtomicUsize, /** Requests that have come and are not answered yet. */ busy: AtomicUsize, /** No new ones. */ closing: AtomicBool, bytes: AtomicU64,
+    cfg: Arc<Config>, base: String, limits: Limits, all: Vec<Service>, /** `/queue/…`, see `queue.rs`. */ queues: Vec<crate::queue::Service>, journal: Arc<Journal>, stop: AtomicBool,
+    queue: SyncSender<Work>, next: Mutex<Receiver<Work>>, open: AtomicUsize, /** Requests that have come and are not answered yet. */ busy: AtomicUsize, /** No new ones. */ closing: AtomicBool, bytes: AtomicU64, /** Calls of `/mcp`: all that are here, and those that a worker has. */ calls: AtomicUsize, tools: AtomicUsize,
     /// Where names and passwords are checked, one after another: a flood of wrong ones takes one core and no more. `waiting`: how many stand there.
     gate: Mutex<Db>, waiting: AtomicUsize, look: Mutex<Db>,
     /// Those who have shown the right password lately, by a sum with a secret that nobody else has.
     known: Mutex<HashMap<[u8; 32], (Pass, String, Instant)>>, secret: [u8; 32],
+    /// Providers whose tokens are taken.
+    issuers: crate::bearer::Issuers,
 }
 /// The server; it stops when it is dropped.
-pub struct Server { at: SocketAddr, s: Arc<Shared>, threads: Vec<std::thread::JoinHandle<()>> }
+pub struct Server { at: SocketAddr, s: Arc<Shared>, threads: Vec<std::thread::JoinHandle<()>>, _sender: Option<crate::queue::Sender> }
 
 impl Server {
+    /// The same for a base that nobody has opened: the server asks everybody who comes for a name and a password itself.
+    pub fn open(xml: &std::path::Path, base: &str, address: &str, limits: Limits) -> R<Server> { Self::start(&Interp::prepare(xml, base)?, address, limits) }
     /// `i`: an open base; it only says which one. `address`: `127.0.0.1:8080`, port 0 for any that is free.
     pub fn start(i: &Interp, address: &str, limits: Limits) -> R<Server> {
         let base = i.jobs.file().ok_or("HTTP-сервисы: база открыта в памяти (:memory:), другим сеансам её не видно")?.to_string();
         let mut limits = limits;
         if let Ok(t) = std::env::var("REGISTR_HTTP_PROXY") { if limits.proxies == Nets::default() { limits.proxies = Nets::read(&t).map_err(|x| format!("REGISTR_HTTP_PROXY: {x}"))? } }
-        let all = read(&i.cfg)?;
-        if all.is_empty() { return Err("В конфигурации нет HTTP-сервисов".into()) }
+        if limits.seal.is_none() { if let Ok(c) = std::env::var("REGISTR_HTTP_CERT") { limits.seal = Some(Arc::new(crate::seal::Seal::read(c.trim(), std::env::var("REGISTR_HTTP_KEY").unwrap_or_default().trim())?)) } }
+        let mut all = read(&i.cfg)?;
+        if !limits.only.is_empty() {
+            if let Some(x) = limits.only.iter().find(|o| !all.iter().any(|s| s.root.to_lowercase() == **o)) { return Err(format!("REGISTR_HTTP_ONLY: HTTP-сервиса с корневым URL «{x}» нет")) }
+            all.retain(|s| limits.only.contains(&s.root.to_lowercase()));
+        }
+        if let Ok(text) = std::env::var("REGISTR_HTTP_GUEST") { if limits.guests.is_empty() { limits.guests = guests(&text)? } }
+        for (root, user) in &limits.guests {
+            if !all.iter().any(|service| service.root.to_lowercase() == *root) { return Err(format!("REGISTR_HTTP_GUEST: HTTP-сервиса с корневым URL «{root}» нет")) }
+            if crate::users::for_guests(&i.db, user)?.is_none() { return Err(format!("REGISTR_HTTP_GUEST: пользователя «{user}» в базе нет или вход ему закрыт")) }
+        }
+        let queues = crate::queue::read(&i.cfg)?;
+        if all.is_empty() && queues.is_empty() && !limits.mcp { return Err("В конфигурации нет HTTP-сервисов".into()) }
         let l = TcpListener::bind(address).map_err(|x| format!("{address}: {x}"))?;
         let at = l.local_addr().map_err(|x| x.to_string())?;
         let (queue, next) = sync_channel(limits.queue);
         let mut secret = [0; 32];
         crate::db::random(&mut secret).map_err(|x| x.to_string())?;
         let door = || -> R<Mutex<Db>> { let c = Db::open(&base)?; c.wait(5000)?; Ok(Mutex::new(c)) };
-        let s = Arc::new(Shared { cfg: i.cfg.clone(), all, journal: Journal::of(Some(&base)), stop: Default::default(), queue, next: Mutex::new(next), open: Default::default(), busy: Default::default(), closing: Default::default(), bytes: Default::default(), gate: door()?, look: door()?, waiting: Default::default(), known: Default::default(), secret, limits, base });
+        let s = Arc::new(Shared { cfg: i.cfg.clone(), all, queues, journal: Journal::of(Some(&base)), stop: Default::default(), queue, next: Mutex::new(next), open: Default::default(), busy: Default::default(), closing: Default::default(), bytes: Default::default(), calls: Default::default(), tools: Default::default(), gate: door()?, look: door()?, waiting: Default::default(), known: Default::default(), issuers: Default::default(), secret, limits, base });
         let mut threads = vec![];
         let start = |name: &str, stack: usize, f: Box<dyn FnOnce() + Send>| std::thread::Builder::new().name(name.into()).stack_size(stack).spawn(f).map_err(|x| x.to_string());
         for _ in 0..s.limits.workers { let s = s.clone(); threads.push(start("http-work", 256 << 20, Box::new(move || work(&s)))?) }
@@ -170,13 +199,18 @@ impl Server {
                 if r.is_err() { me.open.fetch_sub(1, SeqCst); }
             }
         }))?);
-        Ok(Server { at, s, threads })
+        let sender = crate::queue::Sender::start(&i.cfg, &s.base, s.limits.sender.clone())?;
+        Ok(Server { at, s, threads, _sender: sender })
     }
     pub fn address(&self) -> SocketAddr { self.at }
+    /// Where programs with a language model ask, when that is turned on.
+    pub fn mcp(&self) -> Option<String> { self.s.limits.mcp.then(|| format!("{}/mcp", self.origin())) }
+    /// `http://127.0.0.1:8080`, or with `https`.
+    pub fn origin(&self) -> String { format!("{}://{}", if self.s.limits.seal.is_some() { "https" } else { "http" }, self.at) }
     /// The addresses of all methods, for the person who starts it.
     pub fn services(&self) -> Vec<String> {
         let part = |p: &Part| match p { Part::Text(t) => t.clone(), Part::Param(n) => format!("{{{n}}}"), Part::Rest => "*".into() };
-        self.s.all.iter().flat_map(|s| s.routes.iter().map(move |r| format!("{} http://{}/hs/{}/{}", r.methods.iter().map(|m| &*m.1).collect::<Vec<_>>().join(","), self.at, s.root, r.parts.iter().map(part).collect::<Vec<_>>().join("/")))).collect()
+        self.s.all.iter().flat_map(|s| s.routes.iter().map(move |r| format!("{} {}/hs/{}/{}", r.methods.iter().map(|m| &*m.1).collect::<Vec<_>>().join(","), self.origin(), s.root, r.parts.iter().map(part).collect::<Vec<_>>().join("/")))).chain(crate::queue::places(&self.s.queues).into_iter().map(|p| format!("POST {}{p}", self.origin()))).collect()
     }
     /// Nobody is let in any more; those who are in get their answers, for as long as `wait`. How many were left without one.
     pub fn finish(self, wait: Duration) -> usize {
@@ -215,10 +249,71 @@ impl Drop for Busy<'_> { fn drop(&mut self) { self.0.fetch_sub(1, SeqCst); } }
 struct Held<'a>(&'a AtomicU64, u64);
 impl Drop for Held<'_> { fn drop(&mut self) { self.0.fetch_sub(self.1, SeqCst); } }
 
+/// What a request comes by: a connection of HTTP/1.1, or a stream of HTTP/2.
+trait Way: std::io::BufRead {
+    fn peer(&self) -> Option<std::net::IpAddr>;
+    /// The connection itself is HTTPS.
+    fn safe(&self) -> bool;
+    fn gone(&self) -> bool;
+    /// HTTP/2.
+    fn two(&self) -> bool { false }
+    fn size(&self, h: &Head) -> std::io::Result<Size> { Ok(http::size(h)?.unwrap_or(Size::Exact(0))) }
+    /// The client waits for a word before he sends the body.
+    fn go_on(&mut self) -> bool { true }
+}
+impl Way for BufReader<Conn> {
+    fn peer(&self) -> Option<std::net::IpAddr> { self.get_ref().peer() }
+    fn safe(&self) -> bool { self.get_ref().is_secure() }
+    fn gone(&self) -> bool { self.get_ref().gone() }
+    fn go_on(&mut self) -> bool { self.get_mut().write_all(b"HTTP/1.1 100 Continue\r\n\r\n").is_ok() }
+}
+impl Way for http2::Body<'_> {
+    fn peer(&self) -> Option<std::net::IpAddr> { http2::Body::peer(self) }
+    fn safe(&self) -> bool { http2::Body::safe(self) }
+    fn gone(&self) -> bool { http2::Body::gone(self) }
+    fn two(&self) -> bool { true }
+    fn size(&self, _: &Head) -> std::io::Result<Size> { Ok(http2::Body::size(self)) }
+}
+/// Calls of gRPC. A stream has a place among the connections, so that all limits are those of HTTP/1.1.
+impl http2::House for Shared {
+    fn closing(&self) -> bool { self.stop.load(SeqCst) || self.closing.load(SeqCst) }
+    fn enter(&self) -> bool {
+        if self.open.fetch_add(1, SeqCst) >= self.limits.connections { self.open.fetch_sub(1, SeqCst); return false }
+        self.busy.fetch_add(1, SeqCst);
+        true
+    }
+    fn leave(&self) { self.busy.fetch_sub(1, SeqCst); self.open.fetch_sub(1, SeqCst); }
+    fn answer(&self, h: &Head, b: &mut http2::Body) -> http2::Reply {
+        let r = match crate::grpc::only(h) { Some(r) => return r, None => h.first.split(' ').nth(1).unwrap_or("") };
+        // the usual clients know only `/service/method`: `/hs` before it is understood
+        let mut h = h.clone();
+        if !r.split(['/', '?']).filter(|p| !p.is_empty()).take(2).any(|p| p.eq_ignore_ascii_case("hs")) { h.first = format!("POST /hs{r} HTTP/1.1") }
+        let r = answer(self, &h, b, &mut false);
+        let (body, size): (Box<dyn Read>, u64) = match r.body { Load::Bytes(b) => { let n = b.len() as u64; (Box::new(std::io::Cursor::new(b)), n) } Load::File(f, n) => (Box::new(f), n) };
+        let own = r.own.lines().filter_map(|l| l.split_once(": ")).map(|l| (l.0.to_string(), l.1.to_string()));
+        crate::grpc::reply(r.code, r.fields.into_iter().chain(own).collect(), body, size)
+    }
+}
+/// TLS where there is a certificate. Programs of this computer may come without it, as `registr health` and a proxy do; others are sent to the right address.
+fn greet(s: &Shared, c: TcpStream) -> Option<Conn> {
+    let c = Conn::plain(c, s.limits.head, s.limits.head);
+    let Some(seal) = &s.limits.seal else { return Some(c) };
+    // the first record of TLS begins so, and no method of HTTP does
+    if c.first().ok()?? == 0x16 { return c.serve(seal.config()).ok() }
+    if c.near() { return Some(c) }
+    let mut r = BufReader::new(c);
+    let h = http::read_head(&mut r).ok()??;
+    let to = h.first.split(' ').nth(1).filter(|t| t.starts_with('/')).zip(h.get("Host")).map(|(t, host)| format!("Location: https://{host}{t}\r\n"));
+    let reply = match to { Some(own) => Reply { own, ..short(308, "HTTPS only") }, None => short(400, "HTTPS only") };
+    send(&mut r, reply, true, false);
+    linger(r);
+    None
+}
 fn client(s: &Shared, c: TcpStream) {
-    let mut r = BufReader::with_capacity(8 << 10, Conn::plain(c, s.limits.head, s.limits.head));
+    let Some(c) = greet(s, c) else { return };
+    let mut r = BufReader::with_capacity(8 << 10, c);
     // one connection may bring many requests, and not for ever
-    for _ in 0..1000 {
+    for k in 1..=1000 {
         let c = r.get_mut();
         (c.idle, c.till) = (s.limits.head, Instant::now() + s.limits.head);
         let h = match http::read_head(&mut r) {
@@ -226,6 +321,7 @@ fn client(s: &Shared, c: TcpStream) {
             Err(x) if x.kind() == std::io::ErrorKind::InvalidData => { send(&mut r, short(400, "Bad request"), true, false); return linger(r) }
             _ => return,
         };
+        if k == 1 && h.first == "PRI * HTTP/2.0" && h.fields.is_empty() { let seen = r.buffer().to_vec(); return http2::serve(r.into_inner(), &seen, &http2::Rules { head: s.limits.head, request: s.limits.request }, s) }
         r.get_mut().till = Instant::now() + s.limits.request;
         s.busy.fetch_add(1, SeqCst);
         let _busy = Busy(&s.busy);
@@ -235,7 +331,7 @@ fn client(s: &Shared, c: TcpStream) {
         let reply = answer(s, &h, &mut r, &mut whole);
         // the module has had its time; the client has as much again to take the answer
         r.get_mut().till = Instant::now() + s.limits.request;
-        let last = !whole || old || h.says("Connection", "close") || s.stop.load(SeqCst) || s.closing.load(SeqCst);
+        let last = !whole || old || k == 1000 || h.says("Connection", "close") || s.stop.load(SeqCst) || s.closing.load(SeqCst);
         if !send(&mut r, reply, last, head) { return }
         if last { return linger(r) }
     }
@@ -280,7 +376,7 @@ fn local(host: &str) -> bool {
     h.eq_ignore_ascii_case("localhost") || h.parse::<std::net::IpAddr>().is_ok_and(|a| a.is_loopback())
 }
 /// `whole`: the body has been read to its end, so another request may follow.
-fn answer(s: &Shared, h: &Head, r: &mut BufReader<Conn>, whole: &mut bool) -> Reply {
+fn answer(s: &Shared, h: &Head, mut r: &mut dyn Way, whole: &mut bool) -> Reply {
     let mut p = h.first.split(' ');
     let (Some(method), Some(target), Some(version), None) = (p.next(), p.next(), p.next(), p.next()) else { return short(400, "Bad request") };
     if !matches!(version, "HTTP/1.1" | "HTTP/1.0") { return short(505, "HTTP/1.1 only") }
@@ -288,19 +384,34 @@ fn answer(s: &Shared, h: &Head, r: &mut BufReader<Conn>, whole: &mut bool) -> Re
     let host = hosts.first().copied().unwrap_or("");
     if !http::token(method) || hosts.len() > 1 || hosts.is_empty() && version == "HTTP/1.1" || host.contains(|c: char| c.is_whitespace() || c.is_control() || "/@?#\\\"<>".contains(c)) { return short(400, "Bad request") }
     // the whole address may stand there, too
-    let target = match target.split_once("://") { Some((k, rest)) if !target.starts_with('/') && k.eq_ignore_ascii_case("http") => rest.find('/').map_or("/", |i| &rest[i..]), _ => target };
-    let size = match http::size(h) { Ok(n) => n.unwrap_or(Size::Exact(0)), Err(_) => return short(400, "Bad request") };
+    let target = match target.split_once("://") { Some((k, rest)) if !target.starts_with('/') && (k.eq_ignore_ascii_case("http") || k.eq_ignore_ascii_case("https")) => rest.find('/').map_or("/", |i| &rest[i..]), _ => target };
+    let size = match r.size(h) { Ok(n) => n, Err(_) => return short(400, "Bad request") };
     *whole = size == Size::Exact(0);
     if target == "/healthz" && matches!(method, "GET" | "HEAD") { return if well(s) { short(200, "ok") } else { short(503, "The base does not answer") } }
-    let peer = r.get_ref().peer();
+    let peer = r.peer();
     let told = Told::read(h, peer.is_some_and(|a| s.limits.proxies.has(a)));
-    let who = match enter(s, h, host, peer.is_some_and(|a| a.is_loopback()) && !told.passed) { Ok(p) => p, Err(r) => return r };
-    let aim = match aim(&s.all, method, target) { Ok(a) => a, Err(Miss::Nothing) => return short(404, "Not found"), Err(Miss::Method(m)) => return Reply { own: format!("Allow: {m}\r\n"), ..short(405, "Method not allowed") } };
-    if matches!(size, Size::Exact(n) if n > s.limits.body) { return short(413, "Request body is too large") }
-    if let Some(x) = h.get("Expect") { if !x.eq_ignore_ascii_case("100-continue") { return short(417, "Expectation failed") } if !*whole && r.get_mut().write_all(b"HTTP/1.1 100 Continue\r\n\r\n").is_err() { return short(400, "Bad request") } }
+    let tools = s.limits.mcp && target.split('?').next() == Some("/mcp");
+    // pages of other sites that a browser shows must not reach the base, whatever name they have found for this computer
+    if tools && !h.all("Origin").all(|o| ours(s, o, host, peer.is_some_and(|a| a.is_loopback()) && !told.passed)) { return short(403, "This origin is not allowed") }
+    // a password is long to check: not for whoever has called it off already
+    if r.two() && r.gone() { return busy(5) }
+    let who = match guest(s, h, target).map_or_else(|| enter(s, h, host, peer.is_some_and(|a| a.is_loopback()) && !told.passed, peer), Ok) { Ok(p) => p, Err(r) => return r };
+    // its answers end with fields after the body, which HTTP/1.1 clients do not wait for
+    if !r.two() && h.get("Content-Type").is_some_and(crate::grpc::is) { return short(415, "gRPC needs HTTP/2") }
+    let most = if tools { s.limits.body.min(mcp::MESSAGE) } else { s.limits.body };
+    let aim = if tools {
+        if method != "POST" { return Reply { own: "Allow: POST\r\n".into(), ..short(405, "Method not allowed") } }
+        if !h.get("Content-Type").is_some_and(|t| t.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json")) { return short(415, "application/json is expected") }
+        None
+    } else if let Some(at) = crate::queue::aim(&s.queues, target) {
+        if method != "POST" { return Reply { own: "Allow: POST\r\n".into(), ..short(405, "Method not allowed") } }
+        match at { Some(at) => Some(Goal::Message(at)), None => return short(404, "Not found") }
+    } else { Some(match aim(&s.all, method, target) { Ok(a) => Goal::Service(a), Err(Miss::Nothing) => return short(404, "Not found"), Err(Miss::Method(m)) => return Reply { own: format!("Allow: {m}\r\n"), ..short(405, "Method not allowed") } }) };
+    if matches!(size, Size::Exact(n) if n > most) { return short(413, "Request body is too large") }
+    if let Some(x) = h.get("Expect") { if !x.eq_ignore_ascii_case("100-continue") { return short(417, "Expectation failed") } if !*whole && !r.go_on() { return short(400, "Bad request") } }
     let mut held = Held(&s.bytes, 0);
     let mut body = vec![];
-    let read = http::read_body(r, size, s.limits.body, |b| {
+    let read = http::read_body(&mut r, size, most, |b| {
         held.1 += b.len() as u64;
         if s.bytes.fetch_add(b.len() as u64, SeqCst) + b.len() as u64 > s.limits.memory { return Err(std::io::ErrorKind::OutOfMemory.into()) }
         body.extend(b);
@@ -311,19 +422,65 @@ fn answer(s: &Shared, h: &Head, r: &mut BufReader<Conn>, whole: &mut bool) -> Re
         return match x.kind() { std::io::ErrorKind::TimedOut => short(408, "Request timeout"), std::io::ErrorKind::OutOfMemory => busy(5), std::io::ErrorKind::InvalidData if x.to_string() == http::LONG => short(413, "Request body is too large"), _ => short(400, "Bad request") }
     }
     *whole = true;
-    let service = &s.all[aim.service];
-    let task = Interp::errand(&format!("HTTPСервис.{}.{}.{}", service.name, service.routes[aim.route].template, service.routes[aim.route].methods[aim.method].0));
+    // whoever has called it off already takes no place in the queue
+    if r.two() && r.gone() { return busy(5) }
+    let Some(aim) = aim else { return tool(s, h, r, who, &body) };
+    let task = Interp::errand(&match &aim { Goal::Service(a) => { let r = &s.all[a.service].routes[a.route]; format!("HTTPСервис.{}.{}.{}", s.all[a.service].name, r.template, r.methods[a.method].0) } Goal::Message(at) => crate::queue::title(&s.queues, *at), Goal::Mcp(_) => String::new() });
     let (back, wait) = sync_channel(1);
-    let w = Work { who, aim, method: method.into(), host: host.into(), safe: told.safe, fields: h.fields.iter().filter(|f| told.known || !passed(&f.0)).cloned().collect(), body, task: task.clone(), back };
+    let w = Work { who, aim, method: method.into(), host: host.into(), safe: told.safe || r.safe(), fields: h.fields.iter().filter(|f| told.known || !passed(&f.0)).cloned().collect(), body, task: task.clone(), back };
     match s.queue.try_send(w) { Ok(()) => {} Err(TrySendError::Full(_)) => return busy(5), Err(_) => return busy(30) }
     let till = Instant::now() + s.limits.work;
     loop {
         match wait.recv_timeout(till.saturating_duration_since(Instant::now()).min(Duration::from_millis(200))) {
             Ok(r) => return r,
             Err(RecvTimeoutError::Timeout) if s.stop.load(SeqCst) => { task.cancel("Сервер остановлен"); return busy(5) }
+            // a call of gRPC may be called off
+            Err(RecvTimeoutError::Timeout) if r.two() && r.gone() => { task.cancel("Клиент ушел"); return busy(5) }
             Err(RecvTimeoutError::Timeout) if Instant::now() < till => {}
             Err(RecvTimeoutError::Timeout) => { task.cancel("Время обработки запроса истекло"); return short(504, "The request took too long") }
             Err(_) => return failed(),
+        }
+    }
+}
+/// Whether pages of this origin may ask for tools: those of this computer when he is on it, and those that the administrator has named.
+fn ours(s: &Shared, origin: &str, host: &str, near: bool) -> bool {
+    let o = origin.trim().trim_end_matches('/').to_lowercase();
+    s.limits.origins.contains(&o) || near && local(host) && o.split_once("://").is_some_and(|(k, h)| matches!(k, "http" | "https") && local(h))
+}
+fn json(code: u16, j: &mcp::J) -> Reply { Reply { code, reason: String::new(), fields: vec![("Content-Type".into(), "application/json".into()), ("Cache-Control".into(), "no-store".into())], body: Load::Bytes(j.write().into_bytes()), own: String::new() } }
+/// `/mcp`: one message, one answer.
+fn tool(s: &Shared, h: &Head, r: &dyn Way, who: Pass, body: &[u8]) -> Reply {
+    let Ok(text) = std::str::from_utf8(body) else { return short(400, "UTF-8 is expected") };
+    let call = match mcp::hear(text, mcp::From_::Http(&|n| h.get(n).map(str::to_string))) {
+        // there is nothing to cancel: whoever does not want an answer closes the connection
+        mcp::Next::None | mcp::Next::Cancel(_) => return Reply { fields: vec![], ..short(202, "") },
+        mcp::Next::Answer(code, j) => return json(code, &j),
+        mcp::Next::Call(c) => c,
+    };
+    let many = || json(200, &call.sorry("Слишком много вызовов сразу: дождитесь ответов и повторите"));
+    // the services of the configuration must have workers, too
+    let most = mcp::TOGETHER.min(s.limits.workers.saturating_sub(1)).max(1);
+    let n = s.calls.fetch_add(1, SeqCst);
+    let _here = Busy(&s.calls);
+    if n >= mcp::WAITING { return many() }
+    while s.tools.fetch_update(SeqCst, SeqCst, |n| (n < most).then_some(n + 1)).is_err() {
+        if s.stop.load(SeqCst) || r.gone() { return busy(5) }
+        if Instant::now() >= call.till { return many() }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let _mine = Busy(&s.tools);
+    let task = Interp::errand(&format!("MCP.{}", call.title()));
+    let (back, wait) = sync_channel(1);
+    let w = Work { who, aim: Goal::Mcp(call.clone()), method: String::new(), host: String::new(), safe: false, fields: vec![], body: vec![], task: task.clone(), back };
+    if s.queue.try_send(w).is_err() { return many() }
+    loop {
+        match wait.recv_timeout(Duration::from_millis(100)) {
+            Ok(r) => return r,
+            Err(RecvTimeoutError::Timeout) if s.stop.load(SeqCst) => { task.cancel("Сервер остановлен"); return busy(5) }
+            Err(RecvTimeoutError::Timeout) if Instant::now() >= call.till => { task.cancel("Время вызова вышло"); return json(200, &call.sorry(&mcp::slow())) }
+            // nobody waits for the answer
+            Err(RecvTimeoutError::Timeout) => if r.gone() { task.cancel("Клиент ушел"); return busy(5) },
+            Err(_) => return json(200, &call.sorry("База сейчас не отвечает")),
         }
     }
 }
@@ -343,11 +500,39 @@ fn mend(s: &Shared, m: &Mutex<Db>) -> bool { match Db::open(&s.base) { Ok(c) => 
 fn busy(n: u32) -> Reply { Reply { own: format!("Retry-After: {n}\r\n"), ..short(503, "The server is busy") } }
 /// What is wrong stands in the journal: a stranger is told nothing.
 fn failed() -> Reply { short(500, "Internal server error. See the event journal") }
+/// `cabinet=Кабинет, …`: a root URL and the user of its guests.
+fn guests(text: &str) -> R<Vec<(String, String)>> {
+    text.split(',').map(str::trim).filter(|pair| !pair.is_empty()).map(|pair| {
+        let (root, user) = pair.split_once('=').ok_or_else(|| format!("REGISTR_HTTP_GUEST: «{pair}», а нужно корневой_URL=пользователь"))?;
+        Ok((root.trim().trim_matches('/').to_lowercase(), user.trim().to_string()))
+    }).collect()
+}
+/// The user of a request without a name to a service that is open for everybody.
+fn guest(s: &Shared, h: &Head, target: &str) -> Option<Pass> {
+    if s.limits.guests.is_empty() || h.get("Authorization").is_some() { return None }
+    let root = target.strip_prefix("/hs/")?.split(['/', '?']).next()?.to_lowercase();
+    let user = &s.limits.guests.iter().find(|open| open.0 == root)?.1;
+    crate::users::for_guests(&lock(&s.look), user).ok().flatten()
+}
 /// `near`: he is on this computer.
-fn enter(s: &Shared, h: &Head, host: &str, near: bool) -> Result<Pass, Reply> {
+fn enter(s: &Shared, h: &Head, host: &str, near: bool, peer: Option<std::net::IpAddr>) -> Result<Pass, Reply> {
+    let tokens = s.issuers.any(&lock(&s.look)).unwrap_or(false);
+    if let Some((_, t)) = h.get("Authorization").and_then(|v| v.split_once(' ')).filter(|v| tokens && v.0.eq_ignore_ascii_case("Bearer")) {
+        let t = t.trim();
+        let mut d = sha2::Sha256::new();
+        d.update(s.secret);
+        d.update(b"Bearer");
+        d.update(t);
+        return s.issuers.admit(&s.look, &s.journal, t, d.finalize().into(), &peer.map(|p| p.to_string()).unwrap_or_default()).map_err(|x| match x {
+            Refusal::Wait(n) => Reply { own: format!("Retry-After: {n}\r\n"), ..short(429, "Too many wrong tokens") },
+            // why it is so stands in the journal
+            Refusal::Wrong | Refusal::Nameless => Reply { own: "WWW-Authenticate: Bearer realm=\"Registr\", error=\"invalid_token\"\r\n".into(), ..short(401, "The access token is not accepted") },
+            Refusal::Other(_) => { mend(s, &s.look); busy(5) }
+        })
+    }
     let given = h.get("Authorization").and_then(|v| v.split_once(' ')).filter(|v| v.0.eq_ignore_ascii_case("Basic")).and_then(|v| crate::picture::unbase64(v.1.trim()).ok()).and_then(|b| String::from_utf8(b).ok());
     let who = given.as_deref().and_then(|t| t.split_once(':'));
-    let ask = || Reply { own: REALM.into(), ..short(401, "Name and password are required") };
+    let ask = || Reply { own: format!("{REALM}{}", if tokens { "WWW-Authenticate: Bearer realm=\"Registr\"\r\n" } else { "" }), ..short(401, "Name and password are required") };
     let key: Option<[u8; 32]> = who.map(|w| { let mut d = sha2::Sha256::new(); d.update(s.secret); d.update((w.0.len() as u64).to_le_bytes()); d.update(w.0); d.update(w.1); d.finalize().into() });
     let shown = |k: &[u8; 32]| -> Option<Pass> {
         let (p, mark, _) = lock(&s.known).get(k).filter(|x| x.2.elapsed() < KNOWN).cloned()?;
@@ -394,13 +579,13 @@ fn work(s: &Shared) {
         let w = match w { Ok(w) => w, Err(RecvTimeoutError::Timeout) => continue, Err(_) => return };
         // nobody waits for it any more
         if w.task.alive().is_err() { continue }
-        let title = format!("HTTPСервис.{}", s.all[w.aim.service].name);
+        let title = match &w.aim { Goal::Service(a) => format!("HTTPСервис.{}", s.all[a.service].name), Goal::Message(at) => crate::queue::title(&s.queues, *at), Goal::Mcp(c) => { let (mut i, modules) = me.take().map_or((None, HashMap::new()), |(i, m)| (Some(i), m)); let j = mcp::answer(&mut i, &s.cfg, &s.base, &w.who, &w.task, c); me = i.map(|i| (i, modules)); let _ = w.back.send(json(200, &j)); continue } };
         let say = |i: &Interp, x: &Exc| i.journal_say(Level::Error, Said { event: "_$PerformError$_".into(), text: title.clone(), comment: x.full(), ..Default::default() }, false);
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> R<Reply> {
             if me.is_none() { me = Some((Interp::guest(s.cfg.clone(), &s.base)?, HashMap::new())) }
             let Some((i, modules)) = &mut me else { return Err(String::new()) };
             i.welcome(w.who.clone(), w.task.clone())?;
-            let r = unbroken(|| handle(i, modules, s, &w));
+            let r = unbroken(|| match &w.aim { Goal::Service(a) => handle(i, modules, s, &w, a), Goal::Message(at) => crate::queue::receive(i, &s.queues, *at, &w.fields, &w.body).map(|r| short(r.0, r.1)), Goal::Mcp(_) => Ok(failed()) });
             let r = match r { Ok(r) => r, Err(x) => { say(i, &x); failed() } };
             Ok(r)
         }));
@@ -414,28 +599,28 @@ fn work(s: &Shared) {
 fn fixed(m: MapObj) -> Value { Value::obj(Obj::Fixed(Rc::new(Obj::Map(RefCell::new(m))))) }
 /// `content-type` as modules look for it. A name with capital letters stays as it came.
 fn title(n: &str) -> String { if n.bytes().any(|b| b.is_ascii_uppercase()) { return n.into() } n.split('-').map(|p| { let mut c = p.chars(); c.next().map(|f| f.to_ascii_uppercase().to_string() + c.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join("-") }
-fn handle(i: &Interp, modules: &mut HashMap<usize, Rc<Module>>, s: &Shared, w: &Work) -> Res<Reply> {
-    let service = &s.all[w.aim.service];
-    let route = &service.routes[w.aim.route];
-    let (name, _, handler) = &route.methods[w.aim.method];
+fn handle(i: &Interp, modules: &mut HashMap<usize, Rc<Module>>, s: &Shared, w: &Work, aim: &Aim) -> Res<Reply> {
+    let service = &s.all[aim.service];
+    let route = &service.routes[aim.route];
+    let (name, _, handler) = &route.methods[aim.method];
     if !i.can_named("use", &format!("httpservice.{}.urltemplate.{}.method.{}", service.name, route.template, name).to_lowercase()) {
         i.journal_say(Level::Error, Said { event: "_$Access$_.AccessDenied".into(), text: format!("Использование: HTTPСервис.{}.{}.{name}", service.name, route.template), ..Default::default() }, false);
         return Ok(short(403, "Access denied"))
     }
-    let m = match modules.get(&w.aim.service) {
+    let m = match modules.get(&aim.service) {
         Some(m) => m.clone(),
         None => {
             let p = s.cfg.root.join("HTTPServices").join(&service.name).join("Ext/Module.bsl");
             let title = format!("HTTPСервис.{}.Модуль", service.name);
             let m = Rc::new(crate::outline::needed(&title, &p, &Default::default()).map_err(|x| format!("{title}: {x}"))?);
-            modules.insert(w.aim.service, m.clone());
+            modules.insert(aim.service, m.clone());
             m
         }
     };
     if handler.is_empty() { return Err(format!("HTTPСервис.{}.{}.{name}: не указан обработчик", service.name, route.template).into()) }
     let strings = |v: &[(String, String)]| { let mut m = MapObj::default(); for (n, x) in v { map_put(&mut m, Value::str(n), Value::str(x)) } fixed(m) };
     let fields: Vec<(String, String)> = w.fields.iter().filter(|f| !f.0.eq_ignore_ascii_case("Authorization")).map(|f| (title(&f.0), f.1.clone())).collect();
-    let req = bag("HTTPСервисЗапрос", vec![("HTTPМетод", Value::str(&w.method)), ("БазовыйURL", Value::str(&format!("{}://{}{}", if w.safe { "https" } else { "http" }, w.host, w.aim.base))), ("ОтносительныйURL", Value::str(&w.aim.tail)), ("Заголовки", fixed(map(&fields))), ("ПараметрыURL", strings(&w.aim.params)), ("ПараметрыЗапроса", strings(&w.aim.query))]);
+    let req = bag("HTTPСервисЗапрос", vec![("HTTPМетод", Value::str(&w.method)), ("БазовыйURL", Value::str(&format!("{}://{}{}", if w.safe { "https" } else { "http" }, w.host, aim.base))), ("ОтносительныйURL", Value::str(&aim.tail)), ("Заголовки", fixed(map(&fields))), ("ПараметрыURL", strings(&aim.params)), ("ПараметрыЗапроса", strings(&aim.query))]);
     if let Some(b) = as_bag(&req, "HTTPСервисЗапрос") { *b.body.borrow_mut() = Body::Bytes(Rc::new(w.body.clone())) }
     let v = i.call_module(m, handler, &mut vec![req], None)?;
     let a = as_bag(&v, "HTTPСервисОтвет").ok_or_else(|| Exc::from(format!("HTTPСервис.{}: обработчик «{handler}» не вернул HTTPСервисОтвет", service.name)))?;

@@ -1,6 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<AccumulationRegister uuid="6912cd01-e8b5-5f5d-b8de-80210e3b4a50">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.Расчеты" category="Record">
+				<xr:TypeId>8fe090ce-5f73-5d9f-b4e9-55920d52b18e</xr:TypeId>
+				<xr:ValueId>64b875f0-774d-5346-9021-21df70d4360a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.Расчеты" category="Manager">
+				<xr:TypeId>067f7c1c-6d22-513b-bb68-a74a51533e23</xr:TypeId>
+				<xr:ValueId>f3e6f1ab-3ad4-54fa-86b7-7180abae2f67</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.Расчеты" category="Selection">
+				<xr:TypeId>3b0aee12-554f-55d6-9b6f-7fd016399029</xr:TypeId>
+				<xr:ValueId>3fc63668-bb89-5624-a77f-aba61b88667f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.Расчеты" category="List">
+				<xr:TypeId>93677ea9-d897-5e1f-941a-2cc792b449ce</xr:TypeId>
+				<xr:ValueId>d5c8604f-99ab-5d70-965d-2ee983cfcb1a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.Расчеты" category="RecordSet">
+				<xr:TypeId>ec43ba8a-b4eb-582b-be82-b9c0b3be8468</xr:TypeId>
+				<xr:ValueId>6261c6df-934e-5f34-b63b-1257810bde4a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.Расчеты" category="RecordKey">
+				<xr:TypeId>03f7c8ad-44b3-5237-8d3e-7ac59239d5b0</xr:TypeId>
+				<xr:ValueId>2f2df20e-90a2-5a6b-8cc5-3218377e7c61</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>Расчеты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расчеты с контрагентами</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
 		<ChildObjects>
 			<Resource uuid="4389b27a-0b01-5caa-af26-f6d450cc9bcc"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>

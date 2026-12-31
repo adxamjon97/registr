@@ -1,4 +1,7 @@
 //! Reports whose own module composes them, piece by piece, and what the settings of such a report have.
+#[path = "shared/gone.rs"]
+mod gone;
+use andoza::bsl_text;
 use registr::interp::Interp;
 use registr::value::Value;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -6,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 const NS: &str = "xmlns=\"http://v8.1c.ru/8.3/MDClasses\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
 fn base(schema: &str, set: &str, module: &str) -> Interp {
     static NO: AtomicUsize = AtomicUsize::new(0);
-    let dir = std::env::temp_dir().join(format!("registr-composed-{}-{}", std::process::id(), NO.fetch_add(1, Ordering::SeqCst)));
+    let dir = gone::later(std::env::temp_dir().join(format!("registr-composed-{}-{}", std::process::id(), NO.fetch_add(1, Ordering::SeqCst))));
     let at = dir.join("Reports/Проба/Templates");
     std::fs::create_dir_all(at.join("Схема/Ext")).unwrap();
     std::fs::create_dir_all(dir.join("Reports/Проба/Ext")).unwrap();
@@ -32,50 +35,52 @@ fn made(i: &Interp) -> Result<Vec<String>, String> {
 const SET: &str = "<dataSet xsi:type=\"DataSetObject\"><name>Н</name><field xsi:type=\"DataSetFieldField\"><dataPath>Город</dataPath><field>Город</field></field><field xsi:type=\"DataSetFieldField\"><dataPath>Лишнее</dataPath><field>Лишнее</field></field><objectName>Строки</objectName></dataSet>";
 const ROWS: &str = "<item xsi:type=\"StructureItemGroup\"><order><item xsi:type=\"OrderItemAuto\"/></order><selection><item xsi:type=\"SelectedItemField\"><field>SystemFields.SerialNumber</field></item><item xsi:type=\"SelectedItemField\"><field>Город</field></item><item xsi:type=\"SelectedItemField\"><field>Лишнее</field></item><item xsi:type=\"SelectedItemField\"><field>DataParameters.Проверка</field></item></selection></item>";
 const PARAMS: &str = "<parameter><name>Проверка</name><title xsi:type=\"xs:string\">Когда проверено</title><value xsi:type=\"xs:string\">вчера</value><useRestriction>true</useRestriction></parameter><parameter><name>Шаг</name><valueType><v8:Type>xs:decimal</v8:Type></valueType><value xsi:type=\"xs:decimal\">2</value><useRestriction>false</useRestriction><availableValue><value xsi:type=\"xs:decimal\">1</value><presentation xsi:type=\"xs:string\">День</presentation></availableValue><availableValue><value xsi:type=\"xs:decimal\">2</value><presentation xsi:type=\"xs:string\">Час</presentation></availableValue></parameter>";
-const MODULE: &str = r#"
-Процедура ПриКомпоновкеРезультата(ДокументРезультат, ДанныеРасшифровки, СтандартнаяОбработка, АдресХранилища)
-	СтандартнаяОбработка = Ложь;
-	Строки = Новый ТаблицаЗначений;
-	Строки.Колонки.Добавить("Город");
-	Строки.Добавить().Город = "Бухара";
-	Строки.Добавить().Город = "Хива";
-	Настройки = КомпоновщикНастроек.ПолучитьНастройки();
-	// a parameter that the settings do not name is there, with the value of the schema
-	Параметр = Настройки.ПараметрыДанных.Элементы.Найти("Проверка");
-	Если Параметр.Значение <> "вчера" Тогда
-		ВызватьИсключение "Значение параметра: " + Параметр.Значение;
-	КонецЕсли;
-	Параметр.Значение = "сегодня";
-	Параметр.Использование = Истина;
-	Компоновщик = Новый КомпоновщикМакетаКомпоновкиДанных;
-	Процессор = Новый ПроцессорКомпоновкиДанных;
-	Процессор.Инициализировать(Компоновщик.Выполнить(СхемаКомпоновкиДанных, Настройки, ДанныеРасшифровки), Новый Структура("Строки", Строки), ДанныеРасшифровки, Истина);
-	Вывод = Новый ПроцессорВыводаРезультатаКомпоновкиДанныхВТабличныйДокумент;
-	Вывод.УстановитьДокумент(ДокументРезультат);
-	Вывод.НачатьВывод();
-	Элемент = Процессор.Следующий();
-	Пустой = Истина;
-	Пока Элемент <> Неопределено Цикл
-		Вывод.ВывестиЭлемент(Элемент);
-		Для Каждого Значение Из Элемент.ЗначенияПараметров Цикл
-			Пустой = Ложь;
-		КонецЦикла;
-		Элемент = Процессор.Следующий();
-	КонецЦикла;
-	Вывод.ЗакончитьВывод();
-	Если Пустой Тогда
-		ВызватьИсключение "Пустой отчет";
-	КонецЕсли;
-	// a row that a module takes away by the text of its first cell
-	Для Номер = 1 По ДокументРезультат.ВысотаТаблицы Цикл
-		Область = ДокументРезультат.Область("R" + Формат(Номер, "ЧГ=0"));
-		Если СтрНайти(Область.Текст, "Параметры:") <> 0 Тогда
-			ДокументРезультат.УдалитьОбласть(ДокументРезультат.Область("R" + Номер + ":R" + Номер), ТипСмещенияТабличногоДокумента.ПоВертикали);
-			Прервать;
-		КонецЕсли;
-	КонецЦикла;
-КонецПроцедуры
-"#;
+const MODULE: &str = bsl_text! {
+    |
+    |Процедура ПриКомпоновкеРезультата(ДокументРезультат, ДанныеРасшифровки, СтандартнаяОбработка, АдресХранилища)
+    |  СтандартнаяОбработка = Ложь;
+    |  Строки = Новый ТаблицаЗначений;
+    |  Строки.Колонки.Добавить("Город");
+    |  Строки.Добавить().Город = "Бухара";
+    |  Строки.Добавить().Город = "Хива";
+    |  Настройки = КомпоновщикНастроек.ПолучитьНастройки();
+    |  // a parameter that the settings do not name is there, with the value of the schema
+    |  Параметр = Настройки.ПараметрыДанных.Элементы.Найти("Проверка");
+    |  Если Параметр.Значение <> "вчера" Тогда
+    |    ВызватьИсключение "Значение параметра: " + Параметр.Значение;
+    |  КонецЕсли;
+    |  Параметр.Значение = "сегодня";
+    |  Параметр.Использование = Истина;
+    |  Компоновщик = Новый КомпоновщикМакетаКомпоновкиДанных;
+    |  Процессор = Новый ПроцессорКомпоновкиДанных;
+    |  Процессор.Инициализировать(Компоновщик.Выполнить(СхемаКомпоновкиДанных, Настройки, ДанныеРасшифровки), Новый Структура("Строки", Строки), ДанныеРасшифровки, Истина);
+    |  Вывод = Новый ПроцессорВыводаРезультатаКомпоновкиДанныхВТабличныйДокумент;
+    |  Вывод.УстановитьДокумент(ДокументРезультат);
+    |  Вывод.НачатьВывод();
+    |  Элемент = Процессор.Следующий();
+    |  Пустой = Истина;
+    |  Пока Элемент <> Неопределено Цикл
+    |    Вывод.ВывестиЭлемент(Элемент);
+    |    Для Каждого Значение Из Элемент.ЗначенияПараметров Цикл
+    |      Пустой = Ложь;
+    |    КонецЦикла;
+    |    Элемент = Процессор.Следующий();
+    |  КонецЦикла;
+    |  Вывод.ЗакончитьВывод();
+    |  Если Пустой Тогда
+    |    ВызватьИсключение "Пустой отчет";
+    |  КонецЕсли;
+    |  // a row that a module takes away by the text of its first cell
+    |  Для Номер = 1 По ДокументРезультат.ВысотаТаблицы Цикл
+    |    Область = ДокументРезультат.Область("R" + Формат(Номер, "ЧГ=0"));
+    |    Если СтрНайти(Область.Текст, "Параметры:") <> 0 Тогда
+    |      ДокументРезультат.УдалитьОбласть(ДокументРезультат.Область("R" + Номер + ":R" + Номер), ТипСмещенияТабличногоДокумента.ПоВертикали);
+    |      Прервать;
+    |    КонецЕсли;
+    |  КонецЦикла;
+    |КонецПроцедуры
+    |
+};
 
 #[test]
 fn a_module_composes_piece_by_piece() {
@@ -90,4 +95,34 @@ fn a_parameter_is_said_by_the_words_of_its_list() {
     let i = base(&format!("{set}{PARAMS}"), "<item xsi:type=\"StructureItemGroup\"><selection><item xsi:type=\"SelectedItemField\"><field>Город</field></item></selection></item>", "");
     let t = made(&i).unwrap();
     assert_eq!(t[0], "Параметры: Шаг: Час", "{t:?}");
+}
+/// What a module changes in the schema before the report is made.
+#[test]
+fn a_module_changes_the_schema() {
+    let limits = SET.replace("<field>Город</field></field>", "<field>Город</field><useRestriction><field>true</field><order>true</order></useRestriction></field>");
+    let i = base(&format!("{limits}{PARAMS}"), ROWS, bsl_text!(
+        r#"
+        |
+        |Процедура ПриКомпоновкеРезультата(ДокументРезультат, ДанныеРасшифровки, СтандартнаяОбработка)
+        |  // a report has no `ДополнительныеСвойства`: it is a variable
+        |  ДополнительныеСвойства = КомпоновщикНастроек.Настройки.ДополнительныеСвойства;
+        |  Поле = СхемаКомпоновкиДанных.НаборыДанных[0].Поля[0];
+        |  Ответ = "" + ДополнительныеСвойства.Количество() + Поле.ОграничениеИспользования.Поле + Поле.ОграничениеИспользования.Условие + Поле.ОграничениеИспользованияРеквизитов.Поле;
+        |  ЗаполнитьЗначенияСвойств(СхемаКомпоновкиДанных.НаборыДанных[0].Поля[1].ОграничениеИспользования, Поле.ОграничениеИспользования);
+        |  Ответ = Ответ + СхемаКомпоновкиДанных.НаборыДанных[0].Поля[1].ОграничениеИспользования.Порядок;
+        |  Параметр = СхемаКомпоновкиДанных.Параметры.Шаг;
+        |  Список = Новый СписокЗначений;
+        |  Список.Добавить(7, "Неделя");
+        |  Параметр.УстановитьДоступныеЗначения(Список);
+        |  Ответ = Ответ + Параметр.ПолучитьДоступныеЗначения().Количество() + Параметр.ПолучитьДоступныеЗначения()[0].Представление;
+        |  Ответ = Ответ + КомпоновщикНастроек.Настройки.ПараметрыВывода.Элементы.Найти("ВыводитьЗаголовок").Использование;
+        |  СхемаКомпоновкиДанных = Новый СхемаКомпоновкиДанных;
+        |  Ответ = Ответ + ЭтотОбъект.СхемаКомпоновкиДанных.Параметры.Количество();
+        |  ВызватьИсключение "[" + Ответ + "]";
+        |КонецПроцедуры
+        |
+        "#
+    ));
+    let x = made(&i).unwrap_err();
+    assert!(x.contains("[0ДаНетНетДа1НеделяНет0]"), "{x}");
 }

@@ -4,13 +4,8 @@ use crate::input::Dialog;
 use registr::links::Goal;
 
 /// A page of the world outside is for the browser of the system. The address goes to it as it is, no shell reads it.
-fn browse(url: &str) -> std::io::Result<()> {
-    use std::process::{Command, Stdio};
-    let mut c = if cfg!(windows) { let mut c = Command::new("rundll32"); c.arg("url.dll,FileProtocolHandler"); c } else { Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }) };
-    let mut p = c.arg(url).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
-    // somebody has to wait for it, but not the window
-    std::thread::spawn(move || { let _ = p.wait(); });
-    Ok(())
+pub(crate) fn browse(url: &str) -> std::io::Result<()> {
+    registr::programs::open(url)
 }
 /// A link as others take it: the base stands before it, as in 1C.
 fn whole(base: &str, link: &str) -> String {
@@ -42,7 +37,7 @@ impl Work {
     /// Shift+F11.
     pub(super) fn ask_link(&mut self, ctx: &Context, t: &str) {
         let f = registr::meta::std_field(t!("Ссылка"), registr::meta::Ty { str: Some(0), ..Default::default() });
-        self.jump = Some(Box::new(Dialog::new(&self.i, registr::input::Input { title: t!("Перейти по ссылке").into(), kinds: vec![(String::new(), f)], at: 0, value: Value::str(t), lines: false })));
+        self.jump = Some(Box::new(Dialog::new(&self.i, registr::input::Input { title: t!("Перейти по ссылке").into(), kinds: vec![(String::new(), f)], at: 0, value: Value::str(t), lines: false, period: None, own: None })));
         // a link that is on the clipboard is there at once
         if t.is_empty() { ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste) }
     }

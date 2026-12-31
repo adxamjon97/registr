@@ -1,4 +1,4 @@
-//! Properties of `ПользовательИнформационнойБазы` that a configuration keeps with a user: they live with him, and the program itself does not act by them.
+//! Properties of `ПользовательИнформационнойБазы` that a configuration keeps with a user: they live with him, and the program itself acts by `АутентификацияТокеномДоступа` alone (`bearer.rs`).
 use crate::interp::{truth, Interp, Res};
 use crate::value::Value;
 

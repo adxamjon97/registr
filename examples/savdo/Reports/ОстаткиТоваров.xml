@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Report uuid="e93d1eeb-4b55-5347-9950-b42427c4d7a1">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ОстаткиТоваров" category="Object">
+				<xr:TypeId>ba5137dc-b754-5f5f-aefa-c2380bdec2d3</xr:TypeId>
+				<xr:ValueId>d4522958-b4ba-57c4-b3a6-e1cb250f3ec7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ОстаткиТоваров" category="Manager">
+				<xr:TypeId>5b46b5aa-7db7-5cdb-a852-13ca118de2c3</xr:TypeId>
+				<xr:ValueId>64498d12-58b8-5c9e-88bd-fbbfb8e7bd1b</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>ОстаткиТоваров</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Остатки товаров</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ОстаткиТоваров.Template.Основная</MainDataCompositionSchema></Properties>
 		<ChildObjects>
 			<Template>Основная</Template>

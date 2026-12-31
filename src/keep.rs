@@ -84,6 +84,12 @@ pub fn check(base: &str) -> R<Copy> {
 /// Makes a copy of a base as it is at one moment; others go on working and are not in it with what they have not finished.
 /// The copy gets its name only when it is whole and has been read again. A file that is there already is not touched.
 pub fn save(base: &str, to: &str) -> R<Copy> {
+    let mut copy = save_data(base, to)?;
+    copy.events = copy_events(&place(base), to);
+    Ok(copy)
+}
+/// The same without the journal: a copy before an update.
+pub(crate) fn save_data(base: &str, to: &str) -> R<Copy> {
     let base = &*place(base);
     file(base)?;
     let to = Path::new(to);
@@ -92,10 +98,9 @@ pub fn save(base: &str, to: &str) -> R<Copy> {
     let db = Db::look(base)?;
     db.wait(20_000)?;
     db.run("VACUUM INTO ?1", &[Sql::Text(text(&d.0)?.into())])?;
-    let mut c = check(text(&d.0)?)?;
+    let copy = check(text(&d.0)?)?;
     d.name(to)?;
-    c.events = copy_events(base, text(to)?);
-    Ok(c)
+    Ok(copy)
 }
 /// Puts a copy in the place of a base. The base that was there stays beside under a name with the time, and that name is given back.
 pub fn restore(copy: &str, base: &str) -> R<(Copy, Option<PathBuf>)> {
@@ -140,7 +145,7 @@ fn alone(base: &str) -> R<()> {
 
 /// The file of a base that is given by its folder, as 1C gives them. Modules may keep files of their own beside it.
 const INSIDE: &str = "registr.db";
-pub(crate) fn place(base: &str) -> String { if !base.contains("://") && (base.ends_with(std::path::MAIN_SEPARATOR) || std::path::Path::new(base).is_dir()) { std::path::Path::new(base).join(INSIDE).to_string_lossy().into_owned() } else { base.into() } }
+pub fn place(base: &str) -> String { if !base.contains("://") && (base.ends_with(std::path::MAIN_SEPARATOR) || std::path::Path::new(base).is_dir()) { std::path::Path::new(base).join(INSIDE).to_string_lossy().into_owned() } else { base.into() } }
 /// The folder that a module sees as the place of such a base.
 pub(crate) fn folder_of(file: &str) -> Option<&str> { file.strip_suffix(INSIDE)?.strip_suffix(std::path::MAIN_SEPARATOR).filter(|d| !d.is_empty()) }
 #[test]

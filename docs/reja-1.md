@@ -23,7 +23,7 @@ Konfigurator, EDT, administrator işi, integratsiya, mobil va örnatiş ikkinçi
 | M4. Satr böyiça kiritiş (InputByString) va tez tanlaş | Maydonga kod yoki nom yoziladi, röyxat çiqadi | tayyor | Indeks böyiça bazadan qidiriş (U4 bilan bitta), söz örtasidan ham topadi | 1 | M |
 | M5. Nomlar (ObjectPresentation, ListPresentation) | Forma sarlavhasi va buyruqlarda | yöq | 1C'niki yetarli, faqat meta.rs ga öqiş | 2 | S |
 | M6. Asosida kiritiş (BasedOn, Generate) | "Ввод на основании" tugmasi, ОбработкаЗаполнения | tayyor: «Создать на основании» forma va röyxatda; nima köçişini oldindan körsatiş yöq | Tugma bosilganda nima köçişini oldindan körsatib, keraksiz qatorni olib taşlaş | 1 | S |
-| M7. Quyi tizimlar (Подсистемы) | Bölimlar daraxti şundan quriladi | qisman: faqat nomlari ma'lum, metadata.rs:12 | 1C'niki yetarli, V1 ga asos | 1 | S |
+| M7. Quyi tizimlar (Подсистемы) | Bölimlar daraxti şundan quriladi | **bor** (`src/sections.rs`): tartib, yaşiriş, huquq, rasm | 1C'niki yetarli, V1 ga asos | 1 | S |
 | M8. Umumiy buyruqlar va obyekt buyruqlari | Bölimlarda va formalarda özi çiqadi | **bor** (`src/commands.rs`): bölim panelida, röyxat va forma menyusida; huquq, `CommandInterface`, funksional opsiyalar hisobga olinadi. Rol böyiça körinişi hali yöq | 1C'niki yetarli, V1 içida | 1 | M |
 | M9. Umumiy rekvizitlar | Hamma obyektga bitta rekvizit, ma'lumotni ajratiş | qisman: öqiladi, meta.rs:331, ajratiş yöq | Ajratiş uçun RLS mexanizmini (access.rs:66) qayta işlatiş, PostgreSQL'da bölim (partition) qöyiş | 3 | L |
 | M10. Kriteriy otbora | Bir qiymat uçraydigan hujjatlar röyxati | yöq | Havola indeksi (Z6) borida deyarli tekin: heç narsa sozlamasdan "qayerda işlatilgan" | 2 | M |
@@ -126,7 +126,7 @@ Konfigurator, EDT, administrator işi, integratsiya, mobil va örnatiş ikkinçi
 
 | Imkoniyat | 1C'da qanday | Bizda (bor/qisman/yöq, fayl) | Yaxşiroq yeçim | Muhimligi (1-3) | Hajmi (S/M/L) |
 |---|---|---|---|---|---|
-| V1. Bölimlar va funksiyalar paneli | Quyi tizimlardan quriladi, huquq va opsiya yaşiradi | qisman: tur böyiça bölim, ui.rs:59, studio/work.rs:320 | Quyi tizim bölimlari, tepasida "köp işlatganlarim" özi yiğiladi [maket] | 1 | M |
+| V1. Bölimlar va funksiyalar paneli | Quyi tizimlardan quriladi, huquq va opsiya yaşiradi | **bor** (maketi `docs/bolimlar.html`) | Quyi tizim bölimlari, tepasida "köp işlatganlarim" özi yiğiladi [maket] | 1 | M |
 | V2. Oçiq oynalar (tablar) | Tablar, 8.5 da mahkamlangan tab | tayyor: tablar, studio/src/work/tabs.rs; yonma-yon ikki oyna yöq | Tab va yonma-yon ikki oyna; röyxat öz joyi va filtrini saqlaydi [maket] | 1 | L |
 | V3. Boş sahifa | Vidjet formalari, foydalanuvçi sozlaydi | **bor** (`src/home.rs`, `studio/src/work/home.rs`): konfiguratsiya formalari, köp kerakli va oxirgi oçilgan narsalar. Vidjetlar hali yöq | Bugungi vazifalar, oxirgi hujjatlar, tanlangan hisobot raqami; har bölak fonda yuklanadi [maket] | 2 | M |
 | V4. Tarix | 200 tagaça, kun böyiça, qidiruv | qisman: oxirgi 20 ta obyekt, Ctrl+E | Bitta jadval, buyruq oynasi (V7) dan ham topiladi [maket] | 2 | S |
@@ -186,7 +186,7 @@ Konfigurator, EDT, administrator işi, integratsiya, mobil va örnatiş ikkinçi
 | F32. HTML maydoni | Brauzer dvigateli | yöq | Içki brauzer qöşmaslik: oddiy HTML'ni özimiz çiziş, qolganini taşqi brauzerda oçiş | 2 | M |
 | F33. PDF köriş | 8.3.16 dan ЧтениеPDF [?] | yöq | Tayyor PDF çizuvçi, sahifalar fonda | 2 | M |
 | F34. Rasm maydoni | Bor | qisman: faqat bezak rasmi, form.rs:80 | Kiçik nusxani keşlaş | 2 | S |
-| F35. Grafik sxema (marşrut xaritasi) | Blok-sxema | yöq | P1 bilan bitta komponent [maket] | 2 | M |
+| F35. Grafik sxema (marşrut xaritasi) | Blok-sxema | **bor**: marşrut xaritasi (`studio/src/flow.rs`, `scheme.rs`); alohida sxema maydoni yöq | P1 bilan bitta komponent [maket] | 2 | M |
 | F36. Geografik sxema | Xarita qatlamlari [?] | yöq | Kerak bölganda oçiq xarita plitkasi. Hozir yozilmaydi | 3 | L |
 | F37. Taqvim, progress, slayder maydonlari | Bor | yöq: "körsatmaydi" yozuvi, studio/forms.rs:249 | Kiçik egui elementlari | 2 | S |
 | F38. Matn hujjati maydoni | Bor | qisman: köp qatorli matn, studio/forms.rs:298 | 1C'niki yetarli | 3 | S |
@@ -233,7 +233,7 @@ Konfigurator, EDT, administrator işi, integratsiya, mobil va örnatiş ikkinçi
 
 | Imkoniyat | 1C'da qanday | Bizda (bor/qisman/yöq, fayl) | Yaxşiroq yeçim | Muhimligi (1-3) | Hajmi (S/M/L) |
 |---|---|---|---|---|---|
-| P1. Biznes-jarayon: marşrut xaritasi, Старт | Şartli va parallel tarmoq, yiğiliş nuqtasi | yöq: Старт xato beradi, write.rs:312 | Xaritani holat maşinasi sifatida bajariş, har ötiş bitta tranzaksiya, qayerda turgani xaritada [maket] | 2 | L |
+| P1. Biznes-jarayon: marşrut xaritasi, Старт | Şartli va parallel tarmoq, yiğiliş nuqtasi | **bor** (`src/route.rs`, `tests/route.rs`) | Xaritani holat maşinasi sifatida bajariş, har ötiş bitta tranzaksiya, qayerda turgani xaritada [maket] | 2 | L |
 | P2. Vazifalar va adreslaş | Rol, bölim, örinbosar böyiça | qisman: vazifa va adreslaş rekvizitlari öqiladi, meta.rs:532; vazifani rol böyiça taqsimlaş yöq | "Menga" röyxati boş sahifada, bajariş röyxatdan çiqmasdan [maket] | 2 | M |
 | P3. Reja böyiça işlar | Регламентные задания | bor: schedule.rs:293 | 1C'niki yetarli. Kuzatiş oynasi 2-qismda | 1 | S |
 | P4. Uzoq iş körinişi | Kutiş oynasi, foiz | qisman: hisobot fonda, report.rs:425; Состояние heç narsa qilmaydi, form.rs:1269 | Oyna tösilmaydi: pastda işlar, foiz va töxtatiş [maket] | 1 | M |
@@ -258,13 +258,13 @@ Har bosqiç oldingisiga tayanadi. Qavsda jadvaldagi raqam, "keyin:" esa nima tug
 
 ### 1. Kiçik konfiguratsiya işlaşi uçun: til
 - [x] Satr, matematika, sana, Формат (T5, T6, T7, T8)
-- [ ] ФиксированныеКоллекции, СообщениеПользователю, xato zanjiri (T11, T13, T23)
+- [x] ФиксированныеКоллекции, СообщениеПользователю, xato zanjiri (T11, T13, T23)
 - [x] ЧислоПрописью, ПредставлениеПериода (T9)
 - [x] НСтр joriy til bilan (T22)
 - [x] МенеджерВременныхТаблиц (T14)
 - [x] `(А, Б) В (...)` (S3)
 - [x] Registr menejeri metodlari (R10)
-- [ ] ХранилищеЗначения (T12)
+- [x] ХранилищеЗначения (T12)
 - [ ] Fayl, matn, XML, JSON (T16, T18)
 
 ### 2. Ma'lumot yöqolmasligi uçun
@@ -293,7 +293,7 @@ Har bosqiç oldingisiga tayanadi. Qavsda jadvaldagi raqam, "keyin:" esa nima tug
 ### 5. Boş oyna
 - [x] Oyna tillari luğati (P9): yangi oynalardan oldin, keyin qayta yozilmasin
 - [x] Sozlamalar jadvali (V6)
-- [ ] Quyi tizimlar, umumiy buyruqlar, bölimlar (M7, M8, V1) [maket]
+- [x] Quyi tizimlar, umumiy buyruqlar, bölimlar (M7, M8, V1) [maket]
 - [x] Tablar (V2) [maket]
 - [x] Havolalarni oçiş, tugmalar, kontekst menyu (V8, V11, V12)
 - [ ] Harakatlar va boğliq hujjatlar paneli (V9), keyin: Z6, V2 [maket]
@@ -338,8 +338,8 @@ Har bosqiç oldingisiga tayanadi. Qavsda jadvaldagi raqam, "keyin:" esa nima tug
 - [ ] Variantlar bazada (H8), keyin: V6
 - [ ] Filtr guruhlari, bezaş, tuzilma, davr soliştiriş (H5, H6, H4, H11) [maket]
 - [ ] Xavfsiz rejim (T26), keyin taşqi hisobot va işlovlar (H12)
-- [ ] Kengaytmalar (P7)
-- [ ] Marşrut xaritasi va Старт (P1, F35), vazifalar (P2) [maket]
+- [x] Kengaytmalar (P7)
+- [x] Marşrut xaritasi va Старт (P1, F35); vazifalar (P2) qisman [maket]
 - [ ] Almaşinuv: qayd va xabar (Z11), keyin: T18
 - [ ] Ikkilik ma'lumot, ZIP, HTTP (T17, T19, T20), 2-qism bilan kelişib
 - [ ] Jurnalga yoziş (T27), 2-qism bilan kelişib

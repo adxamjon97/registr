@@ -37,9 +37,9 @@ const STAMP: u64 = {
 fn hash(b: &[u8]) -> Key { use sha2::Digest; sha2::Sha256::digest(b).into() }
 
 /// A module from its file; there may be none. `context`: names it gets from outside.
-pub(crate) fn module(name: &str, path: &Path, context: &HashSet<Text>) -> Result<Module, String> { from(name, path, false, context) }
+pub(crate) fn module(name: &str, path: &Path, context: &HashSet<Text>) -> Result<Module, String> { from(name, path, false, context).map(|m| Module { file: path.into(), ..m }) }
 /// The same for a module that has to be there.
-pub(crate) fn needed(name: &str, path: &Path, context: &HashSet<Text>) -> Result<Module, String> { from(name, path, true, context) }
+pub(crate) fn needed(name: &str, path: &Path, context: &HashSet<Text>) -> Result<Module, String> { from(name, path, true, context).map(|m| Module { file: path.into(), ..m }) }
 fn from(name: &str, path: &Path, must: bool, context: &HashSet<Text>) -> Result<Module, String> {
     let stamp = std::fs::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())));
     // a text another session holds; one that was changed a moment ago may be changed again within the same tick of the clock

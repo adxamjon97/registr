@@ -5,11 +5,11 @@ use crate::edit;
 use crate::git::Mark;
 use crate::icons;
 use crate::object;
+use crate::scheme;
 use crate::look::{self, Line, Look, ROW, SMALL, TEXT, bold, icon_button, line, main_button, mono, sans, text};
 use crate::project::{self, What};
 use eframe::egui::{self, Align, Color32, Frame, Id, Key, Layout, Margin, Modifiers, Panel, Pos2, Rect, ScrollArea, Sense, Stroke, Ui, ViewportCommand, pos2, vec2};
 use registr::meta::{Field, Kind, Role};
-use std::collections::BTreeSet;
 
 /// The sign: three marks and the letter R, in a square of 64.
 const BARS: [[f32; 4]; 3] = [[8.0, 8.0, 12.0, 13.0], [8.0, 25.5, 12.0, 13.0], [8.0, 43.0, 12.0, 13.0]];
@@ -58,32 +58,47 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     if !look::ready(&ctx, app.dark) { return }
     app.receive();
+    app.watch_change();
     if ctx.input(|i| i.viewport().close_requested()) && !app.quit() { ctx.send_viewport_cmd(ViewportCommand::CancelClose) }
     if app.leave { app.end(); ctx.send_viewport_cmd(ViewportCommand::Close) }
     let l = look::of(app.dark);
     if app.project.is_none() { return start(app, l, ui) }
-    if app.ask == Ask::No && app.object.is_none() && !app.palette.open { shortcuts(app, &ctx) }
+    if app.ask == Ask::No && app.object.is_none() && !app.palette.open && !app.helper.asking() && !app.extends.open() {
+        if app.helper.escape(&ctx) || app.book.panel.escape(&ctx) { app.focus = Some("code") }
+        shortcuts(app, &ctx)
+    }
     let plain = Frame::NONE.fill(l.side);
     Panel::top("top").exact_size(crate::chrome::HEIGHT).show_separator_line(false).frame(plain.inner_margin(Margin { right: 4, ..Margin::ZERO })).show(ui, |ui| top(app, l, ui));
     Panel::bottom("status").exact_size(28.0).show_separator_line(false).frame(plain.inner_margin(Margin::symmetric(12, 0))).show(ui, |ui| status(app, l, ui));
     Panel::left("rail").exact_size(48.0).resizable(false).show_separator_line(false).frame(plain.inner_margin(Margin::symmetric(8, 4))).show(ui, |ui| rail(app, l, ui));
-    if let Some(s) = app.side {
+    app.one_panel(ctx.content_rect().width());
+    let v = app.helper.draw(ui, l, false);
+    app.aided(v);
+    app.draw_reference(ui, l);
+    // a narrow window has no place for both
+    let tight = (app.helper.open || app.book.panel.open) && ctx.content_rect().width() < 1000.0;
+    if let Some(s) = app.side.filter(|_| !tight) {
         Panel::left("side").resizable(true).default_size(276.0).size_range(200.0..=520.0).show_separator_line(false).frame(plain.inner_margin(Margin { left: 8, right: 8, top: 0, bottom: 8 })).show(ui, |ui| match s { Side::Tree => tree(app, l, ui), Side::Find => find(app, l, ui), Side::Git => changes(app, l, ui) });
     }
     egui::CentralPanel::default().frame(Frame::NONE.fill(l.bg).stroke(Stroke::new(1.0, l.line)).corner_radius(egui::CornerRadius { nw: 8, ..egui::CornerRadius::ZERO })).show(ui, |ui| {
         if let Some(b) = app.bottom { Panel::bottom("bottom").resizable(true).default_size(200.0).size_range(100.0..=500.0).frame(Frame::NONE.inner_margin(Margin::symmetric(8, 4))).show(ui, |ui| bottom(app, l, ui, b)); }
-        work(app, l, ui);
+        if app.setting_seen { setting(app, l, ui) } else { work(app, l, ui) }
     });
+    app.point_window(l, &ctx);
     if app.palette.open { palette(app, l, &ctx) }
     if let Some(c) = app.later.take() { app.command(c); ctx.request_repaint() }
     if let Some(a) = &mut app.object { if let Some(x) = object::ask(&ctx, l, a) { app.answer_object(x); ctx.request_repaint() } return }
     // while a question is on the screen nothing under it takes the keyboard
     if app.ask != Ask::No { question(app, l, &ctx); if app.ask == Ask::No { ctx.request_repaint() } return }
+    if app.extends_window(l, &ctx) { return }
+    if app.helper.asking() { let v = app.helper.questions(&ctx, l); app.aided(v); return }
     if let Some(f) = app.focus.take() { ctx.memory_mut(|m| m.request_focus(if f == "code" { edit::id() } else { Id::unique(f) })); ctx.request_repaint() }
 }
 fn shortcuts(app: &mut App, ctx: &egui::Context) {
+    app.code_keys();
+    app.tempo_keys();
     let writes = ctx.text_edit_focused();
-    if app.sheet().is_some() {
+    if app.sheet().is_some() || app.scheme().is_some() || app.form_page().is_some() || app.role().is_some() || app.builder().is_some() {
         if !writes { for (k, m, c) in [(Key::Z, Modifiers::COMMAND | Modifiers::SHIFT, Cmd::Redo), (Key::Z, Modifiers::COMMAND, Cmd::Undo), (Key::Y, Modifiers::COMMAND, Cmd::Redo)] { if ctx.input_mut(|i| i.consume_key(m, k)) { app.command(c) } } }
         // a field gives its text when it loses the keyboard
         else { for c in [Cmd::SaveAll, Cmd::Save, Cmd::CloseTab, Cmd::Run] { if let Some((m, k)) = row(c).3 { if ctx.input_mut(|i| i.consume_key(m, k)) { app.later = Some(c); ctx.memory_mut(|m| if let Some(f) = m.focused() { m.surrender_focus(f) }) } } } }
@@ -119,8 +134,9 @@ fn top(app: &mut App, l: &Look, ui: &mut Ui) {
             ui.add_space(crate::chrome::width());
             let m = icon_button(ui, l, icons::ELLIPSIS, t!("Ещё"), false);
             egui::Popup::menu(&m).width(280.0).show(|ui| {
-                for c in [Some(Cmd::Save), Some(Cmd::SaveAll), Some(Cmd::Reload), None, Some(Cmd::FindHere), Some(Cmd::FindAll), Some(Cmd::Definition), Some(Cmd::Usages), None, Some(Cmd::Panel), Some(Cmd::Theme), Some(Cmd::Commands), Some(Cmd::Quit)] {
+                for c in [Some(Cmd::Save), Some(Cmd::SaveAll), Some(Cmd::Reload), None, Some(Cmd::FindHere), Some(Cmd::FindAll), Some(Cmd::Definition), Some(Cmd::Usages), Some(Cmd::Reference), None, Some(Cmd::Query), Some(Cmd::Tidy), Some(Cmd::Style), None, Some(Cmd::When), Some(Cmd::Until), Some(Cmd::Faults), Some(Cmd::Measure), None, Some(Cmd::Compare), Some(Cmd::Publish), Some(Cmd::Endpoints), Some(Cmd::Extensions), Some(Cmd::Panel), Some(Cmd::Theme), Some(Cmd::Commands), Some(Cmd::Quit)] {
                     let Some(c) = c else { ui.separator(); continue };
+                    if c == Cmd::Panel { view_menu(app, l, ui) }
                     let r = row(c);
                     ui.add_enabled_ui(app.can(c), |ui| if line(ui, l, Line { icon: r.1, label: tr(r.2), note: &keys(r), ..Default::default() }).clicked() { app.command(c) });
                 }
@@ -129,6 +145,8 @@ fn top(app: &mut App, l: &Look, ui: &mut Ui) {
             let on = app.session.is_some();
             if main_button(ui, l, if on { icons::SQUARE } else { icons::PLAY }, if on { t!("Остановить") } else { t!("Запустить") }, if on { "Shift+F5" } else { "F5" }).clicked() { app.command(if on { Cmd::Stop } else { Cmd::Run }) }
             if on {
+                app.faults_button(l, ui);
+                app.measure_button(l, ui);
                 for c in if app.stopped() { &[Cmd::Out, Cmd::Into, Cmd::Over, Cmd::Run][..] } else { &[Cmd::Pause] } { let r = row(*c); if icon_button(ui, l, r.1, &format!("{} {}", if *c == Cmd::Run { t!("Продолжить") } else { tr(r.2) }, keys(r)), false).clicked() { app.command(*c) } }
             }
             // the search stands in the middle of the window when there is room
@@ -148,6 +166,20 @@ fn top(app: &mut App, l: &Look, ui: &mut Ui) {
         });
     });
 }
+/// The line «Вид модуля» of the menu and what opens beside it.
+fn view_menu(app: &mut App, l: &Look, ui: &mut Ui) {
+    let view = line(ui, l, Line { icon: icons::EYE, label: t!("Вид модуля"), note: "›", ..Default::default() });
+    egui::containers::menu::SubMenu::new().show(ui, &view, |ui| {
+        ui.set_width(320.0);
+        for c in App::VIEW {
+            let Some(c) = c else { ui.separator(); continue };
+            let (r, on) = (row(c), app.seen_now(c));
+            let icon = match on { Some(true) => icons::CHECK, Some(false) => " ", None => r.1 };
+            let note = if c == Cmd::Wide { app.sight.wide.to_string() } else { keys(r) };
+            ui.add_enabled_ui(app.can(c), |ui| if line(ui, l, Line { icon, label: tr(r.2), note: &note, on: on == Some(true), ..Default::default() }).clicked() { app.command(c) });
+        }
+    });
+}
 fn rail(app: &mut App, l: &Look, ui: &mut Ui) {
     ui.spacing_mut().item_spacing.y = 4.0;
     let git = app.git.is_some();
@@ -160,6 +192,20 @@ fn rail(app: &mut App, l: &Look, ui: &mut Ui) {
     if git {
         one(ui, icons::GIT_BRANCH, t!("Изменения"), Side::Git);
     }
+    if icon_button(ui, l, icons::SPARKLES, t!("Помощник Ctrl+I"), app.helper.open).clicked() { app.press_helper() }
+    if icon_button(ui, l, icons::BOOK_OPEN, t!("Справочник языка F1"), app.book.panel.open).clicked() { app.press_reference() }
+}
+/// The settings of the helper stand where modules are seen.
+fn setting(app: &mut App, l: &Look, ui: &mut Ui) {
+    let Some(p) = &mut app.setting else { return };
+    let (mut act, mut back) = (None, false);
+    Frame::NONE.inner_margin(Margin { left: 20, right: 20, top: 8, bottom: 8 }).show(ui, |ui| {
+        back = look::link(ui, l, icons::ARROW_LEFT, t!("Назад")).clicked();
+        ui.add_space(4.0);
+        act = p.draw(ui, l)
+    });
+    if back { app.setting_seen = false; if !p.dirty() { app.setting = None } }
+    if let Some(a) = act { app.set(a) }
 }
 fn status(app: &mut App, l: &Look, ui: &mut Ui) {
     let small = |ui: &mut Ui, i: &str, t: &str, c: Color32, hint: &str| {
@@ -175,31 +221,37 @@ fn status(app: &mut App, l: &Look, ui: &mut Ui) {
         let all = app.problems.iter().flatten();
         let (warn, err) = all.fold((0, 0), |(w, e), p| if p.warn { (w + 1, e) } else { (w, e + 1) });
         if warn + err > 0 && small(ui, icons::TRIANGLE_ALERT, &(warn + err).to_string(), if err > 0 { l.err } else { l.warn }, t!("Показать замечания")).clicked() { app.bottom = if app.bottom == Some(Bottom::Problems) { None } else { Some(Bottom::Problems) } }
+        if let Some(s) = app.scheme() { scheme::status(ui, l, s) }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if let Some(s) = app.scheme() { scheme::zoom(ui, l, s) }
             if let Some((_, d)) = app.doc() { let (a, b) = d.text.place(); ui.label(egui::RichText::new(t!("Стр. {a}, кол. {b}", a, b)).size(SMALL).color(l.muted)); }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(egui::RichText::new(&app.status).size(SMALL).color(l.muted)).truncate()));
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                if let Some(t) = app.author_here() { ui.label(egui::RichText::new(t).size(SMALL).color(l.muted)); ui.add_space(8.0) }
+                ui.add(egui::Label::new(egui::RichText::new(app.built_for().as_ref().unwrap_or(&app.status)).size(SMALL).color(l.muted)).truncate())
+            });
         });
     });
 }
 fn tree(app: &mut App, l: &Look, ui: &mut Ui) {
-    let (object, module) = match app.pages.get(app.cur) { Some(Page::Object(o, _)) => (Some(*o), None), Some(Page::Module(f, _)) => (None, Some(*f)), None => (None, None) };
+    let (object, module, map) = match app.pages.get(app.cur) { Some(Page::Object(o, _)) => (Some(*o), None, None), Some(Page::Module(f, _)) => (None, Some(*f), None), Some(Page::Scheme(o, _)) => (None, None, Some(*o)), Some(Page::Query(f, _) | Page::Form(f, _)) => (None, Some(*f), None), Some(Page::Role(_) | Page::Tempo | Page::Compare | Page::Publish | Page::Endpoints) | None => (None, None, None) };
+    let role = match (app.pages.get(app.cur), &app.project) { (Some(Page::Role(r)), Some(p)) => p.roles.iter().position(|n| *n == r.name), _ => None };
     let (mut act, mut make, mut uses) = (None, None, None);
     let (own, p) = (app.own(), app.project.clone());
     ScrollArea::vertical().id_salt("tree").auto_shrink(false).show_rows(ui, ROW, app.tree.len(), |ui, rows| {
         for i in rows {
             let n = &app.tree[i];
-            let on = match n.what { What::Object(o) => object == Some(o), What::Module(f) => module == Some(f), What::Folder => false };
+            let on = match n.what { What::Object(o) => object == Some(o), What::Module(f) | What::Form(f) => module == Some(f), What::Scheme(o) => map == Some(o), What::Role(r) => role == Some(r), What::Folder => false };
             // objects of one level stand on one line, with an arrow or without
             let depth = n.depth + (n.fold.is_none() && n.depth == 1) as usize;
             let row = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), ROW));
             let kind = if own && n.depth == 0 { Kind::ALL.into_iter().find(|k| k.title() == n.label && registr::change::NEW.contains(k)) } else { None };
             let named = match n.what { What::Object(o) if own => p.as_ref().map(|p| (p.cfg.objects[o].kind, p.cfg.objects[o].name.clone())), _ => None };
-            let dirty = match n.what { What::Object(o) => app.pages.iter().any(|x| matches!(x, Page::Object(y, _) if *y == o) && x.dirty()), What::Module(f) => app.pages.iter().any(|x| matches!(x, Page::Module(y, _) if *y == f) && x.dirty()), What::Folder => false };
+            let dirty = match n.what { What::Object(o) => app.pages.iter().any(|x| matches!(x, Page::Object(y, _) if *y == o) && x.dirty()), What::Module(f) | What::Form(f) => app.pages.iter().any(|x| matches!(x, Page::Module(y, _) | Page::Form(y, _) if *y == f) && x.dirty()), What::Scheme(o) => app.pages.iter().any(|x| matches!(x, Page::Scheme(y, _) if *y == o) && x.dirty()), What::Role(r) => app.pages.iter().any(|x| matches!(x, Page::Role(y) if p.as_ref().is_some_and(|p| p.roles.get(r) == Some(&y.name))) && x.dirty()), What::Folder => false };
             let small = Rect::from_center_size(pos2(row.right() - 16.0, row.center().y), vec2(26.0, 26.0));
             let menu = Id::unique(("tree", &n.id));
             let near = ui.rect_contains_pointer(row) || egui::Popup::is_id_open(ui.ctx(), menu.with("popup"));
             let button = near && (kind.is_some() || named.is_some()) || kind.is_some() && n.fold == Some(true);
-            let r = line(ui, l, Line { depth, fold: n.fold, icon: n.icon, label: if matches!(n.what, What::Object(_)) || n.depth == 1 { &n.label } else { tr(&n.label) }, note: if button { "    " } else { &n.note }, on, tint: None });
+            let r = line(ui, l, Line { leaf: false, depth, fold: n.fold, icon: n.icon, label: if matches!(n.what, What::Object(_)) || n.depth == 1 { &n.label } else { tr(&n.label) }, note: if button { "    " } else { &n.note }, on, tint: None });
             if button {
                 let b = ui.interact(small, menu, Sense::click());
                 if b.hovered() { ui.painter().rect_filled(small, 5.0, l.sel); }
@@ -260,7 +312,7 @@ fn work(app: &mut App, l: &Look, ui: &mut Ui) {
         ui.vertical_centered(|ui| { ui.add_space(ui.available_height() * 0.4); ui.label(egui::RichText::new(t!("Выберите объект слева или нажмите Ctrl+P")).color(l.muted)); });
         return;
     }
-    let (mut pick, mut close) = (None, None);
+    let (mut pick, mut close, mut go, mut build) = (None, None, None, false);
     Frame::NONE.inner_margin(Margin::symmetric(8, 4)).show(ui, |ui| ScrollArea::horizontal().id_salt("tabs").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         for i in 0..app.pages.len() {
@@ -279,30 +331,70 @@ fn work(app: &mut App, l: &Look, ui: &mut Ui) {
             if c.on_hover_text(t!("Закрыть Ctrl+W")).clicked() || b.middle_clicked() { close = Some(i) } else if b.clicked() { pick = Some(i) }
             if on && app.reveal { b.scroll_to_me(None) }
         }
+        // the map and the module of a process stand side by side, open or not
+        if let Some((w, icon, name)) = app.beside() { if other_tab(ui, l, icon, name, false).clicked() { go = Some(w) } }
+        if app.has_past() && other_tab(ui, l, icons::GIT_COMMIT_HORIZONTAL, t!("История"), app.past.open).on_hover_text(t!("Кто и когда менял строку, {keys}", keys = keys(row(Cmd::Past)))).clicked() { app.command(Cmd::Past) }
+        // a query under the caret has its builder there
+        if app.at_query() { let r = row(Cmd::Query); if other_tab(ui, l, icons::DATABASE, t!("Запрос"), false).on_hover_text(format!("{} {}", tr(r.2), keys(r))).clicked() { build = true } }
     })));
-    if let Some(i) = pick { app.select(i) }
+    if let Some(i) = pick { let from = app.place(); app.select(i); app.came(from) }
+    if build { app.command(Cmd::Query) }
+    match go { Some(What::Module(f)) => app.go(f, 0, 0), Some(What::Scheme(o)) => app.go_scheme(o), Some(What::Form(f)) => app.go_form(f), _ => {} }
+    app.same_code();
+    app.built();
     if let Some(i) = close { return app.close(i, false) }
-    match app.pages.get(app.cur) { Some(Page::Module(..)) => module(app, l, ui), Some(Page::Object(o, s)) => { let o = *o; match (s, app.project.clone()) { (Some(s), Some(p)) => for x in object::show(ui, l, s, &p, o) { app.done(x) }, _ => object(app, l, ui, o) } }, None => {} }
+    match app.pages.get_mut(app.cur) { Some(Page::Module(..)) => module(app, l, ui), Some(Page::Object(o, s)) => { let o = *o; match (s, app.project.clone()) { (Some(s), Some(p)) => for x in object::show(ui, l, s, &p, o) { app.done(x) }, _ => object(app, l, ui, o) } }, Some(Page::Scheme(o, s)) => { let o = *o; if let Some(p) = app.project.clone() { let v = scheme::show(ui, l, s, &p, o); app.drawn(v) } } Some(Page::Form(f, s)) => { let f = *f; if let Some(p) = app.project.clone() { let v = crate::form_edit::show(ui, l, s, &p, f); app.formed(f, v) } } Some(Page::Query(_, b)) => if let Some(t) = crate::builder::view::show(ui, l, b, &app.base) { app.status = t }, Some(Page::Role(r)) => for x in crate::role::view::show(ui, l, r, &app.base) { app.command(match x { crate::role::view::Out::Save => Cmd::Save, crate::role::view::Out::Undo => Cmd::Undo, crate::role::view::Out::Redo => Cmd::Redo }) }, Some(Page::Compare) => app.compare_page(l, ui), Some(Page::Publish) => app.publish_page(l, ui), Some(Page::Endpoints) => app.endpoints_page(l, ui), Some(Page::Tempo) => if let Some(a) = app.tempo.draw(ui, l) { app.tempo_act(a) }, None => {} }
+}
+/// A tab without a cross: another side of what is on the screen.
+fn other_tab(ui: &mut Ui, l: &Look, icon: &str, name: &str, on: bool) -> egui::Response {
+    let g = ui.painter().layout_no_wrap(name.into(), sans(TEXT), if on { l.text } else { l.muted });
+    let (r, b) = ui.allocate_exact_size(vec2(g.size().x + 44.0, ROW), Sense::click());
+    if on || b.hovered() { ui.painter().rect_filled(r, 6.0, if on { l.sel } else { l.hover }); }
+    look::icon(ui, pos2(r.left() + 18.0, r.center().y), icon, 16.0, l.muted);
+    ui.painter().galley(pos2(r.left() + 34.0, r.center().y - g.size().y / 2.0), g, l.muted);
+    look::focus(ui, &b, l);
+    look::named(b, egui::Role::Button, name)
 }
 fn module(app: &mut App, l: &Look, ui: &mut Ui) {
+    app.watch_authors();
+    app.draw_past(ui, l);
+    if app.draw_compare(ui, l, app.reveal) { return app.escape_past(false) }
     let (stop, reveal, popup) = (app.stop_line(), std::mem::take(&mut app.reveal), !app.complete.rows.is_empty());
-    let none = BTreeSet::new();
+    let none = Default::default();
     let name = app.name().unwrap_or_default();
-    let cur = app.cur;
+    let (from, numbers) = (app.place(), app.numbers());
+    let (cur, seen) = (app.cur, app.helper.module == app.change_of());
+    let blame = app.project.as_ref().zip(app.doc()).and_then(|(p, (f, _))| app.past.blame(&p.files[f].path)).filter(|_| app.sight.author || app.sight.authors || app.past.open).cloned();
+    let now = crate::blame::now();
+    let of = |line| blame.as_ref().and_then(|b| crate::app::said(b, line, now, l));
+    let authors = edit::Authors { all: app.sight.authors, of: &of };
     let Some(Page::Module(f, d)) = app.pages.get_mut(cur) else { return };
-    let show = edit::Show { marks: app.problems.get(*f).map_or(&[], |v| v), points: app.points.get(&name).unwrap_or(&none), stop, popup, reveal };
+    let show = edit::Show { marks: app.problems.get(*f).map_or(&[], |v| v), points: app.points.get(&name).unwrap_or(&none), stop, popup, reveal, change: None, times: numbers.as_ref().map(|(b, k)| &b.beside[*k].sides[..]), sight: app.sight, who: blame.as_ref().map(|_| &authors) };
     let area = ui.available_rect_before_wrap();
+    let new: Vec<String>;
+    let show = match app.helper.change().filter(|_| seen) { Some((_, c)) => { new = if c.text.is_empty() { vec![] } else { c.text.trim_end_matches('\n').split('\n').map(|x| x.trim_end_matches('\r').to_string()).collect() }; edit::Show { change: Some((c.from, c.to, &new)), ..show } } None => show };
     let did = ui.push_id(("module", *f), |ui| edit::show(ui, l, &mut d.text, &show)).inner;
+    app.hint_after(&did);
+    app.draw_hint(ui, l, &did, area);
+    app.escape_past(popup);
+    app.author_pressed(&did);
     if did.edited { app.edited() } else if did.moved || popup && !did.focused && app.focus.is_none() { app.complete.rows.clear() }
+    if did.clicked { app.came(from) }
     if let Some(n) = did.gutter { app.point(n) }
+    if let Some((n, at)) = did.menu { app.ask_point(n, Some(at)) }
+    if let (Some(m), Some(c)) = (&mut app.marking, did.caret) { m.at.get_or_insert(c.left_bottom()); }
     if let Some(k) = did.popup { app.complete_key(k) }
     if let (false, Some(c)) = (app.complete.rows.is_empty(), did.caret) {
         let h = app.complete.rows.len().min(9) as f32 * ROW + 10.0;
         let y = if c.bottom() + h > area.bottom() { c.top() - h } else { c.bottom() + 2.0 };
         let mut take = None;
         egui::Area::new(Id::unique("complete")).order(egui::Order::Foreground).fixed_pos(pos2((c.left() - 32.0).max(area.left()), y)).show(ui.ctx(), |ui| Frame::popup(ui.style()).inner_margin(4).show(ui, |ui| {
-            ui.set_width(380.0);
-            ScrollArea::vertical().max_height(9.0 * ROW).show(ui, |ui| for (i, (name, note)) in app.complete.rows.iter().enumerate() {
+            // descriptions of the reference want more room than kinds of names
+            let long = app.complete.rows.iter().any(|r| r.1.chars().count() > 24);
+            ui.set_width(if long { 620.0f32.min(area.width() - 24.0).max(380.0) } else { 380.0 });
+            // the list must not stay as low as the one before it
+            let high = app.complete.rows.len().min(9) as f32 * ROW;
+            ScrollArea::vertical().max_height(high).min_scrolled_height(high).show(ui, |ui| for (i, (name, note)) in app.complete.rows.iter().enumerate() {
                 let r = line(ui, l, Line { label: name, note, on: i == app.complete.at, ..Default::default() });
                 if i == app.complete.at { r.scroll_to_me(None) }
                 if r.clicked() { take = Some(i) }
@@ -347,10 +439,11 @@ fn object(app: &mut App, l: &Look, ui: &mut Ui, o: usize) {
             links(ui, t!("Движения"), &m.registers);
             links(ui, t!("Документы"), &m.documents);
             section(ui, t!("Модули"));
+            if m.kind == Kind::Process && line(ui, l, Line { icon: icons::WORKFLOW, label: t!("Карта маршрута"), ..Default::default() }).clicked() { act = Some(What::Scheme(o)) }
             for f in p.modules(o) { if line(ui, l, Line { icon: icons::BRACES, label: p.files[f].part(), note: if p.files[f].path.exists() { "" } else { t!("создать") }, ..Default::default() }).clicked() { act = Some(What::Module(f)) } }
         });
     });
-    match act { Some(What::Object(o)) => app.go_object(o), Some(What::Module(f)) => app.go(f, 0, 0), _ => {} }
+    match act { Some(What::Object(o)) => app.go_object(o), Some(What::Module(f)) => app.go(f, 0, 0), Some(What::Scheme(o)) => app.go_scheme(o), _ => {} }
 }
 fn section(ui: &mut Ui, title: &str) { ui.add_space(20.0); ui.label(egui::RichText::new(title).font(bold(TEXT))); ui.add_space(6.0) }
 /// A row of a table of fields: icon, name, type, a mark of a required one.
@@ -407,17 +500,25 @@ fn output(app: &mut App, l: &Look, ui: &mut Ui) {
 fn debug(app: &mut App, l: &Look, ui: &mut Ui) {
     if !app.stopped() { ui.label(egui::RichText::new(t!("Программа работает. Она остановится на точке останова или по кнопке «Пауза»")).color(l.muted)); return }
     let mut level = None;
+    if let Some(x) = &app.fault { ui.horizontal(|ui| { let (r, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover()); look::icon(ui, r.center(), icons::CIRCLE_ALERT, 16.0, l.err); ui.add(egui::Label::new(egui::RichText::new(x.replace('\n', " ")).color(l.err)).truncate()) }); }
     ui.columns(3, |c| {
         look::heading(&mut c[0], l, t!("Переменные"));
-        ScrollArea::vertical().id_salt("vars").auto_shrink(false).show_rows(&mut c[0], ROW, app.vars.len(), |ui, rows| for i in rows {
-            let v = &app.vars[i];
-            line(ui, l, Line { depth: v.depth as usize, label: &v.name, note: &v.text.replace('\n', " "), ..Default::default() }).on_hover_text(format!("{}: {}", v.ty, v.text));
-        });
+        app.vars.draw(&mut c[0], l);
         look::heading(&mut c[1], l, t!("Стек"));
         let (p, s) = (app.project.clone(), app.session.as_ref());
-        ScrollArea::vertical().id_salt("stack").auto_shrink(false).show(&mut c[1], |ui| for (i, x) in s.iter().flat_map(|s| s.levels.iter().enumerate()) {
+        ScrollArea::vertical().id_salt("stack").auto_shrink(false).show(&mut c[1], |ui| {
+          for (i, x) in s.iter().flat_map(|s| s.levels.iter().enumerate()) {
+            let own = s.is_some_and(|s| s.level == i);
+            // a line of a text that is no module: the line itself is shown, the whole of it on hovering
+            if !x.code.is_empty() {
+                let at = x.code.lines().nth((x.line as usize).saturating_sub(1)).unwrap_or("").trim();
+                if line(ui, l, Line { icon: icons::BRACES, label: &x.method, note: &format!("{}: {at}", x.line), on: own, ..Default::default() }).on_hover_text(egui::RichText::new(&x.code).font(mono(13.0))).clicked() { level = Some(i) }
+                continue
+            }
             let title = p.as_ref().and_then(|p| Some(p.files[p.file(&x.module)?].shown())).unwrap_or(x.module.clone());
-            if line(ui, l, Line { icon: icons::BRACES, label: &x.method, note: &format!("{}, {}", short(&title), x.line), on: s.is_some_and(|s| s.level == i), ..Default::default() }).clicked() { level = Some(i) }
+            if line(ui, l, Line { icon: icons::BRACES, label: &x.method, note: &format!("{}, {}", short(&title), x.line), on: own, ..Default::default() }).clicked() { level = Some(i) }
+          }
+          if let Some(s) = s.filter(|s| !s.job.is_empty()) { line(ui, l, Line { icon: icons::CLOCK, label: t!("Фоновое задание"), note: &s.job, ..Default::default() }).on_hover_text(&s.job); }
         });
         look::heading(&mut c[2], l, t!("Вычислить"));
         let ui = &mut c[2];
@@ -425,6 +526,7 @@ fn debug(app: &mut App, l: &Look, ui: &mut Ui) {
         ui.add_space(4.0);
         output(app, l, ui);
     });
+    app.ask_vars();
     if let Some(i) = level { app.level(i) }
 }
 fn palette(app: &mut App, l: &Look, ctx: &egui::Context) {

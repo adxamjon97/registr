@@ -3,20 +3,24 @@ use crate::fields::{self, Around};
 use crate::icons;
 use crate::look::{Look, main_button, plain_button};
 use eframe::egui::{self, Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, RichText};
-use registr::input::Input;
+use registr::input::{Input, Own};
 use registr::interp::Interp;
+use registr::report::Span;
 use registr::ui::{self, Cell, Edit};
 use registr::value::Value;
 
-pub struct Dialog { ask: Input, /** The type that is chosen. */ at: usize, cell: Cell, /** The field has had the focus. */ begun: bool }
+pub struct Dialog { ask: Input, /** The type that is chosen. */ at: usize, cell: Cell, /** The field has had the focus. */ begun: bool, /** The two dates of a period as they are typed. */ dates: [String; 2], /** Another dialog stands here instead of a field. */ own: Option<Special> }
+enum Special { Plan(crate::plan::Plan), Font(crate::typeface::Choice) }
 const FIELD: &str = "input dialog";
 
 impl Dialog {
-    pub fn new(i: &Interp, ask: Input) -> Dialog { let at = ask.at; let cell = Self::cell(i, &ask, at); Dialog { at, cell, begun: false, ask } }
+    pub fn new(i: &Interp, ask: Input) -> Dialog { let at = ask.at; let cell = Self::cell(i, &ask, at); Dialog { own: ask.own.clone().map(|o| match o { Own::Schedule(s) => Special::Plan(crate::plan::Plan::new(s)), Own::Font(f) => Special::Font(crate::typeface::Choice::new(f)) }), at, cell, begun: false, dates: crate::roll::dates_of(ask.period.flatten()), ask } }
     fn cell(i: &Interp, ask: &Input, at: usize) -> Cell { ui::cell(i, &ask.first(at), &ask.kinds[at].1) }
     pub fn empty(&self) -> bool { matches!(&self.cell.edit, Edit::Text(t) if t.is_empty()) }
     /// `Some(value)`: the answer; `Неопределено` when the person does not want to give one.
     pub fn draw(&mut self, ctx: &Context, l: &Look, i: &Interp) -> Option<Value> {
+        match &mut self.own { Some(Special::Plan(p)) => return p.draw(ctx, l), Some(Special::Font(f)) => return f.draw(ctx, l), None => {} }
+        if let Some(s) = self.ask.period { return self.period(ctx, l, s) }
         let id = Id::unique((FIELD, self.at));
         let f = self.ask.kinds[self.at].1.clone();
         let (lines, flag) = (self.ask.lines && matches!(self.cell.edit, Edit::Text(_)), matches!(self.cell.edit, Edit::Flag(_)));
@@ -65,5 +69,18 @@ impl Dialog {
             }
         }
         (no || m.should_close()).then_some(Value::Undefined)
+    }
+    /// The same choice as over a report or a list, in a dialog: what is chosen is the answer.
+    fn period(&mut self, ctx: &Context, l: &Look, now: Option<Span>) -> Option<Value> {
+        let (mut new, mut no) = (None, false);
+        let m = egui::Modal::new(Id::unique("input")).frame(Frame::popup(&ctx.global_style()).inner_margin(20)).show(ctx, |ui| {
+            ui.set_width(270.0);
+            ui.label(RichText::new(if self.ask.title.is_empty() { t!("Период") } else { &self.ask.title }).size(15.0));
+            ui.add_space(12.0);
+            new = crate::roll::periods(ui, l, now, &mut self.dates, true);
+            ui.add_space(8.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| no = plain_button(ui, l, "", t!("Отмена"), "Esc").clicked());
+        });
+        match new { Some(s) => Some(registr::input::period_of(s)), None => (no || m.should_close()).then_some(Value::Undefined) }
     }
 }

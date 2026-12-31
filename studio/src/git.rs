@@ -10,6 +10,11 @@ pub struct State { pub branch: String, pub files: Vec<(Mark, PathBuf)> }
 fn git(root: &Path, a: &[&str]) -> Result<String, String> {
     let mut c = Command::new("git");
     c.arg("-C").arg(root).args(["-c", "core.quotepath=off"]).args(a);
+    // a look at the state must not take the lock that a commit of another thread needs
+    c.env("GIT_OPTIONAL_LOCKS", "0");
+    // a folder of temporary files may itself lie in a repository, as on a build server: the tests must not find that one
+    #[cfg(test)]
+    c.env("GIT_CEILING_DIRECTORIES", std::env::temp_dir());
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
     let o = c.output().map_err(|e| format!("git: {e}"))?;
@@ -39,7 +44,7 @@ mod tests {
         let cfg = d.join("cfg");
         std::fs::create_dir_all(&cfg).unwrap();
         assert_eq!(state(&cfg), None);
-        for a in [&["init", "-qb", "main"][..], &["config", "user.name", "Т"], &["config", "user.email", "t@example.com"]] { git(&d, a).unwrap(); }
+        for a in [&["init", "-qb", "main"][..], &["config", "user.name", "Т"], &["config", "user.email", "t@example.com"], &["config", "commit.gpgsign", "false"]] { git(&d, a).unwrap(); }
         std::fs::write(cfg.join("Модуль.bsl"), "А").unwrap();
         std::fs::write(d.join("рядом.txt"), "Б").unwrap();
         let s = state(&cfg).unwrap();

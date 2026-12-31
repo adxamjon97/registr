@@ -9,15 +9,15 @@ Registr пока прототип: не ведите в нём настоящи�
 Файлы: [релизы](https://github.com/adxamjon97/registr/releases). Проверка: `sha256sum --ignore-missing -c SHA256SUMS`.
 
 - Windows: `…-setup.exe` (права администратора не нужны) или `.zip`.
-- macOS: `.dmg`.
-- Debian 11+, Ubuntu 20.04+: `sudo apt install ./registr_….deb`. Fedora: `sudo dnf install ./registr-….rpm`.
-- Другой Linux: `.tar.gz` (glibc 2.31+). Без окна: `registr-cli-…-musl.tar.gz`, один файл без библиотек.
+- macOS: пакета пока нет, программа собирается из исходного кода.
+- Debian 12+, Ubuntu 22.04+: `sudo apt install ./registr_….deb`. Fedora: `sudo dnf install ./registr-….rpm`.
+- Другой Linux: `.tar.gz` (glibc 2.35+).
 
-Программы не подписаны, поэтому Windows и macOS предупредят при первом запуске.
+Программы не подписаны, поэтому Windows предупредит при первом запуске.
 
 ## Сервер на Linux
 
-Нужен systemd 247 или новее (Debian 11+, Ubuntu 22.04+, Fedora). Файлы лежат в `deploy/` (в пакете: `/usr/share/doc/registr/deploy`).
+Нужен systemd 247 или новее (Debian 12+, Ubuntu 22.04+, Fedora). Файлы лежат в `deploy/` (в пакете: `/usr/share/doc/registr/deploy`).
 
 ```sh
 sudo useradd --system --home-dir /var/lib/registr --shell /usr/sbin/nologin registr
@@ -37,7 +37,7 @@ registr health
 
 ## nginx
 
-`registr http` не шифрует сам, наружу его открывают только через прокси. Сертификат получите заранее (`certbot certonly`), затем:
+Без сертификата `registr http` не шифрует. Со своим HTTPS: `REGISTR_HTTP_CERT` и `REGISTR_HTTP_KEY`. Иначе наружу его открывают только через прокси; готовый файл: `registr publish nginx lavka.example.ru`. Сертификат получите заранее (`certbot certonly`), затем:
 
 ```sh
 sed 's/example\.ru/ваше.имя/g' deploy/nginx/registr.conf | sudo tee /etc/nginx/conf.d/registr.conf > /dev/null
@@ -75,6 +75,10 @@ sudo -u registr registr backup  /var/lib/registr/registr.db copy.db      # ра�
 sudo -u registr registr restore copy.db /var/lib/registr/registr.db      # сначала остановите сервер
 ```
 
+Первый запуск новой версии сам делает рядом с базой копию `<база>.до-<версия>-<время>.db` и хранит три последние. Копию базы PostgreSQL сделайте сами через `pg_dump`. `registr check <конфигурация> <база>` показывает, сходятся ли итоги с записями; `--repair` пересчитывает неверные.
+
 PostgreSQL копируют `pg_dump` и `pg_restore`. Каждую ночь копию делает `registr-backup.timer`. Храните копии и на другом компьютере и время от времени пробуйте их восстановить.
 
-Обновление: копия базы, новый пакет, `sudo systemctl restart registr`, `registr health`. Контейнеры: `docker compose build --pull && docker compose up -d`.
+Рабочее место обновляется само: раз в день Registr ищет новую версию, скачивает её, проверяет подпись и ставит, когда закрыто последнее окно. Если новая версия не открыла окно, возвращается прежняя. Откуда брать версии, когда ставить и как вернуться: список баз, «…», «Обновление программы». Источник: адрес `https://…` или общая папка, её готовят `registr sign` и `registr sign --site <выпуск> <папка>`.
+
+Сервер: копия базы, новый пакет, `sudo systemctl restart registr`, `registr health`. Контейнеры: `docker compose build --pull && docker compose up -d`.

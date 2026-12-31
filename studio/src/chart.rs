@@ -34,7 +34,7 @@ impl Sight {
 #[derive(Debug, PartialEq)]
 pub enum Did { /** Another view: it is to be kept. */ View, /** A part of the chart was chosen; true: together with what was. */ Pick(Vec<Of>, bool), /** The documents behind a part, and its name. */ Open(Vec<Of>, String), /** Nothing is chosen any more. */ Clear, Say(String) }
 
-pub struct Pane { /** The variant of the report it is of. */ pub of: String, pub chart: Chart, pub choice: Sight, shown: Shown, drawn: Option<((f32, f32, bool), Drawing)>, on: Vec<bool>, /** Where the keyboard is. */ at: usize, /** The focus came from the keyboard: it is seen. */ keys: bool }
+pub struct Pane { /** The variant of the report it is of. */ pub of: String, pub chart: Chart, pub choice: Sight, shown: Shown, drawn: Option<((f32, f32, bool), Drawing)>, on: Vec<bool>, /** Where the keyboard is. */ at: usize, /** The focus came from the keyboard: it is seen. */ keys: bool, /** What a module says of a number instead of the usual words. */ pub told: Option<Box<dyn Fn(&Of) -> String>>, /** The look a module has asked for: a person comes back to it, not to what suits the data. */ pub asked: Option<View>, /** An icon before the title of a small one. */ pub sign: &'static str }
 
 fn icon_of(f: Form) -> &'static str { [icons::CHART_COLUMN, icons::CHART_BAR, icons::CHART_LINE, icons::CHART_AREA, icons::CHART_PIE][f as usize] }
 /// A button of one icon that may be out of use: then it says why.
@@ -70,7 +70,7 @@ pub fn covers(sel: &HashSet<Of>, key: &Of) -> bool { (1..=key.len()).any(|n| sel
 impl Pane {
     pub fn new(of: String, chart: Chart, choice: Sight) -> Pane {
         let shown = chart.show(None);
-        let mut p = Pane { of, chart, choice, shown, drawn: None, on: vec![], at: 0, keys: false };
+        let mut p = Pane { of, chart, choice, shown, drawn: None, on: vec![], at: 0, keys: false, told: None, asked: None, sign: "" };
         p.renew();
         p
     }
@@ -127,9 +127,11 @@ impl Pane {
         rule(ui, l);
         for f in Form::ALL.into_iter().rev() { let why = s.no_form(f); press(tool(ui, l, icon_of(f), f.name(), s.form == f, why), why, (f, now.1, now.2)) }
         let mut back = false;
-        if self.choice.view.form.is_some() { rule(ui, l); back = tool(ui, l, icons::UNDO_2, t!("Выбрать вид по данным"), false, None).clicked() }
+        let way = |v: &View| (v.form, v.stacked, v.share);
+        let turned = self.asked.as_ref().map_or(self.choice.view.form.is_some(), |a| way(a) != way(&self.choice.view));
+        if turned { rule(ui, l); back = tool(ui, l, icons::UNDO_2, if self.asked.is_some() { t!("Вернуть вид") } else { t!("Выбрать вид по данным") }, false, None).clicked() }
         if let Some((f, a, b)) = new { let v = &mut self.choice.view; (v.form, v.stacked, v.share) = (Some(f), a, b) }
-        if back { self.choice.view.form = None }
+        if back { let (f, a, b) = self.asked.as_ref().map_or((None, self.choice.view.stacked, self.choice.view.share), way); let v = &mut self.choice.view; (v.form, v.stacked, v.share) = (f, a, b) }
         if new.is_some() || back { out.push(Did::View) }
     }
     /// The title of the document, what it is about, and the forms.
@@ -197,22 +199,54 @@ impl Pane {
         let free = bottom - ui.cursor().top() - 12.0;
         let most = if alone { free } else { (all.height() * 0.6 - 84.0).clamp(170.0, 340.0).min(free - 110.0) }.max(90.0);
         egui::Frame::NONE.inner_margin(egui::Margin { left: 28, right: 16, top: 0, bottom: 8 }).show(ui, |ui| {
-            let w = ui.available_width();
-            if self.shown.hidden() {
-                let place = ui.allocate_space(vec2(w, most)).1;
-                ui.new_child(egui::UiBuilder::new().max_rect(place)).vertical_centered(|ui| {
-                    ui.add_space(most / 2.0 - 28.0);
-                    ui.label(RichText::new(t!("Все ряды скрыты")).color(crate::sheets::paint(ink.soft)));
-                    if link(ui, l, icons::EYE, t!("Показать все")).clicked() { for e in &self.shown.entries { self.choice.view.hidden.remove(&e.name); } out.push(Did::View) }
-                });
-                return
-            }
-            let h = if self.shown.form == Form::Bar { self.shown.tall(false, most, if alone { 56.0 } else { 40.0 }) } else { most };
-            let long = h > most + 8.0;
-            ScrollArea::vertical().id_salt(id.with("scroll")).max_height(most).min_scrolled_height(most).auto_shrink([false, !long]).show(ui, |ui| self.field(ui, l, ink, id, vec2(ui.available_width(), h.floor()), when, sel, &mut out));
-            if long { let r = ui.min_rect(); ui.painter().hline(all.x_range(), r.bottom() + 4.0, Stroke::new(1.0, l.line)); }
+            self.body(ui, l, ink, id, most, if alone { 56.0 } else { 40.0 }, all.x_range(), when, sel, &mut out);
         });
         if out.contains(&Did::View) { self.renew(); self.choose(sel); ui.ctx().request_repaint() }
+        out
+    }
+    /// The drawing `most` high: lying bars, each up to `row`, go behind its edge when they are many. `lines`: how wide the line under them is.
+    #[allow(clippy::too_many_arguments)]
+    fn body(&mut self, ui: &mut Ui, l: &Look, ink: &Paint, id: Id, most: f32, row: f32, lines: egui::Rangef, when: &str, sel: &HashSet<Of>, out: &mut Vec<Did>) {
+        let w = ui.available_width();
+        if self.shown.hidden() {
+            let place = ui.allocate_space(vec2(w, most)).1;
+            ui.new_child(egui::UiBuilder::new().max_rect(place)).vertical_centered(|ui| {
+                ui.add_space(most / 2.0 - 28.0);
+                ui.label(RichText::new(t!("Все ряды скрыты")).color(crate::sheets::paint(ink.soft)));
+                if link(ui, l, icons::EYE, t!("Показать все")).clicked() { for e in &self.shown.entries { self.choice.view.hidden.remove(&e.name); } out.push(Did::View) }
+            });
+            return
+        }
+        let h = if self.shown.form == Form::Bar { self.shown.tall(false, most, row) } else { most };
+        let long = h > most + 8.0;
+        ScrollArea::vertical().id_salt(id.with("scroll")).max_height(most).min_scrolled_height(most).auto_shrink([false, !long]).show(ui, |ui| self.field(ui, l, ink, id, vec2(ui.available_width(), h.floor()), when, sel, out));
+        if long { let r = ui.min_rect(); ui.painter().hline(lines, r.bottom() + 4.0, Stroke::new(1.0, l.line)); }
+    }
+    /// The chart of a form: its title, the forms a person may choose, the legend, the drawing; `high` with all of it.
+    pub fn small(&mut self, ui: &mut Ui, l: &Look, id: Id, high: f32, title: &str, legend: bool) -> Vec<Did> {
+        let (mut out, ink, top) = (vec![], Self::paint(l.dark), ui.cursor().top());
+        // one series needs no colour of its own: it takes that of the window
+        let own = [[l.main.r(), l.main.g(), l.main.b()]; 8];
+        let ink = &Paint { series: if self.shown.many || self.shown.form == Form::Pie { ink.series } else { own }, ..*ink };
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+        // a narrow field has no place for the buttons
+        let mut room = r.width();
+        if room >= 420.0 {
+            let mut side = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::right_to_left(egui::Align::Center)));
+            // the buttons are seen while the pointer is over the chart or one of them has the focus
+            let held = ui.memory(|m| m.focused()).and_then(|f| ui.ctx().read_response(f)).is_some_and(|f| r.contains_rect(f.rect));
+            let seen = held || ui.rect_contains_pointer(Rect::from_min_size(r.min, vec2(r.width(), high)));
+            if !seen { side.set_opacity(0.0) }
+            self.forms(&mut side, l, &mut out);
+            if seen { room = side.min_rect().left() - r.left() - 12.0 }
+        }
+        let left = if self.sign.is_empty() { 0.0 } else { icon(ui, pos2(r.left() + 8.0, r.center().y), self.sign, 16.0, l.muted); 24.0 };
+        look::text(ui, r.left_center() + vec2(left, 0.0), title, bold(look::TEXT), l.text, room - left);
+        if legend { self.legend(ui, l, ink, &mut out) }
+        let most = (high - (ui.cursor().top() - top)).max(90.0);
+        let none = HashSet::new();
+        self.body(ui, l, ink, id, most, 40.0, r.x_range(), "", &none, &mut out);
+        if out.contains(&Did::View) { self.renew(); ui.ctx().request_repaint() }
         out
     }
     #[allow(clippy::too_many_arguments)]
@@ -305,6 +339,7 @@ impl Pane {
     fn tip(&self, ui: &mut Ui, l: &Look, ink: &Paint, d: &Drawing, k: usize) {
         let (s, m) = (&self.shown, &d.marks[k]);
         ui.spacing_mut().item_spacing.y = 2.0;
+        if let (Some(f), [k]) = (&self.told, self.keys_of((m.entry, m.point))) { let t = f(k); if !t.is_empty() { ui.label(t); return } }
         let mut mates: Vec<usize> = (0..d.marks.len()).filter(|x| d.marks[*x].point == m.point).collect();
         if s.many && s.form != Form::Pie && mates.len() > 1 && (s.stacked || matches!(s.form, Form::Line | Form::Area)) {
             // as they stand

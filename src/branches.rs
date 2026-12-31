@@ -115,8 +115,9 @@ impl Interp {
     /// `Развернуть`, `Свернуть`, `Развернут` of a table with a tree.
     pub(crate) fn branch_state(&self, o: &Rc<Obj>, table: usize, low: &str, a: &[Value]) -> Res {
         let Some(Value::Num(_)) = a.first() else { return Ok(if matches!(low, "развернут" | "expanded") { Value::Bool(false) } else { Value::Undefined }) };
-        let id = crate::interp::idx(&a[0])?;
-        let Some(v) = self.tree_of(o, table) else { return Ok(if matches!(low, "развернут" | "expanded") { Value::Bool(false) } else { Value::Undefined }) };
+        // -1 is what a form keeps for "no row yet"
+        let id = usize::try_from(crate::interp::secs(&a[0])?).ok();
+        let (Some(v), Some(id)) = (self.tree_of(o, table), id) else { return Ok(if matches!(low, "развернут" | "expanded") { Value::Bool(false) } else { Value::Undefined }) };
         let Obj::Tree(t) = &*v else { return Ok(Value::Undefined) };
         let all = t.flat();
         let found = all.rows.borrow().iter().find(|r| row_id(r) == id).cloned().or_else(|| self.twigs(o, table).and_then(|v| v.into_iter().nth(id)).map(|x| x.row));
@@ -161,7 +162,7 @@ impl Record {
     pub(crate) fn more_get(&self, low: &str) -> Option<Value> { self.more.borrow().iter().find(|x| *x.0.low == *low).map(|x| x.1.clone()) }
     pub(crate) fn more_set(&self, low: &str, v: &Value) -> bool { match self.more.borrow_mut().iter_mut().find(|x| *x.0.low == *low) { Some(x) => { x.1 = db::fit(&x.0.ty, v); true } None => false } }
 }
-fn col(f: &Field) -> Col { Col { name: Text::from(&*f.name), low: Text::from(&*f.low), ty: f.ty.clone() } }
+pub(crate) fn col(f: &Field) -> Col { Col { name: Text::from(&*f.name), low: Text::from(&*f.low), ty: f.ty.clone() } }
 impl Interp {
     /// A new column in whatever a path leads to. `false`: columns cannot be added to such data.
     pub(crate) fn grow(&self, v: &Value, f: &Field) -> Res<bool> {
@@ -187,7 +188,9 @@ impl Interp {
         for (p, f) in &a.sub {
             let mut at = v.clone();
             for n in p.split('.').skip(1) { at = if matches!(at, Value::Obj(_)) { self.get(&at, n).unwrap_or(Value::Undefined) } else { Value::Undefined } }
-            if let Value::Obj(x) = &at { match &**x { Obj::RecordSet(s) if s.more.borrow().iter().any(|c| *c.low == *f.low) => s.dress(), Obj::RecordSet(_) => { self.grow(&at, f)?; } _ => {} } }
+            if let Value::Obj(x) = &at { match &**x { Obj::RecordSet(s) if s.more.borrow().iter().any(|c| *c.low == *f.low) => s.dress(), Obj::RecordSet(_) => { self.grow(&at, f)?; }
+                Obj::Table(_) | Obj::Tree(_) => { let all = self.get(&at, "колонки")?; if matches!(self.call_method(&all, "Найти", vec![Value::str(&f.name)])?, Value::Undefined) { self.grow(&at, f)?; } }
+                _ => {} } }
         }
         Ok(())
     }

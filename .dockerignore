@@ -5,6 +5,8 @@
 !build.rs
 !src
 !packaging
+# cargo reads its manifest even when no test is built
+!third_party
 !studio/fonts
 !LICENSE-MIT
 !LICENSE-APACHE

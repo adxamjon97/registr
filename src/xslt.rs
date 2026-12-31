@@ -81,6 +81,17 @@ impl Env for Vars {
             "system-property" => Got::Text(match text(0).as_str() { "xsl:version" => "1.0", "xsl:vendor" => "Registr", _ => "" }.into()),
             "element-available" | "function-available" => Got::Bool(false),
             n if n.ends_with(":node-set") => a.first().cloned()?,
+            // of EXSLT: parts of a text as elements `token`; without signs of its own the text is cut by spaces
+            "str:tokenize" | "str:split" => {
+                let (t, by) = (text(0), a.get(1).map(|_| text(1)));
+                let whole = n == "str:split";
+                let v: Vec<&str> = match &by { Some(b) if b.is_empty() => t.char_indices().map(|(k, c)| &t[k..k + c.len_utf8()]).collect(), Some(b) if whole => t.split(b.as_str()).collect(), Some(b) => t.split(|c| b.contains(c)).collect(), None if whole => t.split(' ').collect(), None => t.split(['\t', '\r', '\n', ' ']).collect() };
+                let mut s = vec![];
+                for x in v.into_iter().filter(|x| !x.is_empty()) {
+                    match r.t.make(crate::dom::Kind::Element, "token", None, "").and_then(|e| r.t.make(crate::dom::Kind::Text, "#text", None, x).map(|k| { r.t.add(e, k); e })) { Ok(e) => s.push(e), Err(e) => return Some(Err(e)) }
+                }
+                Got::Set(s)
+            }
             "document" => return Some(Err("XSL: document() не поддерживается".into())),
             _ => return None,
         }))

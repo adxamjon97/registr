@@ -90,7 +90,7 @@ fn wider(old: &str, new: &str) -> bool {
 fn wanted(cfg: &Config) -> Vec<Place> {
     let (mut out, mut seen) = (vec![], HashSet::new());
     for (object, m) in cfg.objects.iter().enumerate() {
-        if matches!(m.kind, Kind::Enum | Kind::Report | Kind::Processor | Kind::Journal) { continue }
+        if matches!(m.kind, Kind::Enum | Kind::Points | Kind::Report | Kind::Processor | Kind::Journal) { continue }
         let own = value::hex(&m.uuid);
         let mut table = |key: String, table: String, prefix: &str, fields: &[Field]| {
             // a number written by hand may be there twice: then the name tells
@@ -301,13 +301,10 @@ pub fn note(c: &Db, p: &Plan) -> R<()> {
     Ok(())
 }
 
-/// A copy of a file base beside it, before its data are rewritten. `None`: there is no file.
+/// A copy of a file base beside it, before its data are rewritten; it is read again before it gets its name. `None`: there is no file.
 pub fn backup(c: &Db, path: &str) -> R<Option<String>> {
     if c.is_pg() || path == ":memory:" || path.is_empty() { return Ok(None) }
-    let stamp = value::date_text(value::now(), "yyyyMMdd-HHmmss");
-    let p = std::path::Path::new(path);
-    let name = |k: usize| p.with_file_name(format!("{}.копия-{stamp}{}.db", p.file_stem().unwrap_or_default().to_string_lossy(), if k == 0 { String::new() } else { format!("-{k}") }));
-    let to = (0..).map(name).find(|f| !f.exists()).unwrap_or_default().to_string_lossy().into_owned();
-    c.run("VACUUM INTO ?1", &[Sql::Text(to.clone())])?;
+    let to = crate::origin::name_of_copy(path, "копия");
+    crate::keep::save_data(path, &to)?;
     Ok(Some(to))
 }

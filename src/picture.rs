@@ -186,14 +186,16 @@ pub fn unbase64(t: &str) -> Result<Vec<u8>, String> {
 pub enum Fit { /** As big as the file says, from the top left corner. */ Real, #[default] Stretch, /** As big as it can be with its proportions kept, in the middle. */ Keep }
 /// A picture on a document, anchored to cells: `rows` and `cols` are the first and the last cell, `offset` how far inside them its left, top, right and bottom are, in pixels.
 #[derive(Clone, Debug)]
-pub struct Picture { pub name: String, pub image: Option<Rc<Image>>, pub rows: (usize, usize), pub cols: (usize, usize), pub offset: [f32; 4], pub fit: Fit }
+pub struct Picture { pub name: String, pub image: Option<Rc<Image>>, pub rows: (usize, usize), pub cols: (usize, usize), pub offset: [f32; 4], pub fit: Fit, /** A chart instead of an image: that of Gantt or an ordinary one. */ pub gantt: Option<crate::placed::Placed> }
 /// A picture that may go to another thread: the file instead of the shared image.
 #[derive(Clone, Debug)]
-pub struct Pack { pub name: String, pub bytes: Option<Vec<u8>>, pub rows: (usize, usize), pub cols: (usize, usize), pub offset: [f32; 4], pub fit: Fit }
-impl Pack { pub fn picture(&self) -> Picture { Picture { name: self.name.clone(), image: self.bytes.as_ref().and_then(|b| Image::new(b.clone()).ok()).map(Rc::new), rows: self.rows, cols: self.cols, offset: self.offset, fit: self.fit } } }
+pub struct Pack { pub name: String, pub bytes: Option<Vec<u8>>, pub rows: (usize, usize), pub cols: (usize, usize), pub offset: [f32; 4], pub fit: Fit, pub gantt: Option<Box<crate::placed::Packed>> }
+impl Pack { pub fn picture(&self) -> Picture { Picture { name: self.name.clone(), image: self.bytes.as_ref().and_then(|b| Image::new(b.clone()).ok()).map(Rc::new), rows: self.rows, cols: self.cols, offset: self.offset, fit: self.fit, gantt: self.gantt.as_ref().map(|g| g.placed()) } } }
 impl Picture {
-    pub fn new(name: &str) -> Picture { Picture { name: name.into(), image: None, rows: (0, 0), cols: (0, 0), offset: [0.0; 4], fit: Fit::Stretch } }
-    pub fn pack(&self) -> Pack { Pack { name: self.name.clone(), bytes: self.image.as_ref().map(|i| i.bytes.clone()), rows: self.rows, cols: self.cols, offset: self.offset, fit: self.fit } }
+    pub fn new(name: &str) -> Picture { Picture { name: name.into(), image: None, rows: (0, 0), cols: (0, 0), offset: [0.0; 4], fit: Fit::Stretch, gantt: None } }
+    pub fn pack(&self) -> Pack { Pack { name: self.name.clone(), bytes: self.image.as_ref().map(|i| i.bytes.clone()), rows: self.rows, cols: self.cols, offset: self.offset, fit: self.fit, gantt: self.gantt.as_ref().map(|g| Box::new(g.pack())) } }
+    /// Whether there is something to draw.
+    pub fn seen(&self) -> bool { self.image.is_some() || self.gantt.is_some() }
     /// Where the image is drawn in the frame `q` (left, top, right, bottom); `None` for a picture without an image.
     pub fn frame(&self, q: [f32; 4]) -> Option<[f32; 4]> {
         let i = self.image.as_ref()?;

@@ -26,19 +26,24 @@ pack() { tar --sort=name --format=gnu --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --
 texts() {
   python3 packaging/third-party.py "$target" ${manifest:+"$manifest"} > "$1/THIRD-PARTY.txt"
   cp -R LICENSE-MIT LICENSE-APACHE README.md examples deploy "$1/"
+  # a configuration of our own that is not shown yet
+  rm -rf "$1/examples/markaz"
+  cp studio/src/news.txt "$1/NEWS.txt"
 }
 
 case $system in
 linux)
   target=${TARGET:-$arch-unknown-linux-gnu}
   n=registr-$v-linux-$arch; mkdir "$tmp/$n"
+  mkdir "$tmp/p"; cp "$core/registr" "$studio/registr-studio" "$tmp/p/"; core=$tmp/p studio=$tmp/p
+  python3 packaging/weak.py "$core/registr" "$studio/registr-studio"
   texts "$tmp/$n"
   install -m755 "$core/registr" "$studio/registr-studio" "$tmp/$n/"
   pack -C "$tmp" -cf - "$n" | gzip -9n > "$dist/$n.tar.gz"
 
   case $arch in x86_64) deb=amd64 ;; aarch64) deb=arm64 ;; *) echo "no .deb for $arch"; exit 1 ;; esac
-  # the oldest C library both programs start with
-  libc=$(objdump -T "$core/registr" "$studio/registr-studio" | sed -n 's/.*GLIBC_\([0-9.]*\).*/\1/p' | sort -Vu | tail -1)
+  # the oldest C library both programs start with; what they can do without (weak, `w`) does not count
+  libc=$(objdump -T "$core/registr" "$studio/registr-studio" | grep -v ' w ' | sed -n 's/.*GLIBC_\([0-9.]*\).*/\1/p' | sort -Vu | tail -1)
   echo "the programs need glibc $libc"
   d=$tmp/deb s=$tmp/deb/usr/share; mkdir -p "$d/usr/bin" "$s/applications" "$s/mime/packages" "$s/doc/registr"
   install -m755 "$core/registr" "$studio/registr-studio" "$d/usr/bin/"
@@ -54,7 +59,7 @@ linux)
 Package: registr
 Version: $v
 Architecture: $deb
-Maintainer: Registr contributors <noreply@github.com>
+Maintainer: Registr contributors <noreply@registr.invalid>
 Installed-Size: $(du -sk --apparent-size "$d" | cut -f1)
 Depends: libc6 (>= $libc), libgcc-s1, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1, libegl1, libgl1, libdbus-1-3
 Recommends: xdg-desktop-portal, ca-certificates, xdg-utils

@@ -90,6 +90,63 @@ pub fn highlight(line: &str, state: u32, out: &mut Vec<(usize, usize, u8)>) -> u
     }
     0
 }
+/// How a line begins for `paint`: outside a string, inside of a plain one, inside of a query, inside of one that has said nothing yet.
+const OUTSIDE: u32 = 0;
+const PLAIN: u32 = 1;
+const IN_QUERY: u32 = 2;
+const UNTOLD: u32 = 3;
+
+/// `highlight` for the eye alone: a query that stands in a string has the colours of a query, its names those of ordinary text.
+pub fn paint(line: &str, state: u32, out: &mut Vec<(usize, usize, u8)>) -> u32 {
+    let mut spans = vec![];
+    let is_open = highlight(line, u32::from(state != OUTSIDE), &mut spans) != 0;
+    let mut now = state;
+    for (index, (from, to, kind)) in spans.into_iter().enumerate() {
+        if kind != STR { out.push((from, to, kind)); continue }
+        let goes_on = index == 0 && state != OUTSIDE;
+        if !goes_on { now = UNTOLD }
+        // the quote or the `|` that a piece begins with, and the quote it ends with
+        let begin = from + usize::from(line[from..to].starts_with(['"', '|']));
+        let is_closed = !is_open || line[to..].chars().next().is_some();
+        let end = if is_closed && to > begin && line[begin..to].ends_with('"') { to - 1 } else { to };
+        let text = line[begin..end].trim_start();
+        if now == UNTOLD && !text.is_empty() {
+            let word = text.split(|letter| !is_word(letter)).next().unwrap_or("").to_lowercase();
+            now = if matches!(word.as_str(), "выбрать" | "уничтожить" | "select" | "drop") { IN_QUERY } else { PLAIN };
+        }
+        if now != IN_QUERY { out.push((from, to, STR)); continue }
+        if begin > from { out.push((from, begin, STR)) }
+        let mut inside = vec![];
+        query(&line[begin..end], &mut inside);
+        out.extend(inside.into_iter().map(|(from, to, kind)| (begin + from, begin + to, kind)));
+        if end < to { out.push((end, to, STR)) }
+    }
+    if is_open { now } else { OUTSIDE }
+}
+/// Words of a query, as a person sees one in the talk with the helper.
+const QUERY: &[&str] = &[
+    "выбрать", "разрешенные", "разрешённые", "различные", "первые", "как", "из", "где", "сгруппировать", "упорядочить", "по", "имеющие", "итоги", "общие", "возр", "убыв", "иерархии", "иерархия",
+    "внутреннее", "левое", "правое", "полное", "внешнее", "соединение", "объединить", "все", "поместить", "индексировать", "уничтожить", "автоупорядочивание", "и", "или", "не", "в", "между", "подобно", "есть", "null", "истина", "ложь", "неопределено",
+    "выбор", "когда", "тогда", "иначе", "конец", "ссылка", "выразить", "значение",
+    "select", "allowed", "distinct", "top", "as", "from", "where", "group", "order", "by", "having", "totals", "overall", "asc", "desc", "inner", "left", "right", "full", "outer", "join", "on", "union", "all", "into", "and", "or", "not", "in", "between", "like", "is", "true", "false", "case", "when", "then", "else", "end", "refs", "cast", "value",
+];
+/// Colours of one line of a query.
+pub fn query(line: &str, out: &mut Vec<(usize, usize, u8)>) {
+    let mut i = 0;
+    while let Some(c) = line[i..].chars().next() {
+        let rest = &line[i..];
+        if rest.starts_with("//") { out.push((i, line.len(), COM)); return }
+        let from = i;
+        if c == '"' { i = string_end(line, i + 1).unwrap_or(line.len()); out.push((from, i, STR)) }
+        else if c == '&' { i += 1 + rest[1..].find(|x| !is_word(x)).unwrap_or(rest.len() - 1); out.push((from, i, PRE)) }
+        else if c.is_ascii_digit() { i += rest.find(|x: char| !x.is_ascii_digit() && x != '.').unwrap_or(rest.len()); out.push((from, i, NUM)) }
+        else if is_word(c) {
+            i += rest.find(|x| !is_word(x)).unwrap_or(rest.len());
+            let after_dot = line[..from].ends_with('.');
+            if !after_dot && QUERY.contains(&line[from..i].to_lowercase().as_str()) { out.push((from, i, KW)) } else if !after_dot && line[i..].starts_with('(') { out.push((from, i, FN)) }
+        } else { i += c.len_utf8() }
+    }
+}
 /// The byte after the closing quote; `""` is a quote in the text.
 fn string_end(line: &str, from: usize) -> Option<usize> {
     let mut i = from;
@@ -171,6 +228,8 @@ pub fn cut_comment(l: &str) -> &str {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Problem { pub line: usize, /** Letters from 1; 0, 0: the whole line. */ pub from: usize, pub to: usize, pub warn: bool, pub text: String }
+/// What is wrong in a query of a module: a warning, for the text may still be changed before it runs.
+impl From<registr::query_check::Fault> for Problem { fn from(f: registr::query_check::Fault) -> Self { Self { line: f.line, from: f.from, to: f.to, warn: true, text: f.text } } }
 
 /// Exported methods of the common modules, by lower-case names.
 pub type Exports = HashMap<String, HashSet<String>>;
@@ -245,6 +304,21 @@ mod tests {
         assert_eq!(colours("\t|ИЗ А\"; Б(1);", 1), (vec![("|ИЗ А\"", STR), ("Б", FN), ("1", NUM)], 0));
         assert_eq!(colours("&НаСервере", 0).0, [("&НаСервере", PRE)]);
         assert_eq!(colours("Х = '20260101';", 0).0, [("'20260101'", NUM)]);
+    }
+    #[test]
+    fn a_query_in_a_string_has_its_colours() {
+        let lines = ["Запрос = Новый Запрос(\"", "  |ВЫБРАТЬ", "  |  Товары.Код КАК Код", "  // пояснение", "  |ИЗ", "  |  Справочник.Товары КАК Товары", "  |ГДЕ Товары.Код = &Код\");", "Текст = \"из жизни\";"];
+        let mut state = 0;
+        let seen: Vec<Vec<(&str, u8)>> = lines.iter().map(|line| { let mut spans = vec![]; state = paint(line, state, &mut spans); spans.into_iter().map(|(from, to, kind)| (&line[from..to], kind)).collect() }).collect();
+        assert_eq!(seen[0], [("Новый", KW), ("Запрос", TYP), ("\"", STR)], "the string begins");
+        assert_eq!(seen[1], [("|", STR), ("ВЫБРАТЬ", KW)], "the first word tells that it is a query");
+        assert_eq!(seen[2], [("|", STR), ("КАК", KW)], "names are ordinary text");
+        assert_eq!(seen[3], [("// пояснение", COM)], "a remark between");
+        assert_eq!(seen[6], [("|", STR), ("ГДЕ", KW), ("&Код", PRE), ("\"", STR)], "a parameter and the end of the string");
+        assert_eq!(seen[7], [("\"из жизни\"", STR)], "an ordinary string stays one");
+        let mut spans = vec![];
+        assert_eq!(paint("Т = \"ВЫБРАТЬ 1 КАК А\"; Б = \"или\"", 0, &mut spans), 0, "both strings are closed");
+        assert_eq!(spans.iter().map(|span| span.2).collect::<Vec<_>>(), [STR, KW, NUM, KW, STR, STR], "a query in one line, then a plain string");
     }
     #[test]
     fn methods_of_a_broken_module() {

@@ -49,7 +49,7 @@ pub fn rows(ui: &mut Ui, l: &Look, id: Id, size: egui::Vec2, high: f32, n: usize
     }
 }
 
-fn date(t: &str) -> Option<i64> {
+pub fn date(t: &str) -> Option<i64> {
     let p: Vec<&str> = t.trim().split('.').collect();
     let [d, m, y] = p[..] else { return None };
     if y.len() != 4 { return None }

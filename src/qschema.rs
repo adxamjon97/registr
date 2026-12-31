@@ -9,6 +9,9 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+#[path = "query_draft.rs"]
+pub mod draft;
+
 type R<T> = Result<T, String>;
 /// Queries inside queries.
 const DEEP: usize = 100;
@@ -65,7 +68,7 @@ impl Query {
 }
 
 // ---- from a text
-struct Cut<'a> { c: &'a [char], t: Vec<Bit>, i: usize, home: Weak<Schema>, who: &'a Interp, deep: usize }
+struct Cut<'a> { c: &'a [char], t: Vec<Bit>, i: usize, home: Weak<Schema>, /** Knows the fields behind `*`. */ who: Option<&'a Interp>, deep: usize }
 impl Cut<'_> {
     /// A word of the language at this place; names after a dot and after `КАК` are not.
     fn at(&self, n: usize) -> &str { self.t.get(self.i + n).filter(|b| b.what != What::Rest && !(b.what == What::Word && self.i + n > 0 && matches!(self.t[self.i + n - 1].low.as_str(), "." | "как"))).map_or("", |b| &b.low) }
@@ -197,7 +200,7 @@ impl Cut<'_> {
             if let Some(of) = star {
                 let mut v = vec![];
                 let mut known = true;
-                for s in o.sources.borrow().iter().filter(|s| of.as_ref().is_none_or(|x| s.alias.borrow().to_lowercase() == *x)) { match fields_of(self.who, s) { Some(f) => v.extend(f.into_iter().filter(|f| f.2.is_none()).map(|f| (format!("{}.{}", s.alias.borrow(), f.0), f.0))), None => known = false } }
+                for s in o.sources.borrow().iter().filter(|s| of.as_ref().is_none_or(|x| s.alias.borrow().to_lowercase() == *x)) { match self.who.and_then(|w| fields_of(w, s)) { Some(f) => v.extend(f.into_iter().filter(|f| f.2.is_none()).map(|f| (format!("{}.{}", s.alias.borrow(), f.0), f.0))), None => known = false } }
                 if known && !v.is_empty() { for (e, f) in v { n += 1; o.fields.borrow_mut().push(e); if first { column(q, &f) } } continue }
                 n += 1;
                 o.fields.borrow_mut().push(e.clone());
@@ -205,7 +208,7 @@ impl Cut<'_> {
                 continue
             }
             n += 1;
-            if first { let name = name.unwrap_or_else(|| own_name(&e, n)); q.cols.borrow_mut().push(Rc::new(RefCell::new(name))) }
+            if first { match name { Some(name) => q.cols.borrow_mut().push(Rc::new(RefCell::new(name))), None => column(q, &own_name(&e, n, &o)) } }
             o.fields.borrow_mut().push(e);
         }
         Ok(o)
@@ -258,15 +261,15 @@ fn parted(t: &[Bit]) -> (usize, Option<usize>) {
     let word = matches!(t[n - 1].low.as_str(), "конец" | "null" | "иерархии" | "hierarchy");
     if operand && !word { (n - 1, Some(n - 1)) } else { (n, None) }
 }
-/// `Т.Контрагент.ИНН` → `КонтрагентИНН`; others have a number.
-fn own_name(e: &str, n: usize) -> String {
+/// `Т.Контрагент.ИНН` and `Контрагент.ИНН` → `КонтрагентИНН`; others have a number.
+fn own_name(e: &str, n: usize, o: &Op) -> String {
     let c: Vec<char> = e.chars().collect();
     let t = words(&c).unwrap_or_default();
     // of a tabular section with its fields: the name of the section
     let end = t.windows(2).position(|w| w[0].low == "." && w[1].low == "(").unwrap_or(t.len());
     let p: Vec<String> = t[..end].iter().step_by(2).map(|b| c[b.from..b.to].iter().collect()).collect();
     let good = !t.is_empty() && t[..end].iter().enumerate().all(|(k, b)| if k % 2 == 0 { b.what == What::Word } else { b.low == "." }) && (p.len() > 1 || !matches!(t[0].low.as_str(), "истина" | "ложь" | "неопределено" | "null"));
-    if !good { format!("Поле{n}") } else if end < t.len() { p[p.len() - 1].clone() } else if p.len() > 1 { p[1..].concat() } else { p[0].clone() }
+    if !good { format!("Поле{n}") } else if end < t.len() { p[p.len() - 1].clone() } else { let table = |k: usize| p.len() > k + 1 && o.sources.borrow().iter().any(|s| s.alias.borrow().to_lowercase() == p[k].to_lowercase()); p[if table(0) { 1 } else if table(1) { 2 } else { 0 }..].concat() }
 }
 fn alias_of(name: &str) -> String { let p: Vec<&str> = name.split('.').collect(); if p.len() > 2 { p[1..].concat() } else { p.last().unwrap_or(&"").trim_start_matches('&').to_string() } }
 /// A new column with a name nobody has.
@@ -590,7 +593,7 @@ impl Extra for Items {
                     let n = given(a, 1).map(idx).transpose()?.unwrap_or(size).min(size);
                     self.op().fields.borrow_mut().insert(n, x.clone());
                     let only = q.ops.borrow().len() == 1;
-                    if only || self.op().fields.borrow().len() > q.cols.borrow().len() { column(q, &own_name(&x, n + 1)); if only { let c = q.cols.borrow_mut().pop().expect("just put"); q.cols.borrow_mut().insert(n, c) } }
+                    if only || self.op().fields.borrow().len() > q.cols.borrow().len() { column(q, &own_name(&x, n + 1, &self.op())); if only { let c = q.cols.borrow_mut().pop().expect("just put"); q.cols.borrow_mut().insert(n, c) } }
                     value(Expr(x))
                 }
                 _ => { let x = checked(words_of(i, need(a, 0)?)?)?; let n = given(a, 1).filter(|v| matches!(v, Value::Num(_))).map(idx).transpose()?.unwrap_or(size).min(size); self.texts(|v| v.insert(n, x.clone())); value(Expr(x)) }
@@ -672,7 +675,7 @@ impl Extra for SchemaObj {
                 // the language itself says what is wrong with a text
                 crate::query::batch_ok(&t)?;
                 let c: Vec<char> = t.chars().collect();
-                let v = Cut { c: &c, t: words(&c)?, i: 0, home: Rc::downgrade(&self.0), who: i, deep: 0 }.batch()?;
+                let v = Cut { c: &c, t: words(&c)?, i: 0, home: Rc::downgrade(&self.0), who: Some(i), deep: 0 }.batch()?;
                 *self.0.batch.borrow_mut() = v;
                 Value::Undefined
             }

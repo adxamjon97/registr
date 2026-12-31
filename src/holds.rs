@@ -43,7 +43,7 @@ impl Interp {
             None => {}
         }
         // a job or a command has no seat until it needs one. Inside a transaction it cannot take it, and does not have to: the transaction keeps others away
-        if self.seat.borrow().is_none() && !self.db.in_tx() { if let Some(b) = self.jobs.file().map(str::to_string) { self.sit(&b, || {})? } }
+        if self.seat.borrow().is_none() && !self.db.alone() { if let Some(b) = self.jobs.file().map(str::to_string) { self.sit(&b, || {})? } }
         self.not_held(x)?;
         if let Some(me) = self.seat.borrow().as_ref().map(Seat::id) {
             let (key, me) = (self.key(x), Sql::Blob(me.to_vec()));
@@ -85,6 +85,15 @@ impl Interp {
         Ok(())
     }
     pub(crate) fn free_object(&self, d: &crate::objects::Data) -> Res<()> { d.held.borrow_mut().take(); self.let_go() }
+    /// The object of a form as if its person had begun to change it, or lets it go; a new object nobody else sees.
+    pub(crate) fn hold_form(&self, o: &std::rc::Rc<crate::objects::Obj>, on: bool) -> Res<()> {
+        let Ok(Value::Ref(m, id)) = self.main_value(o).and_then(|v| self.get(&v, "ссылка")) else { return Ok(()) };
+        if id == [0; 16] { return Ok(()) }
+        let by = &crate::form::form(o).id;
+        if !on { return self.free((m, id), by) }
+        self.let_go()?;
+        self.hold((m, id), by)
+    }
     pub(crate) fn holds_call(&self, low: &str, a: &[Value]) -> Option<Res> {
         let arg = |i: usize| a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted") && !matches!(v, Value::Undefined));
         let by = |i: usize| arg(i).map_or(Ok(String::new()), |v| self.text(v).map(|s| s.to_string()));

@@ -2,8 +2,41 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## Unreleased
+## 0.3.2 (2026-12-31)
 
+- A guide for developers in nine chapters and nine ready solutions with code that a test runs, in three languages.
+- The anonymous count for the makers has a place, `https://ochiqregistr.uz/report`, in programs from the site. It is off until a person agrees, goes once a day, and the page «Feedback and the centre» shows every byte before.
+- Standards of code: 17 rules with the reason, a wrong and a right example in three languages, on the site and in the search. `registr check <configuration> --standards` finds 12 of them by itself; a remark with the number (`// S-1: why`) says that a place is meant.
+- A query that stands in a string has the colours of a query in the editor, in the comparison of versions and on the site; its text stands one step inside, and Enter puts the edge and the `|`.
+- Quiet updates of the program with windows: a new version is found, checked by its signature and put beside the old one while a person works, and takes over when the last window is closed, at night or by a button. A version that shows no window gives its place back by itself. The source is a site or a shared folder: `registr sign --site`.
+- The window of a kiosk has no line round it; the list of bases always opens in the middle of the screen.
+- Texts of a base stand in the order of words, as in 1C:Enterprise: `Ö` beside `O`, `ё` beside `е`, and `ЕЛЬ` finds `Ель`. A base in a file and one in PostgreSQL agree. An old base learns it when it is opened first; a copy is made before.
+- `Окр` takes the mode «15 as 10», a quotient has 27 digits after the point, texts are compared by the dictionary in `<`, `СтрСравнить` and sorted tables.
+- A query for items without turnovers is about thirty times quicker.
+- A posted document survives a power cut; a new release copies a base before it changes it; `registr check` compares totals with records and repairs them.
+- A service of a configuration can give pages to customers; `REGISTR_HTTP_GUEST` lets it be read without a name.
+- `bench/`: the same questions for 1C:Enterprise and Registr. What 1C has answered is a test.
+- No white line at the top of a full screen in Windows.
+- Large reports take half the memory: a report of a million rows 2.2 GB and not 4.1.
+- The number of a document is seen in the heading of its form when the window is narrow; no black line at the bottom of a full screen in Windows.
+- **Last slices of information registers** (`СрезПоследних`, `СрезПервых`) walk an index of the dimensions with the period instead of reading the whole history; on a million records of 10 000 prices about ten times quicker. The index of such registers is made anew when a base is opened first.
+- The window "HTTP services" of the designer: all addresses in one table with what their functions take and answer; it asks a server of its own about each `GET`, calls any line by hand, makes a function that is missing and saves OpenAPI. Modules of HTTP services stand in the tree and are edited there.
+- The window "Devices" of the client: a receipt printer, a scanner, a label printer (TSPL, ZPL, EPL), scales (a line or CAS) and a customer screen are set up for the computer and tried at once, the same on Windows, Linux and macOS. In code: `Новый ПринтерЧеков()`, `ПринтерЭтикеток`, `ПолучитьВесСВесов`, `РазобратьВесовойШтрихкод`, `ПоказатьПокупателю`. Printers of the system take raw commands: `"printer:Name"`.
+- Totals of a register are counted anew much faster when the base is larger than the memory: 36 s and not 146 in a check with 2 million sales.
+- The window "Publish on a web server" of the designer: a ready file for nginx, Apache, Caddy or IIS, or a command for Registr itself or a container; it starts the server and checks the address. `registr publish nginx <name>` gives the same file.
+- `registr http` speaks HTTPS itself: `REGISTR_HTTP_CERT` and `REGISTR_HTTP_KEY`, files in PEM; a new certificate is taken without a restart. `REGISTR_HTTP_ONLY` opens only the services that are named.
+- `registr openapi`: a table of HTTP services (method, address, function, parameters, codes, faults), their description as OpenAPI 3.0, and `--check`, which asks a server that works. Only `GET` is called.
+- `Dockerfile.small`: an image with one static program and nothing else, 39 MB. Programs for musl take memory from mimalloc.
+- gRPC passes nginx, Caddy and Apache: `deploy/nginx`, `deploy/Caddyfile`, `deploy/apache`. `deploy/iis/web.config` is written and not tried yet.
+- Modes of the window: normal, workplace, full-screen workplace and kiosk; `КлиентскоеПриложение.УстановитьРежимОсновногоОкна`, `--mode`, a page «Как открывать» for each base. Sizes for a finger, a keyboard on the screen, a code to leave the kiosk.
+- `registr fill` writes made-up data for any configuration, `registr measure` times everyday questions, `registr grow` finds the size at which a base in a file gets slow.
+- The first page counts its numbers anew when a person comes back to it.
+- The list of bases opens in the middle of the screen, its sides in the golden ratio; the designer and the work of a user fill the screen.
+- A long title of a document keeps its number; the words of the heading of a report are not broken.
+- Printed forms are saved as PDF first, reports as Excel; files go to the documents of the person, not to the folder of the program. A wrong folder of a data file is named at once.
+- `REGISTR_SHOT=<file.png>` keeps a picture of the window; the workflow «Window» opens the program on macOS, Windows and Linux with it.
+- `registr version` and the window have one version.
+- Windows without OpenGL 2 (a virtual machine, a video card without its driver): the window is drawn with Direct3D 12, and the next start remembers it. When nothing can draw it, a message says so.
 - Regular expressions and time zones in the language.
 - Objects keep a version: a change made by somebody else in the meantime is not overwritten. References are found before objects are deleted.
 - The window compares two changes of one object and puts them together, shows where an object is used, and deletes marked objects that nothing needs.
@@ -47,10 +80,100 @@ The format follows [Keep a Changelog](https://keepachangelog.com), versions foll
 - The printer window: printer, copies, pages, paper, scale, PDF. A stopped or missing printer is told at once. Not tried on a real printer yet.
 - The window of the event journal and the first page (`HomePageWorkArea.xml`).
 - External reports and data processors from XML folders, and from `.epf` and `.erf` through edtconv; safe mode and permissions (`registr allow`).
-- `registr http` for servers: `/healthz`, trusted proxies, a gentle stop, passwords from files, reconnection to PostgreSQL. `Dockerfile`, `compose.yaml`, nginx, Caddy, systemd, a Kubernetes example, a `Jenkinsfile`; `.rpm` packages. See `docs/ornatish.md`.
+- `registr http` for servers: `/healthz`, trusted proxies, a gentle stop, passwords from files, reconnection to PostgreSQL. `Dockerfile`, `compose.yaml`, nginx, Caddy, systemd, a Kubernetes example, a `packaging/Jenkinsfile`; `.rpm` packages. See `docs/ornatish.md`.
 - Documents are posted twice as fast, strings and tables are quicker, and БСП takes about 40 % less memory.
 - The mark of a check box stands in its middle.
 - The trial windows on iced and Win32 are gone: the window is egui.
+- `ТокенДоступа` and `ПроверитьТокенДоступа` (JWT); `registr http` takes tokens of providers the administrator names with `registr tokens`; `КлиентOAuth` signs in through the browser with PKCE.
+- `ЗаписатьCBOR` and `ПрочитатьCBOR`: exchange files smaller and faster than JSON.
+- `registr mcp <configuration> <base>`: a program with a language model reads a base with the rights of its user. It cannot write. `registr http` answers at `/mcp` when `REGISTR_HTTP_MCP=1`.
+- Lists inside forms of a configuration have reference filters, a calculated column, totals and printing, as the window's own lists do.
+- A form with `LockWholeInterface` lets nothing else be opened until it is closed.
+- `registr docs <folder> [configuration …]` writes a documentation site of plain files in three languages: the language with examples that are really run, and pages of every object of a configuration.
+- Groups of forms fold and pop up (`Скрыть`, `Показать`, `Скрыта`); what was folded is remembered.
+- Reports open through a common form of the configuration; `СкомпоноватьРезультат`; `ПостроительОтчета` and `ПостроительЗапроса`.
+- `СписокЗначений.Вставить()` without arguments no longer fails, and sorting downwards works.
+- Charts on forms: the object `Диаграмма` with points, series and a table as its source; the chart field with a menu of kinds, hints and an answer to a click. Groups with a frame and a large number make cards.
+- A map on forms: `ГеографическаяСхема` colours countries, regions and districts of Uzbekistan by numbers, a press chooses an area, the choice is remembered for each user. `ЗагрузитьКартуОбласти` adds a detailed map of one area. Borders are from Natural Earth and geoBoundaries (CC BY 3.0 IGO), names from Unicode CLDR.
+- A document that is never posted (`Проведение: Запретить`) does not offer posting in forms of the configuration either.
+- Integration services: `СервисыИнтеграции` with channels. A message is written with the document in one transaction, sent by `registr http`, `registr jobs` or `registr queue`, repeated after a fault and processed once.
+- Tables go to `.parquet`, `.csv` and `.csv.gz` files and back: `ЗаписатьТаблицуВФайл`, `ПрочитатьТаблицуИзФайла`, `registr export`.
+- A role that says nothing of a channel of an integration service does not allow it.
+- `ИнтернетПочта` reads mail by IMAP and POP3: letters, headers, attachments, flags, folders. Nothing is deleted from a server unless the module asks. Not tried with a real mail server yet.
+- Cities of the map have Russian names, those of Uzbekistan and well-known ones Uzbek names; `НазваниеОбластиКарты`.
+- Free pages: numbers, charts, rankings, lists, buttons, maps, texts and pictures on a grid of 12 columns that fits a computer, a tablet and a phone; a constructor for administrators. A page comes with a configuration as a common template.
+- A helper with a language model, off until an administrator turns it on. In the user's window a question becomes a query that runs with the rights of that user; in the configurator it proposes a change of a module that a person accepts. The model may be local, Claude, or any server with `/v1/chat/completions`. It never writes to the base, rows are sent only after a yes. Tried with a pretended server only.
+- A query that is only checked no longer leaves wrong row restrictions for the session.
+- `registr ask` puts a question to the helper from the command line; `tests/ai` holds 16 questions in three languages with queries to compare the answers with.
+- `registr usage`: daily counts of what people open and use, without values and without names, only in the base itself. Off until an administrator turns it on.
+- `ДатаУстаревания` of a message: a message that is too old is not sent and not processed. The sender keeps its connection.
+- `.gz`, `.zip`, `.xlsx` and `.pdf` files are smaller (a test table by 26 %).
+- PostgreSQL: a new document no longer sorts the whole table to get its number.
+- The first documents of a new year get their numbers as fast as the rest: the search no longer walks through the old year.
+- `ПакетProtobuf`, `КлиентConnect`, `ВызовConnect`: messages by a `.proto` text and unary calls of the Connect protocol, checked against the official JavaScript library. `Протокол = "grpc"` speaks plain gRPC over HTTP/2, and `registr http` answers it on the same port; checked against `@grpc/grpc-js`. Streams of both protocols are arrays of messages; a gRPC client may take them one by one with a handler, as they come. Our own service sends its stream when all of it is ready.
+- `registr provider`: a user may sign in with the account of an organisation (OpenID Connect). The window has no button for it yet; not tried with a real provider.
+- The reference describes every function the interpreter knows (395 names).
+- The text of a type keeps its capitals: `ЧтениеJSON`, not `Чтениеjson`.
+- The helper speaks to Ollama in its own words: a context that is long enough, no thinking aloud (`REGISTR_AI_THINK=1` allows it), and models of a cloud are not taken for local ones.
+- A small model on this computer no longer writes queries. It picks a table, columns, totals and conditions from lists, and the program builds the query. Names from the question (`Vostok`, `Лолы`), months, «by warehouses» and «whom do we owe» are read by the program itself. Answers of `qwen3:4b-instruct` in `tests/ai`: 0 of 16 before; 40 of 44 now, 1.8 s each on a GPU of 8 GB, but it was mended by these questions. On 12 it had not seen, 8.
+- A filter that a person sets five times in a row in a list is offered to stay for good: one line above the rows, one offer a day, with an undo. Works where counting of usage is on; an administrator turns it on in the menu of settings.
+- The sign-in window has a button for the account of an organisation (OpenID Connect) when the base has a provider. Tried from end to end with a provider of our own, not yet with a real one.
+- The first start asks whether reports about faults may be sent. The answer is no until the person ticks it, and there is no address to send to yet.
+- The helper works with any local server that speaks `/v1/chat/completions`, tried with `llama-server` of llama.cpp. A server that is not running is named with its address, loading of a model is waited for and told of, and an answer that the server could not bring into shape (502 `structured_output_failed`) is asked for again. The parts of every answer are checked here: a condition written in another way is no longer left out in silence.
+- Business processes go along their maps (`Flowchart.xml`): tasks, conditions, choices, parallel ways, joins, automatic actions, processes inside, completion. `Старт`, `ВыполнитьЗадачу`, `ПроверитьВыполнение`, `ТочкиМаршрута` work; every step is one transaction. The XML of blocks other than tasks, conditions, start and end was not seen in a real dump and is guessed.
+- The configurator draws these maps: blocks, lines, who does it, and conditions without code that are written into the module as plain BSL.
+- The user's window shows a running process on its map with a story of who has done what, and a button to close a task of one's own.
+- The configurator lays out a module by a style (Alt+Shift+F): queries clause by clause, even assignments, brackets after `Новый`. It also tells of what a person may write better himself; these remarks can be turned off.
+- Extensions of a configuration (`registr ext`, `РасширенияКонфигурации`): `&Перед`, `&После`, `&Вместо`, `&ИзменениеИКонтроль`, own and adopted objects, forms, roles. They are joined at the start and cost nothing later. A real `.cfe` goes through edtconv; safe mode of an extension is only kept, not applied.
+- The reference of the language beside the code (F1), with a search by meaning, and a hint of parameters inside brackets.
+- The editor shows blanks and tabs, colours levels and pairs of brackets, has a ruler at column 120, folds blocks and goes back to earlier places.
+- Tables, fields and aliases in the texts of queries are checked while one writes, and by `registr check`.
+- Breakpoints with a condition, a pass number or a message; stop at errors; run to the cursor; breakpoints in modules of forms and commands.
+- `ЗапуститьПриложение` and `КомандаСистемы` start programs the administrator allows; `ПолучитьФорму` makes a form when there is none; `Состояние`, `ОткрытьСправку` and Ctrl+Break work.
+- `REGISTR_PROFILE=file.json` measures lines, the tree of calls and repeated queries; `registr profile` shows a measurement, compares two and writes the coverage as lcov.
+- `registr test` runs tests written in the language of the configuration, each in a transaction that is taken back, in parallel, with a JUnit report.
+- TLS with PostgreSQL: `sslmode` and `sslrootcert` as in libpq.
+- The body of the application module runs, its exported variables and methods are seen by forms. A column `Ссылка.Наименование` without a name of its own is `СсылкаНаименование`.
+- A form that fails to open tells why in a window.
+- Tests of forms without a screen inside `registr test`: open a form, type, press, answer questions; a failure shows the form as text.
+- БСП 3.1.12 starts on SQLite and PostgreSQL when the base is given as a folder; `registr meta --unread` lists what is not read from a configuration.
+- Lists filter by fields of the main table that the query does not select, and by the fields in braces (`{ГДЕ … КАК …}`); a condition in braces works only when its parameters are set.
+- Series of codes, levels of groups, mandatory and leading dimensions, predefined items kept by hand, the time zone of a base; `registr forms --press` presses the buttons too.
+- The assistant tells a model about the configuration once: a server on this computer reads only the question then. «The largest» is counted by the sum, purchases of a customer are sales, what somebody has paid is a payment.
+- `ЗаписьFastInfoset`, `ЧтениеFastInfoset`; `ПолучитьКартуМаршрута` with `ГрафическаяСхема` in a form; links of record keys; `str:tokenize` and `str:split` in XSLT.
+- A layout for a collection of values (`ГенераторМакетаКомпоновкиДанныхДляКоллекцииЗначений`) gives modules ready queries with the filter and its parameters.
+- A list held to one value by its filter makes new things with this value; `FillFromFillingValue` of attributes, dimensions and standard attributes says which fields take it. `ТекстЗаполнения`: what was typed into a field that found nothing.
+- `RegisterRecordsDeletion` = `AutoDeleteOnUnpost`: a module that posts again sees the records of the earlier posting.
+- `ДиалогРедактированияСтандартногоПериода` and `ПоказатьВводЗначения` of a period open the choice that lists and reports have.
+- A table stands on its first row as soon as it is seen, and `ПриАктивизацииСтроки` hears of it.
+- `Владелец()` of a row has the rows of its table or tree; a tabular section passes through a nested query; braces of builders are left out of a query; `Примечание` of cells; forms of settings storages; `ЗначениеВРеквизитФормы` fills a tree in its place.
+- Gantt charts of spreadsheets: read from templates, filled by modules, shown, printed and saved.
+- `ДополнительныеНастройкиАутентификации`: settings of password recovery (the SMTP password is not kept) and a list of leaked passwords that are refused.
+- Order by what is not selected, also with `РАЗЛИЧНЫЕ`, unions and totals; tabular sections in every part of a union; an unloaded result keeps the types of its columns.
+- Configurator: a window that measures how fast code runs, with times beside the lines, repeated queries and comparison with an earlier measurement.
+- Configurator: a builder of queries (Ctrl+Shift+Q) with tables, joins, conditions, groups, unions, a map of the package and a trial run.
+- Configurator: who changed a line and when, and the history of a line (needs git).
+- Tests take away the folders they make.
+- `ЗаписьИсторииДанных` of objects and record sets passes values between modules; no history of data is kept yet.
+- `ДиалогРасписанияРегламентногоЗадания` and `ДиалогВыбораШрифта`: a schedule is said in one sentence with its next runs beside it, a font is chosen from those of the system.
+- «Настроить список…»: conditions, order, groups and colours of a list, kept for the user; the settings a form gives its list (`ПорядокЭлементов`, groups, appearance) are read.
+- A window of extensions: what each of them changes, adding, order, switching off, saving; `registr ext … what <name>` says the same in the terminal.
+- Scheduled jobs in the event journal: start, end and errors, each run with a session number of its own.
+- An extension with which the configuration cannot be loaded is refused with the reason, before it is kept. Code of an extension in safe mode really runs in safe mode.
+- Debugger: background jobs, code of `Выполнить` and `Вычислить`, collections opened by parts, values changed while standing.
+- Charts in templates of spreadsheet documents; native Excel charts in XLSX, also from reports.
+- Configurator: an editor of forms. The real form stands in the middle, elements are dragged, events write their procedure. Files change only where something was edited.
+- Configurator: an editor of the rights of a role, with conditions for rows that are checked on the base, and templates.
+- Configurator, `registr compare` and `registr merge`: two configurations (a folder, a `.cf`, a branch of git) are compared and put together, with disputes settled by a person and a way back.
+- `ДокументPDF` reads files of PDF made by others, turns their pages into pictures, puts pictures and spreadsheet documents on them and writes them, with a password too. Documents of Word, Excel and OpenDocument are read as pages through LibreOffice, if it is installed. A spreadsheet document is written to a stream; it went to a file named after the stream before.
+- A viewer for PDF, Word, Excel and OpenDocument: `ДокументPDF.Показать`, `ПолеPDFДокумента` on a form, a file dropped on the window. Only the pages that are seen are drawn. Printing and saving stand above the pages.
+- Extensions work in the program for Windows: folders were joined by links that could not be followed.
+- Windows: the update agent finds the configuration it has to renew, the check command of the administrator may have quotes, a coverage file has slashes that its readers know.
+- `Развернуть` and `Свернуть` of a tree leave -1, a row that has not been chosen, alone.
+- `registr merge <folder> --branch <name>` puts a branch of git into ours in two passes, configurations first, then extensions, which are checked against what has come out. New methods that both sides have added at one place are all taken.
+- Tests write modules of BSL as they look in 1C, with `bsl_text!` of Andoza.
+- The panel of sections shows the pictures of subsystems, what this person opens most, groups that fold, and makes a new thing without its list. Our signs come back in the settings.
+- `ПолучитьКонтрольнуюСуммуКонфигурации`, `ПолучитьКонтрольнуюСуммуРасширенияКонфигурации`, `registr checksum`; `ЧтениеФайлаАрхива` takes a file of a ZIP archive straight into memory.
 
 ## 0.1.0
 

@@ -1,5 +1,6 @@
 //! `ФоновыеЗадания` and `ВременноеХранилище`. A job runs on its own thread as a session of its own: another `Interp` with its own
 //! connection and session parameters. Values of the language do not leave their thread: what goes over is a copy, a `Cargo`.
+use crate::journal::{Level, Said};
 use crate::text::Text;
 use crate::db::{Db, R, Stopper};
 use crate::interp::{Exc, Interp, Res, num, struct_put, truth};
@@ -13,7 +14,7 @@ use rust_decimal::Decimal;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
@@ -94,7 +95,7 @@ impl Cargo {
                 let cols: Vec<Rc<Vec<f32>>> = p.cols.iter().cloned().map(Rc::new).collect();
                 let styles: Vec<Rc<sheet::Style>> = p.styles.iter().cloned().map(Rc::new).collect();
                 let rows = p.rows.iter().map(|r| sheet::Row { height: r.height, page: r.page, level: r.level, chart: r.chart.clone().map(Rc::new), cols: cols[r.cols].clone(),
-                    cells: r.cells.iter().map(|c| (c.col, sheet::Cell { text: c.text.clone(), param: c.param.clone(), key: None, detail: c.detail.clone(), fill: c.fill, style: styles[c.style].clone(), span: c.span, value: c.value.as_ref().map(Cargo::value), details: c.details.as_ref().map(Cargo::value) })).collect() }).collect();
+                    cells: r.cells.iter().map(|c| (c.col, sheet::Cell { text: c.text.clone(), param: c.param.clone(), key: None, note: None, detail: c.detail.clone(), fill: c.fill, style: styles[c.style].clone(), span: c.span, value: c.value.as_ref().map(Cargo::value), details: c.details.as_ref().map(Cargo::value) })).collect() }).collect();
                 let mut s = sheet::Sheet::new(sheet::Data { rows, names: p.names.clone(), width: p.width, pictures: p.pictures.iter().map(|p| p.picture()).collect(), breaks: p.breaks.clone(), setup: vec![], from: p.from.as_str().into() });
                 s.params = Rc::new(Obj::Struct(named(&p.params)));
                 *s.props.borrow_mut() = p.props.iter().map(|(k, v)| (*k, v.value())).collect();
@@ -239,14 +240,16 @@ impl State {
     pub(crate) fn by_name(n: &str) -> State { State::ALL.into_iter().find(|s| s.name() == n).unwrap_or(State::Failed) }
 }
 struct Live { state: State, end: i64, error: Option<Exc>, messages: Vec<String>, why: String }
+/// People have the first numbers, each job another one of these: reports tell runs by them.
+static NEXT: AtomicI64 = AtomicI64::new(1001);
 /// `ФоновоеЗадание`: what the threads know about a job.
-pub struct Task { id: String, method: String, key: String, title: String, /** The scheduled job it was started for. */ regular: String, start: i64, /** It runs in another program, or has ended there. */ foreign: bool, live: Mutex<Live>, cancelled: AtomicBool, stop: Mutex<Option<Stopper>>, hub: Weak<Hub> }
+pub struct Task { id: String, /** Of the session it is. */ number: i64, method: String, key: String, title: String, /** The scheduled job it was started for. */ regular: String, start: i64, /** It runs in another program, or has ended there. */ foreign: bool, live: Mutex<Live>, cancelled: AtomicBool, stop: Mutex<Option<Stopper>>, hub: Weak<Hub> }
 impl Task {
-    fn new(o: &Order, start: i64, hub: Weak<Hub>) -> Task { Task { id: value::uuid(&crate::db::new_id()).text(), method: o.method.clone(), key: o.key.clone(), title: o.title.clone(), regular: o.regular.clone(), start, foreign: false, live: Mutex::new(Live { state: State::Active, end: 0, error: None, messages: vec![], why: String::new() }), cancelled: AtomicBool::new(false), stop: Mutex::new(None), hub } }
+    fn new(o: &Order, start: i64, hub: Weak<Hub>) -> Task { Task { id: value::uuid(&crate::db::new_id()).text(), number: NEXT.fetch_add(1, Ordering::Relaxed), method: o.method.clone(), key: o.key.clone(), title: o.title.clone(), regular: o.regular.clone(), start, foreign: false, live: Mutex::new(Live { state: State::Active, end: 0, error: None, messages: vec![], why: String::new() }), cancelled: AtomicBool::new(false), stop: Mutex::new(None), hub } }
     /// A run that the base remembers.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn past(id: &crate::db::Sql, method: &str, key: &str, title: &str, regular: &str, start: i64, end: i64, state: State, error: String) -> Arc<Task> {
-        let mut t = Task::new(&Order { method: method.into(), args: vec![], key: key.into(), title: title.into(), regular: regular.into(), user: String::new() }, start, Weak::new());
+        let mut t = Task::new(&Order { method: method.into(), args: vec![], key: key.into(), title: title.into(), regular: regular.into(), user: String::new(), about: Default::default() }, start, Weak::new());
         if let crate::db::Sql::Text(id) = id { t.id = id.clone() }
         t.foreign = true;
         t.live = Mutex::new(Live { state, end, error: (!error.is_empty()).then(|| error.into()), messages: vec![], why: String::new() });
@@ -321,7 +324,7 @@ impl Hub {
     }
 }
 /// What to run: `Модуль.Метод` and its parameters.
-pub(crate) struct Order { pub method: String, pub args: Vec<Cargo>, pub key: String, pub title: String, pub regular: String, /** Of the base; empty: who starts it. */ pub user: String }
+pub(crate) struct Order { pub method: String, pub args: Vec<Cargo>, pub key: String, pub title: String, pub regular: String, /** Of the base; empty: who starts it. */ pub user: String, /** For the journal: the full name of the scheduled job and what it is called in the base. */ pub about: (String, String) }
 /// What a session has for its jobs.
 pub struct Here { base: String, /** `None`: a base in memory. */ file: Option<String>, pub(crate) hub: Arc<Hub>, store: Arc<Store>, /** The job this session is. */ pub(crate) me: Option<Arc<Task>>, /** It answers requests of others: `me` is one of them. */ pub(crate) serves: bool }
 impl Here {
@@ -332,6 +335,8 @@ impl Here {
         Here { base: base.into(), hub: file.as_deref().map(Hub::of).unwrap_or_default(), file, store: Default::default(), me: None, serves: false }
     }
     /// What the journal calls this session.
+    /// The number of the job this session is.
+    pub(crate) fn number(&self) -> Option<i64> { self.me.as_ref().filter(|_| !self.serves).map(|t| t.number) }
     pub(crate) fn app(&self) -> &'static str { if self.serves { "HTTPServiceConnection" } else if self.me.is_some() { "BackgroundJob" } else { "1CV8C" } }
     /// The file of the base, or its address.
     pub(crate) fn file(&self) -> Option<&str> { self.file.as_deref() }
@@ -346,6 +351,7 @@ const STACK: usize = 256 << 20;
 impl Interp {
     /// Starts a job of this base.
     pub(crate) fn start_job(&self, o: Order) -> Res<Arc<Task>> {
+        if self.db.still.get() { return Err("Фоновое задание запустить нельзя: этот сеанс только читает".into()) }
         if self.jobs.file.is_none() { return Err("Фоновое задание запустить нельзя: база открыта в памяти (:memory:), второго соединения с ней не бывает. Откройте базу из файла или PostgreSQL".into()) }
         let n = self.exported(&o.method)?;
         if o.args.len() > n { return Err(format!("Фоновое задание «{}»: параметров {}, а метод принимает {n}", o.method, o.args.len()).into()) }
@@ -366,21 +372,29 @@ impl Interp {
         let store = if o.regular.is_empty() { self.jobs.store.clone() } else { Default::default() };
         let (cfg, base, file, t) = (self.cfg.clone(), self.jobs.base.clone(), self.jobs.file.clone(), task.clone());
         let safe = self.safe_profile();
+        let tested = self.db.covered();
+        // the studio that debugs this session debugs the job, too
+        let debug = self.debug.as_ref().map(|d| d.seed(task.title()));
         let run = move || {
             let r = unbroken(|| -> Result<(), Exc> {
                 if cfg!(test) && o.key == "паника" { panic!("проба") }
-                let i = Interp::beside(cfg, &base, who, Here { base: base.clone(), file, hub: hub.clone(), store, me: Some(t.clone()), serves: false })?;
+                let i = Interp::beside(cfg, &base, who, Here { base: base.clone(), file, hub: hub.clone(), store, me: Some(t.clone()), serves: false }, debug)?;
                 *lock(&t.stop) = Some(i.db.stopper());
+                // the transaction of the test does not end before the job does: there is nothing to wait for
+                if tested { i.db.wait(0)? }
                 if let Some(p) = &safe { i.make_safe(p) }
                 t.alive()?;
-                i.journal_note("_$Job$_.Start", t.title().into(), o.method.clone());
+                let told = |event: &'static str| Said { event: event.into(), meta: o.about.0.clone(), data: i.event_bytes(&Value::str(&o.about.1)), text: t.title().into(), comment: o.method.clone() };
+                let note = |event| i.journal_say(Level::Information, told(event), false);
+                note("_$Job$_.Start");
                 let r = i.call_export(&o.method, o.args.iter().map(Cargo::value).collect());
                 t.tell(&i.messages);
+                let r = r.map_err(|mut x| { if tested && x.text.starts_with("Конфликт блокировок") { x.text = "Фоновое задание, которое запустил тест, не может писать в базу: транзакция теста еще открыта. Вызовите метод задания прямо из теста".into() } x });
                 let r = r.and_then(|_| if i.trans.get().0 > 0 { Err("Транзакция осталась незавершённой, её изменения отменены".into()) } else { Ok(()) });
                 match &r {
-                    Ok(()) => i.journal_note("_$Job$_.Succeed", t.title().into(), o.method.clone()),
-                    Err(_) if t.cancelled.load(Ordering::SeqCst) => i.journal_note("_$Job$_.Cancel", t.title().into(), o.method.clone()),
-                    Err(x) => i.journal_say(crate::journal::Level::Error, crate::journal::Said { event: "_$Job$_.Fail".into(), text: t.title().into(), comment: x.full(), ..Default::default() }, false),
+                    Ok(()) => note("_$Job$_.Succeed"),
+                    Err(_) if t.cancelled.load(Ordering::SeqCst) => note("_$Job$_.Cancel"),
+                    Err(x) => i.journal_say(Level::Error, Said { comment: x.full(), ..told("_$Job$_.Fail") }, false),
                 }
                 r
             });
@@ -405,6 +419,13 @@ impl Interp {
             let _ = self.jobs.hub.wait(&all, None, None);
         }
         seen.iter().filter_map(|t| t.error().map(|x| format!("Фоновое задание «{}»: {x}", t.title()))).collect()
+    }
+    /// Stops the jobs of this base that still work and waits for them.
+    pub(crate) fn stop_jobs(&self) {
+        // the list is free before a job is told: it takes the list itself
+        let all = lock(&self.jobs.hub.list).clone();
+        all.iter().for_each(|t| t.cancel(""));
+        self.finish_jobs();
     }
     fn wait_jobs(&self, all: &[Arc<Task>], time: Option<&Value>) -> Res<bool> {
         let time = match time { None | Some(Value::Undefined) => None, Some(v) => Some(Duration::try_from_secs_f64(rust_decimal::prelude::ToPrimitive::to_f64(&num(v)?).unwrap_or(-1.0)).map_err(|_| "Неверное время ожидания")?) };
@@ -445,7 +466,7 @@ impl Interp {
                     Some(Value::Obj(x)) if matches!(&**x, Obj::Array(_)) => { let Cargo::Array(v) = Cargo::of(&a[1]).map_err(|x| format!("Параметры фонового задания: {x}"))? else { return Ok(None) }; v }
                     _ => return Err("Параметры фонового задания: нужен массив".into()),
                 };
-                one(self.start_job(Order { method: self.text(need(a, 0)?)?.trim().to_string(), args, key: text(2)?, title: text(3)?, regular: String::new(), user: String::new() })?)
+                one(self.start_job(Order { method: self.text(need(a, 0)?)?.trim().to_string(), args, key: text(2)?, title: text(3)?, regular: String::new(), user: String::new(), about: Default::default() })?)
             }
             (Thing::Jobs, "найтипоуникальномуидентификатору" | "findbyuuid") => { let id = self.text(need(a, 0)?)?.to_lowercase(); let t = lock(&self.jobs.hub.list).iter().find(|t| t.id == id).cloned(); t.map_or(Value::Undefined, one) }
             (Thing::Jobs, "получитьфоновыезадания" | "getbackgroundjobs") => {
@@ -485,8 +506,8 @@ impl Interp {
         match all.iter().find(|t| t.state() != State::Done) { Some(t) => Err(format!("Фоновое задание «{}»: {}", t.title(), t.error().map_or("отменено".into(), |x| x.text.clone())).into()), None => Ok(()) }
     }
     /// Another session of the same base. The tables are there already.
-    fn beside(cfg: Arc<Config>, base: &str, who: crate::users::Pass, here: Here) -> R<Interp> {
-        let i = Interp::around(cfg, Db::open(base)?, here, None);
+    pub(crate) fn beside(cfg: Arc<Config>, base: &str, who: crate::users::Pass, here: Here, debug: Option<crate::debug::Seed>) -> R<Interp> {
+        let i = Interp::around(cfg, Db::open(base)?, here, debug.map(crate::debug::Seed::grow));
         i.patience()?;
         i.sign_in(crate::users::Login::Pass(who))?;
         i.journal_opened();
@@ -510,18 +531,19 @@ impl Interp {
         let r = if self.db.in_tx() { self.db.rollback() } else { Ok(()) };
         self.trans.set((0, false));
         self.access.leave();
-        self.db.dry.set(false);
+        self.away().clear();
+        self.db.dry.set(false); self.db.still.set(false);
         (self.extra, self.caption) = (Default::default(), Default::default());
         self.window.set(None); self.parted.set(false); self.telling.borrow_mut().clear();
         self.jobs.store = Default::default();
         self.seat.borrow_mut().take();
         self.holds = Default::default();
         self.drafts = Default::default();
-        self.session.borrow_mut().clear(); self.messages.borrow_mut().clear(); self.marks.borrow_mut().clear(); self.opened.borrow_mut().clear(); self.asks.borrow_mut().clear(); self.zone.borrow_mut().clear();
+        self.session.borrow_mut().clear(); self.messages.borrow_mut().clear(); self.marks.borrow_mut().clear(); self.opened.borrow_mut().clear(); self.asks.borrow_mut().clear(); *self.zone.borrow_mut() = crate::words::zone_of(&self.db);
         r
     }
     /// Work that may be stopped as a job, though no list of jobs has it.
-    pub(crate) fn errand(title: &str) -> Arc<Task> { Arc::new(Task::new(&Order { method: title.into(), args: vec![], key: String::new(), title: String::new(), regular: String::new(), user: String::new() }, value::now(), Weak::new())) }
+    pub(crate) fn errand(title: &str) -> Arc<Task> { Arc::new(Task::new(&Order { method: title.into(), args: vec![], key: String::new(), title: String::new(), regular: String::new(), user: String::new(), about: Default::default() }, value::now(), Weak::new())) }
 }
 
 #[cfg(test)]

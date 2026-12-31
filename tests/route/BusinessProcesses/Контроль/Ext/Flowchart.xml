@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GraphicalSchema xmlns="http://v8.1c.ru/8.3/xcf/scheme" xmlns:sch="http://v8.1c.ru/8.2/data/graphscheme" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Items>
+		<Start id="1" uuid="19f8535c-b67c-579a-8393-312af1292072">
+			<Properties>
+				<Name>Старт</Name>
+				<Title/>
+				<Location top="0" left="0" bottom="60" right="120"/>
+			</Properties>
+			<Events>
+			</Events>
+		</Start>
+		<Activity id="2" uuid="171a1097-a14f-52a6-a58b-30a3b21d9b52">
+			<Properties>
+				<Name>Смотреть</Name>
+				<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Посмотреть товар</v8:content></v8:item></Title>
+				<Location top="100" left="0" bottom="160" right="120"/>
+			</Properties>
+			<Events>
+				<Event name="BeforeCreateTasks">СмотретьПередСозданиемЗадач</Event>
+			</Events>
+		</Activity>
+		<Completion id="3" uuid="bd0590e8-07c4-5fba-9b1c-70ac0b157024">
+			<Properties>
+				<Name>Завершение</Name>
+				<Title/>
+				<Location top="200" left="0" bottom="260" right="120"/>
+			</Properties>
+			<Events>
+			</Events>
+		</Completion>
+		<ConnectionLine id="4">
+			<Properties>
+				<Name>Линия1</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Старт</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Смотреть</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+		<ConnectionLine id="5">
+			<Properties>
+				<Name>Линия2</Name>
+				<Title/>
+				<Connect>
+					<From>
+						<Item>Смотреть</Item>
+						<PortIndex>4</PortIndex>
+					</From>
+					<To>
+						<Item>Завершение</Item>
+						<PortIndex>2</PortIndex>
+					</To>
+				</Connect>
+			</Properties>
+		</ConnectionLine>
+	</Items>
+</GraphicalSchema>

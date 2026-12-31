@@ -145,7 +145,7 @@ impl Interp {
         let o = &self.cfg.objects[m];
         if let Some(own) = self.offered(w, m, find).map_err(|x| x.to_string())? { return Ok(own) }
         let low = find.to_lowercase();
-        if o.kind == Kind::Enum {
+        if o.kind.listed() {
             let may = |id: &[u8; 16]| w.filter.iter().filter(|f| f.0 == "ссылка").all(|f| f.1.iter().any(|v| matches!(v, Value::Ref(_, x) if x == id)));
             let mut v: Vec<Choice> = o.values.iter().filter(|v| may(&v.2)).map(|v| Choice { meta: m, id: v.2, text: if v.1.is_empty() { v.0.clone() } else { v.1.clone() } }).filter(|c| c.text.to_lowercase().contains(&low)).collect();
             v.sort_by_key(|c| !c.text.to_lowercase().starts_with(&low));
@@ -230,19 +230,31 @@ impl Interp {
             self.freely(|| self.get(v, n)).map_or(true, |x| want.iter().any(|y| y.eq(&x)))
         })
     }
-    /// The first values: what is given to `Заполнить`, what the module does, then what the configuration says for fields that are still empty.
-    pub(crate) fn first_values(&self, o: &Rc<Obj>, m: usize, basis: Value) -> Res<()> {
-        let mut a = vec![basis.clone(), Value::Undefined, Value::Bool(true)];
+    /// The first values: what is given to `Заполнить` for the fields that take it, what the module does, then what the configuration says for fields that are still empty.
+    pub(crate) fn first_values(&self, o: &Rc<Obj>, m: usize, basis: Value, text: Value) -> Res<()> {
+        let mut a = vec![basis.clone(), text.clone(), Value::Bool(true)];
         self.event(o, m, "обработказаполнения", &mut a)?;
         if !truth(&a[2])? { return Ok(()) }
         let v = Value::Obj(o.clone());
-        if let Value::Obj(s) = &basis { if let Obj::Struct(s) = &**s { for n in s.borrow().iter() { let _ = self.set(&v, &n.low, n.value.clone()); } } }
+        if let Value::Obj(s) = &basis { if let Obj::Struct(s) = &**s { for n in s.borrow().iter().filter(|n| self.meta(m).manners.hears(&n.low)) { let _ = self.set(&v, &n.low, n.value.clone()); } } }
+        // what the person has typed into a field that found nothing
+        if let (Value::Str(t), Some(_)) = (&text, self.meta(m).field("наименование")) { if !t.is_empty() && empty(&self.get(&v, "наименование")?) { self.set(&v, "наименование", text.clone())? } }
         for f in &self.meta(m).fields {
             let Some(x) = f.rule.as_ref().and_then(|r| r.fill.as_ref()) else { continue };
             let now = self.get(&v, &f.low)?;
             if empty(&now) || matches!(now, Value::Bool(false)) { self.set(&v, &f.low, x.value(&self.cfg))? }
         }
         Ok(())
+    }
+    /// The first values of a new record: those of the filter it is made under, then those of the configuration.
+    pub(crate) fn first_record(&self, r: &crate::objects::Record, m: usize, given: &Value) {
+        let m = self.meta(m);
+        if let Value::Obj(s) = given { if let Obj::Struct(s) = &**s { for n in s.borrow().iter().filter(|n| m.manners.hears(&n.low)) { let _ = self.row_set(r, &n.low, n.value.clone()); } } }
+        for (k, f) in m.fields.iter().enumerate() {
+            let Some(x) = f.rule.as_ref().and_then(|r| r.fill.as_ref()) else { continue };
+            let bare = { let now = &r.fields.borrow()[k]; empty(now) || matches!(now, Value::Bool(false)) };
+            if bare { let _ = self.row_set(r, &f.low, x.value(&self.cfg)); }
+        }
     }
 }
 

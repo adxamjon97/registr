@@ -1,5 +1,6 @@
 //! Messages of HTTP/1.1 (RFC 9112) as bytes, and connections with and without TLS: the client, the server and mail stand on it.
 //! Every reading and writing has a time limit, and the whole exchange has one; heads and bodies have limits of size. Certificates are always checked.
+use crate::seal::Sealed;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
@@ -12,7 +13,7 @@ type R<T> = Result<T, String>;
 /// A head that is longer is a mistake or an attack.
 pub const HEAD: usize = 64 << 10;
 
-enum Sock { Plain, Tls(Box<StreamOwned<ClientConnection, TcpStream>>) }
+enum Sock { Plain, Tls(Box<StreamOwned<ClientConnection, TcpStream>>), /** Our side is the server; bytes that are not opened yet. */ Served(Arc<Sealed>, Vec<u8>) }
 /// `idle`: how long one step may take, `till`: when all must be over.
 pub struct Conn { tcp: TcpStream, s: Sock, pub idle: Duration, pub till: Instant }
 impl Conn {
@@ -21,7 +22,7 @@ impl Conn {
     /// From now on under TLS; the server must prove that it is `host`.
     pub fn secure(self, host: &str, c: Arc<ClientConfig>) -> R<Conn> {
         let bad = |x: String| format!("защищённое соединение с {host} не установлено: {x}");
-        if matches!(self.s, Sock::Tls(_)) { return Ok(self) }
+        if self.is_secure() { return Ok(self) }
         let name = ServerName::try_from(host.trim_matches(['[', ']']).to_string()).map_err(|_| bad("неверное имя сервера".into()))?;
         let t = ClientConnection::new(c, name).map_err(|x| bad(told(&x)))?;
         let copy = self.tcp.try_clone().map_err(|x| bad(x.to_string()))?;
@@ -33,15 +34,34 @@ impl Conn {
         }
         Ok(Conn { s: Sock::Tls(Box::new(s)), ..self })
     }
-    pub fn is_secure(&self) -> bool { matches!(self.s, Sock::Tls(_)) }
+    /// From now on under TLS, we are the server. The first reading shakes hands.
+    pub(crate) fn serve(self, c: Arc<rustls::ServerConfig>) -> std::io::Result<Conn> { let s = Sock::Served(Arc::new(Sealed::new(c, &self.tcp)?), vec![]); Ok(Conn { s, ..self }) }
+    /// The first byte that comes; it stays to be read. `None`: he has gone.
+    pub(crate) fn first(&self) -> std::io::Result<Option<u8>> { let mut b = [0]; self.tcp.set_read_timeout(Some(self.left()?))?; self.tcp.peek(&mut b).map(|n| (n > 0).then_some(b[0])).map_err(slow) }
+    pub fn is_secure(&self) -> bool { !matches!(self.s, Sock::Plain) }
     /// Our address, as SMTP wants it.
     pub fn own(&self) -> String { self.tcp.local_addr().map_or("localhost".into(), |a| match a.ip() { std::net::IpAddr::V4(x) => format!("[{x}]"), std::net::IpAddr::V6(x) => format!("[IPv6:{x}]") }) }
     /// Whose address the other side has.
     pub fn peer(&self) -> Option<std::net::IpAddr> { self.tcp.peer_addr().ok().map(|a| a.ip().to_canonical()) }
     /// The other side is on this computer.
     pub fn near(&self) -> bool { self.tcp.peer_addr().is_ok_and(|a| a.ip().to_canonical().is_loopback()) }
+    /// The same connection for another thread, which only writes; not for a client under TLS.
+    pub(crate) fn twin(&self) -> std::io::Result<Conn> {
+        let s = match &self.s { Sock::Plain => Sock::Plain, Sock::Served(s, _) => Sock::Served(s.clone(), vec![]), Sock::Tls(_) => return Err(ErrorKind::Unsupported.into()) };
+        Ok(Conn { tcp: self.tcp.try_clone()?, s, idle: self.idle, till: self.till })
+    }
+    /// Whether something has come and waits to be read; `None`: the other side has closed the connection.
+    pub(crate) fn waits(&self) -> Option<bool> { if self.quiet() { Some(false) } else if self.gone() { None } else { Some(true) } }
+    /// Whether the other side has agreed under TLS to speak this protocol.
+    pub(crate) fn speaks(&self, name: &[u8]) -> bool { matches!(&self.s, Sock::Tls(s) if s.conn.alpn_protocol() == Some(name)) }
     /// Nothing more will be written.
-    pub fn end(&self) { let _ = self.tcp.shutdown(std::net::Shutdown::Write); }
+    pub fn end(&self) { if let Sock::Served(s, _) = &self.s { s.farewell() } let _ = self.tcp.shutdown(std::net::Shutdown::Write); }
+    /// Whether the other side has closed the connection.
+    pub(crate) fn gone(&self) -> bool {
+        if self.tcp.set_nonblocking(true).is_err() { return true }
+        let r = match self.tcp.peek(&mut [0]) { Ok(n) => n == 0, Err(e) => e.kind() != ErrorKind::WouldBlock };
+        self.tcp.set_nonblocking(false).is_err() || r
+    }
     /// Nobody has closed it and nothing unasked has come.
     fn quiet(&self) -> bool {
         if self.tcp.set_nonblocking(true).is_err() { return false }
@@ -50,10 +70,10 @@ impl Conn {
     }
 }
 fn slow(e: Error) -> Error { if e.kind() == ErrorKind::WouldBlock { ErrorKind::TimedOut.into() } else { e } }
-impl Read for Conn { fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> { self.tcp.set_read_timeout(Some(self.left()?))?; match &mut self.s { Sock::Plain => self.tcp.read(b), Sock::Tls(s) => s.read(b) }.map_err(slow) } }
+impl Read for Conn { fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> { self.tcp.set_read_timeout(Some(self.left()?))?; match &mut self.s { Sock::Plain => self.tcp.read(b), Sock::Tls(s) => s.read(b), Sock::Served(s, rest) => s.read(&mut self.tcp, rest, b) }.map_err(slow) } }
 impl Write for Conn {
-    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> { self.tcp.set_write_timeout(Some(self.left()?))?; match &mut self.s { Sock::Plain => self.tcp.write(b), Sock::Tls(s) => s.write(b) }.map_err(slow) }
-    fn flush(&mut self) -> std::io::Result<()> { match &mut self.s { Sock::Plain => self.tcp.flush(), Sock::Tls(s) => s.flush() }.map_err(slow) }
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> { self.tcp.set_write_timeout(Some(self.left()?))?; match &mut self.s { Sock::Plain => self.tcp.write(b), Sock::Tls(s) => s.write(b), Sock::Served(s, _) => s.give(b) }.map_err(slow) }
+    fn flush(&mut self) -> std::io::Result<()> { match &mut self.s { Sock::Plain => self.tcp.flush(), Sock::Tls(s) => s.flush(), Sock::Served(..) => Ok(()) }.map_err(slow) }
 }
 /// A fault of the net in words.
 pub fn why(e: &Error) -> String {
@@ -83,19 +103,25 @@ pub fn connect(host: &str, port: u16, idle: Duration, all: Duration) -> R<Conn> 
     }
     Err(bad(last))
 }
+/// Certificates of a file, there must be some.
+pub(crate) fn certificates(f: &str) -> R<Vec<CertificateDer<'static>>> {
+    let all = CertificateDer::pem_file_iter(f).and_then(|i| i.collect::<Result<Vec<_>, _>>()).map_err(|x| format!("Сертификаты удостоверяющих центров, {f}: {x}"))?;
+    if all.is_empty() { Err(format!("Сертификаты удостоверяющих центров, {f}: в файле нет сертификатов PEM")) } else { Ok(all) }
+}
+/// The centres of a file, or those the system trusts.
+pub(crate) fn roots(file: Option<&str>) -> R<RootCertStore> {
+    let mut roots = RootCertStore::empty();
+    match file {
+        Some(f) => for c in certificates(f)? { roots.add(c).map_err(|x| format!("Сертификаты удостоверяющих центров, {f}: {x}"))? },
+        None => { roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs); if roots.is_empty() { return Err("В системе не найдены сертификаты удостоверяющих центров: проверить сервер нечем. Укажите СертификатыУдостоверяющихЦентровФайл".into()) } }
+    }
+    Ok(roots)
+}
 /// Whose signature is trusted: that of the system, or of the certificates in a file. `client`: a file with a certificate of ours and its key.
 pub fn trust(file: Option<&str>, client: Option<&str>) -> R<Arc<ClientConfig>> {
     static SYSTEM: OnceLock<Arc<ClientConfig>> = OnceLock::new();
     if file.is_none() && client.is_none() { if let Some(c) = SYSTEM.get() { return Ok(c.clone()) } }
-    let mut roots = RootCertStore::empty();
-    match file {
-        Some(f) => {
-            let all = CertificateDer::pem_file_iter(f).and_then(|i| i.collect::<Result<Vec<_>, _>>()).map_err(|x| format!("Сертификаты удостоверяющих центров, {f}: {x}"))?;
-            for c in all { roots.add(c).map_err(|x| format!("Сертификаты удостоверяющих центров, {f}: {x}"))? }
-            if roots.is_empty() { return Err(format!("Сертификаты удостоверяющих центров, {f}: в файле нет сертификатов PEM")) }
-        }
-        None => { roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs); if roots.is_empty() { return Err("В системе не найдены сертификаты удостоверяющих центров: проверить сервер нечем. Укажите СертификатыУдостоверяющихЦентровФайл".into()) } }
-    }
+    let roots = roots(file)?;
     // `ring` has no exchange of keys that stands against quantum computers; the other provider needs cmake and a big C library
     #[allow(deprecated)]
     let b = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider())).with_safe_default_protocol_versions().map_err(|x| x.to_string())?.with_root_certificates(roots);

@@ -21,13 +21,13 @@ pub(crate) const OTHERS: &[(&str, &str, &str, &str)] = &[
     ("IntegrationServices", "СервисИнтеграции", "IntegrationService", "сервисыинтеграции"), ("Bots", "Бот", "Bot", "боты"), ("WebSocketClients", "WebSocketКлиент", "WebSocketClient", "websocketклиенты"),
 ];
 /// Parts of an object: the word, the English one, both names of the collection.
-pub(crate) const PARTS: [(&str, &str, &str, &str); 18] = [("Реквизит", "Attribute", "реквизиты", "attributes"), ("Измерение", "Dimension", "измерения", "dimensions"), ("Ресурс", "Resource", "ресурсы", "resources"), ("СтандартныйРеквизит", "StandardAttribute", "стандартныереквизиты", "standardattributes"),
+pub(crate) const PARTS: [(&str, &str, &str, &str); 19] = [("Реквизит", "Attribute", "реквизиты", "attributes"), ("Измерение", "Dimension", "измерения", "dimensions"), ("Ресурс", "Resource", "ресурсы", "resources"), ("СтандартныйРеквизит", "StandardAttribute", "стандартныереквизиты", "standardattributes"),
     ("ЗначениеПеречисления", "EnumValue", "значенияперечисления", "enumvalues"), ("Форма", "Form", "формы", "forms"), ("Макет", "Template", "макеты", "templates"),
     ("Команда", "Command", "команды", "commands"), ("Графа", "Column", "графы", "columns"), ("РеквизитАдресации", "AddressingAttribute", "реквизитыадресации", "addressingattributes"), ("ПризнакУчета", "AccountingFlag", "признакиучета", "accountingflags"), ("ПризнакУчетаСубконто", "ExtDimensionAccountingFlag", "признакиучетасубконто", "extdimensionaccountingflags"),
     ("Операция", "Operation", "операции", "operations"), ("Параметр", "Parameter", "параметры", "parameters"), ("ШаблонURL", "URLTemplate", "шаблоныurl", "urltemplates"), ("Метод", "Method", "методы", "methods"), ("Подсистема", "Subsystem", "подсистемы", "subsystems"),
-    ("СтандартнаяТабличнаяЧасть", "StandardTabularSection", "стандартныетабличныечасти", "standardtabularsections")];
+    ("СтандартнаяТабличнаяЧасть", "StandardTabularSection", "стандартныетабличныечасти", "standardtabularsections"), ("КаналСервисаИнтеграции", "IntegrationServiceChannel", "каналысервисаинтеграции", "integrationservicechannels")];
 pub fn value(path: &str) -> Value { Value::Sys(META.into(), path.into()) }
-pub(crate) fn names(dir: &std::path::Path) -> Vec<String> {
+pub fn names(dir: &std::path::Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "xml")).filter_map(|p| Some(p.file_stem()?.to_string_lossy().into_owned())).collect();
     v.sort();
     v
@@ -103,7 +103,7 @@ impl Interp {
         }
     }
     /// A property from the file of an object the runtime does not keep.
-    fn from_file(&self, folder: &str, name: &str, tag: &str) -> Option<String> {
+    pub(crate) fn from_file(&self, folder: &str, name: &str, tag: &str) -> Option<String> {
         let p = self.cfg.root.join(folder).join(format!("{name}.xml"));
         let t = crate::meta::read(&p).ok()?;
         let d = crate::meta::parse(&p, &t).ok()?;
@@ -187,8 +187,7 @@ impl Interp {
                 Some(m) => Value::obj(Obj::Array(std::cell::RefCell::new(self.meta(m).values.iter().map(|v| Value::str(&v.0)).collect()))), None => return Ok(None),
             },
             "содержит" | "contains" if path.is_empty() => Value::Bool(matches!(a.first(), Some(Value::Sys(k, _)) if &**k == META)),
-            // extensions are not here
-            "расширениеконфигурации" | "configurationextension" if !path.is_empty() => Value::Undefined,
+            "расширениеконфигурации" | "configurationextension" if !path.is_empty() => self.brought_by(path)?,
             _ => return Ok(None),
         }))
     }
@@ -264,7 +263,7 @@ pub fn type_name(t: &str) -> String {
     // tables of a form are the same tables here
     const SHOWN: [(&str, &str); 8] = [("данныеформыколлекция", "таблицазначений"), ("formdatacollection", "таблицазначений"), ("данныеформыдерево", "деревозначений"), ("formdatatree", "деревозначений"), ("данныеформыэлементколлекции", "строкатаблицызначений"), ("formdatacollectionitem", "строкатаблицызначений"), ("данныеформыэлементдерева", "строкадеревазначений"), ("formdatatreeitem", "строкадеревазначений")];
     if let Some(x) = SHOWN.iter().find(|x| x.0 == low) { return x.1.into() }
-    const SIMPLE: [(&str, &str); 26] = [("string", "строка"), ("number", "число"), ("date", "дата"), ("boolean", "булево"), ("undefined", "неопределено"), ("type", "тип"), ("array", "массив"), ("structure", "структура"), ("map", "соответствие"), ("keyandvalue", "ключизначение"), ("valuetable", "таблицазначений"), ("valuetablerow", "строкатаблицызначений"),
+    const SIMPLE: [(&str, &str); 28] = [("formdatastructure", "данныеформыструктура"), ("formdatastructureandcollection", "данныеформыструктурасколлекцией"), ("string", "строка"), ("number", "число"), ("date", "дата"), ("boolean", "булево"), ("undefined", "неопределено"), ("type", "тип"), ("array", "массив"), ("structure", "структура"), ("map", "соответствие"), ("keyandvalue", "ключизначение"), ("valuetable", "таблицазначений"), ("valuetablerow", "строкатаблицызначений"),
         ("valuetree", "деревозначений"), ("valuetreerow", "строкадеревазначений"), ("valuelist", "списокзначений"), ("typedescription", "описаниетипов"), ("spreadsheetdocument", "табличныйдокумент"), ("textdocument", "текстовыйдокумент"), ("query", "запрос"), ("queryresult", "результатзапроса"), ("color", "цвет"), ("font", "шрифт"), ("picture", "картинка"), ("pointintime", "моментвремени"), ("boundary", "граница"), ("datacompositionfield", "полекомпоновкиданных")];
     SIMPLE.iter().find(|x| x.0 == low).map(|x| x.1).or_else(|| crate::wire::type_ru(&low)).map_or_else(|| low.clone(), Into::into)
 }

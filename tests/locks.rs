@@ -1,4 +1,7 @@
 //! Locks by values: who waits for whom, and that nothing is sold twice. In SQLite one transaction is all, so there everybody waits.
+#[path = "shared/gone.rs"]
+mod gone;
+use andoza::bsl_text;
 use registr::interp::Interp;
 use registr::objects::Obj;
 use registr::value::Value;
@@ -14,7 +17,7 @@ impl Base {
         let s = format!("locks_{}_{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed));
         #[cfg(feature = "postgres")]
         if let Ok(url) = std::env::var("REGISTR_PG") {
-            postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("CREATE SCHEMA {s}")).unwrap();
+            postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE; CREATE SCHEMA {s}")).unwrap();
             return Base(format!("{url}{}options=-csearch_path%3D{s}", if url.contains('?') { "&" } else { "?" }));
         }
         Base(std::env::temp_dir().join(format!("registr-{s}.db")).to_string_lossy().into())
@@ -23,36 +26,38 @@ impl Base {
 impl Drop for Base { fn drop(&mut self) { if !self.0.starts_with("postgres") { for e in ["", "-wal", "-shm", ".events", ".events-wal", ".events-shm"] { let _ = std::fs::remove_file(format!("{}{e}", self.0)); } } } }
 
 /// Reads the balance first, as people wrote before; `ВТ`: with a lock of its own.
-const OLD: &str = r#"Процедура ОбработкаПроведения(Отказ, РежимПроведения)
-	#lock
-	Запрос = Новый Запрос("ВЫБРАТЬ С.Товар КАК Товар, СУММА(С.Количество) КАК Количество ПОМЕСТИТЬ ВТ ИЗ Документ.#name.Товары КАК С ГДЕ С.Ссылка = &Ссылка СГРУППИРОВАТЬ ПО С.Товар;
-	|ВЫБРАТЬ Т.Товар КАК Товар, Т.Количество КАК Количество, ЕСТЬNULL(О.КоличествоОстаток, 0) КАК Есть ИЗ ВТ КАК Т
-	|ЛЕВОЕ СОЕДИНЕНИЕ РегистрНакопления.Остатки.Остатки(, Склад = &Склад) КАК О ПО О.Товар = Т.Товар");
-	Запрос.УстановитьПараметр("Ссылка", Ссылка);
-	Запрос.УстановитьПараметр("Склад", Склад);
-	В = Запрос.Выполнить().Выбрать();
-	Движения.Остатки.Записывать = Истина;
-	Пока В.Следующий() Цикл
-		Если В.Есть < В.Количество Тогда
-			Сообщить("Не хватает");
-			Отказ = Истина;
-		КонецЕсли;
-		Д = Движения.Остатки.Добавить();
-		Д.ВидДвижения = ВидДвиженияНакопления.Расход;
-		Д.Период = Дата;
-		Д.Товар = В.Товар;
-		Д.Склад = Склад;
-		Д.Количество = В.Количество;
-	КонецЦикла;
-КонецПроцедуры
-"#;
+const OLD: &str = bsl_text! {
+    |Процедура ОбработкаПроведения(Отказ, РежимПроведения)
+    |  #lock
+    |  Запрос = Новый Запрос("ВЫБРАТЬ С.Товар КАК Товар, СУММА(С.Количество) КАК Количество ПОМЕСТИТЬ ВТ ИЗ Документ.#name.Товары КАК С ГДЕ С.Ссылка = &Ссылка СГРУППИРОВАТЬ ПО С.Товар;
+    |  |ВЫБРАТЬ Т.Товар КАК Товар, Т.Количество КАК Количество, ЕСТЬNULL(О.КоличествоОстаток, 0) КАК Есть ИЗ ВТ КАК Т
+    |  |ЛЕВОЕ СОЕДИНЕНИЕ РегистрНакопления.Остатки.Остатки(, Склад = &Склад) КАК О ПО О.Товар = Т.Товар");
+    |  Запрос.УстановитьПараметр("Ссылка", Ссылка);
+    |  Запрос.УстановитьПараметр("Склад", Склад);
+    |  В = Запрос.Выполнить().Выбрать();
+    |  Движения.Остатки.Записывать = Истина;
+    |  Пока В.Следующий() Цикл
+    |    Если В.Есть < В.Количество Тогда
+    |      Сообщить("Не хватает");
+    |      Отказ = Истина;
+    |    КонецЕсли;
+    |    Д = Движения.Остатки.Добавить();
+    |    Д.ВидДвижения = ВидДвиженияНакопления.Расход;
+    |    Д.Период = Дата;
+    |    Д.Товар = В.Товар;
+    |    Д.Склад = Склад;
+    |    Д.Количество = В.Количество;
+    |  КонецЦикла;
+    |КонецПроцедуры
+    |
+};
 const LOCK: &str = "Б = Новый БлокировкаДанных; Э = Б.Добавить(\"РегистрНакопления.Остатки\"); Э.УстановитьЗначение(\"Склад\", Склад); Э.ИсточникДанных = Товары; Э.ИспользоватьИзИсточникаДанных(\"Товар\", \"Товар\"); Б.Заблокировать();";
 /// The configuration of the tests with other ways of selling: `Списание` reads without a lock, `Отпуск` locks what it reads, `Выдача` has automatic locks.
 fn cfg() -> PathBuf {
     static D: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     fn copy(a: &Path, b: &Path) { std::fs::create_dir_all(b).unwrap(); for e in std::fs::read_dir(a).unwrap() { let e = e.unwrap(); if e.path().is_dir() { copy(&e.path(), &b.join(e.file_name())) } else { std::fs::copy(e.path(), b.join(e.file_name())).unwrap(); } } }
     D.get_or_init(|| {
-        let d = std::env::temp_dir().join(format!("registr-locks-{}", std::process::id()));
+        let d = gone::later(std::env::temp_dir().join(format!("registr-locks-{}", std::process::id())));
         let _ = std::fs::remove_dir_all(&d);
         copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cfg"), &d);
         let docs = d.join("Documents");

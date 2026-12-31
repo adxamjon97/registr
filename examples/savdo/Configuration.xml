@@ -18,7 +18,9 @@
 			<Subsystem>Настройки</Subsystem>
 			<Role>Администратор</Role>
 			<Role>Продавец</Role>
+			<CommonTemplate>Registr_Страница_РабочееМестоРуководителя</CommonTemplate>
 			<CommonModule>Торговля</CommonModule>
+			<CommonForm>РабочийСтолРуководителя</CommonForm>
 			<HTTPService>Остатки</HTTPService>
 			<Constant>Организация</Constant>
 			<Constant>РазрешитьМинус</Constant>

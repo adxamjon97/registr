@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Document uuid="ec31b714-f128-5acd-8ca2-98191bf09c75">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.Оплата" category="Object">
+				<xr:TypeId>a23a8a2e-1315-5b48-890c-2109617a821f</xr:TypeId>
+				<xr:ValueId>c89d5ae2-dbd9-5073-b471-d05d05b64046</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.Оплата" category="Ref">
+				<xr:TypeId>121acf07-d78a-5575-a4f9-c3a0cc825996</xr:TypeId>
+				<xr:ValueId>f142ecfa-9d26-5c18-84c1-9add99f65117</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.Оплата" category="Selection">
+				<xr:TypeId>8151e9d0-c9f8-5f2c-b6e2-a2433d3fd502</xr:TypeId>
+				<xr:ValueId>f6887c02-ee16-54e8-a009-a42bfea50187</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.Оплата" category="List">
+				<xr:TypeId>87a79638-e90a-5597-8ca6-e25eeb393a84</xr:TypeId>
+				<xr:ValueId>8e5a334f-a6d6-56f1-a23b-91b6e266459c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.Оплата" category="Manager">
+				<xr:TypeId>06eb573a-a235-525f-bee1-c3ee9c6c6750</xr:TypeId>
+				<xr:ValueId>d7311480-c289-54e1-935b-5896daeaa5ba</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>Оплата</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Оплата</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><BasedOn><xr:Item xsi:type="xr:MDObjectRef">Document.Реализация</xr:Item></BasedOn><DefaultObjectForm>Document.Оплата.Form.ФормаДокумента</DefaultObjectForm><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.Расчеты</xr:Item></RegisterRecords></Properties>
 		<ChildObjects>
 			<Attribute uuid="311563ff-9a0b-54ce-9f29-a68a809b4905"><Properties><Name>ВидОплаты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид оплаты</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыОплаты</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>

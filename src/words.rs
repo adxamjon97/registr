@@ -33,6 +33,10 @@ fn find(t: &str, what: &str, back: bool, start: Option<i64>, time: i64) -> Resul
     Ok(0)
 }
 
+/// The note of a base with its time zone.
+const ZONE: &str = "ЧасовойПояс";
+/// The time zone the base gives to its sessions; empty: that of the computer.
+pub(crate) fn zone_of(c: &crate::db::Db) -> String { crate::settings::note(c, ZONE).ok().flatten().unwrap_or_default() }
 impl Interp {
     pub(crate) fn session_zone(&self) -> Res<jiff::tz::TimeZone> { Ok(zones::named(&self.zone.borrow())?) }
     /// `None`: there is no such function here.
@@ -56,7 +60,7 @@ impl Interp {
             "стрчисловхождений" | "stroccurrencecount" => { let w = s(1)?; Value::int(if w.is_empty() { 0 } else { s(0)?.matches(&w).count() as i64 }) }
             "стрчислострок" | "strlinecount" => Value::int(s(0)?.matches('\n').count() as i64 + 1),
             "стрполучитьстроку" | "strgetline" => Value::str(usize::try_from(int(1, 1)? - 1).ok().and_then(|n| s(0).ok()?.split('\n').nth(n).map(String::from)).unwrap_or_default().as_str()),
-            "стрсравнить" | "strcompare" => { let (x, y) = (s(0)?, s(1)?); Value::int(x.to_lowercase().cmp(&y.to_lowercase()).then_with(|| x.cmp(&y)) as i64) }
+            "стрсравнить" | "strcompare" => { let (x, y) = (s(0)?, s(1)?); Value::int(crate::collate::order(&x, &y) as i64) }
             "log" => real(&f64::ln)?, "log10" => real(&f64::log10)?, "exp" => real(&f64::exp)?,
             "sin" => real(&f64::sin)?, "cos" => real(&f64::cos)?, "tan" => real(&f64::tan)?, "asin" => real(&f64::asin)?, "acos" => real(&f64::acos)?, "atan" => real(&f64::atan)?,
             "sqrt" => { let n = num(need(0)?)?; Value::Num(rust_decimal::MathematicalOps::sqrt(&n).ok_or("Корень из отрицательного числа")?.normalize()) }
@@ -81,8 +85,17 @@ impl Interp {
             "часовойпояс" | "timezone" => Value::str(&zones::here()),
             "часовойпояссеанса" | "sessiontimezone" => { let z = self.zone.borrow().clone(); Value::str(&if z.is_empty() { zones::here() } else { z }) }
             "установитьчасовойпояссеанса" | "setsessiontimezone" => { let z = or(0, "")?; zones::named(&z)?; *self.zone.borrow_mut() = z; Value::Undefined }
-            // nobody has set it for the base: the zone of the computer goes on
-            "получитьчасовойпоясинформационнойбазы" | "getinfobasetimezone" => Value::Undefined,
+            // `Неопределено`: nobody has set it for the base, the zone of the computer goes on
+            "получитьчасовойпоясинформационнойбазы" | "getinfobasetimezone" => match zone_of(&self.db) { z if z.is_empty() => Value::Undefined, z => Value::str(&z) },
+            // for sessions that begin after it
+            "установитьчасовойпоясинформационнойбазы" | "setinfobasetimezone" => {
+                self.admin()?;
+                let z = arg(0).filter(|v| !matches!(v, Value::Undefined)).map_or(Ok(String::new()), |v| self.text(v))?;
+                zones::named(&z)?;
+                if z.is_empty() { crate::settings::drop_note(&self.db, ZONE)? } else { crate::settings::put_note(&self.db, ZONE, &z)? }
+                Value::Undefined
+            }
+            "инициализироватьпредопределенныеданные" | "initializepredefineddata" => { self.admin()?; self.atomic(|| self.first_rows(true))?; Value::Undefined }
             "текущаядатасеанса" | "currentsessiondate" => Value::Date(zones::local(&self.session_zone()?, zones::now_universal())?),
             "получитьоперативнуюотметкувремени" | "getrealtimetimestamp" => Value::Date(self.live_moment()?),
             "универсальноевремя" | "touniversaltime" | "universaltime" => Value::Date(zones::universal(&zone(1)?, d(0)?)?),

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.18">
+	<Configuration uuid="0f0c51de-7a14-4f0e-9a55-1f6f2b9d7c01">
+		<Properties>
+			<ObjectBelonging>Adopted</ObjectBelonging>
+			<Name>Доработки</Name>
+			<Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Доработки склада</v8:content></v8:item></Synonym>
+			<ConfigurationExtensionPurpose>AddOn</ConfigurationExtensionPurpose>
+			<NamePrefix>Д_</NamePrefix>
+			<Version>1.2</Version>
+		</Properties>
+		<ChildObjects>
+			<CommonModule>Расчет</CommonModule>
+			<CommonModule>Д_Работа</CommonModule>
+			<Catalog>Д_Марки</Catalog>
+			<Catalog>Чужие</Catalog>
+		</ChildObjects>
+	</Configuration>
+</MetaDataObject>

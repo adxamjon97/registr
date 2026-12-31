@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Constant uuid="1cc80bef-6e6c-5874-82e4-f7a7c07435a5">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.РазрешитьМинус" category="Manager">
+				<xr:TypeId>563a57e0-ca79-59e1-8b1c-7afbbf5d4161</xr:TypeId>
+				<xr:ValueId>0a6bb0a4-3a95-5bbf-991a-7d236a40707a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.РазрешитьМинус" category="ValueManager">
+				<xr:TypeId>13af6c3b-11e7-51ad-b1fc-9793402125e4</xr:TypeId>
+				<xr:ValueId>87e9ffcf-f91d-5d01-82bc-7b19c5bc9d69</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.РазрешитьМинус" category="ValueKey">
+				<xr:TypeId>28ac0e45-39b1-5dc6-994a-e479ecb8b617</xr:TypeId>
+				<xr:ValueId>1948e639-54ce-51a9-b8ce-9ae25f430516</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>РазрешитьМинус</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Разрешить продажу без остатка</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties>
 	</Constant>
 </MetaDataObject>

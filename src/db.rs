@@ -44,19 +44,22 @@ enum Conn {
 }
 /// Whose work it is: the number of the last order and that of this one.
 type Order = (Arc<AtomicU64>, u64);
-pub struct Db { conn: Conn, in_tx: Cell<bool>, /** Queries give no rows, only the types of their columns. */ pub(crate) dry: Cell<bool>, /** Queries are not run but kept here, for another connection to run. */ pub(crate) caught: std::cell::RefCell<Option<Vec<(String, Vec<Sql>)>>>, /** Registers are read without their totals. */ pub plain: Cell<bool>, /** Whether reports read the copy by columns: `None`, when it is worth it. */ pub columns: Cell<Option<bool>>, /** Whether searches use an index: `None`, in large tables. */ pub find: Cell<Option<bool>>, pub(crate) path: String, /** Nothing may be written. */ pub(crate) look_only: bool, /** Work of other threads for this base ends with it. */ pub(crate) alive: Arc<()>, order: RefCell<Option<Order>>, cut: Cell<bool>, /** What this transaction has locked. */ pub(crate) kept: RefCell<Vec<crate::locks::Kept>>, /** The journal waits for the end of this transaction; how many of its events there are. */ pub(crate) watch: RefCell<Option<crate::journal::Watch>>, pub(crate) told: Cell<u32> }
+/// `Lost`: the database has cancelled the whole transaction itself, and something may have been written past it.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Cover { #[default] No, Whole, Lost }
+pub struct Db { conn: Conn, in_tx: Cell<bool>, /** Queries give no rows, only the types of their columns. */ pub(crate) dry: Cell<bool>, /** Nothing is written: only temporary tables of queries are. */ pub(crate) still: Cell<bool>, /** Queries are not run but kept here, for another connection to run. */ pub(crate) caught: std::cell::RefCell<Option<Vec<(String, Vec<Sql>)>>>, /** Registers are read without their totals. */ pub plain: Cell<bool>, /** Whether reports read the copy by columns: `None`, when it is worth it. */ pub columns: Cell<Option<bool>>, /** Whether searches use an index: `None`, in large tables. */ pub find: Cell<Option<bool>>, pub(crate) path: String, /** Nothing may be written. */ pub(crate) look_only: bool, /** Work of other threads for this base ends with it. */ pub(crate) alive: Arc<()>, order: RefCell<Option<Order>>, cut: Cell<bool>, /** What this transaction has locked. */ pub(crate) kept: RefCell<Vec<crate::locks::Kept>>, /** The journal waits for the end of this transaction; how many of its events there are. */ pub(crate) watch: RefCell<Option<crate::journal::Watch>>, pub(crate) told: Cell<u32>, /** A transaction around all others: `cover`. */ cover: Cell<Cover> }
 /// Stops the statement that runs now; may be kept by another thread.
 pub enum Stopper {
     Lite(rusqlite::InterruptHandle),
     #[cfg(feature = "postgres")]
-    Pg(postgres::CancelToken),
+    Pg(postgres::CancelToken, crate::pg_tls::Tls),
 }
 impl Stopper {
     pub fn stop(&self) {
         match self {
             Stopper::Lite(h) => h.interrupt(),
             #[cfg(feature = "postgres")]
-            Stopper::Pg(t) => { let _ = t.cancel_query(postgres::NoTls); }
+            Stopper::Pg(t, tls) => { let _ = t.cancel_query(tls.clone()); }
         }
     }
 }
@@ -82,13 +85,13 @@ impl Db {
     /// A file of SQLite that nothing is written into, not even that it was opened.
     pub fn look(path: &str) -> R<Db> { Ok(Self::over(Conn::Lite(open(path, true)?), path, true)) }
     fn over(conn: Conn, path: &str, look_only: bool) -> Db {
-        Db { conn, in_tx: Cell::new(false), dry: Cell::new(false), caught: Default::default(), plain: Cell::new(std::env::var_os("REGISTR_NO_TOTALS").is_some()), columns: Cell::new(std::env::var("REGISTR_COLUMNS").ok().map(|x| x != "0")), find: Cell::new(std::env::var("REGISTR_FIND").ok().map(|x| x != "0")), path: path.into(), look_only, alive: Default::default(), order: RefCell::new(None), cut: Cell::new(false), kept: Default::default(), watch: Default::default(), told: Cell::new(0) }
+        Db { conn, in_tx: Cell::new(false), dry: Cell::new(false), still: Cell::new(false), caught: Default::default(), plain: Cell::new(std::env::var_os("REGISTR_NO_TOTALS").is_some()), columns: Cell::new(std::env::var("REGISTR_COLUMNS").ok().map(|x| x != "0")), find: Cell::new(std::env::var("REGISTR_FIND").ok().map(|x| x != "0")), path: path.into(), look_only, alive: Default::default(), order: RefCell::new(None), cut: Cell::new(false), kept: Default::default(), watch: Default::default(), told: Cell::new(0), cover: Default::default() }
     }
     pub fn stopper(&self) -> Stopper {
         match &self.conn {
             Conn::Lite(c) => Stopper::Lite(c.get_interrupt_handle()),
             #[cfg(feature = "postgres")]
-            Conn::Pg(c) => Stopper::Pg(c.token()),
+            Conn::Pg(c) => { let (t, tls) = c.token(); Stopper::Pg(t, tls) }
         }
     }
     /// Work goes on while the counter has this number.
@@ -99,7 +102,20 @@ impl Db {
     pub fn is_pg(&self) -> bool { !matches!(self.conn, Conn::Lite(_)) }
     /// The schema of temporary tables of queries. SQLite reads every prepared statement anew after a change in its own `temp`; a nameless base beside the main one lives as long and does not have that.
     pub(crate) fn temp(&self) -> &'static str { if self.is_pg() { "temp" } else { "work" } }
+    /// An error when only reading is allowed and the statement writes.
+    fn quiet(&self, sql: &str) -> R<()> {
+        if !self.still.get() { return Ok(()) }
+        let mut w = sql.split_whitespace();
+        let ok = match w.next().unwrap_or("").to_ascii_uppercase().trim_end_matches(';') {
+            "SELECT" | "BEGIN" | "COMMIT" | "ROLLBACK" | "SAVEPOINT" | "RELEASE" | "LOCK" | "SET" => true,
+            // the first word that is none of the language is what it is about
+            "CREATE" | "DROP" | "INSERT" => { let own = |x: &str| x.strip_prefix(self.temp()).is_some_and(|x| x.starts_with(".vt")); let mut temp = false; let n = w.find(|x| { temp |= *x == "TEMP"; !["TABLE", "TEMP", "IF", "NOT", "EXISTS", "UNIQUE", "INDEX", "INTO", "ON"].contains(x) }); n.is_some_and(|x| own(x) || temp && x.starts_with("vt")) }
+            _ => false,
+        };
+        if ok { Ok(()) } else { Err("Запись запрещена: этот сеанс только читает".into()) }
+    }
     pub fn batch(&self, sql: &str) -> R<()> {
+        self.quiet(sql)?;
         let _watch = crate::profile::sql(sql);
         match &self.conn {
             Conn::Lite(c) => c.execute_batch(sql).map_err(e),
@@ -109,6 +125,7 @@ impl Db {
     }
     /// Runs a statement with parameters `?1`, `?2`… and gives the number of its rows.
     pub fn run(&self, sql: &str, p: &[Sql]) -> R<u64> {
+        self.quiet(sql)?;
         let _watch = crate::profile::sql(sql);
         match &self.conn {
             Conn::Lite(c) => c.prepare_cached(sql).map_err(e)?.execute(params_from_iter(p)).map(|n| n as u64).map_err(e),
@@ -125,6 +142,29 @@ impl Db {
         let r = self.read(sql, p, f);
         if let Err(x) = &r { if x.contains("interrupted") || x.contains("canceling statement") { self.cut.set(true) } }
         r
+    }
+    /// The same for very many rows: they never lie in memory all together. SQLite gives them so by itself.
+    pub(crate) fn each_by_parts(&self, sql: &str, p: &[Sql], f: &mut dyn FnMut(&mut [Sql]) -> R<()>) -> R<()> {
+        #[cfg(feature = "postgres")]
+        if let Conn::Pg(c) = &self.conn {
+            self.go_on()?;
+            // a cursor lives in a transaction; its name is new each time, for a statement is remembered with its columns
+            static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let name = format!("registr_rows_{}", N.fetch_add(1, Ordering::Relaxed));
+            let mut work = || -> R<()> {
+                c.run(&format!("DECLARE {name} NO SCROLL CURSOR FOR {sql}"), p)?;
+                loop {
+                    let part = c.rows(&format!("FETCH 5000 FROM {name}"), &[])?;
+                    if part.is_empty() { return c.batch(&format!("CLOSE {name}")) }
+                    for mut r in part { f(&mut r)? }
+                    self.go_on()?;
+                }
+            };
+            if self.in_tx() { return work() }
+            self.begin()?;
+            return match work() { Ok(()) => self.commit(), Err(x) => { let _ = self.rollback(); Err(x) } }
+        }
+        self.each(sql, p, f)
     }
     fn read(&self, sql: &str, p: &[Sql], f: &mut dyn FnMut(&mut [Sql]) -> R<()>) -> R<()> {
         let _watch = crate::profile::sql(sql);
@@ -153,11 +193,28 @@ impl Db {
             Conn::Pg(c) => { for mut r in c.rows(sql, p)? { f(&mut r)? } Ok(()) }
         }
     }
-    pub fn begin(&self) -> R<()> { self.batch(if self.is_pg() { "BEGIN" } else { "BEGIN IMMEDIATE" })?; self.kept.borrow_mut().clear(); self.told.set(0); self.in_tx.set(true); Ok(()) }
+    /// From now to `uncover` nothing stays in the base: transactions of modules live as savepoints inside of one that is always cancelled. They look to modules as they always do.
+    pub(crate) fn cover(&self) -> R<()> { self.begin()?; self.in_tx.set(false); self.cover.set(Cover::Whole); Ok(()) }
+    /// `false`: the cover was lost on the way, the base may have changed.
+    pub(crate) fn uncover(&self) -> R<bool> {
+        if self.in_tx() { let _ = self.rollback(); }
+        self.look_at_cover();
+        let whole = self.cover.replace(Cover::No) == Cover::Whole;
+        if whole { self.rollback()? }
+        Ok(whole)
+    }
+    fn look_at_cover(&self) {
+        let gone = match &self.conn { Conn::Lite(c) => c.is_autocommit(), #[cfg(feature = "postgres")] Conn::Pg(_) => false };
+        if gone && self.cover.get() == Cover::Whole { self.cover.set(Cover::Lost) }
+    }
+    pub(crate) fn covered(&self) -> bool { self.cover.get() != Cover::No }
+    /// Another connection cannot write now: a transaction of modules is open, or the one around them.
+    pub(crate) fn alone(&self) -> bool { self.in_tx() || self.covered() }
+    pub fn begin(&self) -> R<()> { if self.covered() { self.look_at_cover() } self.batch(if self.covered() { "SAVEPOINT cover" } else if self.is_pg() { "BEGIN" } else { "BEGIN IMMEDIATE" })?; self.kept.borrow_mut().clear(); self.told.set(0); self.in_tx.set(true); Ok(()) }
     pub fn commit(&self) -> R<()> {
         // PostgreSQL answers COMMIT of a failed transaction with a quiet rollback: ask first
         if self.is_pg() { if let Err(x) = self.batch("SELECT 1") { self.rollback()?; return Err(x); } }
-        let r = self.batch("COMMIT");
+        let r = self.batch(if self.covered() { "RELEASE cover" } else { "COMMIT" });
         if r.is_err() { self.rollback()?; }
         self.in_tx.set(false);
         self.kept.borrow_mut().clear();
@@ -165,7 +222,7 @@ impl Db {
         r
     }
     fn ended(&self, how: End) { let w = self.watch.borrow_mut().take(); if let Some(mut w) = w { w.tell(how, self.told.get()) } }
-    pub fn rollback(&self) -> R<()> { self.in_tx.set(false); self.kept.borrow_mut().clear(); let r = self.batch("ROLLBACK"); self.ended(End::Gone); r }
+    pub fn rollback(&self) -> R<()> { self.in_tx.set(false); self.kept.borrow_mut().clear(); let r = self.batch(if self.covered() { "ROLLBACK TO cover; RELEASE cover" } else { "ROLLBACK" }); self.ended(End::Gone); r }
     /// All or nothing: an error takes back what the closure wrote.
     pub fn atomic<T, X: From<String>>(&self, f: impl FnOnce() -> Result<T, X>) -> Result<T, X> {
         let own = !self.in_tx.get();
@@ -333,7 +390,7 @@ pub fn default(ty: &Ty) -> Value {
     if ty.count() == 0 { if let [o] = ty.fine.others() {
         // a column of tables has a table in every row
         use crate::objects::Obj;
-        match o.as_str() { "картинка" => return Value::obj(Obj::Picture(None)), "тип" => return Value::Type("неопределено".into()), "таблицазначений" => return Value::obj(Obj::Table(Default::default())), "списокзначений" => return Value::obj(Obj::Choice(crate::form::choice_table())), "массив" => return Value::obj(Obj::Array(Default::default())), "структура" => return Value::obj(Obj::Struct(Default::default())), "соответствие" => return Value::obj(Obj::Map(Default::default())), _ => {} }
+        match o.as_str() { "картинка" => return Value::obj(Obj::Picture(None)), "тип" => return Value::Type("неопределено".into()), "таблицазначений" => return Value::obj(Obj::Table(Default::default())), "деревозначений" => return Value::obj(crate::tree::new_tree(vec![])), "списокзначений" => return Value::obj(Obj::Choice(crate::form::choice_table())), "массив" => return Value::obj(Obj::Array(Default::default())), "структура" => return Value::obj(Obj::Struct(Default::default())), "соответствие" => return Value::obj(Obj::Map(Default::default())), _ => {} }
     } }
     if ty.any || ty.count() != 1 { return Value::Undefined; }
     if ty.num.is_some() { number(Decimal::ZERO, ty) } else if ty.str.is_some() { Value::str("") } else if ty.date { Value::Date(0) }
@@ -509,7 +566,7 @@ fn like_set(p: &[char], s: &[char], e: Option<char>) -> bool {
             let Some(n) = set.iter().skip(1).position(|c| *c == ']').map(|n| n + 1) else { return one('[', rest) };
             let Some(x) = s.first() else { return false };
             let (mut i, mut hit) = (0, false);
-            while i < n { if i + 2 < n && set[i + 1] == '-' { hit |= (set[i]..=set[i + 2]).contains(x); i += 3 } else { hit |= set[i] == *x; i += 1 } }
+            while i < n { if i + 2 < n && set[i + 1] == '-' { hit |= crate::collate::is_between(*x, set[i], set[i + 2]); i += 3 } else { hit |= set[i] == *x; i += 1 } }
             hit != not && like_set(&set[n + 1..], &s[1..], e)
         }
         c => one(*c, rest),
@@ -517,15 +574,17 @@ fn like_set(p: &[char], s: &[char], e: Option<char>) -> bool {
 }
 fn open(path: &str, look: bool) -> R<Connection> {
     let c = if look { Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX) } else { Connection::open(path) }.map_err(e)?;
-    if !look { c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF; PRAGMA cache_size=-65536; ATTACH '' AS work;").map_err(e)?; }
+    // FULL: what a person has been told is posted stays posted when the power goes out; with NORMAL the last documents could be lost
+    if !look { c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=OFF; PRAGMA cache_size=-65536; ATTACH '' AS work;").map_err(e)?; }
     // posting one document takes about forty statements, and the usual sixteen places made each of them be read anew
     c.set_prepared_statement_cache_capacity(128);
     // the plan of a statement does not follow the values it is given: SQLite read those with a condition of a partial index anew at every run
     c.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true).map_err(e)?;
     c.create_collation("DEC", order).map_err(e)?;
+    c.create_collation("WORDS", crate::collate::in_base).map_err(e)?;
     let f = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
     type Fun = fn(Decimal, Decimal) -> Option<Decimal>;
-    let two: [(&str, Fun); 4] = [("dec_add", |a, b| a.checked_add(b)), ("dec_sub", |a, b| a.checked_sub(b)), ("dec_mul", |a, b| a.checked_mul(b)), ("dec_div", |a, b| a.checked_div(b))];
+    let two: [(&str, Fun); 4] = [("dec_add", |a, b| a.checked_add(b)), ("dec_sub", |a, b| a.checked_sub(b)), ("dec_mul", |a, b| a.checked_mul(b)), ("dec_div", value::quotient)];
     for (n, op) in two {
         // a division is not told to be the same each time: SQLite would count one of constants before `CASE` has checked for zero
         c.create_scalar_function(n, 2, if n == "dec_div" { FunctionFlags::SQLITE_UTF8 } else { f }, move |x| match (dec(x, 0)?, dec(x, 1)?) {
@@ -592,12 +651,12 @@ fn open(path: &str, look: bool) -> R<Connection> {
 
 pub(crate) fn column(pg: bool, f: &Field) -> String { typed(pg, &f.name, &f.ty) }
 pub(crate) fn typed(pg: bool, name: &str, ty: &Ty) -> String {
-    let t = if ty.mixed() { if pg { "bytea" } else { "BLOB" } } else if pg { pg_type(ty) } else if ty.num.is_some() { "TEXT COLLATE DEC" } else if ty.str.is_some() { "TEXT" } else if ty.date || ty.boolean { "INTEGER" } else { "BLOB" };
+    let t = if ty.mixed() { if pg { "bytea" } else { "BLOB" } } else if pg { pg_type(ty) } else if ty.num.is_some() { "TEXT COLLATE DEC" } else if ty.str.is_some() { "TEXT COLLATE WORDS" } else if ty.date || ty.boolean { "INTEGER" } else { "BLOB" };
     format!("\"{name}\" {t}")
 }
-fn pg_type(ty: &Ty) -> &'static str {
-    // "C": the same order of text as in SQLite, whatever the locale of the server
-    if ty.num.is_some() { "numeric" } else if ty.str.is_some() { "text COLLATE \"C\"" } else if ty.date { "bigint" } else if ty.boolean { "boolean" } else { "bytea" }
+pub(crate) fn pg_type(ty: &Ty) -> &'static str {
+    // the same order of texts as `WORDS` in SQLite, whatever the locale of the server
+    if ty.num.is_some() { "numeric" } else if ty.str.is_some() { "text COLLATE registr_words" } else if ty.date { "bigint" } else if ty.boolean { "boolean" } else { "bytea" }
 }
 /// A column of every table of objects; no field of a configuration can have such a name.
 pub(crate) const VERSION: &str = "#Версия";
@@ -614,7 +673,7 @@ pub(crate) fn migrate_by(c: &Db, cfg: &Config, plan: crate::shape::Plan) -> R<()
     let there = There::new(c)?;
     let mut sql = String::new();
     for m in &cfg.objects {
-        if matches!(m.kind, Kind::Enum | Kind::Report | Kind::Processor | Kind::Journal) { continue; }
+        if matches!(m.kind, Kind::Enum | Kind::Points | Kind::Report | Kind::Processor | Kind::Journal) { continue; }
         let t = m.table();
         let pk = if m.kind.stored() { "Ссылка" } else { "" };
         table(c, &there, &mut sql, &t, &m.fields, pk, cfg)?;
@@ -640,12 +699,16 @@ pub(crate) fn migrate_by(c: &Db, cfg: &Config, plan: crate::shape::Plan) -> R<()
         if has("Период") { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_p\" ON \"{t}\"(\"Период\");"); }
         if has("Код") { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_n\" ON \"{t}\"(\"Код\");"); }
         // numbers repeat in every period, and the next one is looked for within its own
-        if has("Номер") { sql += &format!("DROP INDEX IF EXISTS \"{t}_n\"; CREATE INDEX IF NOT EXISTS \"{t}_nd\" ON \"{t}\"(\"Номер\", \"Дата\");"); }
+        let numbered = has("Номер") && has("Дата");
+        if numbered { sql += &format!("DROP INDEX IF EXISTS \"{t}_n\"; CREATE INDEX IF NOT EXISTS \"{t}_nd\" ON \"{t}\"(\"Номер\", \"Дата\");"); }
+        if let Some(k) = numbered.then(|| period_key(c, m.number_period, "\"Дата\"")).flatten() { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_pn\" ON \"{t}\"({k}, \"Номер\");") }
         // documents are shown by their dates, and by numbers within one second
         if m.kind.stored() && has("Дата") { sql += &if has("Номер") { format!("DROP INDEX IF EXISTS \"{t}_Дата_x\"; CREATE INDEX IF NOT EXISTS \"{t}_dn\" ON \"{t}\"(\"Дата\", \"Номер\");") } else { index(&t, "Дата") }; }
         if m.kind.stored() { for n in ["Наименование", "Родитель", "Владелец"] { if has(n) { sql += &index(&t, n) } } }
         let dims: Vec<String> = m.fields.iter().filter(|f| f.role == crate::meta::Role::Dim).take(8).map(|f| format!("\"{}\"", f.name)).collect();
-        if !dims.is_empty() { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_d\" ON \"{t}\"({});", dims.join(",")); }
+        if crate::slice::has_index(m) {
+            sql += &format!("DROP INDEX IF EXISTS \"{t}_d\"; CREATE INDEX IF NOT EXISTS \"{t}_dp\" ON \"{t}\"({}, \"Период\");", dims.join(","));
+        } else if !dims.is_empty() { sql += &format!("CREATE INDEX IF NOT EXISTS \"{t}_d\" ON \"{t}\"({});", dims.join(",")); }
         // the first dimension already leads that index
         let led = m.fields.iter().find(|f| f.role == crate::meta::Role::Dim).map(|f| &f.name);
         for f in m.fields.iter().filter(|f| f.index && Some(&f.name) != led) { sql += &index(&t, &f.name) }
@@ -660,6 +723,8 @@ pub(crate) fn migrate_by(c: &Db, cfg: &Config, plan: crate::shape::Plan) -> R<()
     }
     sql += crate::schedule::TABLES;
     sql += &crate::settings::table(c);
+    sql += &crate::ext::table(c);
+    sql += &crate::queue::tables(c, cfg, &|t| there.columns(c, t))?;
     sql += &crate::find::state(c);
     sql += &crate::live::state(c);
     if !c.is_pg() { sql += crate::columns::TABLE }
@@ -671,6 +736,17 @@ pub(crate) fn migrate_by(c: &Db, cfg: &Config, plan: crate::shape::Plan) -> R<()
     c.batch(&sql)?;
     for m in &cfg.objects { totals_by(c, m, false, |t| there.columns(c, t))? }
     crate::shape::note(c, &plan)
+}
+/// The period of numbers that a date is in: an expression that an index keeps, so that the last number of a new year is found without a walk through the old one.
+pub(crate) fn period_key(c: &Db, period: &str, date: &str) -> Option<String> {
+    if period == "день" { return Some(format!("({date} / 86400)")) }
+    // dates are seconds since 01.01.0001
+    if c.is_pg() {
+        let unit = match period { "год" => "year", "квартал" => "quarter", "месяц" => "month", _ => return None };
+        return Some(format!("date_trunc('{unit}', timestamp '0001-01-01' + {date} * interval '1 second')"));
+    }
+    let part = |f: &str| format!("strftime('{f}', {date} - 62135596800, 'unixepoch')");
+    Some(match period { "год" => part("%Y"), "месяц" => part("%Y%m"), "квартал" => format!("(({} * 12 + {} - 1) / 3)", part("%Y"), part("%m")), _ => return None })
 }
 /// An index by one field.
 fn index(t: &str, f: &str) -> String { format!("CREATE INDEX IF NOT EXISTS \"{t}_{f}_x\" ON \"{t}\"(\"{f}\");") }
@@ -739,4 +815,35 @@ pub fn new_id() -> [u8; 16] {
     }
     (b[6], b[8]) = (b[6] & 0x0f | 0x40, b[8] & 0x3f | 0x80);
     b
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The database and `value::trunc` divide time alike, and the last number of a period comes from the index.
+    #[test]
+    fn periods_of_numbers() {
+        let base = |c: &Db| {
+            c.batch("CREATE TEMP TABLE numbered(\"Дата\" BIGINT, \"Номер\" TEXT)").unwrap();
+            for period in ["день", "месяц", "квартал", "год"] {
+                let key = |x: &str| period_key(c, period, x).unwrap();
+                let first = value::make_date(1, 1, 1, 0, 0, 0);
+                let mut dates = vec![first, value::make_date(3999, 12, 31, 23, 59, 59)];
+                for y in [1899, 1900, 1970, 2000, 2024, 2025, 2026, 2100] { for m in 1..=12 { let t = value::make_date(y, m, 1, 0, 0, 0); dates.extend([t - 1, t, t + 86400 * 27 + 86399]) } }
+                for w in dates.windows(2) {
+                    let r = c.rows(&format!("SELECT CASE WHEN {} = {} THEN 1 ELSE 0 END", key(&w[0].to_string()), key(&w[1].to_string())), &[]).unwrap();
+                    let same = matches!(r[0][0], Sql::Int(1));
+                    assert_eq!(same, value::trunc(w[0], period) == value::trunc(w[1], period), "{period} {:?} {:?}", value::split_date(w[0]), value::split_date(w[1]));
+                }
+            }
+        };
+        let c = Db::open(":memory:").unwrap();
+        base(&c);
+        #[cfg(feature = "postgres")]
+        if let Ok(url) = std::env::var("REGISTR_PG") { base(&Db::open(&url).unwrap()) }
+        let key = |x: &str| period_key(&c, "год", x).unwrap();
+        c.batch(&format!("CREATE TABLE own(\"Дата\" BIGINT, \"Номер\" TEXT); CREATE INDEX numbered_pn ON own({}, \"Номер\")", key("\"Дата\""))).unwrap();
+        let plan = c.rows(&format!("EXPLAIN QUERY PLAN SELECT \"Номер\" FROM own WHERE {} = {} AND \"Номер\" >= '' ORDER BY \"Номер\" DESC LIMIT 1", key("\"Дата\""), key("63800000000")), &[]).unwrap();
+        assert!(plan.len() == 1 && plan[0].iter().any(|v| matches!(v, Sql::Text(t) if t.contains("numbered_pn"))), "{plan:?}");
+    }
 }

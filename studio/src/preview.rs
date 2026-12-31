@@ -180,7 +180,7 @@ impl Preview {
         let name = format!("{}.pdf", self.title.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " "));
         let (tx, rx) = channel();
         let ctx = ctx.clone();
-        std::thread::spawn(move || { let _ = tx.send(rfd::FileDialog::new().set_file_name(name).add_filter("PDF", &["pdf"]).save_file()); ctx.request_repaint() });
+        std::thread::spawn(move || { let _ = tx.send(crate::saving::dialog().set_file_name(name).add_filter("PDF", &["pdf"]).save_file()); ctx.request_repaint() });
         self.asked = Some(rx);
     }
     fn save(&mut self, mut p: PathBuf) {
@@ -439,7 +439,7 @@ fn menu(ui: &Ui, r: &Response, add: impl FnOnce(&mut Ui)) {
     if !was && shown.is_some() { ui.ctx().data_mut(|d| d.insert_temp(Id::unique("print list"), true)); }
 }
 /// A line of a list: a name, a remark under it, a mark at the one that is chosen.
-fn row(ui: &mut Ui, l: &Look, t: &str, about: &str, on: bool) -> Response {
+pub(crate) fn row(ui: &mut Ui, l: &Look, t: &str, about: &str, on: bool) -> Response {
     let (r, e) = ui.allocate_exact_size(vec2(ui.available_width(), if about.is_empty() { 36.0 } else { 44.0 }), Sense::click());
     let first = on && ui.ctx().data_mut(|d| d.remove_temp::<bool>(Id::unique("print list"))).unwrap_or(false);
     if first { e.request_focus(); e.scroll_to_me(None) }

@@ -29,7 +29,7 @@ pub struct Cook { root: PathBuf, base: String, /** Whose work the window is: a r
 impl Cook {
     pub fn new(root: &Path, base: &str, who: Login) -> Cook { Cook { root: root.into(), base: base.into(), who, maker: None } }
     pub fn base(&self) -> &str { &self.base }
-    fn alone(&self) -> bool { self.base == ":memory:" || std::env::var_os("REGISTR_DEBUG").is_some() }
+    pub fn alone(&self) -> bool { self.base == ":memory:" || std::env::var_os("REGISTR_DEBUG").is_some() }
     pub fn busy(&self) -> bool { self.maker.as_ref().is_some_and(Maker::busy) }
     pub fn cancel(&mut self) { if let Some(m) = &mut self.maker { m.cancel() } }
 }
@@ -147,6 +147,8 @@ impl Window {
     pub fn meta(&self) -> usize { self.r.meta }
     pub fn title(&self) -> &str { &self.r.title }
     pub fn again(&mut self) { self.due = Some(Instant::now()) }
+    /// As a page asks for it: this variant for this period.
+    pub fn show(&mut self, i: &Interp, variant: &str, span: Span) { if !variant.is_empty() && self.variant() != variant { if let Ok(s) = self.r.setup(i, variant) { (self.s, self.own) = (s, None) } } if self.s.span.is_some() { self.s.span = Some(span) } self.again() }
     fn keep(&mut self, i: &Interp) -> Option<String> {
         self.book.last = format!("at\t{}\npanel\t{}\n{}{}", value::now(), self.panel as u8, self.own.as_ref().map(|n| format!("own\t{n}\n")).unwrap_or_default(), self.views.iter().map(|(n, c)| format!("chart\t{n}\t{}\n", c.write())).collect::<String>() + &self.s.write(&i.cfg));
         self.book.write(i).err()
@@ -510,7 +512,7 @@ impl Window {
                 if self.s.auto { if icon_button(ui, l, icons::REFRESH_CW, t!("Обновить F5"), false).clicked() { self.again() } } else if main_button(ui, l, icons::PLAY, t!("Сформировать"), "F5").clicked() { self.again() }
                 if toggle(ui, l, icons::ZAP, t!("Авто"), if self.s.auto { t!("Отчёт обновляется сам при каждом изменении") } else { t!("Отчёт обновляется по кнопке «Сформировать»") }, self.s.auto).clicked() { self.s.auto = !self.s.auto; if self.s.auto && self.shown.as_ref().is_none_or(|s| !same(s, &self.s)) { self.again() } a.said = self.keep(i) }
                 if icon_button(ui, l, icons::SLIDERS_HORIZONTAL, t!("Настройки отчёта"), self.panel).clicked() { self.panel = !self.panel; a.said = self.keep(i) }
-                if self.doc.is_some() { let mut d = sheets::Done::default(); sheets::buttons(ui, l, &|| self.paper(), &self.r.title, &mut d); if d.print && self.bare() { a.said = Some(t!("Печатать нечего: данных нет").into()) } else { a.print |= d.print } if d.said.is_some() { a.said = d.said } }
+                if self.doc.is_some() { let mut d = sheets::Done::default(); sheets::buttons(ui, l, &|| self.paper(), &self.r.title, true, &mut d); if d.print && self.bare() { a.said = Some(t!("Печатать нечего: данных нет").into()) } else { a.print |= d.print } if d.said.is_some() { a.said = d.said } }
                 if let Some(now) = self.pane.as_ref().map(|p| p.choice.show) {
                     ui.add_space(4.0);
                     let (r, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());

@@ -268,9 +268,12 @@ impl Watch {
 impl Drop for Watch { fn drop(&mut self) { if self.open { self.tell(End::Gone, u32::MAX >> 1) } } }
 fn said(event: &'static str) -> Said { Said { event: event.into(), ..Default::default() } }
 /// Somebody has entered the base, or has not. The password is nowhere here.
-pub(crate) fn entry(j: &Arc<Journal>, name: &str, id: Option<[u8; 16]>) {
+pub(crate) fn entry(j: &Arc<Journal>, name: &str, id: Option<[u8; 16]>) { entry_by(j, name, id, String::new()) }
+/// `comment`: how, when it was not with a password.
+pub(crate) fn entry_by(j: &Arc<Journal>, name: &str, id: Option<[u8; 16]>, comment: String) {
     let who = Arc::new(Who { user: id.unwrap_or_default(), name: name.trim().into(), computer: crate::sessions::computer(), app: "1CV8C", session: 0 });
     let what = if id.is_some() { said("_$Session$_.Authentication") } else { Said { text: name.trim().into(), ..said("_$Session$_.AuthenticationError") } };
+    let what = Said { comment, ..what };
     j.say(if id.is_some() { Level::Information } else { Level::Error }, who, what, None);
 }
 impl Interp {

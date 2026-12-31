@@ -1,4 +1,4 @@
-//! Files dropped onto the window: onto an element of a form that takes them, else an external report or processor is opened.
+//! Files dropped onto the window: onto an element of a form that takes them, else an external report or processor is opened, or a document to look at.
 use super::*;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -41,6 +41,7 @@ impl Work {
             w.say(&self.i, r.map(|_| ()));
             return self.asks()
         }
+        if let Some(path) = files.iter().find(|path| takes.is_empty() && PaperView::reads(path)) { self.pdf = Some(PaperView::open(ctx, path)); return }
         // a dump is taken only where no element waits for files
         if let Some(p) = files.iter().find(|p| outer(p) || takes.is_empty() && (p.is_dir() || p.extension().is_some_and(|e| e.eq_ignore_ascii_case("xml")))) { let r = self.i.open_outer(p); self.heard(r); return self.asks() }
         self.note = if takes.is_empty() { t!("Здесь некуда положить файлы") } else { t!("Файлы упали мимо: перетащите их на таблицу или поле, которое их принимает") }.into();

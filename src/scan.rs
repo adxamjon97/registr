@@ -26,6 +26,12 @@ impl<E> Reader<E> {
     pub fn free(&mut self, out: &mut Vec<E>) { out.append(&mut self.held); self.text.clear(); self.keys.clear() }
     /// The same when the pause is too long for a scanner. `slack`: how exact the times are.
     pub fn pause(&mut self, now: f64, slack: f64, out: &mut Vec<E>) { if now - self.last > GAP + slack { self.free(out) } }
+    /// A code without an end: its last sign was long ago.
+    pub fn run(&mut self, now: f64, slack: f64) -> Option<String> {
+        let count = self.text.chars().count();
+        let is_scan = count >= LEAST && self.last - self.first <= count as f64 * GAP && now - self.last > GAP + slack;
+        is_scan.then(|| { let code = self.said(); self.held.clear(); self.free(&mut vec![]); code })
+    }
     /// An event at its time. What is of a person goes to `out`; the answer is a scan.
     pub fn feed(&mut self, now: f64, slack: f64, what: What, e: E, out: &mut Vec<E>) -> Option<String> {
         self.pause(now, slack, out);
@@ -83,6 +89,11 @@ impl Ears {
     }
 }
 impl Interp {
+    /// Gives codes of a scanner that this computer has set up to the active form. It may work in another thread.
+    pub fn scanned(&self) -> impl Fn(String) + Send + 'static {
+        let ears = self.ears.clone();
+        move |data| ears.tell(Heard { source: SOURCE.into(), event: EVENT.into(), data })
+    }
     /// Calls `f` from another thread when a port has said something.
     pub fn on_heard(&self, f: impl Fn() + Send + 'static) { if let Ok(mut e) = self.ears.0.lock() { e.1 = Some(Box::new(f)) } }
     pub fn heard(&self) -> Vec<Heard> { self.ears.0.lock().map(|mut e| std::mem::take(&mut e.0)).unwrap_or_default() }

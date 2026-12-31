@@ -1,16 +1,20 @@
 name: Release
-# A tag v1.2.3 builds the programs of every system and publishes them with SHA256SUMS and the section of that version from
-# CHANGELOG.md, and pushes the image of the server to ghcr.io. "Run workflow" builds the same without publishing.
+# "Run workflow" on a tag v1.2.3 builds the programs of every system and publishes them with SHA256SUMS and the section of that
+# version from CHANGELOG.md, and pushes the image of the server to ghcr.io; on a branch it builds the same without publishing.
+# A tag alone starts nothing: 0.3.2 was built, tried and signed by hand, and a file may not have two contents under one name.
 # Every kind of package is made by packaging/make.sh.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 permissions:
   contents: read
 env:
   CARGO_TERM_COLOR: always
   CARGO_PROFILE_RELEASE_STRIP: "true"
+  # where these programs look for a new version, and the public half of the key it has to be signed with
+  REGISTR_UPDATE_ADDRESS: https://ochiqregistr.uz/updates
+  # where the anonymous count of those who agreed goes
+  REGISTR_REPORT_ADDRESS: https://ochiqregistr.uz/report
+  REGISTR_UPDATE_KEY: mz5KYa8mqhZQeCWFwPsSzEdW2WFr7YLxvZbnMq5TyKU=
 jobs:
   version:
     runs-on: ubuntu-24.04

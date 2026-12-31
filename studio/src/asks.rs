@@ -5,17 +5,17 @@ use eframe::egui::{Event as In, PointerButton, Pos2, RawInput, Rect};
 mod orders;
 
 const MIDDLE: Pos2 = pos2(640.0, 380.0);
-struct Person { w: Work, ctx: Context, seen: Vec<(String, Rect)> }
+pub(super) struct Person { pub(super) w: Work, ctx: Context, seen: Vec<(String, Rect)>, on: String }
 impl Person {
     fn at(name: &str) -> (orders::Folder, Person) { Person::with(name, |_| ()) }
-    fn with(name: &str, change: impl FnOnce(&Path)) -> (orders::Folder, Person) {
+    pub(super) fn with(name: &str, change: impl FnOnce(&Path)) -> (orders::Folder, Person) {
         let d = orders::made(Path::new("../tests/forms"), name);
         change(&d.0);
         let w = Work::open(&d.0, ":memory:", "Проба", false, Login::Env).unwrap();
         w.i.call_export("Начало.Заполнить", vec![]).unwrap();
         let ctx = Context::default();
         ctx.enable_accesskit();
-        let mut p = Person { w, ctx, seen: vec![] };
+        let mut p = Person { w, ctx, seen: vec![], on: String::new() };
         p.wait();
         (d, p)
     }
@@ -24,7 +24,7 @@ impl Person {
         let w = &mut self.w;
         let mut out = self.ctx.run_ui(RawInput { screen_rect, events, focused: true, ..Default::default() }, |ui| w.draw(ui));
         out.textures_delta.clear();
-        if let Some(u) = out.platform_output.accesskit_update { self.seen = u.nodes.iter().filter_map(|(_, n)| { let b = n.bounds()?; Some((n.label().or(n.value())?.to_string(), Rect::from_min_max(pos2(b.x0 as f32, b.y0 as f32), pos2(b.x1 as f32, b.y1 as f32)))) }).collect() }
+        if let Some(u) = out.platform_output.accesskit_update { self.on = u.nodes.iter().find(|n| n.0 == u.focus).and_then(|n| Some(n.1.label().or(n.1.value())?.to_string())).unwrap_or_default(); self.seen = u.nodes.iter().filter_map(|(_, n)| { let b = n.bounds()?; Some((n.label().or(n.value())?.to_string(), Rect::from_min_max(pos2(b.x0 as f32, b.y0 as f32), pos2(b.x1 as f32, b.y1 as f32)))) }).collect() }
     }
     /// Files that come from another window.
     fn drop_files(&mut self, files: &[&Path]) {
@@ -38,19 +38,23 @@ impl Person {
     }
     fn wait(&mut self) { for _ in 0..3 { self.frame(vec![]) } }
     fn key(&mut self, modifiers: Modifiers, key: Key) { self.frame(vec![In::ModifiersChanged(modifiers), In::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]); self.frame(vec![In::ModifiersChanged(Modifiers::NONE)]); self.wait() }
-    fn press(&mut self, k: Key) { self.key(Modifiers::NONE, k) }
+    pub(super) fn press(&mut self, k: Key) { self.key(Modifiers::NONE, k) }
     fn write(&mut self, t: &str) { self.frame(vec![In::Text(t.into())]); std::thread::sleep(std::time::Duration::from_millis(170)); self.wait() }
+    /// The words of what has the focus.
+    pub(super) fn focus(&self) -> &str { &self.on }
     /// Where a label is: dialogs and menus stand nearer to the middle than the same words of the form; the list of objects on the left is passed over.
-    fn place(&self, label: &str) -> Option<Pos2> {
+    pub(super) fn place(&self, label: &str) -> Option<Pos2> {
         let find = |f: &dyn Fn(&str) -> bool| self.seen.iter().filter(|x| x.1.left() > 270.0 && f(&x.0)).map(|x| x.1.center()).min_by(|a, b| (a.distance(MIDDLE)).total_cmp(&b.distance(MIDDLE)));
         find(&|t| t == label).or_else(|| find(&|t| t.starts_with(&format!("{label} "))))
     }
-    fn point(&mut self, pos: Pos2, button: PointerButton) { self.frame(vec![In::PointerMoved(pos)]); for pressed in [true, false] { self.frame(vec![In::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE }]) } self.wait() }
+    pub(super) fn point(&mut self, pos: Pos2, button: PointerButton) { self.frame(vec![In::PointerMoved(pos)]); for pressed in [true, false] { self.frame(vec![In::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE }]) } self.wait() }
     #[track_caller]
-    fn click(&mut self, label: &str) { let p = self.place(label).unwrap_or_else(|| panic!("no «{label}» among {:?}", self.seen.iter().map(|x| &x.0).collect::<Vec<_>>())); self.point(p, PointerButton::Primary) }
+    pub(super) fn click(&mut self, label: &str) { let p = self.sure(label); self.point(p, PointerButton::Primary) }
+    #[track_caller]
+    pub(super) fn sure(&self, label: &str) -> Pos2 { self.place(label).unwrap_or_else(|| panic!("no «{label}» among {:?}", self.seen)) }
     fn meta(&self, n: &str) -> usize { self.w.i.cfg.objects.iter().position(|o| o.name == n).unwrap() }
     /// The first order of the list is open.
-    fn order(&mut self) { let m = self.meta("Заказ"); self.w.go(m); self.wait(); self.press(Key::ArrowDown); self.press(Key::Enter); assert_eq!(self.w.over.len(), 1, "{}", self.w.note) }
+    pub(super) fn order(&mut self) { let m = self.meta("Заказ"); self.w.go(m); self.wait(); self.press(Key::ArrowDown); self.press(Key::Enter); assert_eq!(self.w.over.len(), 1, "{}", self.w.note) }
     fn said(&self) -> String { let f = &self.w.over[0].f; let k = inside(f).items.borrow().iter().position(|x| x.name == "Комментарий").unwrap(); self.w.i.show_text(f, k, None) }
 }
 
@@ -152,6 +156,33 @@ fn a_person_answers_with_a_value() {
     assert_eq!(p.w.asked.len(), 1);
     p.press(Key::Enter);
     assert_eq!(p.said(), "Клиента: Клиенты ИП Каримов № 2");
+    // a period is chosen as over a list
+    p.click("Срок");
+    p.press(Key::Escape);
+    assert!(p.w.asked.is_empty() && p.said().starts_with("Срок: нет"), "{}", p.said());
+    p.click("Срок");
+    p.click("Год");
+    assert!(p.w.asked.is_empty() && p.said().contains("01.01.2025 - 31.12.2025"), "{}", p.said());
+    // a schedule: the days are pressed, the sentence says them, Enter in a field is the answer
+    p.click("График");
+    p.click("Дни недели");
+    p.click("суббота");
+    assert!(p.place("С понедельника по субботу, в 09:00").is_some());
+    p.click("Готово");
+    assert!(p.w.asked.is_empty() && p.said().starts_with("График: Расписание"), "{}", p.said());
+    p.click("График");
+    p.press(Key::Escape);
+    assert!(p.w.asked.is_empty() && p.said().starts_with("График: нет"), "{}", p.said());
+    // a font: the one that was given is there even when the computer has none
+    p.click("Буквы");
+    for _ in 0..200 { if p.place("Arial").is_some() { break } std::thread::sleep(std::time::Duration::from_millis(20)); p.wait() }
+    p.click("Полужирный");
+    p.write("ari");
+    p.click("Выбрать");
+    assert!(p.w.asked.is_empty() && p.said().starts_with("Буквы: Шрифт"), "{}", p.said());
+    p.click("Буквы");
+    p.click("Как в стиле");
+    assert!(p.w.asked.is_empty(), "{}", p.said());
     // another type
     p.click("Любое");
     p.click("Число");

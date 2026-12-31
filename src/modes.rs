@@ -27,6 +27,8 @@ pub struct Modes {
     /// `ПараметрЗапуска`
     start: RefCell<String>,
     pub(crate) outer: crate::outer::Here,
+    /// The method that runs now works at the client, see `sides.rs`.
+    pub(crate) client: Cell<bool>,
     pub(crate) reuse: crate::reuse::Kept,
     pub(crate) app: crate::launch::App,
     /// Modules of `ХранилищаНастроек`.
@@ -58,10 +60,11 @@ fn locale(code: &str) -> String {
     }
 }
 /// Rules about passwords: Russian and English names after `Получить` or `Установить`; whether we keep to it.
-const RULES: [(&str, &str, bool); 6] = [
+const RULES: [(&str, &str, bool); 7] = [
     ("МинимальнуюДлинуПаролейПользователей", "userpasswordminlength", true), ("ПроверкуСложностиПаролейПользователей", "userpasswordstrengthcheck", true),
     ("МаксимальныйСрокДействияПаролейПользователей", "userpasswordmaxeffectiveperiod", false), ("МинимальныйСрокДействияПаролейПользователей", "userpasswordmineffectiveperiod", false),
     ("ОграничениеПовторенияПаролейПользователейСредиПоследних", "userpasswordreuselimit", false), ("СрокПредупрежденияОбИстеченииСрокаДействияПаролейПользователей", "userpasswordexpirationnotificationperiod", false),
+    ("ПроверкуРаскрытияПаролейПользователей", "userpasswordleakcheck", true),
 ];
 
 impl Interp {
@@ -89,6 +92,12 @@ impl Interp {
         m.jailed.set(true);
         crate::allow::put(self.rule_now());
     }
+    /// An `Асинх` method goes on after `Ждать` in the safe mode it was called in; `end_module` ends it.
+    pub(crate) fn safe_again(&self, profile: &Option<String>) {
+        let Some(p) = profile.as_ref().filter(|_| !self.safe()) else { return };
+        self.make_safe(p);
+        self.modes.floor.set(self.modes.safe.get());
+    }
     /// Text that somebody has given is run: it does not get out of the safe mode by itself.
     pub(crate) fn given_text<T>(&self, f: impl FnOnce() -> T) -> T {
         let m = &self.modes;
@@ -99,20 +108,22 @@ impl Interp {
         m.floor.set(was.1);
         r
     }
-    /// The privileged and the safe mode of a method end with it; a privileged module has the first from the start, an external one the second.
-    pub(crate) fn begin_module(&self, module: &crate::parser::Module) -> Before {
+    /// The privileged and the safe mode of a method end with it; a privileged module has the first from the start, an external one the second, and so has code of an extension: `body` tells whose it is.
+    pub(crate) fn begin_module(&self, module: &crate::parser::Module, body: &[crate::parser::Stmt]) -> Before {
         let m = &self.modes;
         if m.base.borrow().is_none() { let r = self.base_rule(); if r.is_some() { m.jailed.set(true) } *m.base.borrow_mut() = Some(r) }
         let mut was = Before { free: self.access.free.get(), safe: m.safe.get(), aside: m.aside.get(), kept: m.kept.get(), deep: None };
         if m.jailed.get() {
-            let outer = self.outer_mode(&module.name);
+            let outer = self.outer_mode(&module.name).or_else(|| self.held(module, body).then(|| Some("".into())));
             let (floor, outside) = (m.floor.get(), m.outside.replace(matches!(outer, Some(Some(_)))));
             let profile = m.profile.borrow().clone();
             if let Some(Some(p)) = outer {
                 // it does not matter that the caller has put the safe mode aside
                 let inside = self.safe();
                 m.aside.set(0);
-                if !inside { *m.profile.borrow_mut() = p; if m.safe.get() == 0 { m.kept.set(self.access.free.get()) } self.access.free.set(0); m.safe.set(m.safe.get() + 1) }
+                // the mode without a profile gives the least: that of the caller may give more
+                if inside && p.is_empty() { *m.profile.borrow_mut() = p }
+                else if !inside { *m.profile.borrow_mut() = p; if m.safe.get() == 0 { m.kept.set(self.access.free.get()) } self.access.free.set(0); m.safe.set(m.safe.get() + 1) }
             }
             m.floor.set(m.safe.get());
             was.deep = Some(Box::new(Deep { floor, outside, profile, rule: crate::allow::put(self.rule_now()) }));
@@ -127,11 +138,9 @@ impl Interp {
         // the method itself was the first to turn something on
         else if m.jailed.get() { crate::allow::put(None); m.floor.set(0); m.outside.set(false); }
     }
-    /// Other programs are not for the safe mode; files and addresses are looked at where they are opened, see `allow.rs`.
-    pub(crate) fn guard(&self, low: &str, a: &[Value]) -> Res<()> {
-        const RUN: &[&str] = &["запуститьприложение", "runapp", "началозапускприложения", "командасистемы", "system"];
+    /// Objects of other programs are not for the safe mode; files, addresses and programs are looked at where they are opened, see `allow.rs`.
+    pub(crate) fn guard(&self, low: &str, _: &[Value]) -> Res<()> {
         if !self.modes.jailed.get() { return Ok(()) }
-        if RUN.contains(&low) { crate::allow::run(&a.iter().find(|v| matches!(v, Value::Str(_))).map(Value::text).unwrap_or_default())? }
         if self.safe() && matches!(low, "comобъект" | "comobject") { return Err(format!("{UNSAFE} ({low})").into()) }
         Ok(())
     }
@@ -179,6 +188,7 @@ impl Interp {
             let kinds = [password.chars().any(|c| c.is_uppercase()), password.chars().any(|c| c.is_lowercase()), password.chars().any(|c| c.is_numeric()), password.chars().any(|c| !c.is_alphanumeric())].iter().filter(|y| **y).count();
             if n < 7 || kinds < 3 || !user.trim().is_empty() && low.contains(&user.trim().to_lowercase()) { return Err("Пароль слишком прост: нужно не меньше 7 символов, среди них заглавные и строчные буквы, цифры или другие знаки, и без имени пользователя".into()) }
         }
+        if matches!(rule(6)?, Some(Value::Bool(true))) && self.password_leaked(password)? { return Err("Пароль есть в списке раскрытых: задайте другой".into()) }
         Ok(())
     }
     fn rule(&self, low: &str, a: &[Value]) -> Res<Option<Value>> {
@@ -249,6 +259,8 @@ impl Interp {
 pub(crate) fn new_block() -> Res {
     props("БлокировкаСеансов", vec![("Начало", Value::Date(0)), ("Конец", Value::Date(0)), ("Сообщение", Value::str("")), ("КодРазрешения", Value::str("")), ("Параметр", Value::str("")), ("Установлена", Value::Bool(false))])
 }
-/// English names of its properties, see `builtins::PROPS`.
-pub(crate) const NAMES: [(&str, &str); 6] = [("begin", "начало"), ("end", "конец"), ("message", "сообщение"), ("permissioncode", "кодразрешения"), ("parameter", "параметр"), ("setup", "установлена")];
+/// English names of its properties, `KeyCode` and `Use` are those of the documentation, `PermissionCode` and `Setup` are kept for code that was written before.
+const NAMES: [(&str, &str); 8] = [("keycode", "кодразрешения"), ("use", "установлена"), ("begin", "начало"), ("end", "конец"), ("message", "сообщение"), ("permissioncode", "кодразрешения"), ("parameter", "параметр"), ("setup", "установлена")];
+/// The Russian name of a property of such an object: `Use` is another one here than elsewhere.
+pub(crate) fn prop_ru<'a>(kind: &str, low: &'a str) -> &'a str { NAMES.iter().find(|n| kind == BLOCK && n.0 == low).map_or_else(|| crate::builtins::prop_ru(low), |n| n.1) }
 impl From<crate::users::Refusal> for Exc { fn from(x: crate::users::Refusal) -> Exc { String::from(x).into() } }

@@ -21,7 +21,7 @@ impl Base {
         #[cfg(feature = "postgres")]
         if let Ok(url) = std::env::var("REGISTR_PG") {
             let s = format!("journal_{name}_{}", std::process::id());
-            postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("CREATE SCHEMA {s}")).unwrap();
+            postgres::Client::connect(&url, postgres::NoTls).unwrap().batch_execute(&format!("DROP SCHEMA IF EXISTS {s} CASCADE; CREATE SCHEMA {s}")).unwrap();
             return Base { dir, at: format!("{url}{}options=-csearch_path%3D{s}", if url.contains('?') { "&" } else { "?" }) };
         }
         Base { at: dir.join("b.db").to_string_lossy().into_owned(), dir }

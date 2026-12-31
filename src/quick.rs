@@ -346,7 +346,7 @@ mod tests {
             vec![Value::Date(5), Value::Date(-1), Value::Date(0)], vec![Value::Undefined, n("3"), Value::str("а")], vec![n("3"), Value::Undefined], vec![Value::str("б"), n("1"), Value::Null], vec![Value::Null, Value::str("б"), Value::Undefined, Value::str(""), Value::str("ба")], vec![Value::Undefined, n("-3"), n("2"), Value::Null], vec![Value::Null, Value::Date(-7)],
         ];
         for set in sets {
-            let keys: Vec<(Value, String)> = set.into_iter().flat_map(|v| { let s = match &v { Value::Str(s) => crate::fast::low(s), _ => String::new() }; [(v, s), (Value::Null, String::new())] }).collect();
+            let keys: Vec<(Value, String)> = set.into_iter().flat_map(|v| { let s = match &v { Value::Str(s) => crate::collate::key(s), _ => String::new() }; [(v, s), (Value::Null, String::new())] }).collect();
             let h = heads(keys.len() / 2, |k| (&keys[k * 2].0, &keys[k * 2].1));
             for a in 0..h.len() { for b in 0..h.len() { if h[a] != h[b] { assert_eq!(h[a].cmp(&h[b]), keys[a * 2].0.order(&keys[b * 2].0), "{:?} {:?}", keys[a * 2], keys[b * 2]) } } }
         }
@@ -380,7 +380,7 @@ mod tests {
         for x in &all { if let Some(t) = whole_text(x) { assert_eq!(t, crate::value::num_text(*x, None, "\u{a0}", ",")) } }
         for x in &all { for y in &all {
             assert_eq!(compare(x, y), x.cmp(y));
-            for (op, long) in [(Op::Add, x.checked_add(*y)), (Op::Sub, x.checked_sub(*y)), (Op::Mul, x.checked_mul(*y)), (Op::Div, x.checked_div(*y)), (Op::Mod, x.checked_rem(*y))] {
+            for (op, long) in [(Op::Add, x.checked_add(*y)), (Op::Sub, x.checked_sub(*y)), (Op::Mul, x.checked_mul(*y)), (Op::Div, crate::value::quotient(*x, *y)), (Op::Mod, x.checked_rem(*y))] {
                 if let Some(z) = numbers(op, x, y) { if matches!(op, Op::Div) { assert_eq!(Some(z), long, "{x} / {y}"); continue } assert_eq!((Some(z), Some(z.to_string())), (long, long.map(|l| if l.is_zero() { l.abs().to_string() } else { l.to_string() })), "{x} {op:?} {y}") }
             }
         } }

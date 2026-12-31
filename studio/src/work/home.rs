@@ -1,5 +1,7 @@
 //! The first page: what is needed often, forms the configuration puts here, what was opened. The mockup is `docs/jurnal.html`.
 use super::*;
+use crate::page::{self as paper, Board, Go as Way};
+use registr::pageboard::Kept;
 use registr::home::Home as Plan;
 use registr::settings::Store;
 use registr::value::{DAY, date_text, now};
@@ -9,11 +11,15 @@ struct Piece { name: String, high: u32, w: Result<Option<Box<Managed>>, String> 
 /// What stands among the things that are often needed.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Often { Open(usize), New(usize), Act(usize) }
-pub(super) struct Home { columns: Vec<Vec<Piece>>, wide: bool, /** The form a person works in: keys and messages are for it. */ at: Option<(usize, usize)>, /** Forms this user has put away, with their titles: a form that is not open has none to tell. */ hidden: Vec<(String, String)>, often: Vec<Often> }
+pub(super) struct Home { columns: Vec<Vec<Piece>>, wide: bool, /** The form a person works in: keys and messages are for it. */ at: Option<(usize, usize)>, /** Forms this user has put away, with their titles: a form that is not open has none to tell. */ hidden: Vec<(String, String)>, often: Vec<Often>, /** Pages of blocks for this user and the one that is seen. */ boards: Vec<Kept>, pub(super) board: Option<Box<Board>> }
 /// The most of them that are shown, and so many are there from the beginning.
 const OFTEN: (usize, usize) = (6, 4);
+/// And so many at the top of a section.
+const IN_SECTION: usize = 5;
 /// Under this name the base keeps what a user has put away.
 const KEPT: (&str, &str) = ("НачальнаяСтраница", "Скрыто");
+/// The page this user looks at first.
+const PAGE: &str = "Страница";
 /// A line of a form, the measure of heights in the configuration.
 const LINE: f32 = 28.0;
 /// Without a height a form gets so many lines.
@@ -33,11 +39,42 @@ impl Work {
     /// The first page opens before anything else and stays: it is the first tab, without a cross.
     pub(super) fn begin_home(&mut self) {
         let plan = match self.i.home() { Ok(p) => p.unwrap_or_default(), Err(x) => { self.note = t!("Начальная страница: {x}", x); Plan::default() } };
+        let plan = match (self.mode(), self.manner().form.trim()) {
+            (registr::window_mode::WindowMode::Kiosk, form) if !form.is_empty() => Plan { columns: vec![vec![registr::home::Piece { form: form.into(), height: 0 }]], wide: false },
+            _ => plan,
+        };
         let hidden: Vec<(String, String)> = self.i.settings(Store::System, KEPT.0).unwrap_or_default().into_iter().find(|x| x.0 == KEPT.1).map(|x| x.1.text()).unwrap_or_default().lines().map(|l| l.split_once('\t').unwrap_or((l, ""))).map(|(n, t)| (n.into(), t.into())).collect();
         let columns = plan.columns.into_iter().map(|c| c.into_iter().map(|p| Piece { w: if hidden.iter().any(|x| x.0 == p.form) { Ok(None) } else { self.piece(&p.form) }, name: p.form, high: p.height }).collect()).collect();
-        self.page = Page::Home(Home { columns, wide: plan.wide, at: None, hidden, often: self.often() }.into());
+        self.page = Page::Home(Home { columns, wide: plan.wide, at: None, hidden, often: self.often(), boards: vec![], board: None }.into());
+        self.begin_boards(None);
         self.homed = true;
         self.asks()
+    }
+    /// Finds the pages anew and opens one: with this key, or the one the user has chosen, or the first.
+    fn begin_boards(&mut self, key: Option<&str>) {
+        let all = match self.i.boards() { Ok(v) => v, Err(x) => { self.note = x.to_string(); vec![] } };
+        let kept = key.map(String::from).or_else(|| self.i.settings(Store::System, KEPT.0).unwrap_or_default().into_iter().find(|x| x.0 == PAGE).map(|x| x.1.text()));
+        let one = match kept.as_deref() { Some("") => None, k => k.and_then(|k| all.iter().find(|x| x.key == k)).or_else(|| all.iter().find(|x| x.page.is_ok())) }.cloned();
+        if let Page::Home(h) = &mut self.page { (h.boards, h.board) = (all, one.map(|k| Board::open(k).into())) }
+    }
+    pub(super) fn page_changed(&self) -> bool { matches!(&self.page, Page::Home(h) if h.board.as_ref().is_some_and(|b| b.unsaved())) }
+    /// What the page of blocks has asked for.
+    pub(super) fn go_page(&mut self, x: Way, new: bool) {
+        match x {
+            Way::Turn(n) => {
+                let Page::Home(h) = &mut self.page else { return };
+                let k = n.and_then(|n| h.boards.get(n)).cloned();
+                let key = k.as_ref().map_or(String::new(), |k| k.key.clone());
+                h.board = k.map(|k| Board::open(k).into());
+                if let Err(x) = self.i.keep_settings(&[(Store::System, KEPT.0, PAGE, Some(Value::str(&key)))]) { self.note = x.to_string() }
+            }
+            Way::Fresh => if let Page::Home(h) = &mut self.page { h.board = Some(Board::fresh().into()) },
+            Way::Again(k) => self.begin_boards(Some(&k)),
+            Way::Thing(m, id) => self.aside((m, id)),
+            Way::List(m) => { self.visit(m, new); self.count(Often::Open(m)) }
+            Way::New(m) => self.to_often(Often::New(m), true),
+            Way::Report(m, v, span) => { self.visit(m, true); if let Page::Report(w) = &mut self.page { if w.r.meta == m { w.show(&self.i, &v, span) } } }
+        }
     }
     fn piece(&self, name: &str) -> Result<Option<Box<Managed>>, String> {
         // a form that opens itself is not for a tab of its own
@@ -77,6 +114,28 @@ impl Work {
         for m in self.parts.iter().filter_map(|s| s.groups.first()?.1.first()).chain(self.parts.iter().flat_map(|s| s.groups.iter().flat_map(|g| &g.1))) { if v.len() >= OFTEN.1 { break } if !v.contains(&Often::Open(*m)) { v.push(Often::Open(*m)) } }
         v
     }
+    /// What this person opens most in a section, his own choice only.
+    pub(super) fn often_in(&self, s: &Section) -> Vec<Often> {
+        let has = |x: Often| match x { Often::Open(m) => s.has(m), Often::New(_) => false, Often::Act(k) => s.actions.iter().any(|a| a.1.contains(&k)) };
+        let mut used: Vec<_> = self.used.iter().filter(|u| u.1 > 1 && has(u.0)).collect();
+        used.sort_by_key(|u| std::cmp::Reverse(u.1));
+
+        used.into_iter().take(IN_SECTION).map(|u| u.0).collect()
+    }
+    fn folded_file(&self) -> PathBuf { self.often_file().with_extension("folded.txt") }
+    pub(super) fn read_folded(&mut self) { self.folded = std::fs::read_to_string(self.folded_file()).unwrap_or_default().lines().map(String::from).collect() }
+    /// Folds a group of a section or opens it again; it stays so for this person.
+    pub(super) fn fold(&mut self, key: String) {
+        if !self.folded.remove(&key) { self.folded.insert(key); }
+        if cfg!(test) { return }
+        let f = self.folded_file();
+        let all: String = self.folded.iter().map(|k| format!("{k}\n")).collect();
+        // it is only a help: without the file the work goes on
+        if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
+        let _ = std::fs::write(f, all);
+    }
+    /// A new thing of this kind can be made from the panel.
+    pub(super) fn makes(&self, m: usize) -> bool { matches!(self.i.cfg.objects[m].kind, Kind::Catalog | Kind::Document) && self.i.lets("insert", m) }
     fn often_label(&self, x: Often) -> (&'static str, String) {
         match x {
             Often::Open(m) => (project::icon(self.i.cfg.objects[m].kind), title(&self.i, m)),
@@ -84,7 +143,7 @@ impl Work {
             Often::Act(k) => (forms::own_sign(&self.i, k, icons::PLAY), self.i.cfg.actions[k].title.clone()),
         }
     }
-    fn to_often(&mut self, x: Often, new: bool) {
+    pub(super) fn to_often(&mut self, x: Often, new: bool) {
         match x {
             Often::Open(m) => { self.visit(m, new); self.count(x) }
             Often::Act(k) => self.act(k),
@@ -95,13 +154,25 @@ impl Work {
     // ---- drawing
     pub(super) fn home(&mut self, l: &Look, ui: &mut Ui) {
         let Page::Home(h) = &mut self.page else { return };
-        let mut h = std::mem::replace(h, Home { columns: vec![], wide: false, at: None, hidden: vec![], often: vec![] }.into());
+        let mut h = std::mem::replace(h, Home { columns: vec![], wide: false, at: None, hidden: vec![], often: vec![], boards: vec![], board: None }.into());
+        if let Some(b) = &mut h.board {
+            b.fixed = self.mode() == registr::window_mode::WindowMode::Kiosk;
+            b.draw(ui, l, &self.i, &self.cook, &h.boards);
+            if let Some(t) = b.note.take() { self.note = t }
+            let go = b.go.take();
+            self.page = Page::Home(h);
+            if let Some(x) = go { let new = ui.input(|i| i.modifiers.command); self.go_page(x, new) }
+            return
+        }
+        let mut way = None;
         let (mut go, mut open, mut apart, mut turn) = (None, None, None, None);
         let forms = h.columns.iter().any(|c| !c.is_empty());
+        // a workplace shows its forms and nothing else
+        let bare = self.mode().is_bare() && forms;
         let page = ui.ctx().content_rect();
         Frame::NONE.inner_margin(Margin { left: 16, right: 0, top: 8, bottom: 0 }).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(t!("Начальная страница")).font(bold(20.0)));
+            if !bare { ui.horizontal(|ui| {
+                way = paper::heading(ui, l, &self.i, t!("Начальная страница"), &h.boards, None, ui.available_width() - 60.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.add_space(16.0);
                     if !forms { return }
@@ -117,17 +188,15 @@ impl Work {
                         }
                     });
                 });
-            });
+            }); }
             ScrollArea::vertical().id_salt("home").auto_shrink(false).show(ui, |ui| {
                 ui.set_width(ui.available_width() - 16.0);
                 ui.add_space(4.0);
-                caption(ui, l, t!("Часто нужное"));
-                ui.add_space(6.0);
-                ui.horizontal_wrapped(|ui| {
+                if !bare { caption(ui, l, t!("Часто нужное")); ui.add_space(6.0); ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
                     for x in &h.often { let (i, t) = self.often_label(*x); let r = look::tile(ui, l, i, &t, false, 36.0); if r.clicked() || r.middle_clicked() { go = Some((*x, r.middle_clicked() || ui.input(|i| i.modifiers.command))) } }
                 });
-                ui.add_space(20.0);
+                ui.add_space(20.0); }
                 let shown = |p: &Piece| !matches!(p.w, Ok(None));
                 if !h.columns.iter().flatten().any(shown) { ui.allocate_ui(vec2(ui.available_width().min(640.0), 0.0), |ui| open = self.home_recents(l, ui, 12)); return }
                 let some: Vec<usize> = (0..h.columns.len()).filter(|c| h.columns[*c].iter().any(shown)).collect();
@@ -161,7 +230,7 @@ impl Work {
                         if std::mem::take(&mut t.apart) { apart = Some(p.name.clone()) }
                         b.add_space(20.0);
                     }
-                    if n == 0 { if let Some(x) = self.home_recents(l, &mut b, 6) { open = Some(x) } }
+                    if n == 0 && !bare { if let Some(x) = self.home_recents(l, &mut b, 6) { open = Some(x) } }
                     low = low.max(b.min_rect().bottom());
                 }
                 ui.allocate_rect(egui::Rect::from_min_max(at, pos2(at.x + whole, low + 12.0)), Sense::hover());

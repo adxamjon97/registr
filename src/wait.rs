@@ -190,18 +190,25 @@ pub(crate) fn now(v: &Value) -> Res {
 /// Where a block, a loop or an attempt has stopped; the outer ones are last.
 enum Place { At(usize), Arm(usize), For(rust_decimal::Decimal, rust_decimal::Decimal), Each(Value, usize), Try(Option<Option<Exc>>) }
 enum Step { Go(Flow), Wait(Value) }
-struct Run { f: Frame, places: Vec<Place>, answer: Option<Res>, promise: Value }
+struct Run { f: Frame, places: Vec<Place>, answer: Option<Res>, promise: Value, /** The safe mode it was called in. */ safe: Option<String> }
 impl Run {
     fn block(&mut self, i: &Interp, b: &[Stmt]) -> Res<Step> {
         let from = if self.answer.is_some() { match self.places.pop() { Some(Place::At(k)) => k, _ => 0 } } else { 0 };
+        let measured = crate::profile::on();
+        // the statement that goes on was counted when it began
+        let mut past = if self.answer.is_some() { b.get(from).map_or(0, |s| s.line) } else { 0 };
         for (k, s) in b.iter().enumerate().skip(from) {
-            if !waits(s) { match i.block(&mut self.f, std::slice::from_ref(s))? { Flow::Next => continue, x => return Ok(Step::Go(x)) } }
+            let mark = if measured { crate::profile::line(s.line, std::mem::replace(&mut past, s.line)) } else { None };
+            let end = || if let Some(m) = mark { crate::profile::line_end(m) };
+            if !waits(s) { let r = i.block(&mut self.f, std::slice::from_ref(s)); end(); match r? { Flow::Next => continue, x => return Ok(Step::Go(x)) } }
             if self.answer.is_none() { i.step_on(&mut self.f, s.line)? }
-            match self.stmt(i, s) {
+            let r = self.stmt(i, s);
+            end();
+            match r {
                 Ok(Step::Go(Flow::Next)) => {}
                 Ok(Step::Wait(p)) => { self.places.push(Place::At(k)); return Ok(Step::Wait(p)) }
                 Ok(x) => return Ok(x),
-                Err(mut x) => { let f = &self.f; x.at(|| format!("{}({})", f.module.name, s.line), &f.module.text, s.line); return Err(x) }
+                Err(mut x) => { if let Some(d) = &i.debug { if x.place.is_empty() { d.fault(i, &mut self.f, &x.text)? } } let f = &self.f; x.at(|| format!("{}({})", f.module.name, s.line), &f.module.text, s.line); return Err(x) }
             }
         }
         Ok(Step::Go(Flow::Next))
@@ -253,7 +260,7 @@ impl Run {
             }
             St::Try(a, b) => {
                 let old = if let Some(Place::Try(Some(old))) = back { old } else {
-                    match self.block(i, a) { Err(x) => self.f.error.replace(x), Ok(r) => { if let Step::Wait(_) = r { self.places.push(Place::Try(None)) } return Ok(r) } }
+                    match self.block(i, a) { Err(x) if i.broken() => return Err(x), Err(x) => self.f.error.replace(x), Ok(r) => { if let Step::Wait(_) = r { self.places.push(Place::Try(None)) } return Ok(r) } }
                 };
                 let r = self.block(i, b);
                 if let Ok(Step::Wait(_)) = r { self.places.push(Place::Try(Some(old))) } else { self.f.error = old }
@@ -269,7 +276,7 @@ impl Interp {
     pub(crate) fn begin(&self, f: Frame) -> Res {
         let promise = Promise::open();
         let func = f.method.as_ref().is_some_and(|m| m.func);
-        let r = self.go_on(Run { f, places: vec![], answer: None, promise: promise.clone() });
+        let r = self.go_on(Run { f, places: vec![], answer: None, promise: promise.clone(), safe: self.safe_profile() });
         // nobody holds the promise of a procedure, so its error goes the usual way; that of a function waits for `Ждать`
         if !func { r? }
         Ok(promise)
@@ -278,12 +285,15 @@ impl Interp {
         let Some(m) = run.f.method.clone() else { return Ok(()) };
         self.depth.set(self.depth.get() + 1);
         if let Some(d) = &self.debug { d.enter(&run.f, &m) }
-        let modes = self.begin_module(&run.f.module);
+        let modes = self.begin_module(&run.f.module, &m.body);
+        self.safe_again(&run.safe);
+        let watch = crate::profile::method(&run.f.module, &m.name.name, run.answer.is_none());
         let r = run.block(self, &m.body);
+        drop(watch);
         self.end_module(modes);
         if let Some(d) = &self.debug { d.leave() }
         self.depth.set(self.depth.get() - 1);
-        if self.depth.get() == 0 { self.modes.reuse.clear(false) }
+        if self.depth.get() == 0 { self.modes.reuse.clear(false); self.modes.app.broken.set(false) }
         let r = match r {
             Ok(Step::Wait(p)) => return then(self, &p, move |i, v| { run.answer = Some(v); i.go_on(run) }),
             Ok(_) => Ok(std::mem::replace(&mut run.f.ret, Value::Undefined)), Err(mut x) => { x.leaves(); Err(x) }

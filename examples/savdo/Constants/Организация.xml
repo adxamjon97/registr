@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Constant uuid="f89a0319-9ea6-58b7-af9b-2f59ef12d1cb">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.Организация" category="Manager">
+				<xr:TypeId>d607d08a-9a5c-5a7a-9fcb-b3039e16fb5a</xr:TypeId>
+				<xr:ValueId>4179339c-a666-5877-9bfe-386fa50af744</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.Организация" category="ValueManager">
+				<xr:TypeId>9edcd9fd-3c92-5f04-964b-8378019093db</xr:TypeId>
+				<xr:ValueId>c01172fc-b0a3-5784-8323-1f8c7014c889</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.Организация" category="ValueKey">
+				<xr:TypeId>e378ba83-dc7b-5674-a39d-da712cd952eb</xr:TypeId>
+				<xr:ValueId>9025ab71-3810-5340-99dc-51c5990705fd</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>100</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties>
 	</Constant>
 </MetaDataObject>

@@ -50,7 +50,7 @@ fn style_of(g: &Got) -> Option<Style> {
 }
 impl Paper {
     pub(crate) fn pack(&self) -> Result<Cargo, String> {
-        if self.rows.iter().any(|r| r.chart.is_some()) { return Err("ХранилищеЗначения: табличный документ с диаграммой не помещается".into()) }
+        if self.rows.iter().any(|r| r.chart.is_some()) || self.pictures.iter().any(|p| p.gantt.is_some()) { return Err("ХранилищеЗначения: табличный документ с диаграммой не помещается".into()) }
         let spot = |c: &Spot| a([n(c.col), t(&c.text), t(&c.param), t(&c.detail), n(match c.fill { Fill::Text => 0, Fill::Param => 1, Fill::Template => 2 }), n(c.style), two(c.span), o(c.value.clone(), |v| a([v])), o(c.details.clone(), |v| a([v]))]);
         let rows = self.rows.iter().map(|r| a([a(r.cells.iter().map(spot)), o(r.height, f), n(r.cols), b(r.page), o(r.level, |x| n(x.into()))]));
         let pictures = self.pictures.iter().map(|p| a([t(&p.name), Cargo::Picture(p.bytes.clone()), two(p.rows), two(p.cols), a(p.offset.map(f)), n(FITS.iter().position(|x| *x == p.fit).unwrap_or(1))]));
@@ -66,7 +66,7 @@ impl Paper {
             rows: g.at(0)?.list(|r| Some(Lane { cells: r.at(0)?.list(spot)?, height: r.at(1)?.o(Got::f)?, cols: r.at(2)?.n()?, page: r.at(3)?.b()?, level: r.at(4)?.o(|g| g.n().map(|n| n as u8))?, chart: None }))?,
             cols: g.at(1)?.list(|c| c.list(|x| x.f()))?, styles: g.at(2)?.list(|s| style_of(&s))?, names: g.at(3)?.list(|x| Some((x.at(0)?.t()?, Area { rows: x.at(1)?.o(Got::two)?, cols: x.at(2)?.o(Got::two)? })))?,
             width: g.at(4)?.f()?, params: named(g.at(5)?)?, props: named(g.at(6)?)?.into_iter().filter_map(|(k, v)| crate::sheet::known(&k).map(|k| (k, v))).collect(),
-            pictures: g.at(7)?.list(|p| { let q = p.at(4)?; Some(crate::picture::Pack { name: p.at(0)?.t()?, bytes: if let Cargo::Picture(b) = p.at(1)?.0 { b.clone() } else { None }, rows: p.at(2)?.two()?, cols: p.at(3)?.two()?, offset: [q.at(0)?.f()?, q.at(1)?.f()?, q.at(2)?.f()?, q.at(3)?.f()?], fit: *FITS.get(p.at(5)?.n()?)? }) })?,
+            pictures: g.at(7)?.list(|p| { let q = p.at(4)?; Some(crate::picture::Pack { name: p.at(0)?.t()?, bytes: if let Cargo::Picture(b) = p.at(1)?.0 { b.clone() } else { None }, rows: p.at(2)?.two()?, cols: p.at(3)?.two()?, offset: [q.at(0)?.f()?, q.at(1)?.f()?, q.at(2)?.f()?, q.at(3)?.f()?], fit: *FITS.get(p.at(5)?.n()?)?, gantt: None }) })?,
             breaks: g.at(8)?.list(|x| x.n())?, from: g.at(9)?.t()?,
         };
         // numbers of styles and widths have to lead somewhere

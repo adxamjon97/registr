@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 fn given(a: &[Value], i: usize) -> Option<&Value> { a.get(i).filter(|v| !matches!(v, Value::Sys(x, _) if &**x == "\0omitted")) }
 fn need(a: &[Value], i: usize) -> Res<&Value> { given(a, i).ok_or_else(|| "Недостаточно фактических параметров".into()) }
-fn show(m: &MetaObj) -> &str { if m.synonym.is_empty() { &m.name } else { &m.synonym } }
+pub(crate) fn show(m: &MetaObj) -> &str { if m.synonym.is_empty() { &m.name } else { &m.synonym } }
 fn refused(m: &MetaObj, a: &[Value], i: usize, act: &str) -> Res<()> { if matches!(a.get(i), Some(Value::Bool(true))) { Err(format!("Не удалось {act}: «{}»", show(m)).into()) } else { Ok(()) } }
 
 /// How records of a set meet those of the base, `РежимЗамещения`: added, instead of all under the filter, or by the key of each record: only those that are there, all, away.
@@ -22,8 +22,8 @@ impl Way {
     fn value(self) -> Value { let s = |n: &str| Value::Sys("РежимЗамещения".into(), n.into()); match self { Way::Add => Value::Bool(false), Way::Replace => Value::Bool(true), Way::Update => s("Обновление"), Way::Merge => s("Слияние"), Way::Delete => s("Удаление") } }
 }
 impl Interp {
-    /// What must be in a base from the start: a row for each constant, predefined items, this node of exchange plans.
-    pub(crate) fn first_rows(&self) -> Res<()> {
+    /// What must be in a base from the start: a row for each constant, predefined items, this node of exchange plans. `all`: predefined items, too, that come only when a module asks (`ИнициализироватьПредопределенныеДанные`).
+    pub(crate) fn first_rows(&self, all: bool) -> Res<()> {
         for (i, m) in self.cfg.objects.iter().enumerate() {
             let table = m.table();
             match m.kind {
@@ -32,7 +32,7 @@ impl Interp {
                     self.db.lock(&table)?;
                     if self.db.rows(&format!("SELECT 1 FROM \"{table}\" LIMIT 1"), &[])?.is_empty() { self.insert(&table, None, &m.fields, &[db::default(&m.fields[0].ty)], None)? }
                 }
-                Kind::Catalog | Kind::Chart | Kind::Accounts | Kind::CalcTypes if !m.values.is_empty() => {
+                Kind::Catalog | Kind::Chart | Kind::Accounts | Kind::CalcTypes if !m.values.is_empty() && (all || !m.manners.waits) => {
                     let known = |s: &Interp| -> Res<Vec<String>> { Ok(s.db.rows(&format!("SELECT \"ИмяПредопределенныхДанных\" FROM \"{table}\" WHERE \"ИмяПредопределенныхДанных\" <> ''"), &[])?.into_iter().filter_map(|r| if let Some(Sql::Text(t)) = r.into_iter().next() { Some(t) } else { None }).collect()) };
                     if known(self)?.len() >= m.values.len() { continue; }
                     self.db.lock(&table)?;
@@ -366,7 +366,7 @@ impl Interp {
                 Value::Undefined
             }
             "проверитьзаполнение" | "checkfilling" => Value::Bool(self.check_filling(o, d)?),
-            "заполнить" | "fill" => { self.first_values(o, d.meta, given(a, 0).cloned().unwrap_or(Value::Undefined))?; Value::Undefined }
+            "заполнить" | "fill" => { self.first_values(o, d.meta, given(a, 0).cloned().unwrap_or(Value::Undefined), Value::Undefined)?; Value::Undefined }
             "скопировать" | "copy" if stored => {
                 let n = self.new_data(d.meta, None)?;
                 if let Obj::Data(x) = &*n {
@@ -381,21 +381,10 @@ impl Interp {
                 Value::Obj(n)
             }
             "установитьновыйномер" | "setnewnumber" | "установитьновыйкод" | "setnewcode" if stored => { let i = m.field("номер").or(m.field("код")).ok_or("Нет номера или кода")?; d.fields.borrow_mut()[i] = db::default(&m.fields[i].ty); self.atomic(|| self.number(o, d, m, given(a, 0)))?; Value::Undefined }
-            "выполнитьзадачу" | "executetask" if m.kind == Kind::Task => {
-                self.need("execute", d.meta)?;
-                let mut x = vec![Value::Bool(false)];
-                self.atomic(|| {
-                    self.event(o, d.meta, "передвыполнением", &mut x)?;
-                    refused(m, &x, 0, "выполнить")?;
-                    self.set(&Value::Obj(o.clone()), "выполнена", Value::Bool(true))?;
-                    let mut x = vec![Value::Bool(false)];
-                    self.event(o, d.meta, "привыполнении", &mut x)?;
-                    refused(m, &x, 0, "выполнить")?;
-                    self.write_data(o, None, None)
-                }).inspect_err(|_| { let _ = self.set(&Value::Obj(o.clone()), "выполнена", Value::Bool(false)); })?;
-                Value::Undefined
-            }
-            "старт" | "start" if m.kind == Kind::Process => return Err("Старт: карта маршрута пока не поддерживается".into()),
+            "выполнитьзадачу" | "executetask" if m.kind == Kind::Task => { self.execute_task(o, d)?; Value::Undefined }
+            "проверитьвыполнение" | "checkexecution" if m.kind == Kind::Task => Value::Bool(self.task_done(o, d)?),
+            "получитькартумаршрута" | "getroutemap" if m.kind == Kind::Process => self.route_map(d.meta, (!d.is_new.get()).then(|| d.id.get()).as_ref())?,
+            "старт" | "start" if m.kind == Kind::Process => { self.start_process(o, d, given(a, 0))?; Value::Undefined }
             _ => return Ok(None),
         }))
     }
@@ -448,7 +437,10 @@ impl Interp {
             self.born(o, meta)?;
             if let Some(f) = m.method(name).or_else(|| m.method(crate::meta::event_en(name))) {
                 let mut a = args[..args.len().min(f.params.len())].to_vec();
+                // a handler may name more parameters than this kind of objects gives
+                for p in &f.params[a.len()..] { if p.default.is_some() { break } a.push(Value::Undefined) }
                 self.call_module(m.clone(), &f.name.low, &mut a, Some(o.clone()))?;
+                a.truncate(args.len());
                 args.splice(..a.len(), a);
             }
         }
@@ -533,6 +525,7 @@ impl Interp {
             if doc && what != "Запись" { let i = m.field("проведен").ok_or("нет поля Проведен")?; f[i] = Value::Bool(what == "Проведение"); }
         }
         self.check_unique(d, m)?;
+        self.check_level(d, m)?;
         let blob = [Sql::Blob(db::ref_blob(&self.cfg, d.meta, &d.id.get()))];
         // the right to change needs the row as it was, too; one that others have deleted is a new one
         let right = if !self.limited() || d.is_new.get() || self.read(d.meta, &d.id.get())?.is_none() { "insert" } else { self.check_rows("update", d.meta, "\"Ссылка\" = ?1", &blob)?; "update" };
@@ -583,8 +576,8 @@ impl Interp {
         Ok(())
     }
     fn post_steps(&self, o: &Rc<Obj>, d: &Data, m: &MetaObj, blob: &[Sql], on: bool, post: Value) -> Res<()> {
-        // posting always starts without the old records of the document
-        self.drop_records(m, blob, on)?;
+        // posting starts without the old records of the document, unless its module wants to see them
+        if !m.manners.keeps_records && !(on && m.manners.sees_records) { self.drop_records(m, blob, on)?; }
         self.sequences(d, m, on)?;
         d.sets.borrow_mut().clear();
         let mut a = vec![Value::Bool(false), post];
@@ -626,25 +619,27 @@ impl Interp {
             self.check_rows("delete", d.meta, "\"Ссылка\" = ?1", &me)?;
             self.freely_if(self.object_flag(m, "UnpostInPrivilegedMode"), || self.drop_records(m, &me, false))?;
             self.sequences(d, m, false)?;
+            self.drop_led(d.meta, &d.id.get())?;
             self.turn(d, m, &me[0])?;
             for t in &m.tabs { self.db.run(&format!("DELETE FROM \"{}_{}\" WHERE \"Ссылка\" = ?1", m.table(), t.name), &me)?; }
             self.db.run(&format!("DELETE FROM \"{}\" WHERE \"Ссылка\" = ?1", m.table()), &me)?;
             // the other side gets `УдалениеОбъекта`
             self.auto_register(d.meta, &[vec![Value::Ref(d.meta, d.id.get())]], &d.exchange)?;
             self.journal_data(d, "_$Data$_.Delete");
+            if m.kind == Kind::Process { self.forget_way(&d.id.get())? }
             Ok(())
         })?;
         d.is_new.set(true);
         Ok(())
     }
     /// Tables that share numbers with this one, and the condition of the period of a number.
-    fn numbers(&self, d: &Data, m: &MetaObj) -> (Vec<String>, String) {
+    fn numbers(&self, d: &Data, m: &MetaObj) -> Res<(Vec<String>, String)> {
         let t = match &m.numerator { Some(n) => self.cfg.objects.iter().filter(|o| o.numerator.as_ref() == Some(n)).map(MetaObj::table).collect(), None => vec![m.table()] };
         let w = match (m.field("дата").map(|i| d.fields.borrow()[i].clone()), value::trunc(0, m.number_period)) {
             (Some(Value::Date(t)), Some(_)) => format!("\"Дата\" >= {} AND \"Дата\" < {}", value::trunc(t, m.number_period).unwrap_or(0), value::next_period(t, m.number_period).unwrap_or(i64::MAX)),
-            _ => "1=1".into(),
+            _ => self.series(d, m)?.unwrap_or_else(|| "1=1".into()),
         };
-        (t, w)
+        Ok((t, w))
     }
     /// The next number or code, when it is empty.
     fn number(&self, o: &Rc<Obj>, d: &Data, m: &MetaObj, prefix: Option<&Value>) -> Res<()> {
@@ -659,18 +654,24 @@ impl Interp {
         let col = &m.fields[i].name;
         let (len, p) = (m.code_len, prefix.chars().count());
         if p >= len { return Err(format!("Префикс «{prefix}» не короче номера: {}", m.name).into()); }
-        let (tables, period) = self.numbers(d, m);
+        let (tables, period) = self.numbers(d, m)?;
         let rest = format!("substr(\"{col}\", {})", p + 1);
-        let digits = if self.db.is_pg() { format!("{rest} !~ '[^0-9]'") } else { format!("{rest} NOT GLOB '*[^0-9]*'") };
-        let w = if m.code_text { format!("length(\"{col}\") = {len} AND substr(\"{col}\", 1, {p}) = ?1 AND {digits} AND {period}") } else { period };
+        let digits = if self.db.is_pg() { format!("{rest} COLLATE \"C\" !~ '[^0-9]'") } else { format!("{rest} NOT GLOB '*[^0-9]*'") };
+        let w = if m.code_text { format!("length(\"{col}\") = {len} AND substr(\"{col}\", 1, {p}) = ?1 AND {digits}") } else { "1=1".into() };
+        let w = match self.series(d, m)? { Some(s) => format!("{w} AND {s}"), None => w };
+        let date = m.field("дата").and_then(|i| if let Value::Date(t) = d.fields.borrow()[i] { Some(t) } else { None });
+        let key = |x: &str| db::period_key(&self.db, m.number_period, x);
+        let within = date.and_then(|t| Some(format!("{} = {} AND", key("\"Дата\"")?, key(&t.to_string())?))).unwrap_or_default();
         let mut n = 0u128;
         let like = if m.code_text { vec![Sql::Text(prefix.clone())] } else { vec![] };
         let last = |t: &String| {
-            // from the end of the index to the first that suits; `+`: SQLite must not take the index of dates for it
+            // from the end of the index to the first that suits
             let (what, from) = if m.code_text { (rest.clone(), format!("\"{col}\" >= ?1 AND \"{col}\" < ?1 || '\u{10ffff}' AND")) } else { (format!("\"{col}\""), String::new()) };
-            format!("SELECT {what} FROM \"{t}\" WHERE {from} \"{col}\" IS NOT NULL AND {} ORDER BY \"{col}\" DESC LIMIT 1", w.replace("\"Дата\"", "+\"Дата\""))
+            // PostgreSQL takes so many conditions for a row or two and sorts the whole table: `OFFSET 0` keeps them out of the walk along the index
+            if self.db.is_pg() { return format!("SELECT {what} FROM (SELECT * FROM \"{t}\" WHERE {within} {from} \"{col}\" IS NOT NULL ORDER BY \"{col}\" DESC OFFSET 0) AS x WHERE {w} LIMIT 1") }
+            format!("SELECT {what} FROM \"{t}\" WHERE {within} {from} \"{col}\" IS NOT NULL AND {w} ORDER BY \"{col}\" DESC LIMIT 1")
         };
-        let taken = self.db.next_number(&tables, &format!("{prefix} {w}"), || {
+        let taken = self.db.next_number(&tables, &format!("{prefix} {w} {period}"), || {
             let all: Vec<String> = tables.iter().map(|t| format!("SELECT ({})::numeric AS n", last(t))).collect();
             format!("SELECT max(n) FROM ({}) AS x", all.join(" UNION ALL ")).replace("?1", &format!("'{}'", prefix.replace('\'', "''")))
         })?;
@@ -688,7 +689,7 @@ impl Interp {
         let Some(i) = m.field("номер").or_else(|| m.field("код")).filter(|_| m.unique) else { return Ok(()) };
         let v = d.fields.borrow()[i].clone();
         if matches!(&v, Value::Str(s) if s.trim().is_empty()) { return Ok(()); }
-        let (tables, period) = self.numbers(d, m);
+        let (tables, period) = self.numbers(d, m)?;
         for t in tables {
             let p = [db::store(&self.cfg, &m.fields[i].ty, &v)?, Sql::Blob(db::ref_blob(&self.cfg, d.meta, &d.id.get()))];
             if !self.db.rows(&format!("SELECT 1 FROM \"{t}\" WHERE \"{}\" = ?1 AND \"Ссылка\" <> ?2 AND {period} LIMIT 1", m.fields[i].name), &p)?.is_empty() { return Err(format!("Значение «{}» поля «{}» не уникально", v.text(), m.fields[i].name).into()); }
@@ -882,6 +883,7 @@ impl Interp {
                 if d == 0 { return Err(format!("Не задан период записи регистра «{}»", m.name).into()); }
                 if m.periodic { r.fields.borrow_mut()[k] = Value::Date(value::trunc(d, m.period).unwrap_or(d)); }
             }
+            if !m.manners.filled.is_empty() && way != Way::Delete { self.check_dims(m, r)? }
             if m.kind == Kind::Info {
                 let f = r.fields.borrow();
                 let p = key.iter().map(|k| db::store(&self.cfg, &m.fields[*k].ty, &f[*k])).collect::<Result<Vec<_>, _>>()?;

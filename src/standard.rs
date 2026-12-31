@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 use std::rc::Rc;
 
 /// Commands the window does itself: what is typed, found or copied is its business.
-pub const OF_WINDOW: [&str; 4] = ["find", "cancelsearch", "findbycurrentvalue", "copytoclipboard"];
+pub const OF_WINDOW: [&str; 5] = ["find", "cancelsearch", "findbycurrentvalue", "copytoclipboard", "listsettings"];
 
 impl Interp {
     /// Standard commands of a table that work here, in the order of a menu.
@@ -30,7 +30,7 @@ impl Interp {
                     }
                 }
             }
-            all.extend(["find", "findbycurrentvalue", "cancelsearch", "sortlistasc", "sortlistdesc", "selectall", "copytoclipboard", "outputlist", "refresh"]);
+            all.extend(["find", "findbycurrentvalue", "cancelsearch", "sortlistasc", "sortlistdesc", "selectall", "copytoclipboard", "outputlist", "refresh", "listsettings", "dynamicliststandardsettings"]);
         } else {
             let v = { let p = form(o).items.borrow()[t].path.clone(); self.path_value(o, &p) };
             let Ok(Value::Obj(v)) = v else { return vec![] };
@@ -75,7 +75,7 @@ impl Interp {
                 match w { What::Table => table(k, n), What::Other => n == "print" && self.sheet_at(o, k).is_some(), w if matches!(w, What::Input | What::Label) => match n { "clear" => self.editable(o, k), "choose" | "create" => self.editable(o, k) && self.item_field(o, k).is_some_and(|f| !f.0.ty.refs.is_empty()), "open" => self.item_field(o, k).is_some_and(|f| !f.0.ty.refs.is_empty()), _ => false }, _ => false }
             }
             [k, m, "standardcommand", n] => kind(k).and_then(|k| self.cfg.find(k, m)).is_some_and(|m| matches!(n, "createbasedon" | "generate" | "open" | "openlist") || n == "create" && self.can("insert", m)),
-            _ => true,
+            _ => low != "0",
         }
     }
     fn sheet_at(&self, o: &Rc<Obj>, k: usize) -> Option<Rc<Obj>> { let p = form(o).items.borrow()[k].path.clone(); match self.path_value(o, &p) { Ok(Value::Obj(v)) if matches!(&*v, Obj::Sheet(_)) => Some(v), _ => None } }
@@ -174,9 +174,8 @@ impl Interp {
             crate::aspects::list_sort(l, &format!("{}{by}", crate::meta::std_ru(field).unwrap_or(field)), down);
             l.unordered.set(0);
             l.stale.set(true);
-            let i = &mut form(o).items.borrow_mut()[t];
-            i.picks.clear();
-            i.row = i.row.map(|_| 0);
+            { let i = &mut form(o).items.borrow_mut()[t]; i.picks.clear(); i.row = i.row.map(|_| 0); }
+            self.keep_order(o, t);
             return Ok(())
         }
         let Value::Obj(v) = self.path_value(o, &table)? else { return Ok(()) };
@@ -211,7 +210,15 @@ impl Interp {
         let cols = self.columns_of(o, t);
         let head: Vec<(String, bool)> = cols.iter().map(|c| { let p = form(o).items.borrow()[*c].path.clone(); (self.title_of(o, *c), self.path_field(o, &p).is_some_and(|f| f.0.ty.num.is_some())) }).collect();
         let title = { let own = self.title_of(o, t); if self.main_list(o) == Some(t) || own.is_empty() { self.form_title(o) } else { own } };
-        Ok((crate::feed::paper(&title, &head, self.rows_text(o, &cols, &rows), &Default::default()), title))
+        let mut lines = self.rows_text(o, &cols, &rows);
+        let mut head = head;
+        let named: Vec<(String, String)> = cols.iter().zip(&head).map(|(c, h)| (form(o).items.borrow()[*c].path.rsplit('.').next().unwrap_or("").to_lowercase(), h.0.clone())).collect();
+        let some = form(o).items.borrow()[t].picks.len() > 1;
+        let around = match self.list_around(o, t, &named, &rows, some)? {
+            Some((a, calc)) => { if let Some(n) = calc { head.push((n, true)); for (l, r) in lines.iter_mut().zip(&rows) { l.push(self.list_calc(o, t, *r).map_or(String::new(), |x| x.1)) } } a }
+            None => Default::default(),
+        };
+        Ok((crate::feed::paper(&title, &head, lines, &around), title))
     }
 }
 

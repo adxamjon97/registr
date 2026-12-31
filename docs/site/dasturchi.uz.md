@@ -1,0 +1,198 @@
+Noldan işlaydigan konfiguratsiyagaça. Har bobda faqat kerakli narsa va işlaydigan kod.
+
+## Birinçi konfiguratsiya
+
+Registr'da öz formatimiz yöq. Konfiguratsiya oddiy papka: obyektlar XML'da, kod `.bsl` faylda. Uni 1C ham, Git ham, matn muharriri ham öqiydi.
+
+1. `registr-studio` ni oçing, röyxatga konfiguratsiya va baza qöşing.
+2. Konfiguratorni oçing. Çapda obyektlar daraxti, örtada kod yoki forma, pastda xatolar.
+3. Obyekt qöşing, saqlang va bazani oçing: jadvallar özi yaratiladi.
+
+Namuna: `examples/savdo`. Unda spravoçnik, hujjat, registr, hisobot, HTTP servis va rollar bor. Öz işingizni şu nusxadan boşlaş osonroq.
+
+```sh
+registr meta  examples/savdo              # nima öqildi
+registr check examples/savdo              # kod va sörov xatolari
+registr check examples/savdo --standards  # standartga mos emas joylar
+```
+
+### 1C'dan kelgan konfiguratsiya
+
+`.cf` fayl ham, XML papka ham oçiladi. Faqat özingiz işlatişga huquqi bor konfiguratsiyani oçing. Nima bir xil va nima hali yöqligi: [1C bilan farqlar](/diff.html).
+
+## Obyektni tanlaş
+
+Avval savolni bering, keyin obyektni tanlang.
+
+| Savol | Obyekt | Misol |
+|---|---|---|
+| Kim, nima, qayerda? | Spravoçnik | Tovar, mijoz, ombor |
+| Nima böldi va qaçon? | Hujjat | Sotuv, kirim, tölov |
+| Qança bor, qança aylandi? | Jamğarma registri | Qoldiq, savdo, qarz |
+| Şu kunda qiymati qanday edi? | Ma'lumot registri | Narx, kurs |
+| Özgarmas qisqa röyxatmi? | Sanab ötiş | Tölov turi |
+| Butun baza uçun bitta qiymatmi? | Konstanta | Taşkilot nomi |
+
+### Uçta qoida
+
+- Miqdor va pulni hujjatdan emas, registrdan oling: [M-2](/standards/m-2.html).
+- Hisoblanadigan narsani saqlamang. Istisno: hujjat summasi, uni röyxatda köp körsatadi.
+- Qidiriladigan rekvizitga indeks qöying: artikul, ştrix-kod, taşqi raqam.
+
+## Hujjatni ötkaziş
+
+Hujjat nima bölganini yozadi, registr esa natijani saqlaydi. Orada `ОбработкаПроведения` turadi.
+
+1. Tovar va omborni qulflang, keyin qoldiqni öqing.
+2. Yetmasa, qaysi qatorda qança yetmasligini ayting va `Отказ = Истина` qiling.
+3. Yetsa, yozuvlarni qöşing: ularni platforma özi yozadi.
+
+```bsl
+Процедура ОбработкаПроведения(Отказ, РежимПроведения)
+
+  Движения.ОстаткиТоваров.Записывать = Истина;
+  Для Каждого СтрокаТовара Из Товары Цикл
+    Движение = Движения.ОстаткиТоваров.ДобавитьПриход();
+    Движение.Период = Дата;
+    Движение.Товар = СтрокаТовара.Товар;
+    Движение.Склад = Склад;
+    Движение.Количество = СтрокаТовара.Количество;
+    Движение.Стоимость = СтрокаТовара.Сумма;
+  КонецЦикла;
+
+КонецПроцедуры
+```
+
+Töliq misol, qulf va özi tuşgan narx bilan: `examples/savdo/Documents/Реализация`. Nega avval qulf: [M-3](/standards/m-3.html).
+
+> !Bazani qölda tuzatmang. Jami summalar yozuvlarga mosligini `registr check <konfiguratsiya> <baza>` körsatadi, `--repair` qayta hisoblaydi.
+
+## Sörovlar
+
+Sörov tili 1C'niki bilan bir xil. Matni `Новый Запрос("` içida, bir qadam içkarida turadi, muharrir uni sörov ranglarida körsatadi.
+
+```bsl
+Запрос = Новый Запрос("
+  |ВЫБРАТЬ
+  |  Остатки.Товар КАК Товар,
+  |  Остатки.КоличествоОстаток КАК Количество
+  |ИЗ
+  |  РегистрНакопления.ОстаткиТоваров.Остатки(, Склад = &Склад) КАК Остатки
+  |");
+Запрос.УстановитьПараметр("Склад", Склад);
+Выборка = Запрос.Выполнить().Выбрать();
+```
+
+### Tez işlaşi uçun
+
+- Siklda sörov yöq: [S-1](/standards/s-1.html).
+- Virtual jadval şarti qavs içida: [S-2](/standards/s-2.html).
+- Faqat kerakli ustunlar: [S-4](/standards/s-4.html).
+
+### Ölçaş
+
+```sh
+registr fill    examples/savdo sinov.db --rows 100000   # öylab topilgan ma'lumot
+registr measure examples/savdo sinov.db                 # röyxat, qidiruv, hisobot vaqti
+```
+
+Boş bazada hamma narsa tez. Köp ma'lumotda ölçanmagan sörovni tayyor deb hisoblamang.
+
+## Formalar
+
+Forma ikki qismdan iborat: mijozda oyna, serverda ma'lumot. Har protsedura qayerda işlaşi yozib qöyiladi.
+
+```bsl
+&НаКлиенте
+Процедура ТоварыКоличествоПриИзменении(Элемент)
+
+  СтрокаТовара = Элементы.Товары.ТекущиеДанные;
+  СтрокаТовара.Сумма = СтрокаТовара.Количество * СтрокаТовара.Цена;
+
+КонецПроцедуры
+```
+
+- Arifmetika va körinişni mijozda qiling: serverga boriş kerak emas.
+- Serverga bir marta, hamma kerakli narsa bilan boring: [O-1](/standards/o-1.html).
+- Bir soniyadan uzoq iş fonda ketsin: [O-2](/standards/o-2.html).
+
+Formani sinaş uçun oyna şart emas:
+
+```sh
+registr forms --press examples/savdo sinov.db   # har formani oçadi va tugmalarini bosadi
+```
+
+## Huquqlar
+
+Rol nima qilişga ruxsat borligini aytadi. Foydalanuvçida bir neça rol bölişi mumkin, huquqlar qöşiladi.
+
+1. Lavozimga qarab rol oçing: sotuvçi, omborçi, buxgalter.
+2. Avval hammasini yoping, keyin kerakligini oçing.
+3. Har rol bilan kirib köring.
+
+```sh
+registr user examples/savdo savdo.db Лола Продавец
+REGISTR_USER=Лола registr forms examples/savdo savdo.db
+```
+
+`НаСервереБезКонтекста` va HTTP servisda ham huquq tekşiriladi: şu foydalanuvçi köra olmaydigan qatorni kod ham körmaydi, `УстановитьПривилегированныйРежим` yozilgan joydan taşqari. Uni qisqa va sababi bilan işlating.
+
+## Sinovlar
+
+Sinov oddiy eksport protsedura. Har biri tranzaksiyada işlaydi, u oxirida bekor qilinadi, şuning uçun bazada iz qolmaydi.
+
+```bsl
+// @Тест
+Процедура ПустойСкладНеПродает() Экспорт
+
+  Продажа = Документы.Реализация.СоздатьДокумент();
+  Продажа.Дата = ТекущаяДата();
+  СтрокаПродажи = Продажа.Товары.Добавить();
+  СтрокаПродажи.Количество = 1;
+
+  Попытка
+    Продажа.Записать(РежимЗаписиДокумента.Проведение);
+  Исключение
+    // K-3: rad etilişi kutilgan
+    Возврат;
+  КонецПопытки;
+  ВызватьИсключение "Продали то, чего нет";
+
+КонецПроцедуры
+```
+
+```sh
+registr test examples/savdo                      # vaqtinça bazada
+registr test examples/savdo --junit natija.xml   # CI uçun
+```
+
+Har yuborişda şu tört buyruq yetadi: `check`, `check --standards`, `test`, `forms --press`. Xato bölsa çiqiş kodi 1.
+
+## Jamoa va Git
+
+Konfiguratsiya matnli papka bölgani uçun Git bilan özi işlaydi.
+
+1. Har iş uçun alohida şox.
+2. Konfigurator özgarişni obyekt böyiça körsatadi, qator böyiça emas.
+3. Ikki kişi bir obyektni özgartirsa:
+
+```sh
+registr merge . --branch narx-yangilash
+registr compare savdo-eski savdo --report farq.html
+```
+
+Bir joyni ikkalasi özgartirgan bölsagina savol beriladi. Yöq obyektga havola qolsa, birlaştiriş töxtaydi.
+
+## AI yordamçi
+
+AI dasturi (Claude va boşqalar) bazani MCP orqali öqiydi, tanlangan foydalanuvçining huquqlari bilan.
+
+```sh
+REGISTR_USER=AI registr mcp /srv/conf /srv/registr.db
+```
+
+- Metama'lumotni, sörov natijasini va til spravoçnigini köradi. Heç narsa yozmaydi.
+- Kod yozdirsangiz, natijani `registr check` va `--standards` bilan tekşiring: AI ham şu qoidalarga boğliq.
+- Alohida, kam huquqli foydalanuvçi oçing.
+
+> !AI körgan ma'lumot uning provayderiga ketişi mumkin. Taşqariga çiqmasligi kerak bölsa, `registr ask <konfiguratsiya> <baza> --set here <model>` bilan öz kompyuteringizdagi modelni tanlang.

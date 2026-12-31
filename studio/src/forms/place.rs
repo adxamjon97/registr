@@ -1,6 +1,8 @@
 //! Where the elements of a form stand and what they look like: rows and groups, bars that put what has no room under «Ещё», pictures, texts under the fields, colours and fonts.
 use super::*;
-use crate::look::{icon, line};
+use crate::fields::busy;
+use crate::look::{focus, icon, line};
+use registr::folds;
 use registr::shown::{self, Dress};
 
 /// A row of parts with the widths given; each begins at the top and nothing moves aside when a part is wider than its place.
@@ -111,6 +113,8 @@ impl Managed {
     fn least(&self, ui: &Ui, l: &Look, i: &Interp, k: usize) -> f32 {
         if let Some(w) = self.width(ui, l, i, k) { return w }
         match self.items[k].what {
+            What::Group if self.is_card(k) => 190.0,
+            What::Other if self.items[k].tag == "ChartField" => 340.0,
             What::Table => 280.0,
             What::Group | What::Page | What::Pages if shown::folded(&self.items[k]) != Some(true) => self.kids(k).iter().map(|k| self.least(ui, l, i, *k)).fold(130.0, f32::max).min(420.0),
             What::Button | What::Text => 180.0,
@@ -119,6 +123,7 @@ impl Managed {
     }
     pub(super) fn group(&mut self, ui: &mut Ui, l: &Look, i: &Interp, k: usize, bottom: f32) {
         let kids = self.kids(k);
+        if kids.is_empty() && self.drawn.is_some() { return self.nothing(ui, l) }
         if self.items[k].down || kids.len() < 2 {
             let last = kids.len();
             for (n, x) in kids.into_iter().enumerate() {
@@ -140,6 +145,8 @@ impl Managed {
             used += need[n] + if used > 0.0 { GAP } else { 0.0 };
             if let Some(l) = lines.last_mut() { l.push(n) }
         }
+        // cards stand in even lines: four are two and two, not three and one
+        if lines.len() > 1 && kids.iter().all(|x| self.is_card(*x)) { let per = kids.len().div_ceil(lines.len()); lines = (0..kids.len()).collect::<Vec<_>>().chunks(per).map(<[usize]>::to_vec).collect() }
         let many = lines.len() > 1;
         for (at, line) in lines.iter().enumerate() {
             if at > 0 { ui.add_space(10.0) }
@@ -160,6 +167,12 @@ impl Managed {
             });
         }
     }
+    /// An empty place that waits for elements, in the editor of forms.
+    pub(super) fn nothing(&self, ui: &mut Ui, l: &Look) {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
+        ui.painter().rect_stroke(r, 6.0, egui::Stroke::new(1.0, l.line), egui::StrokeKind::Inside);
+        text(ui, pos2(r.left() + 12.0, r.center().y), t!("Пусто"), sans(crate::look::SMALL), l.muted, r.width() - 24.0);
+    }
     /// The heading of a group. False: the group is folded.
     pub(super) fn group_head(&mut self, ui: &mut Ui, l: &Look, i: &Interp, k: usize) -> bool {
         let x = &self.items[k];
@@ -167,12 +180,25 @@ impl Managed {
         let d = i.title_dress(x);
         let mut head = styled(l, &x.title, &d, if x.link { l.acc } else { l.text });
         if d.font.is_none() { head = head.font(bold(TEXT)) }
-        if let Some(shut) = shown::folded(x) {
-            let t = if x.title.is_empty() { i.title_of(&self.f, k) } else { x.title.clone() };
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().min(ui.painter().layout_no_wrap(t.clone(), bold(TEXT), l.text).size().x + 24.0), 28.0), Sense::click());
-            icon(ui, pos2(r.left() + 7.0, r.center().y), if shut { icons::CHEVRON_RIGHT } else { icons::CHEVRON_DOWN }, 15.0, l.muted);
-            text(ui, pos2(r.left() + 20.0, r.center().y), &t, bold(TEXT), if resp.hovered() { l.acc } else { ink(l, d.fore, l.text) }, r.width() - 20.0);
-            if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { shown::fold(&self.f, k, !shut) }
+        if let Some(shut) = shown::folded(x).map(|s| s && self.drawn.is_none()) {
+            // without a heading only the module folds it
+            if !x.show_title { return !shut }
+            let (t, up, link) = (i.group_title(&self.f, k), folds::pops(x) && self.drawn.is_none(), folds::by_link(x));
+            let font = bold(TEXT);
+            let wide = ui.painter().layout_no_wrap(t.clone(), font.clone(), l.text).size().x;
+            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().min(wide + 28.0), 28.0), Sense::click());
+            let side = ui.available_width();
+            // what folds has its mark before the words, what pops up after them, as a field with a list
+            let (at, from) = if up { (r.left() + 4.0 + wide.min(r.width() - 24.0) + 12.0, r.left() + 4.0) } else { (r.left() + 9.0, r.left() + 22.0) };
+            icon(ui, pos2(at, r.center().y), if shut && !up { icons::CHEVRON_RIGHT } else { icons::CHEVRON_DOWN }, 15.0, l.muted);
+            text(ui, pos2(from, r.center().y), &t, font, if link || resp.hovered() { l.acc } else { ink(l, d.fore, l.text) }, r.width() - 24.0);
+            focus(ui, &resp, l);
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::DisclosureTriangle, true, !shut, &t));
+            // the mouse, or Space and Enter on the heading
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            let turned = resp.clicked();
+            if turned { resp.request_focus(); i.turn_group(&self.f, k, !shut) }
+            if up { if !shut { self.pop(ui, l, i, k, r, side, turned) } return false }
             if !shut { ui.add_space(4.0) }
             return !shut
         }
@@ -181,6 +207,25 @@ impl Managed {
             ui.add_space(6.0)
         }
         true
+    }
+    /// The group that has popped up over the form.
+    pub(super) fn popped(&self) -> Option<usize> { (1..self.items.len()).find(|k| self.shown(*k) && folds::pops(&self.items[*k]) && shown::folded(&self.items[*k]) == Some(false)) }
+    /// What a group that pops up holds, under its heading `head` until a press beside it.
+    #[allow(clippy::too_many_arguments)]
+    fn pop(&mut self, ui: &mut Ui, l: &Look, i: &Interp, k: usize, head: Rect, side: f32, turned: bool) {
+        // a press on the list of a field of this group is not beside it
+        let deeper = busy(ui.ctx()) || egui::Popup::is_any_open(ui.ctx());
+        let kids = self.kids(k);
+        let need = if self.items[k].down || kids.len() < 2 { self.least(ui, l, i, k) } else { kids.iter().map(|x| self.least(ui, l, i, *x).max(180.0) + 16.0).sum() };
+        let wide = (need + 24.0).clamp(280.0, 640.0).min((side - 24.0).max(200.0));
+        let r = egui::Area::new(egui::Id::unique((&form(&self.f).id, "pops", k))).order(egui::Order::Middle).fixed_pos(head.left_bottom() + vec2(0.0, 2.0)).constrain(true).show(ui.ctx(), |ui| {
+            egui::Frame::NONE.fill(l.bg).stroke(egui::Stroke::new(1.0, l.line)).corner_radius(8.0).inner_margin(12).shadow(ui.visuals().popup_shadow).show(ui, |ui| {
+                ui.set_width(wide);
+                self.group(ui, l, i, k, 0.0);
+            });
+        }).response.rect;
+        let beside = ui.input(|x| x.pointer.any_pressed() && x.pointer.interact_pos().is_some_and(|p| !r.contains(p) && !head.contains(p)));
+        if beside && !deeper && !turned { shown::fold(&self.f, k, true) }
     }
     /// A background the form gives to a group.
     pub(super) fn group_back(&self, l: &Look, k: usize) -> Option<egui::Color32> { if self.items[k].what == What::Group { self.look.get(&k).and_then(|d| paper(l, d.back)).filter(|c| *c != l.bg) } else { None } }
@@ -311,7 +356,9 @@ impl Managed {
             if p < n {
                 // words among buttons stand at the middle of the row
                 if matches!((self.items[all[p]].what, self.items[all[p]].link), (What::Text, _) | (What::Button, true)) { ui.add_space(7.0) }
-                return self.item(ui, l, i, all[p])
+                let (at, wide) = (ui.cursor().min, ui.available_width());
+                self.item(ui, l, i, all[p]);
+                return self.saw(all[p], at, wide, ui)
             }
             let r = icon_button(ui, l, icons::ELLIPSIS, t!("Ещё"), false);
             let hit = egui::Popup::menu(&r).show(|ui| {
@@ -331,7 +378,7 @@ impl Managed {
                 }
                 hit
             }).and_then(|r| r.inner);
-            if let Some(x) = hit { self.acts.push(Act::Press(x)) }
+            if let Some(x) = hit { i.used(Place::Form(&self.f), Part::Item(x), Event::More); self.acts.push(Act::Press(x)) }
         });
     }
 

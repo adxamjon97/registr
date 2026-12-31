@@ -137,7 +137,7 @@ impl Interp {
         let sought: HashSet<Id> = what.iter().copied().collect();
         let mut seen: HashSet<(Id, usize, Vec<Vec<u8>>)> = HashSet::new();
         for (n, m) in self.cfg.objects.iter().enumerate() {
-            if matches!(m.kind, Kind::Enum | Kind::Report | Kind::Processor | Kind::Journal) || !wanted(n) || !self.can("read", n) { continue }
+            if matches!(m.kind, Kind::Enum | Kind::Points | Kind::Report | Kind::Processor | Kind::Journal) || !wanted(n) || !self.can("read", n) { continue }
             let recorder = m.fields.iter().find(|f| f.low == "регистратор");
             // what names a place: the object itself, the document that has written, or all dimensions
             let own: Vec<Field> = if m.kind.stored() { vec![m.fields[0].clone()] } else if let Some(r) = recorder { vec![r.clone()] } else { m.fields.iter().filter(|f| f.role == Role::Dim || f.low == "период").cloned().collect() };

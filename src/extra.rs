@@ -68,18 +68,23 @@ pub(crate) fn of_list(i: &Interp, l: &dyn Extra, size: usize, low: &str, a: &[Va
 type New = fn(&Interp, &str, &[Value]) -> Res<Option<Value>>;
 /// Constructors, by either name in lower case.
 pub(crate) fn new(i: &Interp, low: &str, a: &[Value]) -> Res<Option<Value>> {
-    const ALL: &[New] = &[crate::dom::new, crate::xdto::new, crate::xslt::new, crate::qschema::new, crate::rich::new];
+    const ALL: &[New] = &[crate::dom::new, crate::xdto::new, crate::xslt::new, crate::qschema::new, crate::builder::new, crate::rich::new, crate::jwt::new, crate::oauth::new, crate::queue::new, crate::proto::new, crate::connect::new, crate::form_steps::new, crate::gantt::new, crate::pdf_doc::new];
     for f in ALL { if let Some(v) = f(i, low, a)? { return Ok(Some(v)) } }
     Ok(None)
 }
 /// Names of types in both languages, as people see them.
 const TYPES: &[(&str, &str)] = &[
+    ("PDFDocument", "ДокументPDF"), ("PDFPage", "СтраницаPDF"), ("PDFPageCollection", "КоллекцияСтраницPDF"),
+    ("ProtobufPackage", "ПакетProtobuf"), ("ConnectClient", "КлиентConnect"), ("ConnectCall", "ВызовConnect"),
+    ("TestedApplication", "ТестируемоеПриложение"), ("TestedClientApplicationWindow", "ТестируемоеОкноКлиентскогоПриложения"), ("TestedForm", "ТестируемаяФорма"), ("TestedFormField", "ТестируемоеПолеФормы"), ("TestedFormButton", "ТестируемаяКнопкаФормы"), ("TestedFormTable", "ТестируемаяТаблицаФормы"), ("TestedFormGroup", "ТестируемаяГруппаФормы"), ("TestedFormDecoration", "ТестируемаяДекорацияФормы"),
+    ("GanttChart", "ДиаграммаГанта"), ("GanttChartPoint", "ТочкаДиаграммыГанта"), ("GanttChartSeries", "СерияДиаграммыГанта"), ("GanttChartValue", "ЗначениеДиаграммыГанта"), ("GanttChartValueInterval", "ИнтервалЗначенияДиаграммыГанта"), ("TimeScale", "ШкалаВремени"), ("TimeScaleItem", "ЭлементШкалыВремени"),
     ("DOMDocument", "ДокументDOM"), ("DOMElement", "ЭлементDOM"), ("DOMAttribute", "АтрибутDOM"), ("DOMText", "ТекстDOM"), ("DOMComment", "КомментарийDOM"), ("DOMCDATASection", "СекцияCDATADOM"), ("DOMProcessingInstruction", "ИнструкцияОбработкиDOM"),
     ("DOMDocumentFragment", "ФрагментДокументаDOM"), ("DOMBuilder", "ПостроительDOM"), ("DOMWriter", "ЗаписьDOM"), ("DOMNamespaceResolver", "РазыменовательПространствИменDOM"), ("DOMNodeList", "СписокУзловDOM"), ("DOMNamedNodeMap", "КоллекцияИменованныхУзловDOM"), ("XPathResult", "РезультатXPath"),
     ("HTMLDocument", "ДокументHTML"), ("HTMLElement", "ЭлементHTML"), ("HTMLReader", "ЧтениеHTML"), ("HTMLWriter", "ЗаписьHTML"), ("HTMLBodyElement", "ЭлементТелоHTML"), ("HTMLDivElement", "ЭлементБлокHTML"), ("HTMLTableElement", "ЭлементТаблицаHTML"), ("HTMLImageElement", "ЭлементКартинкаHTML"),
     ("", "ЭлементФорматированногоТекстаHTML"), ("", "ЭлементЯкорьHTML"), ("", "ЭлементПараграфHTML"), ("", "ЭлементШрифтHTML"), ("", "ЭлементСтрокаТаблицыHTML"), ("", "ЭлементЯчейкаТаблицыHTML"), ("", "ЭлементПереводСтрокиHTML"), ("", "КоллекцияHTML"),
     ("XDTOFactory", "ФабрикаXDTO"), ("XDTODataObject", "ОбъектXDTO"), ("XDTOList", "СписокXDTO"), ("XDTODataValue", "ЗначениеXDTO"), ("XDTOObjectType", "ТипОбъектаXDTO"), ("XDTOValueType", "ТипЗначенияXDTO"), ("XDTOSerializer", "СериализаторXDTO"), ("XDTOPackage", "ПакетXDTO"),
-    ("QuerySchema", "СхемаЗапроса"), ("QuerySchemaSelectQuery", "ЗапросВыбораСхемыЗапроса"), ("QuerySchemaTableDropQuery", "ЗапросУничтоженияТаблицыСхемыЗапроса"), ("QuerySchemaTable", "ТаблицаСхемыЗапроса"), ("QuerySchemaNestedQuery", "ВложенныйЗапросСхемыЗапроса"), ("QuerySchemaTempTableDescription", "ОписаниеВременнойТаблицыСхемыЗапроса"), ("QuerySchemaExpression", "ВыражениеСхемыЗапроса"), ("QuerySchemaSource", "ИсточникСхемыЗапроса"), ("QuerySchemaColumn", "КолонкаСхемыЗапроса"), ("QuerySchemaSelectOperator", "ОператорВыбратьСхемыЗапроса"), ("FormattedDocument", "ФорматированныйДокумент"), ("Promise", "Обещание"), ("XSLTransform", "ПреобразованиеXSL"), ("XMLExpandedName", "РасширенноеИмяXML"),
+    ("ReportBuilder", "ПостроительОтчета"), ("QueryBuilder", "ПостроительЗапроса"), ("DataSourceDescription", "ОписаниеИсточникаДанных"), ("ReportBuilderSettings", "НастройкиПостроителяОтчета"),
+    ("QuerySchema", "СхемаЗапроса"), ("QuerySchemaSelectQuery", "ЗапросВыбораСхемыЗапроса"), ("QuerySchemaTableDropQuery", "ЗапросУничтоженияТаблицыСхемыЗапроса"), ("QuerySchemaTable", "ТаблицаСхемыЗапроса"), ("QuerySchemaNestedQuery", "ВложенныйЗапросСхемыЗапроса"), ("QuerySchemaTempTableDescription", "ОписаниеВременнойТаблицыСхемыЗапроса"), ("QuerySchemaExpression", "ВыражениеСхемыЗапроса"), ("QuerySchemaSource", "ИсточникСхемыЗапроса"), ("QuerySchemaColumn", "КолонкаСхемыЗапроса"), ("QuerySchemaSelectOperator", "ОператорВыбратьСхемыЗапроса"), ("FormattedDocument", "ФорматированныйДокумент"), ("Promise", "Обещание"), ("AccessToken", "ТокенДоступа"), ("OAuthClient", "КлиентOAuth"), ("XSLTransform", "ПреобразованиеXSL"), ("XMLExpandedName", "РасширенноеИмяXML"),
 ];
 /// The name of a type by either of its names in lower case: in lower case and as people see it.
 fn types() -> &'static HashMap<String, (String, &'static str)> {
@@ -87,4 +92,9 @@ fn types() -> &'static HashMap<String, (String, &'static str)> {
     ALL.get_or_init(|| TYPES.iter().flat_map(|(e, r)| [(e.to_lowercase(), (r.to_lowercase(), *r)), (r.to_lowercase(), (r.to_lowercase(), *r))]).filter(|x| !x.0.is_empty()).collect())
 }
 pub(crate) fn type_ru(low: &str) -> Option<&'static str> { types().get(low).map(|t| &*t.0) }
-pub(crate) fn type_shown(low: &str) -> Option<&'static str> { types().get(low).map(|t| t.1) }
+pub(crate) fn type_shown(low: &str) -> Option<&'static str> {
+    // whatever `Новый` makes stands in the reference with its capitals
+    static MADE: OnceLock<HashMap<String, &'static str>> = OnceLock::new();
+    let made = || MADE.get_or_init(|| crate::docs::refs::entries().filter(|e| e.1.what == crate::docs::refs::What::Object).map(|e| (e.1.ru.to_lowercase(), e.1.ru)).collect()).get(low).copied();
+    types().get(low).map(|t| t.1).or_else(made)
+}

@@ -1,0 +1,7 @@
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:geo="http://v8.1c.ru/8.2/data/geo">
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
+<ChildItems>
+<GeographicalSchemaField name="Карта" id="1"><DataPath>Схема</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Где установлено</v8:content></v8:item></Title><TitleLocation>Top</TitleLocation><Events><Event name="Selection">КартаВыбор</Event><Event name="OnChange">КартаПриИзменении</Event></Events></GeographicalSchemaField>
+<InputField name="Сказано" id="2"><DataPath>Сказано</DataPath></InputField>
+</ChildItems>
+<Attributes><Attribute name="Схема" id="1"><Type><v8:Type>geo:GeographicalSchema</v8:Type></Type></Attribute><Attribute name="Сказано" id="2"><Type><v8:Type>xs:string</v8:Type></Type></Attribute></Attributes></Form>

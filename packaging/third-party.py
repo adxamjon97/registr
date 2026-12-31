@@ -81,7 +81,8 @@ def main():
     for p in sorted((p for p in m["packages"] if p["id"] in used and p["source"]), key=lambda p: (p["name"], p["version"])):
         name, take = f"{p['name']} {p['version']}", chosen(p["license"] or "", p["name"])
         if take is None: bad.append(f"{name}: the licence \"{p['license'] or 'not given'}\" is not in the list"); continue
-        t = texts(p, take)
+        # a crate that was put out without its licence has a neighbour from the same repository with it
+        t = texts(p, take) or next((x for q in m["packages"] if q["repository"] and q["repository"] == p["repository"] and q["license"] == p["license"] and q is not p for x in [texts(q, take)] if x), [])
         if not t: bad.append(f"{name}: no text of the licence {p['license']}")
         rows.append((name, p["license"], p["repository"] or ""))
         for x in t: by.setdefault(x, []).append(name)

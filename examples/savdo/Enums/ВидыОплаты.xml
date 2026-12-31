@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 	<Enum uuid="c2d56ec8-3b33-5cf0-8eff-c27d8e41806c">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыОплаты" category="Ref">
+				<xr:TypeId>3b3dc872-c7fd-5050-b457-4d94f90c02ff</xr:TypeId>
+				<xr:ValueId>d83c0c3d-10a7-5a6a-8e70-0048ee253688</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыОплаты" category="Manager">
+				<xr:TypeId>541aa7e2-6dfd-5467-a91f-fef51808f147</xr:TypeId>
+				<xr:ValueId>5e1e1f63-8323-506e-8d18-b8624b5e9f35</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыОплаты" category="List">
+				<xr:TypeId>b5dbab13-1e12-571b-b9c4-1f312d2aa2b4</xr:TypeId>
+				<xr:ValueId>57b64619-0614-5fa0-b852-b8677c0ca2dc</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
 		<Properties><Name>ВидыОплаты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды оплаты</v8:content></v8:item></Synonym></Properties>
 		<ChildObjects>
 			<EnumValue uuid="c54fb298-3019-5138-912c-d8740ea20ac8"><Properties><Name>ОтПокупателя</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>От покупателя</v8:content></v8:item></Synonym></Properties></EnumValue>

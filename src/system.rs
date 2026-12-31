@@ -6,6 +6,7 @@ use crate::jobs::{given, need};
 use crate::objects::Obj;
 use crate::sessions::Session;
 use crate::value::Value;
+use crate::window_mode::WindowMode;
 use std::cell::{Cell, RefCell};
 
 /// The version of the platform whose behaviour is followed: configurations compare it with the least one they need.
@@ -13,7 +14,7 @@ pub const PLATFORM: &str = "8.3.27.1719";
 
 /// What modules want of the main window, and what the window knows. `title`: `None`, that of the configuration.
 #[derive(Default)]
-pub struct Caption { title: RefCell<Option<String>>, short: RefCell<Option<String>>, stale: Cell<bool>, screens: RefCell<Vec<[i64; 3]>> }
+pub struct Caption { title: RefCell<Option<String>>, short: RefCell<Option<String>>, stale: Cell<bool>, screens: RefCell<Vec<[i64; 3]>>, /** The mode of the window a module has set. */ pub(crate) mode: Cell<Option<WindowMode>>, /** The mode of this base on this computer. */ pub(crate) local_mode: Cell<Option<WindowMode>>, /** The window is there: its mode stays. */ pub(crate) begun: Cell<bool> }
 
 /// `Новый СистемнаяИнформация`
 pub(crate) fn info() -> Res {
@@ -45,16 +46,7 @@ fn os() -> String {
     if unsafe { RtlGetVersion(&mut v) } == 0 { format!("Microsoft Windows version {}.{} (Build {})", v.major, v.minor, v.build) } else { "Microsoft Windows".into() }
 }
 /// Megabytes; 0: not known.
-#[cfg(not(windows))]
-fn memory() -> i64 { std::fs::read_to_string("/proc/meminfo").ok().and_then(|t| line(&t, "MemTotal", ':')?.split_whitespace().next()?.parse::<i64>().ok()).map_or(0, |k| k / 1024) }
-#[cfg(windows)]
-fn memory() -> i64 {
-    #[repr(C)]
-    struct Memory { size: u32, load: u32, total: u64, rest: [u64; 6] }
-    unsafe extern "system" { fn GlobalMemoryStatusEx(m: *mut Memory) -> i32; }
-    let mut m = Memory { size: size_of::<Memory>() as u32, load: 0, total: 0, rest: [0; 6] };
-    if unsafe { GlobalMemoryStatusEx(&mut m) } != 0 { (m.total >> 20) as i64 } else { 0 }
-}
+fn memory() -> i64 { crate::agent_state::memory().0 as i64 }
 fn processor() -> String { std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|t| line(&t, "model name", ':')).or_else(|| std::env::var("PROCESSOR_IDENTIFIER").ok()).unwrap_or_else(|| std::env::consts::ARCH.into()) }
 /// A number of this computer and its user, for settings that belong to them. It is made by chance once and says nothing about either.
 fn client() -> [u8; 16] {
@@ -100,14 +92,22 @@ impl Interp {
         let user = match &all { Value::Obj(u) if s.user.is_empty() && s.mine => self.users_call(u, "текущийпользователь", &[])?.unwrap_or(Value::Undefined), Value::Obj(u) if !s.user.is_empty() => self.users_call(u, "найтипоимени", &[Value::str(&s.user)])?.unwrap_or(Value::Undefined), _ => Value::Undefined };
         props("СеансИнформационнойБазы", vec![("НомерСеанса", Value::int(s.number)), ("НомерСоединения", Value::int(s.number)), ("ИмяКомпьютера", Value::str(&s.computer)), ("ИмяПриложения", Value::str(app)), ("НачалоСеанса", Value::Date(s.start)), ("Пользователь", user), ("ФоновоеЗадание", if s.mine { self.my_job() } else { Value::Undefined })])
     }
+    /// The session that asks, even when it has no seat: a job, a command.
+    fn session_here(&self) -> Session { Session { id: [0; 16], number: self.seat_number(), user: self.user_name(), computer: crate::sessions::computer(), start: self.journal.began, active: 0, mine: true } }
+    /// Those who work now; the one that asks is always among them.
+    fn sessions_here(&self) -> Res<Vec<Session>> {
+        let mut all = self.sessions()?;
+        if !all.iter().any(|s| s.mine) { all.push(self.session_here()) }
+        Ok(all)
+    }
     pub(crate) fn system_call(&self, low: &str, a: &[Value]) -> Option<Res> {
         let text = |i: usize| given(a, i).map_or(Ok(String::new()), |v| self.text(v));
         (|| Ok(Some(match low {
             "строкасоединенияинформационнойбазы" | "infobaseconnectionstring" => Value::str(&connection(self.jobs.file())),
             "номерсеансаинформационнойбазы" | "infobasesessionnumber" | "номерсоединенияинформационнойбазы" | "infobaseconnectionnumber" => Value::int(self.seat_number()),
-            "получитьсеансыинформационнойбазы" | "getinfobasesessions" => Value::obj(Obj::Array(RefCell::new(self.sessions()?.iter().map(|s| self.session_value(s, "1CV8C")).collect::<Res<_>>()?))),
+            "получитьсеансыинформационнойбазы" | "getinfobasesessions" => Value::obj(Obj::Array(RefCell::new(self.sessions_here()?.iter().map(|s| self.session_value(s, "1CV8C")).collect::<Res<_>>()?))),
             "получитьтекущийсеансинформационнойбазы" | "getcurrentinfobasesession" => {
-                let me = Session { id: [0; 16], number: self.seat_number(), user: self.user_name(), computer: crate::sessions::computer(), start: self.journal.began, active: 0, mine: true };
+                let me = self.session_here();
                 self.session_value(&me, self.jobs.app())?
             }
             "видклиентскогоприложения" | "clientapplicationtype" => Value::Sys("ВидКлиентскогоПриложения".into(), "ТонкийКлиент".into()),

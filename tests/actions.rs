@@ -63,6 +63,9 @@ fn a_command_gets_its_things() {
     i.object_form(order, Some(id)).unwrap();
     let f = i.asks.borrow_mut().drain(..).find_map(|a| if let Ask::Open(f) = a { Some(f) } else { None }).unwrap();
     assert_eq!(names(&i, &i.actions_in(&f)), "Напечатать ярлыки, Повторить заказ");
+    // a narrow window shows the number and not the name of the kind
+    let (full, short) = (i.form_title(&f), i.form_title_short(&f));
+    assert!(full.len() > short.len() && full.ends_with(&short) && short.starts_with(|sign: char| sign.is_ascii_digit()), "«{full}» and «{short}»");
     said(&i);
     i.act_in(&f, at(&i, "Ярлыки")).unwrap();
     assert!(said(&i).starts_with("Ярлыки: 1 Заказ Форма"));

@@ -12,9 +12,9 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Tab { Users, Now, Bin }
+pub enum Tab { Users, Now, Bin, Helper }
 /// Headings and the pages under them.
-const TABS: [(&str, &[(Tab, &str, &str)]); 2] = words!([("Доступ", &[(Tab::Users, "Пользователи", icons::USERS), (Tab::Now, "Сейчас работают", icons::MONITOR)]), ("База", &[(Tab::Bin, "Удаление помеченных", icons::TRASH_2)])]);
+const TABS: [(&str, &[(Tab, &str, &str)]); 2] = words!([("Доступ", &[(Tab::Users, "Пользователи", icons::USERS), (Tab::Now, "Сейчас работают", icons::MONITOR)]), ("База", &[(Tab::Bin, "Удаление помеченных", icons::TRASH_2), (Tab::Helper, "ИИ-помощник", icons::SPARKLES)])]);
 #[derive(Clone, PartialEq, Default)]
 struct Data { name: String, full: String, /** The code, empty: as the configuration has it. */ lang: String, roles: Vec<String>, enters: bool, shown: bool }
 /// The user on the card. `password`: `None` leaves the one he has.
@@ -25,7 +25,7 @@ enum Ask { /** The card has changes: the row to show then, or none. */ Leave(Opt
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Said { No, /** The rights of the program itself are others now. */ Me }
 
-pub struct Access { pub tab: Tab, users: Vec<User>, seen: HashMap<[u8; 16], i64>, now: Vec<Session>, roles: Vec<(String, String, String)>, /** Languages of the configuration: codes and names. */ langs: Vec<(String, String)>, card: Option<Card>, ask: Option<Ask>, read: Instant, focus: Option<&'static str>, pub note: String, bin: Option<Bin>, /** An object to open. */ pub go: Option<crate::order::Obj> }
+pub struct Access { pub tab: Tab, users: Vec<User>, seen: HashMap<[u8; 16], i64>, now: Vec<Session>, roles: Vec<(String, String, String)>, /** Languages of the configuration: codes and names. */ langs: Vec<(String, String)>, card: Option<Card>, ask: Option<Ask>, read: Instant, focus: Option<&'static str>, pub note: String, bin: Option<Bin>, helper: Option<crate::helper::Page>, /** New settings of the helper. */ pub helped: Option<registr::ai::Setup>, /** An object to open. */ pub go: Option<crate::order::Obj> }
 
 /// A time as people say it.
 pub(crate) fn ago(t: i64, now: i64) -> String {
@@ -36,7 +36,7 @@ pub(crate) fn ago(t: i64, now: i64) -> String {
 
 impl Access {
     pub fn open(i: &Interp) -> Result<Access, String> {
-        let mut a = Access { tab: Tab::Users, users: vec![], seen: HashMap::new(), now: vec![], roles: i.roles(), langs: registr::metadata::languages(&i.cfg), card: None, ask: None, read: Instant::now(), focus: None, note: String::new(), bin: None, go: None };
+        let mut a = Access { tab: Tab::Users, users: vec![], seen: HashMap::new(), now: vec![], roles: i.roles(), langs: registr::metadata::languages(&i.cfg), card: None, ask: None, read: Instant::now(), focus: None, note: String::new(), bin: None, helper: None, helped: None, go: None };
         a.read(i)?;
         Ok(a)
     }
@@ -46,9 +46,17 @@ impl Access {
         Ok(())
     }
     /// Comes to a page.
-    pub fn turn(&mut self, i: &Interp, t: Tab) { self.tab = t; self.again(i); if t == Tab::Bin { match &mut self.bin { Some(b) => b.visit(i), None => self.bin = Some(Bin::read(i)) } } }
+    pub fn turn(&mut self, i: &Interp, t: Tab) {
+        self.tab = t;
+        self.again(i);
+        self.helper = None;
+        if t == Tab::Helper { match i.helper() { Ok(s) => self.helper = Some(crate::helper::Page::new(crate::helper::About::Data, s)), Err(x) => self.note = x } }
+        if t == Tab::Bin { match &mut self.bin { Some(b) => b.visit(i), None => self.bin = Some(Bin::read(i)) } }
+    }
+    /// The settings of the helper are changed and not saved.
+    pub fn helper_dirty(&self) -> bool { self.helper.as_ref().is_some_and(|h| h.dirty()) }
     pub fn again(&mut self, i: &Interp) { if let Err(x) = self.read(i) { self.note = x } }
-    pub fn dirty(&self) -> bool { self.card.as_ref().is_some_and(|c| c.now != c.was || c.password.as_ref().is_some_and(|p| !p.is_empty())) }
+    pub fn dirty(&self) -> bool { self.helper_dirty() || self.card.as_ref().is_some_and(|c| c.now != c.was || c.password.as_ref().is_some_and(|p| !p.is_empty())) }
     fn title(&self, role: &str) -> String { self.roles.iter().find(|r| r.0.to_lowercase() == role.to_lowercase()).map_or(role.into(), |r| r.1.clone()) }
     fn sees(&mut self, i: &Interp) {
         let Some(c) = &mut self.card else { return };
@@ -72,6 +80,14 @@ impl Access {
     }
     /// None: something is wrong, the card says what.
     pub fn save(&mut self, i: &Interp) -> Option<Said> {
+        if let Some(h) = &mut self.helper {
+            if !h.dirty() { return Some(Said::No) }
+            h.saved(i.set_helper(&h.now).and_then(|_| i.helper()));
+            if !h.bad.is_empty() { return None }
+            self.helped = Some(h.now.clone());
+            self.note = t!("Настройки помощника сохранены").into();
+            return Some(Said::No)
+        }
         let c = self.card.as_mut()?;
         c.bad = None;
         if c.now.name.trim().is_empty() { c.bad = Some(("name", t!("Введите имя для входа").into())); self.focus = Some("access-name"); return None }
@@ -123,7 +139,9 @@ impl Access {
             let frame = Frame::NONE.inner_margin(Margin { left: 20, right: 20, top: 16, bottom: 16 });
             Panel::right("access-card").exact_size(w).resizable(false).show_separator_line(true).frame(frame).show(ui, |ui| said = self.card(l, ui, i));
         }
-        page.show(ui, |ui| match self.tab { Tab::Bin => if let Some(b) = &mut self.bin { self.go = b.draw(ui, l, i, find) }, Tab::Now => self.working(l, ui, i), Tab::Users if self.users.is_empty() => self.nobody(l, ui, i), Tab::Users => self.list(l, ui, i, find) });
+        let mut act = None;
+        page.show(ui, |ui| match self.tab { Tab::Helper => if let Some(h) = &mut self.helper { act = h.draw(ui, l) }, Tab::Bin => if let Some(b) = &mut self.bin { self.go = b.draw(ui, l, i, find) }, Tab::Now => self.working(l, ui, i), Tab::Users if self.users.is_empty() => self.nobody(l, ui, i), Tab::Users => self.list(l, ui, i, find) });
+        match act { Some(crate::helper::Do::Save) => said = self.save(i).unwrap_or(Said::No), Some(crate::helper::Do::Try(s)) => if let Some(h) = &mut self.helper { h.trying(i.try_helper(&s)) }, None => {} }
         if self.ask.is_some() { if let Some(s) = self.question(l, ui.ctx(), i) { said = s } }
         if let Some(f) = self.focus.take() { ui.memory_mut(|m| m.request_focus(Id::unique(f))); ui.ctx().request_repaint() }
         said

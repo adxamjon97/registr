@@ -12,18 +12,22 @@ use std::path::{Path, PathBuf};
 pub struct File { pub name: String, pub title: String, pub path: PathBuf, /** The same module in the dump that programs run, when it is another file. */ pub dump: Option<PathBuf>, pub object: Option<usize>, pub crumb: String }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum What { Folder, Object(usize), Module(usize) }
+pub enum What { Folder, Object(usize), Module(usize), /** The map of a business process. */ Scheme(usize), /** The editor of a form, by the number of its module. */ Form(usize), /** The number among `Project::roles`. */ Role(usize) }
 /// A line of the tree. `id` is stable between loads, so that open nodes stay open.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node { pub id: String, pub depth: usize, pub label: String, pub note: String, pub icon: &'static str, /** Has something under it; true: open. */ pub fold: Option<bool>, pub what: What }
 
-pub struct Project { /** Where git and a person see the configuration. */ pub root: PathBuf, pub source: Source, pub name: String, pub cfg: Config, pub files: Vec<File>, /** The number of the first module of an object. */ first: Vec<usize> }
+pub struct Project { /** Where git and a person see the configuration. */ pub root: PathBuf, pub source: Source, pub name: String, pub cfg: std::sync::Arc<Config>, pub files: Vec<File>, /** Names of roles; only XML is changed here, others have none. */ pub roles: Vec<String>, /** The number of the first module of an object, and of the first one after them all. */ first: Vec<usize> }
 const MODULES: &str = words!("Общие модули");
+const SCHEME: &str = words!("Карта маршрута");
+pub const ROLES: &str = words!("Роли");
 impl File {
     /// `Модуль объекта`: the title without the object.
     pub fn part(&self) -> &str { self.title.split_once(": ").map_or(&self.title, |x| x.1) }
+    /// Its name on a tab: `Продажа: модуль объекта`.
+    pub fn titled(&self, cfg: &Config) -> String { match self.object { Some(o) => { let t = crate::modules::said(self.part()); let (a, b) = t.split_at(t.chars().next().map_or(0, char::len_utf8)); format!("{}: {}{b}", cfg.objects[o].name, a.to_lowercase()) } None => self.shown() } }
     /// The title in the language of the window.
-    pub fn shown(&self) -> String { self.title.split_once(": ").map_or_else(|| self.title.clone(), |(o, t)| format!("{o}: {}", tr(t))) }
+    pub fn shown(&self) -> String { self.title.split_once(": ").map_or_else(|| if self.common() { self.title.clone() } else { tr(&self.title).into() }, |(o, t)| format!("{o}: {}", crate::modules::said(t))) }
     /// Where it stands, as the files say it and in the language of the window: both are searched.
     pub fn found_by(&self) -> String { format!("{} {}", self.crumb, self.crumb.split(" › ").map(tr).collect::<Vec<_>>().join(" ")) }
 }
@@ -37,20 +41,21 @@ impl Text {
         match std::fs::read(p) {
             Ok(b) => {
                 let s = String::from_utf8(b).map_err(|_| t!("{file}: файл не в UTF-8", file = p.display()))?;
-                let t = s.strip_prefix('\u{feff}');
-                Ok(Text { text: t.unwrap_or(&s).replace("\r\n", "\n"), bom: t.is_some(), crlf: s.contains("\r\n") })
+                Ok(Text::of(&s))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Text { text: String::new(), bom: true, crlf: true }),
             Err(e) => Err(format!("{}: {e}", p.display())),
         }
     }
+    pub fn of(s: &str) -> Text { let t = s.strip_prefix('\u{feff}'); Text { text: t.unwrap_or(s).replace("\r\n", "\n"), bom: t.is_some(), crlf: s.contains("\r\n") } }
+    /// As it stands in the file.
+    pub fn bytes(&self) -> String { format!("{}{}", if self.bom { "\u{feff}" } else { "" }, if self.crlf { self.text.replace('\n', "\r\n") } else { self.text.clone() }) }
     /// Through a new file, so that a failure does not leave half of the module.
     pub fn write(&self, p: &Path) -> Result<(), String> {
-        let t = if self.crlf { self.text.replace('\n', "\r\n") } else { self.text.clone() };
         let err = |e: std::io::Error| format!("{}: {e}", p.display());
         if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(err)? }
         let tmp = p.with_extension("bsl.new");
-        std::fs::write(&tmp, format!("{}{t}", if self.bom { "\u{feff}" } else { "" })).map_err(err)?;
+        std::fs::write(&tmp, self.bytes()).map_err(err)?;
         std::fs::rename(&tmp, p).map_err(err)
     }
 }
@@ -62,6 +67,7 @@ pub fn module_names(k: Kind) -> &'static [(&'static str, &'static str)] {
         Kind::Recalc => &[("RecordSetModule", "Модуль набора записей")],
         Kind::Enum | Kind::Journal => &[("ManagerModule", "Модуль менеджера")],
         Kind::Constant => &[("ValueManagerModule", "Модуль менеджера значения"), ("ManagerModule", "Модуль менеджера")],
+        Kind::Points => &[],
     })
 }
 
@@ -81,9 +87,13 @@ impl Project {
             for (f, t) in module_names(o.kind) {
                 files.push(File { name: format!("{}.{}.{f}", o.kind.ru(), o.name), title: format!("{}: {t}", o.name), path: o.dir.join(format!("Ext/{f}.bsl")), dump: None, object: Some(i), crumb: format!("{} › {} › {t}", o.kind.title(), o.name) });
             }
+            files.extend(crate::modules::of_object(o, i));
         }
+        first.push(files.len());
+        files.extend(crate::modules::of_configuration(root));
         for f in &mut files { let p = source.module(&f.path); if p != f.path { f.dump = Some(std::mem::replace(&mut f.path, p)) } }
-        Ok(Project { root: if source.form == Form::Edt { source.path.clone() } else { source.xml.clone() }, source, name, cfg, files, first })
+        let roles = if source.form == Form::Xml { registr::role_draft::roles(&source.xml) } else { vec![] };
+        Ok(Project { root: if source.form == Form::Edt { source.path.clone() } else { source.xml.clone() }, source, name, cfg: cfg.into(), files, roles, first })
     }
     pub fn file(&self, name: &str) -> Option<usize> { self.files.iter().position(|f| f.name.eq_ignore_ascii_case(name) || f.name.to_lowercase() == name.to_lowercase()) }
 
@@ -96,6 +106,8 @@ impl Project {
             m.sort_by_cached_key(|i| self.files[*i].title.to_lowercase());
             for i in m { add(1, self.files[i].name.clone(), &self.files[i].title, String::new(), icons::BRACES, false, What::Module(i)); }
         }
+        out.extend(crate::modules::nodes(self, open));
+        let mut add = |depth, id: String, label: &str, note: String, icon, folds: bool, what| { let fold = folds.then(|| open.contains(&id)); out.push(Node { id, depth, label: label.into(), note, icon, fold, what }); fold == Some(true) };
         for kind in Kind::ALL {
             let mut o: Vec<usize> = (0..self.cfg.objects.len()).filter(|i| self.cfg.objects[*i].kind == kind).collect();
             o.sort_by_key(|i| &self.cfg.objects[*i].low);
@@ -103,18 +115,22 @@ impl Project {
             if o.is_empty() && !own || !add(0, kind.title().into(), kind.title(), o.len().to_string(), icon(kind), true, What::Folder) { continue; }
             for i in o {
                 let id = format!("{}.{}", kind.ru(), self.cfg.objects[i].name);
-                let modules: Vec<usize> = self.modules(i).filter(|f| self.files[*f].path.exists()).collect();
-                if !add(1, id, &self.cfg.objects[i].name, String::new(), icon(kind), !modules.is_empty(), What::Object(i)) { continue; }
-                for f in modules { add(2, self.files[f].name.clone(), self.files[f].part(), String::new(), icons::BRACES, false, What::Module(f)); }
+                let modules: Vec<usize> = self.modules(i).filter(|f| self.files[*f].path.exists() || self.files[*f].of_form()).collect();
+                if !add(1, id, &self.cfg.objects[i].name, String::new(), icon(kind), !modules.is_empty() || kind == Kind::Process, What::Object(i)) { continue; }
+                if kind == Kind::Process { add(2, format!("{}.{}.Flowchart", kind.ru(), self.cfg.objects[i].name), SCHEME, String::new(), icons::WORKFLOW, false, What::Scheme(i)); }
+                for f in modules { let form = crate::form_edit::drawable(self, f); add(2, self.files[f].name.clone(), self.files[f].part(), String::new(), if form { icons::APP_WINDOW } else { icons::BRACES }, false, if form { What::Form(f) } else { What::Module(f) }); }
             }
+        }
+        if !self.roles.is_empty() && add(0, ROLES.into(), ROLES, self.roles.len().to_string(), icons::KEY, true, What::Folder) {
+            for (n, r) in self.roles.iter().enumerate() { add(1, format!("Role.{r}"), r, String::new(), icons::KEY, false, What::Role(n)); }
         }
         out
     }
     /// Modules an object may have, also those that are not written yet.
-    pub fn modules(&self, object: usize) -> impl Iterator<Item = usize> + '_ { let first = self.first[object]; first..first + module_names(self.cfg.objects[object].kind).len() }
+    pub fn modules(&self, object: usize) -> impl Iterator<Item = usize> + '_ { self.first[object]..self.first[object + 1] }
     /// Nodes above a module, to show it in the tree.
     pub fn above(&self, file: usize) -> Vec<String> {
-        match self.files[file].object { None => vec![MODULES.into()], Some(o) => { let o = &self.cfg.objects[o]; vec![o.kind.title().into(), format!("{}.{}", o.kind.ru(), o.name)] } }
+        match self.files[file].object { None if !self.files[file].common() => self.files[file].folder().into_iter().map(String::from).collect(), None => vec![MODULES.into()], Some(o) => { let o = &self.cfg.objects[o]; vec![o.kind.title().into(), format!("{}.{}", o.kind.ru(), o.name)] } }
     }
     pub fn ty(&self, t: &Ty) -> String {
         let mut v: Vec<String> = vec![];
@@ -131,6 +147,7 @@ impl Project {
     pub fn context(&self, file: usize) -> HashSet<registr::text::Text> {
         let mut c: HashSet<registr::text::Text> = HashSet::new();
         let f = &self.files[file];
+        if f.of_form() { return f.attributes().into_iter().collect() }
         if let Some(o) = f.object {
             c.extend(["этотобъект", "движения", "дополнительныесвойства", "обменданными", "отбор", "thisobject"].map(registr::text::Text::from));
             let o = &self.cfg.objects[o];
@@ -160,7 +177,7 @@ impl Project {
     }
     /// What common modules give to others, from the methods of all files.
     pub fn exports(&self, m: &[Vec<Method>]) -> Exports {
-        self.files.iter().zip(m).filter(|(f, _)| f.object.is_none()).map(|(f, m)| (f.title.to_lowercase(), m.iter().filter(|m| m.export).map(|m| m.name.to_lowercase()).collect())).collect()
+        self.files.iter().zip(m).filter(|(f, _)| f.common()).map(|(f, m)| (f.title.to_lowercase(), m.iter().filter(|m| m.export).map(|m| m.name.to_lowercase()).collect())).collect()
     }
 
     /// `texts` gives the text of a module: an open one or that of the disk.
@@ -208,7 +225,7 @@ pub fn icon(k: Kind) -> &'static str {
     match k {
         Kind::Catalog => icons::BOOK_OPEN, Kind::Document => icons::FILE_TEXT, Kind::Enum => icons::LIST, Kind::Accum => icons::LAYERS, Kind::Info => icons::TABLE_2, Kind::Constant => icons::VARIABLE, Kind::Chart => icons::TAGS,
         Kind::Exchange => icons::ARROW_LEFT_RIGHT, Kind::Process => icons::WORKFLOW, Kind::Task => icons::SQUARE_CHECK, Kind::Report => icons::CHART_COLUMN, Kind::Processor => icons::COG, Kind::Journal => icons::NOTEBOOK_TEXT,
-        Kind::Accounts => icons::LANDMARK, Kind::Ledger => icons::SCALE, Kind::CalcTypes => icons::CALCULATOR, Kind::Calc | Kind::Recalc => icons::CALENDAR_CLOCK, Kind::Sequence => icons::LIST_ORDERED,
+        Kind::Accounts => icons::LANDMARK, Kind::Ledger => icons::SCALE, Kind::CalcTypes => icons::CALCULATOR, Kind::Calc | Kind::Recalc => icons::CALENDAR_CLOCK, Kind::Sequence => icons::LIST_ORDERED, Kind::Points => icons::MAP_PIN,
     }
 }
 pub fn type_icon(t: &Ty) -> &'static str {
