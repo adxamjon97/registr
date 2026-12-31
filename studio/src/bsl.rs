@@ -230,6 +230,13 @@ pub fn cut_comment(l: &str) -> &str {
 pub struct Problem { pub line: usize, /** Letters from 1; 0, 0: the whole line. */ pub from: usize, pub to: usize, pub warn: bool, pub text: String }
 /// What is wrong in a query of a module: a warning, for the text may still be changed before it runs.
 impl From<registr::query_check::Fault> for Problem { fn from(f: registr::query_check::Fault) -> Self { Self { line: f.line, from: f.from, to: f.to, warn: true, text: f.text } } }
+/// A standard that is not kept: its number and its title, the page of the standard says the rest.
+impl From<registr::standards::Finding> for Problem {
+    fn from(finding: registr::standards::Finding) -> Self {
+        let title = registr::docs::rules::find(finding.rule).map_or("", |rule| crate::reference::say(&rule.title));
+        Self { line: finding.line as usize, from: 0, to: 0, warn: true, text: format!("{}: {title}", finding.rule) }
+    }
+}
 
 /// Exported methods of the common modules, by lower-case names.
 pub type Exports = HashMap<String, HashSet<String>>;

@@ -151,6 +151,8 @@ mod tests {
         std::fs::File::options().write(true).open(&path).unwrap().set_modified(SystemTime::now() + Duration::from_secs(5)).unwrap();
         assert!(Arc::ptr_eq(&first, &seal.config_after(Duration::ZERO)), "a spoilt file leaves the old one");
         std::fs::copy(file("server.pem"), &path).unwrap();
+        // Windows gives a copy the time of its source
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(SystemTime::now() + Duration::from_secs(10)).unwrap();
         assert!(!Arc::ptr_eq(&first, &seal.config_after(Duration::ZERO)), "a good file is taken");
         std::fs::remove_dir_all(&folder).unwrap();
     }

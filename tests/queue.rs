@@ -252,6 +252,18 @@ fn what_is_out_of_date_does_not_go_and_holds_nobody() {
     assert_eq!((post(s.address(), PATH, &own, &past, "вовремя"), to.got()), (200, "з2,долгое,вовремя".to_string()));
     assert_eq!(run(&i, "М = СервисыИнтеграции.Обмен.СоздатьСообщение(); Р = ЗначениеЗаполнено(М.ДатаУстаревания)").unwrap(), "Нет");
 }
+/// A request to its last byte: what is left unread when a connection closes makes Windows throw the answer away.
+fn whole_request(from: &mut impl Read) -> String {
+    let mut got = vec![];
+    let mut part = [0; 8192];
+    loop {
+        let count = from.read(&mut part).unwrap();
+        got.extend_from_slice(&part[..count]);
+        let text = String::from_utf8_lossy(&got).into_owned();
+        let body = text.split_once("\r\n\r\n").map(|(head, body)| (head.to_lowercase().split("content-length: ").nth(1).and_then(|rest| rest.lines().next()?.trim().parse().ok()).unwrap_or(0), body.len()));
+        if count == 0 || body.is_some_and(|(wanted, has)| has >= wanted) { return text }
+    }
+}
 /// One who takes a message and says that it is late: the sender believes him and goes on.
 #[test]
 fn the_receiver_may_say_that_it_is_late() {
@@ -259,7 +271,12 @@ fn the_receiver_may_say_that_it_is_late() {
     let i = from.open();
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     point(&i, l.local_addr().unwrap(), "Обменщик", PASSWORD);
-    std::thread::spawn(move || for c in l.incoming() { let mut c = c.unwrap(); let mut b = [0; 8192]; let n = c.read(&mut b).unwrap(); let late = String::from_utf8_lossy(&b[..n]).contains("X-Message-Expires: "); c.write_all(format!("HTTP/1.1 {} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", if late { 410 } else { 200 }).as_bytes()).unwrap(); });
+    std::thread::spawn(move || for c in l.incoming() {
+        let mut c = c.unwrap();
+        let text = whole_request(&mut c);
+        let status = if text.contains("X-Message-Expires: ") { 410 } else { 200 };
+        c.write_all(format!("HTTP/1.1 {status} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
+    });
     till(&i, "а", 3600);
     order(&i, "б");
     let d = i.send_messages(&quick(3)).unwrap();

@@ -5,7 +5,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use std::io::{BufRead, BufReader, Error, ErrorKind, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -90,18 +90,42 @@ fn told(e: &rustls::Error) -> String {
         e => e.to_string(),
     }
 }
-/// Every address the name has is tried in its turn.
+/// How long one address is waited for before the next one is tried beside it.
+const HEAD_START: Duration = Duration::from_millis(250);
+
+/// Every address the name has is tried, each a moment after the one before it: a dead one does not take the time of the others.
 pub fn connect(host: &str, port: u16, idle: Duration, all: Duration) -> R<Conn> {
     let bad = |x: String| format!("нет соединения с {host}:{port}: {x}");
-    let till = Instant::now() + idle.min(all);
     let list: Vec<_> = (host.trim_matches(['[', ']']), port).to_socket_addrs().map_err(|_| bad("имя сервера не найдено".into()))?.collect();
-    let mut last = "у имени нет адресов".to_string();
-    for a in list {
+
+    match list[..] {
+        [] => Err("у имени нет адресов".to_string()),
+        [only] => TcpStream::connect_timeout(&only, idle.min(all)).map_err(|x| why(&x)),
+        _ => first_of(&list, idle.min(all)),
+    }.map(|tcp| Conn::plain(tcp, idle, all)).map_err(bad)
+}
+/// The connection of the address that answers first; without any, the fault of the last one.
+fn first_of(list: &[SocketAddr], patience: Duration) -> R<TcpStream> {
+    let till = Instant::now() + patience;
+    let (tx, answers) = std::sync::mpsc::channel();
+    let mut waiting = list.iter().copied();
+    let mut begun = 0;
+    let mut last = String::new();
+
+    loop {
         let left = till.saturating_duration_since(Instant::now());
-        if left.is_zero() { last = "время ожидания истекло".into(); break }
-        match TcpStream::connect_timeout(&a, left) { Ok(t) => return Ok(Conn::plain(t, idle, all)), Err(x) => last = why(&x) }
+        if left.is_zero() { return Err("время ожидания истекло".into()) }
+        let next = waiting.next();
+        if let Some(address) = next {
+            let tx = tx.clone();
+            begun += 1;
+            std::thread::spawn(move || { let _ = tx.send(TcpStream::connect_timeout(&address, left)); });
+        }
+        if begun == 0 { return Err(last) }
+        let Ok(answer) = answers.recv_timeout(if waiting.len() > 0 { HEAD_START.min(left) } else { left }) else { continue };
+        begun -= 1;
+        match answer { Ok(tcp) => return Ok(tcp), Err(x) => last = why(&x) }
     }
-    Err(bad(last))
 }
 /// Certificates of a file, there must be some.
 pub(crate) fn certificates(f: &str) -> R<Vec<CertificateDer<'static>>> {

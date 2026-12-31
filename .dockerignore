@@ -8,6 +8,12 @@
 # cargo reads its manifest even when no test is built
 !third_party
 !studio/fonts
+# texts the program carries inside: tests/image.rs finds one that is missing here
+!CHANGELOG.md
+!deploy
+!docs/ornatish.md
+!docs/ornatish.ru.md
+!docs/site
 !LICENSE-MIT
 !LICENSE-APACHE
 !ready

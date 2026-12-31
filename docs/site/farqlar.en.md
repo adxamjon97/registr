@@ -1,6 +1,6 @@
 Registr runs a 1C configuration without the 1C platform. This page tells what works the same, what is missing and what is better.
 
-> !Registr is a prototype. Its results have not been compared with the real 1C: do not keep real accounting in it.
+> !Registr is an early version: do not keep real accounting in it. Of 202 questions on arithmetic, dates, sorting, balances and sums, 186 got the same answer as in 1C:Enterprise 8.5.4.2072. Eight were refused by 1C itself, six differ in the last digits of long fractions, two in the order of words that differ only by a capital letter.
 
 ## Works the same
 

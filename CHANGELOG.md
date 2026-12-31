@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## 0.3.3 (unreleased)
+
+- The editor shows standards that are not kept, at their lines: a query in a cycle, a password in the text and ten more. They go away together with the hints of style.
+- The documentation says what agrees with 1C:Enterprise by the count of the bench: 186 of 202 questions.
+- A connection by a name with several addresses tries the next one after a quarter of a second: a dead first address does not take the time of the others. On Windows mail by the name `localhost` ended with a time-out.
+- The debugger on Windows gets the last messages of a program that ends.
+
 ## 0.3.2 (2026-12-31)
 
 - A guide for developers in nine chapters and nine ready solutions with code that a test runs, in three languages.

@@ -1,6 +1,6 @@
 Registr 1C konfiguratsiyasini 1C platformasisiz işlatadi. Bu sahifa nima bir xil, nima hali yöq va nima yaxşiroq ekanini aytadi.
 
-> !Registr hali prototip. Natijalar haqiqiy 1C bilan soliştirilmagan, haqiqiy hisobni unda yuritmang.
+> !Registr hali ilk versiya, haqiqiy hisobni unda yuritmang. Arifmetika, sana, tartib, qoldiq va summalar böyiça 202 savolning 186 tasida javob 1C:Enterprise 8.5.4.2072 bilan bir xil. Qolganidan 8 tasiga 1C'ning özi javob bermadi, 6 tasida uzun kasrning oxirgi raqamlari, 2 tasida faqat boş harfi bilan farq qiladigan sözlar tartibi boşqa.
 
 ## Bir xil işlaydi
 

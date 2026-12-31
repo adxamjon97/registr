@@ -1,5 +1,8 @@
 # What a person sees once after an update: «icon<TAB>Russian<TAB>Uzbek<TAB>English» under the version, the newest version first.
 # The package holds this file as NEWS.txt, so a new version is read about before it is installed.
+## 0.3.3
+code	Редактор сам показывает строку, где нарушен стандарт кода: запрос в цикле, пароль в тексте и другие.	Kod muharriri standart buzilgan qatorni özi körsatadi: sikldagi sörov, matndagi parol va boşqalar.	The editor itself shows a line that does not keep a standard of code: a query in a cycle, a password in the text and others.
+mail	Почта и обмен быстрее находят работающий адрес сервера, если у имени их несколько.	Server nomida bir neça manzil bölsa, poçta va almaşinuv işlaydiganini tezroq topadi.	Mail and exchange find the working address of a server sooner when its name has several.
 ## 0.3.2
 search	Поиск не различает большие и маленькие буквы: по слову «ЕЛЬ» найдётся и «Ель».	Qidiruv katta va kiçik harfni ajratmaydi: «EL» yozilsa, «El» ham topiladi.	The search does not tell capital letters apart: «OAK» finds «Oak», too.
 sort	В списках буква Ö стоит рядом с O, а Ş рядом с S.	Röyxatlarda Ö harfi O yonida, Ş harfi S yonida turadi.	In lists the letter Ö stands beside O, and Ş beside S.

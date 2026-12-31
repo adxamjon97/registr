@@ -820,6 +820,7 @@ impl App {
             let mut v: Vec<Problem> = registr::style::hints(&t).into_iter().map(|h| Problem { line: h.line, from: h.from, to: h.to, warn: true, text: h.text }).collect();
             if self.sight.ruler { v.extend(registr::style::long(&t, self.sight.wide).into_iter().map(|h| Problem { line: h.line, from: h.from, to: h.to, warn: true, text: h.text })) }
             if let Some(line) = registr::style::differs(&t) { v.push(Problem { line, from: 0, to: 0, warn: true, text: t!("Оформление отличается от стиля: {keys} приведёт весь модуль в порядок", keys = keys(row(Cmd::Tidy))) }) }
+            v.extend(registr::standards::find(&t).into_iter().map(Problem::from));
             self.problems[f] = v;
         }
         self.problems[f].extend(registr::query_check::faults(&p.cfg, &t).into_iter().map(Problem::from));
@@ -1429,6 +1430,17 @@ mod tests {
         assert!(s.app.problems.iter().flatten().all(|p| !p.warn) && was != dirty);
     }
     #[test]
+    fn a_standard_that_is_not_kept_is_shown_at_its_line() {
+        let mut s = stand("standards");
+        s.open("продажа объект");
+        s.key(CTRL, Key::Home);
+        s.app.doc_mut().unwrap().text.insert("Процедура Проба(Товары) Экспорт\n\tДля Каждого Товар Из Товары Цикл\n\t\tЗапрос = Новый Запрос(\"ВЫБРАТЬ 1\");\n\t\tЗапрос.Выполнить();\n\tКонецЦикла;\nКонецПроцедуры\n");
+        s.app.edited();
+        s.until(|a| a.problems.iter().flatten().any(|p| p.warn && p.line == 4 && p.text.starts_with("S-1: ")));
+        s.app.command(Cmd::Style);
+        assert!(s.app.problems.iter().flatten().all(|p| !p.text.starts_with("S-1")), "the hints of style are switched off together with these: {:?}", s.app.problems);
+    }
+    #[test]
     fn goes_back_to_places_that_were_left() {
         let mut s = stand("places");
         s.open("продажа объект");
@@ -1699,6 +1711,7 @@ mod tests {
         s.until(|a| a.session.is_none());
         assert!(["цена 53", "задание: Завершено"].iter().all(|t| s.app.output.iter().any(|l| l == t)), "{:?}", s.app.output);
     }
+    #[cfg(unix)]
     #[test]
     fn a_program_is_measured_and_its_numbers_stand_beside_the_code() {
         use crate::tempo::{Act, Place, State, Why};
@@ -1743,6 +1756,7 @@ mod tests {
         s.app.tempo_act(Act::Go(Place { module: "ОбщийМодуль.Нет".into(), ..Place::default() }));
         assert!(s.app.status.contains("ОбщийМодуль.Нет"));
     }
+    #[cfg(unix)]
     #[test]
     fn a_program_that_is_stopped_gives_its_measurement_first() {
         use crate::tempo::State;

@@ -121,6 +121,12 @@ impl Shared {
     fn send(&self, f: &[&str]) { if lock(&self.out).write_all(pack(f).as_bytes()).is_err() { self.leave() } }
     /// Ends the measurement when it is asked for. The thread that runs the code does it, for only it knows of calls that have not ended; when nothing runs, the one that has heard the studio does.
     fn give(&self) { if self.enough.swap(false, SeqCst) && self.measured.swap(false, SeqCst) { self.send(&["measured", &profile::stop().to_json()]) } }
+    /// Says that nothing more comes and waits until the studio has read all of it: Windows throws away what is on its way when a program ends.
+    fn farewell(&self) {
+        let _ = lock(&self.out).shutdown(std::net::Shutdown::Write);
+        let till = Instant::now() + Duration::from_secs(2);
+        while !self.gone.load(Relaxed) && Instant::now() < till { std::thread::sleep(Duration::from_millis(2)) }
+    }
     /// The studio is gone, or everything has to end: nobody waits any longer.
     fn leave(&self) { self.gone.store(true, Relaxed); self.wake() }
     fn wake(&self) { drop(lock(&self.floor)); self.bell.notify_all() }
@@ -144,7 +150,13 @@ struct Standing<'a>(&'a Shared);
 impl Drop for Standing<'_> { fn drop(&mut self) { lock(&self.0.floor).busy = false; self.0.bell.notify_all() } }
 /// The program as its sessions hold it: when the last of them ends, what was measured is not lost.
 struct Program(Arc<Shared>);
-impl Drop for Program { fn drop(&mut self) { self.0.enough.store(true, SeqCst); self.0.give() } }
+impl Drop for Program {
+    fn drop(&mut self) {
+        self.0.enough.store(true, SeqCst);
+        self.0.give();
+        self.0.farewell();
+    }
+}
 /// Goes to the thread of a background job and becomes its `Runtime` there.
 pub(crate) struct Seed { all: Arc<Program>, job: String }
 impl Seed { pub(crate) fn grow(self) -> Runtime { Runtime::new(self.all, self.job) } }
@@ -529,4 +541,6 @@ fn serve(l: &TcpListener, token: &str, out: &Mutex<Link>, closed: &AtomicBool, t
         if tx.send(e).is_err() { return; }
         wake();
     }
+    // all is read: the program that waits for this may end
+    if let Some(program) = out.lock().ok().and_then(|mut link| link.to.take()) { let _ = program.shutdown(std::net::Shutdown::Both); }
 }
