@@ -14,7 +14,7 @@ rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] 
 
 # keys held while a module works; the window uses the same crate
 [target.'cfg(target_os = "linux")'.dependencies]
-x11rb = "0.13"
+x11rb = "0.14"
 
 # Direct3D 12 for computers without OpenGL 2: a virtual machine, a video card without its driver
 [target.'cfg(windows)'.dependencies]
