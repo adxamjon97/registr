@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="77082c7b-2aaf-5147-8174-57318279df2f">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ЗаказыКВыполнению" category="Object">
+				<xr:TypeId>59db6649-b841-520e-ac6e-23d876bac01e</xr:TypeId>
+				<xr:ValueId>084a9053-5863-5239-bf28-e38b5591edfa</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ЗаказыКВыполнению" category="Manager">
+				<xr:TypeId>94ad62ef-b27b-570b-8a3e-6cd497c23848</xr:TypeId>
+				<xr:ValueId>11dd3b85-69d0-50fd-8ec0-8d28b1e24582</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ЗаказыКВыполнению</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Заказы к выполнению</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bajariladigan buyurtmalar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Orders to fulfil</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ЗаказыКВыполнению.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

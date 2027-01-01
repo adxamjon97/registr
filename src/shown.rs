@@ -88,7 +88,7 @@ impl Interp {
         // a list of documents shows what they are, asked or not
         if form(o).items.borrow()[t].look.iter().all(|x| x.0 != "\0rowpicture") && !self.list_of_documents(o, t) { return "" }
         let on = |n: &str| matches!(self.value_at(o, &format!("{tp}.{n}"), Some(t), Some(row)), Ok(Value::Bool(true)));
-        if on("пометкаудаления") { "deleted" } else if on("этогруппа") { "folder" } else if on("проведен") { "posted" } else if matches!(self.value_at(o, &format!("{tp}.проведен"), Some(t), Some(row)), Ok(Value::Bool(false))) { "written" } else { "" }
+        if on("пометкаудаления") { "deleted" } else if on("этогруппа") { "folder" } else if on("проведен") { "posted" } else if matches!(self.value_at(o, &format!("{tp}.проведен"), Some(t), Some(row)), Ok(Value::Bool(false))) && self.list_may_post(o, t) { "written" } else { "" }
     }
     /// `ПутьКДаннымКартинкиСтроки` of a table: the picture of a row and the strip it is taken from.
     pub fn row_picture(&self, o: &Rc<Obj>, t: usize, row: usize) -> Option<(Value, Value)> {

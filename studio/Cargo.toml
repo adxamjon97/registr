@@ -1,6 +1,6 @@
 [package]
 name = "registr-studio"
-version = "0.3.3"
+version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Window of Registr: list of bases, studio with a debugger, work of a user (egui)"

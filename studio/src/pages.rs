@@ -4,7 +4,7 @@ use eframe::egui::{Event as In, PointerButton, Pos2, RawInput, Rect};
 use registr::pageboard::{Block, From, Press, What};
 
 const TRADE: &str = include_str!("../../tests/shared/trade.bsl");
-struct Folder(PathBuf);
+pub(super) struct Folder(pub PathBuf);
 impl Drop for Folder { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
 struct Person { w: Work, ctx: Context, seen: Vec<(String, Rect)>, wide: f32 }
 impl Person {
@@ -40,7 +40,7 @@ impl Person {
     fn meta(&self, n: &str) -> usize { self.w.i.cfg.objects.iter().position(|o| o.name == n).unwrap() }
 }
 /// The example with a week of sales, in a folder that goes away.
-fn shop(name: &str) -> Folder {
+pub(super) fn shop(name: &str) -> Folder {
     fn copy(from: &Path, to: &Path) { std::fs::create_dir_all(to).unwrap(); for e in std::fs::read_dir(from).unwrap().flatten() { let (p, t) = (e.path(), to.join(e.file_name())); if p.is_dir() { copy(&p, &t) } else { std::fs::copy(&p, &t).unwrap(); } } }
     let d = Folder(std::env::temp_dir().join(format!("registr-{name}-{}", std::process::id())));
     copy(Path::new("../examples/savdo"), &d.0);
@@ -76,7 +76,8 @@ fn a_page_stands_in_the_first_tab() {
     p.w.to_home();
     p.rest();
     p.click("Чай 3");
-    assert!(matches!(&p.w.page, Page::Form(_)), "{}", p.w.note);
+    assert!(p.w.over.len() == 1 || matches!(&p.w.page, Page::Own(..)), "{}", p.w.note);
+    p.w.over.clear();
     p.w.to_home();
     p.rest();
     p.click("Продажи: 300");

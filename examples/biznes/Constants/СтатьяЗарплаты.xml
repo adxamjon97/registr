@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="fc23ec6d-0b8a-5edb-91d6-7c5782af5343">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.СтатьяЗарплаты" category="Manager">
+				<xr:TypeId>cc18e9b0-c06a-594d-b343-f9cef219d02e</xr:TypeId>
+				<xr:ValueId>83240baa-63f3-518f-a617-cc08a3985358</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.СтатьяЗарплаты" category="ValueManager">
+				<xr:TypeId>15c04c43-1e28-5f99-9431-63b2ac1da1cf</xr:TypeId>
+				<xr:ValueId>6524bbca-38cf-5e83-bb72-a8e740dda413</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.СтатьяЗарплаты" category="ValueKey">
+				<xr:TypeId>bf97c1d2-5817-5685-8f59-ebd2f83b8ffe</xr:TypeId>
+				<xr:ValueId>8641eaf0-6570-58a1-b2f9-f7ff50e21bb8</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СтатьяЗарплаты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статья зарплаты</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Iş haqi moddasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Item of wages</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.СтатьиДоходовИРасходов</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

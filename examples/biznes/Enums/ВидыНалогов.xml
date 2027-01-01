@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="50b9094b-4126-5bc9-8a6b-efa5e7026680">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыНалогов" category="Ref">
+				<xr:TypeId>f617f969-2786-514b-abb1-898d0a6fe346</xr:TypeId>
+				<xr:ValueId>a1b4a64f-5e99-5305-a55a-4789fd5128b0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыНалогов" category="Manager">
+				<xr:TypeId>0e2cae8e-ec24-5a18-ae3e-9d0a43ce7ddb</xr:TypeId>
+				<xr:ValueId>91a38189-d301-5a3a-b755-7fe47ec7f2df</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыНалогов" category="List">
+				<xr:TypeId>c783a2bd-5872-5186-9062-bad4091cc07d</xr:TypeId>
+				<xr:ValueId>9b7d9630-1192-50be-b3c3-b7d9caa245aa</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыНалогов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды налогов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of taxes</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="642aae42-ad91-54cb-82f6-7b599b5e3750"><Properties><Name>НалогНаДоходы</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Налог на доходы физлиц</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Jismoniy şaxslar daromad soliği</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Personal income tax</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="8f823d66-b230-53ab-9df0-cd63ac0635bf"><Properties><Name>СоциальныйНалог</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Социальный налог</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ijtimoiy soliq</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Social tax</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="8d1ba8f2-f22d-5b47-b4d3-230a2b0d49b7"><Properties><Name>НДС</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QQS</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>VAT</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

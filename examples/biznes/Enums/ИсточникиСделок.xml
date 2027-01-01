@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="64b40ba4-4a00-5a83-92c7-888077d56c28">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ИсточникиСделок" category="Ref">
+				<xr:TypeId>bbff0b78-2148-556c-b204-5bca45c21fbf</xr:TypeId>
+				<xr:ValueId>24c23e85-ca05-5541-8dec-584059e046d6</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ИсточникиСделок" category="Manager">
+				<xr:TypeId>b1320d2c-a8f4-57e3-b99c-469440423247</xr:TypeId>
+				<xr:ValueId>4a554f85-9036-5382-afad-fe1badb56dda</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ИсточникиСделок" category="List">
+				<xr:TypeId>f2fc0f0b-9ebc-53fb-a511-ed743e0edda8</xr:TypeId>
+				<xr:ValueId>2e0128a0-42f0-52db-bf99-e7db959514cc</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИсточникиСделок</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Источники сделок</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bitim manbalari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sources of deals</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="98a3066b-4502-53fa-b35a-91a8c565f926"><Properties><Name>Звонок</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Звонок</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qönğiroq</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Call</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="0f312bc6-dc09-59e3-a724-e32f1061dea4"><Properties><Name>Сайт</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сайт</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sayt</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Website</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="5ffcfba2-8cc0-53d4-a9bd-2c10e1562b80"><Properties><Name>Рекомендация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Рекомендация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tavsiya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Recommendation</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="e0d97352-2a9c-5121-8e41-d2125f197bb0"><Properties><Name>ПостоянныйКлиент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Постоянный клиент</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Doimiy mijoz</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Regular customer</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="750f9f2c-d71b-53da-86bd-e88718e5c9c1"><Properties><Name>Реклама</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Реклама</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Reklama</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Advertising</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="1b28d21c-b46d-5e91-b488-521ca95e7d76"><Properties><Name>Другое</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Другое</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Boşqa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Other</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<InformationRegister uuid="128ca866-16e1-5b46-96a9-172c98dd62ee">
+		<InternalInfo>
+			<xr:GeneratedType name="InformationRegisterRecord.ЦеныНоменклатуры" category="Record">
+				<xr:TypeId>88b0b043-8efe-5c3c-87f5-27861786c13b</xr:TypeId>
+				<xr:ValueId>2c0c30ed-d8b3-566f-b23b-d5ec65f13433</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterManager.ЦеныНоменклатуры" category="Manager">
+				<xr:TypeId>5b787501-26c5-516b-9874-d4c2e2af911c</xr:TypeId>
+				<xr:ValueId>e9adfa36-608a-531b-8f0f-379592fcfe7c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterSelection.ЦеныНоменклатуры" category="Selection">
+				<xr:TypeId>6b322b6e-3916-5888-b7ed-5f6957e7f585</xr:TypeId>
+				<xr:ValueId>4b28bf16-cedc-538b-a54a-ffddbd143ab6</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterList.ЦеныНоменклатуры" category="List">
+				<xr:TypeId>77370edd-e011-577d-a86c-92771834775f</xr:TypeId>
+				<xr:ValueId>bc7c1afc-e1ab-56b6-8608-00bf814f949e</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordSet.ЦеныНоменклатуры" category="RecordSet">
+				<xr:TypeId>d07958fb-558a-59f6-b159-012caa22f09e</xr:TypeId>
+				<xr:ValueId>8df13fc9-57bd-5a1a-8f98-d64c37a6e456</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordKey.ЦеныНоменклатуры" category="RecordKey">
+				<xr:TypeId>12e3d774-dacc-53cd-80e8-f438b31a3b2e</xr:TypeId>
+				<xr:ValueId>1b86b641-effc-51c2-b36a-62515d57a302</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordManager.ЦеныНоменклатуры" category="RecordManager">
+				<xr:TypeId>f8108d13-2df7-5a11-aad5-7f74487030c9</xr:TypeId>
+				<xr:ValueId>05b10638-5245-572c-a683-708627e7f761</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ЦеныНоменклатуры</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Цены</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narxlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Prices</v8:content></v8:item></Synonym><InformationRegisterPeriodicity>RecorderPosition</InformationRegisterPeriodicity><WriteMode>RecorderSubordinate</WriteMode><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="7103fe6c-cfbe-5425-9fe9-f6d802010705"><Properties><Name>Цена</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Цена</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narxi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Price</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="57d20505-a6f5-5514-924b-67b0aa579488"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+			<Dimension uuid="aaad0005-097d-5c8e-9d5a-f55beb074032"><Properties><Name>ВидЦены</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид цены</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narx turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kind of price</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ВидыЦен</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+		</ChildObjects>
+	</InformationRegister>
+</MetaDataObject>

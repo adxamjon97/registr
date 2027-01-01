@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="3d19b531-cb67-56c6-87ce-fc30e15c43fa">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.Склады" category="Object">
+				<xr:TypeId>fcfbca3f-9d9c-5f67-99e4-8bf85ed9f7b1</xr:TypeId>
+				<xr:ValueId>a36a0a51-751f-5ef0-a3ec-08bcd7dc840d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.Склады" category="Ref">
+				<xr:TypeId>8f61b2ba-c04a-5705-b7c9-ef8ea864bca3</xr:TypeId>
+				<xr:ValueId>6679cdd1-321f-5cf8-ad95-9281f3acb6db</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.Склады" category="Selection">
+				<xr:TypeId>489057bd-fe85-5c35-95c0-f6d9032b0efb</xr:TypeId>
+				<xr:ValueId>7597bc36-80ff-5680-b8c3-2b8be47b169c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.Склады" category="List">
+				<xr:TypeId>c0f4a9dc-e433-5c0e-84d5-6ca4110daeb2</xr:TypeId>
+				<xr:ValueId>600a2cd6-79db-5f83-ba36-bd37fd712e55</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.Склады" category="Manager">
+				<xr:TypeId>80005c7f-527d-5736-bc3e-e5cdddc5e3d0</xr:TypeId>
+				<xr:ValueId>aa77757f-217a-582c-a140-55e33706f04c</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Склады</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Склады</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Omborlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Warehouses</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>50</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects>
+			<Attribute uuid="97233beb-0f30-5a3d-b0b8-b7d20f587508"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="097dc375-ff6e-5fe6-83e5-a8f29162a0fe"><Properties><Name>Адрес</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Адрес</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Manzil</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Address</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

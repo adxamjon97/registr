@@ -114,7 +114,7 @@ pub fn balance(i: &Interp, m: usize) -> Result<Table, String> {
 /// Sections of the program: a heading and its metadata objects, those that the user may see.
 pub fn sections(i: &Interp) -> Vec<(&'static str, Vec<usize>)> {
     let of = |k: Kind| i.cfg.objects.iter().enumerate().filter(move |(n, o)| o.kind == k && (k != Kind::Accum || o.balance) && i.can("view", *n) && i.can(if matches!(k, Kind::Report | Kind::Processor) { "use" } else { "read" }, *n)).map(|x| x.0);
-    [(t!("Документы"), of(Kind::Document).collect()), (t!("Справочники"), of(Kind::Catalog).collect()), (t!("Процессы"), of(Kind::Task).chain(of(Kind::Process)).collect()), (t!("Остатки"), of(Kind::Accum).chain(of(Kind::Ledger)).collect::<Vec<_>>()),
+    [(t!("Документы"), of(Kind::Document).collect()), (t!("Справочники"), of(Kind::Catalog).collect()), (t!("Планы счетов"), of(Kind::Accounts).collect()), (t!("Планы видов характеристик"), of(Kind::Chart).collect()), (t!("Процессы"), of(Kind::Task).chain(of(Kind::Process)).collect()), (t!("Остатки"), of(Kind::Accum).chain(of(Kind::Ledger)).collect::<Vec<_>>()), (t!("Регистры сведений"), of(Kind::Info).filter(|m| !i.cfg.objects[*m].subordinate).collect()),
         // these have nothing to show without a form of the configuration
         (t!("Журналы"), of(Kind::Journal).filter(|m| !i.cfg.objects[*m].forms[1].is_empty()).collect()), (t!("Отчёты"), of(Kind::Report).filter(|m| i.cfg.objects[*m].schema || !i.cfg.objects[*m].forms[0].is_empty()).collect()), (t!("Обработки"), of(Kind::Processor).filter(|m| !i.cfg.objects[*m].forms[0].is_empty()).collect()), (t!("Константы"), of(Kind::Constant).collect())].into_iter().filter(|s| !s.1.is_empty()).collect()
 }

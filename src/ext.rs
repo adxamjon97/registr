@@ -721,10 +721,10 @@ impl Interp {
     /// The same with the configuration that was read before, without its extensions.
     pub fn open_beside(root: &Path, base: &str, who: crate::users::Login, cfg: Option<Arc<crate::meta::Config>>) -> R<Interp> {
         let place = crate::keep::place(base);
-        if !base.contains("://") && !Path::new(&*place).is_file() { return Interp::open_as(root, base, who) }
+        if !base.contains("://") && !Path::new(&*place).is_file() { return Interp::open_unseen(root, base, who) }
         let c = Db::open(&place)?;
         // a base that has never been started
-        if !has(&c, "_Настройки")? { drop(c); return Interp::open_as(root, base, who) }
+        if !has(&c, "_Настройки")? { drop(c); return Interp::open_unseen(root, base, who) }
         c.batch(&table(&c))?;
         // the tables stay as the extensions have made them
         let cfg = match cfg { Some(c) => c, None => Arc::new(crate::meta::load(root)?) };

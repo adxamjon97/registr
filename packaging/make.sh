@@ -7,6 +7,7 @@
 # <arch>: x86_64 or aarch64. TARGET is the triple the programs were built for, if it is not the usual one: the list of licences follows it.
 # Tools: GNU tar, ar, objdump, xz, python3, cargo (names of the crates); rpmbuild for .rpm and makensis for the installer (without them these are left out).
 # A .dmg has the time inside, so it is another one each time.
+# ANDROID: the program for phones made by android/build.sh. Registr Studio makes programs of one's own from it, so it goes into every package with a window.
 # No AppImage: its first part is a ready program from github.com/AppImage/type2-runtime that no system has among its packages; .tar.gz runs
 # from any folder as well, for the graphics libraries of the system must be used by both.
 set -eu
@@ -20,6 +21,7 @@ umask 022
 mkdir -p dist
 dist=$PWD/dist
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+android=${ANDROID:+$(realpath "$ANDROID")}
 pack() { tar --sort=name --format=gnu --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner "$@"; }
 
 # the files every package has, in a folder
@@ -29,6 +31,7 @@ texts() {
   # a configuration of our own that is not shown yet
   rm -rf "$1/examples/markaz"
   cp studio/src/news.txt "$1/NEWS.txt"
+  if [ -n "$android" ] && [ "$system" != musl ]; then install -m644 "$android" "$1/registr-android.apk"; fi
 }
 
 case $system in
@@ -53,6 +56,7 @@ linux)
   install -Dm644 docs/logo/registr.svg "$s/icons/hicolor/scalable/apps/registr.svg"
   cp -R "$tmp/$n/LICENSE-MIT" "$tmp/$n/LICENSE-APACHE" "$tmp/$n/README.md" "$tmp/$n/THIRD-PARTY.txt" "$tmp/$n/examples" "$tmp/$n/deploy" "$s/doc/registr/"
   { echo "Registr, https://github.com/adxamjon97/registr"; echo "License: MIT (below) or Apache-2.0 (LICENSE-APACHE), at your choice. Works of others: THIRD-PARTY.txt"; echo; cat LICENSE-MIT; } > "$s/doc/registr/copyright"
+  if [ -n "$android" ]; then install -Dm644 "$android" "$s/registr/registr-android.apk"; fi
   mkdir "$tmp/c"
   # the window loads these libraries when it needs them (dlopen), so ldd does not show them: X11 or Wayland, the keyboard, OpenGL, D-Bus for the choice of a file
   cat > "$tmp/c/control" <<EOF
@@ -103,6 +107,7 @@ cp -a "$d/." "%{buildroot}/"
 /usr/share/applications/*
 /usr/share/mime/packages/*
 /usr/share/icons/hicolor/*/apps/*
+${android:+/usr/share/registr}
 %doc /usr/share/doc/registr
 EOF
     rpmbuild -bb --quiet --target "$arch" --define "_topdir $tmp/rpm" --define "_rpmdir $tmp/rpms" "$tmp/registr.spec"

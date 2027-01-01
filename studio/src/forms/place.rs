@@ -1,6 +1,7 @@
 //! Where the elements of a form stand and what they look like: rows and groups, bars that put what has no room under «Ещё», pictures, texts under the fields, colours and fonts.
 use super::*;
 use crate::fields::busy;
+use super::tiles::Tiling;
 use crate::look::{focus, icon, line};
 use registr::folds;
 use registr::shown::{self, Dress};
@@ -21,6 +22,15 @@ pub(super) fn row(ui: &mut Ui, w: &[f32], gap: f32, mut part: impl FnMut(&mut Ui
 }
 /// A colour of a form on our background: too near to it, it goes away to be read.
 /// A check box that is only looked at.
+/// The width of a switch.
+pub(super) const SWITCH: f32 = 36.0;
+/// A switch: on is at the right and coloured.
+pub(super) fn switch(ui: &Ui, look: &Look, middle: egui::Pos2, is_on: bool, is_live: bool) {
+    let track = Rect::from_center_size(middle, vec2(SWITCH, 20.0));
+    let share = if is_on { 1.0 } else { 0.0 };
+    ui.painter().rect_filled(track, 10.0, look.ctl.lerp_to_gamma(look.main, share).gamma_multiply(if is_live { 1.0 } else { 0.5 }));
+    ui.painter().circle_filled(pos2(track.left() + 10.0 + 16.0 * share, middle.y), 8.0, egui::Color32::WHITE);
+}
 pub(super) fn mark(ui: &Ui, l: &Look, x: f32, y: f32, on: bool) {
     crate::look::flag(ui, l, pos2(x, y), on, false, false)
 }
@@ -98,10 +108,14 @@ impl Managed {
         match x.what {
             // what is told beside a button needs room to be read
             _ if told_beside(x).is_some() && !self.told(k).1.is_empty() => None,
+            What::Button if self.is_large(k) => Some(self.large_width(ui, i, k)),
+            // a strip of groups takes the whole line of a phone
+            What::Table if phone::is_phone(ui.ctx()) && self.tiling(i, k) == Some(Tiling::Icons) => None,
+            What::Table | What::Group if x.stretch == Some(false) && x.width > 0.0 => Some(x.width * 9.0),
             What::Button | What::Popup => Some(self.button_width(ui, l, i, k)),
             What::Text if x.stretch != Some(true) => Some((if x.title.is_empty() && x.link { long(&ui::label(&x.name)) } else { long(&x.title) } + 4.0).min(420.0)),
             What::Picture => Some(match self.image(i, k) { Some(p) => shown_size(p.width, p.height).x, None if !self.picture_icon(k).is_empty() => 24.0, None if x.link => long(&x.name) + 40.0, None => 0.0 }),
-            What::Check => Some(long(&i.title_of(&self.f, k)).clamp(60.0, 560.0) + 40.0),
+            What::Check => Some(long(&i.title_of(&self.f, k)).clamp(60.0, 560.0) + if self.is_switch(k) { SWITCH + 18.0 } else { 40.0 }),
             What::Bar | What::Buttons => Some(self.kids(k).iter().filter_map(|k| self.width(ui, l, i, *k)).map(|w| w + 8.0).sum::<f32>().max(8.0)),
             What::Input | What::Label if x.stretch != Some(true) && x.width > 0.0 => Some((x.width * 9.0 + 20.0).clamp(80.0, 600.0).max(ui.painter().layout_no_wrap(i.title_of(&self.f, k), sans(SMALL), l.muted).size().x)),
             // a calendar is as wide as its months, no wider than the form
@@ -115,9 +129,12 @@ impl Managed {
         match self.items[k].what {
             What::Group if self.is_card(k) => 190.0,
             What::Other if self.items[k].tag == "ChartField" => 340.0,
+            What::Table if self.tiling(i, k) == Some(Tiling::Notes) => if phone::is_phone(ui.ctx()) { 240.0 } else { 170.0 },
             What::Table => 280.0,
             What::Group | What::Page | What::Pages if shown::folded(&self.items[k]) != Some(true) => self.kids(k).iter().map(|k| self.least(ui, l, i, *k)).fold(130.0, f32::max).min(420.0),
             What::Button | What::Text => 180.0,
+            // the name of a partner or of a thing is longer than half of a phone
+            What::Input if phone::is_phone(ui.ctx()) && i.item_field(&self.f, k).is_some_and(|(field, _)| !field.ty.refs.is_empty()) => 240.0,
             _ => 130.0,
         }
     }
@@ -135,7 +152,10 @@ impl Managed {
         }
         const GAP: f32 = 16.0;
         let all = ui.available_width();
-        let w: Vec<Option<f32>> = kids.iter().map(|x| self.width(ui, l, i, *x).map(|w| w.min(all))).collect();
+        let mut w: Vec<Option<f32>> = kids.iter().map(|x| self.width(ui, l, i, *x).map(|w| w.min(all))).collect();
+        // large buttons that are wider than their words share a narrow line before they go under one another
+        let share = (all - GAP * (kids.len() - 1) as f32) / kids.len() as f32;
+        if kids.iter().all(|x| self.is_large(*x) && self.large_words(ui, i, *x) <= share) { w.iter_mut().for_each(|w| *w = w.map(|w| w.min(share))) }
         let need: Vec<f32> = kids.iter().zip(&w).map(|(x, w)| w.unwrap_or_else(|| self.least(ui, l, i, *x)).min(all)).collect();
         // what has no room goes on the next line
         let mut lines: Vec<Vec<usize>> = vec![vec![]];
@@ -158,8 +178,11 @@ impl Managed {
             let share = left / free.len().max(1) as f32;
             for n in &free { if let Some(p) = line.iter().position(|x| x == n) { wide[p] = share } }
             let tall = line.iter().any(|n| self.tall(i, kids[*n]));
+            let has_large = line.iter().any(|n| self.is_large(kids[*n]));
             row(ui, &wide, GAP, |ui, p| {
                 let x = kids[line[p]];
+                // a field stands in the middle of a line of large buttons
+                if has_large && !self.is_large(x) && !tall { ui.add_space(10.0) }
                 ui.spacing_mut().item_spacing.x = 8.0;
                 // a button stands on the line of the fields beside it, not of their captions
                 if tall && !self.tall(i, x) && !matches!(self.items[x].what, What::Group | What::Pages | What::Table | What::Page) { ui.add_space(18.0) }
@@ -291,7 +314,7 @@ impl Managed {
     fn picture_icon(&self, k: usize) -> &'static str { self.picture_of(k).as_ref().and_then(shown::picture_name).map_or("", std_icon) }
     /// The pixels of the picture of an element; what cannot be read is not tried again.
     fn image(&self, i: &Interp, k: usize) -> Option<Rc<registr::picture::Image>> { let v = self.picture_of(k)?; if !self.picture_icon(k).is_empty() { return None } self.pixels(i, &v) }
-    fn pixels(&self, i: &Interp, v: &Value) -> Option<Rc<registr::picture::Image>> {
+    pub(super) fn pixels(&self, i: &Interp, v: &Value) -> Option<Rc<registr::picture::Image>> {
         let key = match v { Value::Str(s) if !s.is_empty() => s.to_string(), v => match shown::picture_name(v) { Some(n) => format!("\0{n}"), None => return i.picture_seen(v) } };
         if let Some(p) = self.pictures.borrow().get(&key) { return p.clone() }
         let p = i.picture_seen(v);
@@ -300,7 +323,7 @@ impl Managed {
     }
     pub(super) fn button_sign(&self, k: usize, t: &str) -> &'static str { match self.picture_icon(k) { "" => super::sign(&self.items[k].command, t), s => s } }
     /// A button that shows its picture without words.
-    fn bare(&self, i: &Interp, k: usize, t: &str) -> bool {
+    pub(super) fn bare(&self, i: &Interp, k: usize, t: &str) -> bool {
         let x = &self.items[k];
         let own = shown::word(x, "отображение");
         let low = x.command.to_lowercase();
@@ -488,6 +511,26 @@ impl Managed {
         });
     }
     pub(super) fn is_picture(&self, k: usize) -> bool { matches!(self.items[k].tag.as_str(), "PictureField" | "ПолеКартинки") && self.items[k].what == What::Other }
+    /// A field that shows how much is done as a bar.
+    pub(super) fn is_meter(&self, k: usize) -> bool { matches!(self.items[k].tag.as_str(), "ProgressBarField" | "ПолеИндикатора") && self.items[k].what == What::Other }
+    /// How full the bar is, from 0 to 1, and what is written beside it: more than all is written as it is.
+    pub(super) fn measured(&self, i: &Interp, k: usize, row: Option<usize>) -> (f32, String) {
+        let Ok(Value::Num(number)) = i.show_value(&self.f, k, row) else { return (0.0, String::new()) };
+        let whole = self.items[k].rule.as_ref().and_then(|r| r.max).and_then(|m| m.to_string().parse::<f32>().ok()).filter(|m| *m > 0.0).unwrap_or(100.0);
+        let part = number.to_string().parse::<f32>().unwrap_or(0.0) / whole;
+        (part.clamp(0.0, 1.0), format!("{} %", (part * 100.0).round()))
+    }
+    pub(super) fn meter(&self, ui: &Ui, l: &Look, i: &Interp, k: usize, row: Option<usize>, r: Rect) {
+        let d = self.dress(i, k, row);
+        if d.visible == Some(false) { return }
+        let (part, said) = self.measured(i, k, row);
+        let words = ui.painter().layout_no_wrap(said, sans(TEXT), ink(l, d.fore, l.text));
+        let long = (r.width() - 28.0 - words.size().x).clamp(0.0, 90.0);
+        let bar = Rect::from_min_size(pos2(r.left() + 10.0, r.center().y - 3.0), vec2(long, 6.0));
+        ui.painter().rect_filled(bar, 3.0, l.line);
+        ui.painter().rect_filled(Rect::from_min_size(bar.min, vec2(long * part, 6.0)), 3.0, ink(l, d.fore, l.acc));
+        ui.painter().galley(pos2(bar.right() + 8.0, r.center().y - words.size().y / 2.0), words, l.text);
+    }
 }
 const WHOLE: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(1.0, 1.0) };
 /// A big picture does not take the whole form.

@@ -1,5 +1,6 @@
 //! Our own standards of code that a program can see by itself: `registr check <configuration> --standards`.
 //! What each of them says stands in `docs/standards.txt` of `src`. A false alarm is worse than none, so a doubtful place is passed over.
+use crate::aliases::{is_short, short_names};
 use crate::lexer::{lex, Sym, Tok, Token};
 use crate::parser::{Args, Expr, Method, Op, St, Stmt};
 use crate::sides::Side;
@@ -204,6 +205,7 @@ impl<'a> Query<'a> {
         (0..self.words.len()).filter(|index| self.sign(*index) == "/" && self.cases[*index] == 0 && !matches!(self.words.get(index + 1).map(|word| &word.tok), Some(Tok::Num(_))) && self.sign(index + 1) != "&").for_each(|index| tell(index, "S-6"));
         for (index, alias) in self.virtual_tables() { if let Some(place) = self.late_condition(index, alias) { tell(place, "S-2") } }
         self.maybe_empty().into_iter().for_each(|place| tell(place, "S-3"));
+        short_names(self.words).into_iter().for_each(|place| tell(place, "K-1"));
         found
     }
 
@@ -269,8 +271,6 @@ impl<'a> Query<'a> {
 /// A figure of a virtual table, not a dimension: `КоличествоОстаток`.
 fn is_figure(low: &str) -> bool { ["остаток", "оборот", "приход", "расход", "balance", "turnover", "receipt", "expense"].iter().any(|end| low.ends_with(end)) }
 
-/// A name of one or two letters.
-fn is_short(low: &str) -> bool { low.chars().count() < 3 && !matches!(low, "ид" | "id") }
 
 fn pieces_of<'a>(part: &'a Expr, to: &mut Vec<&'a Expr>) {
     let Expr::Bin(Op::Add, left, right) = part else { to.push(part); return };

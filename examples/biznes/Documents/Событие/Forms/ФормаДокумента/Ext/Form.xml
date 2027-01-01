@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event><Event name="AfterWrite">ПослеЗаписи</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаЧто" id="10"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаЧтоРасширеннаяПодсказка" id="11"/><ChildItems>
+<InputField name="ВидСобытия" id="1"><DataPath>Объект.ВидСобытия</DataPath><ContextMenu name="ВидСобытияКонтекстноеМеню" id="2"/><ExtendedTooltip name="ВидСобытияРасширеннаяПодсказка" id="3"/></InputField>
+<InputField name="Срок" id="4"><DataPath>Объект.Срок</DataPath><ContextMenu name="СрокКонтекстноеМеню" id="5"/><ExtendedTooltip name="СрокРасширеннаяПодсказка" id="6"/></InputField>
+<CheckBoxField name="Выполнено" id="7"><DataPath>Объект.Выполнено</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ВыполненоКонтекстноеМеню" id="8"/><ExtendedTooltip name="ВыполненоРасширеннаяПодсказка" id="9"/><Events><Event name="OnChange">ВыполненоПриИзменении</Event></Events></CheckBoxField>
+</ChildItems></UsualGroup>
+<InputField name="Тема" id="12"><DataPath>Объект.Тема</DataPath><ContextMenu name="ТемаКонтекстноеМеню" id="13"/><ExtendedTooltip name="ТемаРасширеннаяПодсказка" id="14"/></InputField>
+<UsualGroup name="ГруппаКто" id="24"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаКтоРасширеннаяПодсказка" id="25"/><ChildItems>
+<InputField name="Контрагент" id="15"><DataPath>Объект.Контрагент</DataPath><ContextMenu name="КонтрагентКонтекстноеМеню" id="16"/><ExtendedTooltip name="КонтрагентРасширеннаяПодсказка" id="17"/></InputField>
+<InputField name="Сделка" id="18"><DataPath>Объект.Сделка</DataPath><ContextMenu name="СделкаКонтекстноеМеню" id="19"/><ExtendedTooltip name="СделкаРасширеннаяПодсказка" id="20"/></InputField>
+<InputField name="Ответственный" id="21"><DataPath>Объект.Ответственный</DataPath><ContextMenu name="ОтветственныйКонтекстноеМеню" id="22"/><ExtendedTooltip name="ОтветственныйРасширеннаяПодсказка" id="23"/></InputField>
+</ChildItems></UsualGroup>
+<InputField name="Результат" id="26"><DataPath>Объект.Результат</DataPath><ContextMenu name="РезультатКонтекстноеМеню" id="27"/><ExtendedTooltip name="РезультатРасширеннаяПодсказка" id="28"/></InputField>
+<InputField name="Комментарий" id="29"><DataPath>Объект.Комментарий</DataPath><ContextMenu name="КомментарийКонтекстноеМеню" id="30"/><ExtendedTooltip name="КомментарийРасширеннаяПодсказка" id="31"/></InputField>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:DocumentObject.Событие</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+</Attributes>
+</Form>

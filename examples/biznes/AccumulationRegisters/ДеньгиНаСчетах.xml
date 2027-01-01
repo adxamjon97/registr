@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="928b9f35-3969-589b-b62a-85d001883a6a">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.ДеньгиНаСчетах" category="Record">
+				<xr:TypeId>86550a8c-f9cd-557d-81bb-53d93c9eae95</xr:TypeId>
+				<xr:ValueId>ec106d3b-31b1-5618-af8c-a94ea0cc4516</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.ДеньгиНаСчетах" category="Manager">
+				<xr:TypeId>57c830db-4241-577a-ae4f-11ba1415f53f</xr:TypeId>
+				<xr:ValueId>b0ebde69-9446-566d-8ad0-4a0bcaf4ea69</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.ДеньгиНаСчетах" category="Selection">
+				<xr:TypeId>00771e0d-4624-58d8-a3d2-11921c57d6e7</xr:TypeId>
+				<xr:ValueId>60a80a8e-32bf-5e64-bc49-fab0389c8f28</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.ДеньгиНаСчетах" category="List">
+				<xr:TypeId>0682ec37-968f-5f0b-85fb-0896455a87f7</xr:TypeId>
+				<xr:ValueId>16f38fcc-a0cd-5e23-863c-29d08fc77744</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.ДеньгиНаСчетах" category="RecordSet">
+				<xr:TypeId>0fb75f6e-d417-533c-b21c-44eaf3f7c1df</xr:TypeId>
+				<xr:ValueId>300a94b4-57ea-59d5-ad5e-ce0e0f087ad7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.ДеньгиНаСчетах" category="RecordKey">
+				<xr:TypeId>cac03f2a-36f0-5516-bdd8-98c10495361b</xr:TypeId>
+				<xr:ValueId>a23ca7c9-901b-5f19-8b6f-a2b865304420</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ДеньгиНаСчетах</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Деньги на счетах</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisoblardagi pul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Money on accounts</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="f56a9009-2c7c-5970-a4fd-85419f9806a0"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="c54a7f61-0068-53c1-bc08-1a3c9e9eb5c7"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Dimension>
+			<Dimension uuid="29d14232-e961-5155-9f93-f1e1dfdbda00"><Properties><Name>ДенежныйСчет</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Касса или счёт</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kassa yoki hisob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cash or account</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ДенежныеСчета</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

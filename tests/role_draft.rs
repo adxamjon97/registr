@@ -170,7 +170,7 @@ fn a_role_without_a_file_gets_one() {
     let d = RoleDraft::open(&c.0, "Продавец").unwrap();
     assert_eq!(d.column("Catalog.Товары", Column::See), Mark::On);
     assert_eq!(RoleDraft::open(&c.0, "Никто").err().unwrap(), "Нет роли «Никто»");
-    assert_eq!(roles(&c.0), ["Администратор", "Продавец"]);
+    assert_eq!(roles(&c.0), ["Администратор", "Кассир", "Продавец"]);
 }
 #[test]
 fn objects_and_their_parts_are_listed() {

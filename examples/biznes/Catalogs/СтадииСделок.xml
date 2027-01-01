@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="a71b48d5-e1af-56f6-b344-236fa9ee0b7a">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.СтадииСделок" category="Object">
+				<xr:TypeId>8ba14528-82da-5996-b09d-7a13756decb5</xr:TypeId>
+				<xr:ValueId>ccc8a011-3a08-5f8c-be88-04dea5f07738</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.СтадииСделок" category="Ref">
+				<xr:TypeId>c576c9f4-ee3d-5bd9-81ce-459588039d2e</xr:TypeId>
+				<xr:ValueId>0ec71ab0-183d-53d6-9577-0e3aee87ee04</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.СтадииСделок" category="Selection">
+				<xr:TypeId>60f37a30-a6a3-5716-96f6-7b201962061e</xr:TypeId>
+				<xr:ValueId>f6e90251-7f4b-58fa-a3dd-437d00e668a4</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.СтадииСделок" category="List">
+				<xr:TypeId>b5546d47-f3c0-5574-a568-2702b6979fc9</xr:TypeId>
+				<xr:ValueId>9359cb2a-521c-500b-8160-c75c597aba75</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.СтадииСделок" category="Manager">
+				<xr:TypeId>d24354d0-1faf-5384-b563-d85ef588f342</xr:TypeId>
+				<xr:ValueId>25ac861d-0d4d-5294-b10d-ec94898da4ed</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СтадииСделок</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Стадии сделок</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bitim bosqiçlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Stages of deals</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>50</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects>
+			<Attribute uuid="647f3ba4-2633-540f-a3e6-7907ce336f24"><Properties><Name>Порядок</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Порядок</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tartib</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Order</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>3</v8:Digits><v8:FractionDigits>0</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="2add1089-dcee-5815-ac41-faf822b4c82d"><Properties><Name>Итог</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Итог</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Natija</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Outcome</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ИтогиСтадий</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

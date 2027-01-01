@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="e8cffac0-44d5-51d6-b2e1-21bbaf02727c">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.Скидки" category="Object">
+				<xr:TypeId>8f6a3ce4-5267-53af-b69c-9d3784bb1d38</xr:TypeId>
+				<xr:ValueId>ffcd80b5-799c-5899-b05c-d5359afe5fd0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.Скидки" category="Ref">
+				<xr:TypeId>97f763a4-8388-5eeb-94be-376a5a080017</xr:TypeId>
+				<xr:ValueId>eeb9ccb3-4075-5a76-a72e-c18612341126</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.Скидки" category="Selection">
+				<xr:TypeId>fa3d9b00-0ff0-5dfe-a0e1-2efa95c3414c</xr:TypeId>
+				<xr:ValueId>970f9c1a-c304-5355-baca-c4a2f218d94d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.Скидки" category="List">
+				<xr:TypeId>a5c8db68-aac5-51c5-a784-af020c071b0c</xr:TypeId>
+				<xr:ValueId>4f452a2d-e6eb-59bc-b757-c2a7d3bcf239</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.Скидки" category="Manager">
+				<xr:TypeId>98b9db4b-ca85-5e09-abb0-ebf63f900def</xr:TypeId>
+				<xr:ValueId>8a0150c2-bce3-55f3-adb8-3a21cd4e2797</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Скидки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Скидки</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çegirmalar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Discounts</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>100</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Catalog.Скидки.Form.ФормаЭлемента</DefaultObjectForm><DefaultListForm>Catalog.Скидки.Form.ФормаСписка</DefaultListForm></Properties>
+		<ChildObjects>
+			<Attribute uuid="bf472b2a-7226-5582-ac71-730e52f992af"><Properties><Name>Действует</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Действует</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Işlaydi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>In use</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="93c7051e-e087-5171-9c78-a98cb875f31d"><Properties><Name>Процент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Процент</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Foiz</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Percent</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>5</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="0a88e4de-f1ba-55a1-9ff6-240e33bbc2aa"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="8a6af819-43ee-5449-93f1-7f510c7ccee8"><Properties><Name>СуммаОт</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Чек от суммы</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çek summasi kamida</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Receipt not less than</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="d7578ed0-0c37-59f6-ad2f-36a88fc61345"><Properties><Name>ГруппаПокупателя</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Группа покупателя</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mijoz guruhi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Group of the customer</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ГруппыПокупателей</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="732fe252-82e8-51d3-9854-a1c68135137b"><Properties><Name>ДатаНачала</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Начало</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Boşlaniş sanasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>From the day</v8:content></v8:item></Synonym><Type><v8:Type>xs:dateTime</v8:Type><v8:DateQualifiers><v8:DateFractions>Date</v8:DateFractions></v8:DateQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="d5f31c98-fdbe-5edd-9255-7178e4723f06"><Properties><Name>ДатаОкончания</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Окончание</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tugaş sanasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>To the day</v8:content></v8:item></Synonym><Type><v8:Type>xs:dateTime</v8:Type><v8:DateQualifiers><v8:DateFractions>Date</v8:DateFractions></v8:DateQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="de69fa09-5c9b-5288-8bfd-e1ef57784f5e"><Properties><Name>ЧасНачала</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>С часа</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soatdan</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>From the hour</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>2</v8:Digits><v8:FractionDigits>0</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="fc2361ef-38e7-54fb-bfa4-8a34276e92a0"><Properties><Name>ЧасОкончания</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>До часа</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soatgaça</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>To the hour</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>2</v8:Digits><v8:FractionDigits>0</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="2b226f04-65b5-50f4-a23d-5772c52fae7f"><Properties><Name>Понедельник</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Пн</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Duşanba</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Mon</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="9d739860-7067-56c3-a3cd-74414c75d060"><Properties><Name>Вторник</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вт</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Seşanba</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Tue</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="08d50466-3752-5c57-85eb-0f481dddec1f"><Properties><Name>Среда</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ср</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çorşanba</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Wed</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="e5e010b6-0496-5279-8a3d-04b4e60299ee"><Properties><Name>Четверг</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Чт</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Payşanba</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Thu</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="2443731c-cc99-5bfd-8085-2b9734f859d5"><Properties><Name>Пятница</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Пт</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Juma</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Fri</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="428244ec-10af-5c9f-a576-f871b5d61e3a"><Properties><Name>Суббота</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сб</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Şanba</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sat</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="cc8acbaf-7eb8-5ada-9f69-0a1f21526127"><Properties><Name>Воскресенье</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вс</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yakşanba</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sun</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Form>ФормаЭлемента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

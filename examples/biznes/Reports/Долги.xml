@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="21eda9c0-53b6-57e5-8fda-9fbe34c72ba0">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.Долги" category="Object">
+				<xr:TypeId>f70ac90c-7a03-5399-b067-aad878eb38b5</xr:TypeId>
+				<xr:ValueId>4eb25054-75ce-5ab1-bdac-c6055fec9ed4</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.Долги" category="Manager">
+				<xr:TypeId>163f2659-70fa-521a-8e80-b5d8814dd569</xr:TypeId>
+				<xr:ValueId>8c15499c-b825-5ed8-beef-336b0b9781ae</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Долги</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Долги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qarzlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Debts</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.Долги.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

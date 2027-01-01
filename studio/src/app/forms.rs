@@ -38,29 +38,39 @@ impl App {
                 let Some((_, d)) = self.doc() else { continue };
                 match registr::route_code::find(&d.text.text(), &m) { Some(x) => self.go(f, x.line, 0), None => self.status = t!("В модуле нет процедуры «{name}»", name = m) }
             }
-            Asks::Handler(id, e) => {
-                let Some(s) = self.form_page() else { continue };
-                let (name, region) = (if id == FORM { String::new() } else { s.element().map(|e| e.name.clone()).unwrap_or_default() }, form_draft::region(&s.tree, id));
-                self.new_method(f, &region, e.at, e.params, |code| form_draft::method_name(code, &name, e), |s, m| s.edit("", "", |d| d.set_event(id, e.name, Some(m))).is_some());
-            }
-            Asks::Action(c) => self.new_method(f, "ОбработчикиКомандФормы", "НаКлиенте", "Команда", |code| if registr::route_code::find(code, &c).is_none() { c.clone() } else { registr::route_code::free(code, &c, "") }, |s, m| s.edit("", "", |d| d.set_part(Section::Commands, &c, None, "Action", m)).is_some()),
+            Asks::Handler(id, e) => self.new_event_method(self.cur, f, id, e),
+            Asks::Action(c) => self.new_command_method(self.cur, f, &c),
         } }
     }
+    /// A procedure for an event of an element, on the page number `form`; one that waits under its usual name is only named in the form.
+    pub(super) fn new_event_method(&mut self, form: usize, file: usize, element: i64, event: &'static registr::form_words::Event) {
+        let Some(Page::Form(_, page)) = self.pages.get(form) else { return };
+        let owner = if element == FORM { String::new() } else { page.tree.iter().find(|one| one.id == element).map(|one| one.name.clone()).unwrap_or_default() };
+        let region = form_draft::region(&page.tree, element);
+        let usual = format!("{owner}{}", event.ru);
+        let is_free = !page.tree.iter().any(|one| one.events.iter().any(|(_, method)| method.to_lowercase() == usual.to_lowercase()));
+        let name = |code: &str| if is_free && registr::route_code::find(code, &usual).is_some() { usual.clone() } else { form_draft::method_name(code, &owner, event) };
+
+        self.new_method(form, file, &region, event.at, event.params, name, |page, method| page.edit("", "", |draft| draft.set_event(element, event.name, Some(method))).is_some());
+    }
+    pub(super) fn new_command_method(&mut self, form: usize, file: usize, command: &str) {
+        let name = |code: &str| if registr::route_code::find(code, command).is_none() { command.to_string() } else { registr::route_code::free(code, command, "") };
+        self.new_method(form, file, registr::regions::COMMANDS, "НаКлиенте", "Команда", name, |page, method| page.edit("", "", |draft| draft.set_part(Section::Commands, command, None, "Action", method)).is_some());
+    }
     /// Puts a procedure into the module of the form, names it in the form and shows it.
-    fn new_method(&mut self, f: usize, region: &str, at: &str, params: &str, name: impl FnOnce(&str) -> String, link: impl FnOnce(&mut FormEdit, &str) -> bool) {
-        let form = self.cur;
-        let Some(p) = self.project.clone() else { return };
-        let code = match self.pages.iter().find_map(|x| if let Page::Module(y, d) = x { (*y == f).then(|| d.text.text()) } else { None }) { Some(t) => t, None => match Disk::read(&p.files[f].path) { Ok(t) => t.text, Err(x) => { self.status = x; return } } };
+    #[allow(clippy::too_many_arguments)]
+    fn new_method(&mut self, form: usize, file: usize, region: &str, at: &str, params: &str, name: impl FnOnce(&str) -> String, link: impl FnOnce(&mut FormEdit, &str) -> bool) {
+        let Some(project) = self.project.clone() else { return };
+        let open = self.pages.iter().find_map(|page| if let Page::Module(own, doc) = page { (*own == file).then(|| doc.text.text()) } else { None });
+        let code = match open.map_or_else(|| Disk::read(&project.files[file].path).map(|disk| disk.text), Ok) { Ok(code) => code, Err(why) => { self.status = why; return } };
         let name = name(&code);
-        let linked = if let Some(Page::Form(_, s)) = self.pages.get_mut(form) { link(s, &name) } else { false };
-        if !linked { return }
-        let new = form_draft::put_method(&code, &name, at, params, region);
-        self.go(f, 0, 0);
-        let Some(d) = self.doc_mut() else { return };
-        d.text.act(Do::All, false);
-        d.text.insert(&new.code);
-        (d.dirty, d.lines, d.touched) = (!d.text.is(d.kept()), d.text.lines().len() - 1, Instant::now());
-        self.go(f, new.line, 1);
+        let is_linked = if let Some(Page::Form(_, page)) = self.pages.get_mut(form) { link(page, &name) } else { false };
+        if !is_linked { return }
+
+        match registr::route_code::find(&code, &name) {
+            Some(found) => self.go(file, found.line, 1),
+            None => self.show_new(file, &form_draft::put_method(&code, &name, at, params, region)),
+        }
     }
     /// `None`: the page is not a form.
     pub(super) fn save_form(&mut self, i: usize, sure: bool) -> Option<bool> {

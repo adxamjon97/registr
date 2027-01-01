@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccountingRegister uuid="82d565a5-fa4c-52eb-805d-f39218304b27">
+		<InternalInfo>
+			<xr:GeneratedType name="AccountingRegisterRecord.Бухгалтерия" category="Record">
+				<xr:TypeId>bac9692a-a3e2-5878-b9d2-2dac3e4ad4e5</xr:TypeId>
+				<xr:ValueId>c724f793-0086-5656-a0ca-946c7e133970</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccountingRegisterExtDimensions.Бухгалтерия" category="ExtDimensions">
+				<xr:TypeId>b8829198-4014-565d-91b5-814fccf33c7d</xr:TypeId>
+				<xr:ValueId>9f5b0725-7044-510e-a8b4-817dc41d511b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccountingRegisterRecordSet.Бухгалтерия" category="RecordSet">
+				<xr:TypeId>878b1588-0460-5d62-a0d3-0a4644286333</xr:TypeId>
+				<xr:ValueId>6d9f8f4f-43df-53b1-a5bc-41aef0033053</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccountingRegisterRecordKey.Бухгалтерия" category="RecordKey">
+				<xr:TypeId>62d052c8-94e5-52ba-b02e-9e01c2611250</xr:TypeId>
+				<xr:ValueId>b1be81b7-ed27-58e1-b502-d71e5b067fca</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccountingRegisterSelection.Бухгалтерия" category="Selection">
+				<xr:TypeId>fff3c8f9-9857-51a9-88ba-1c28df1e0fb7</xr:TypeId>
+				<xr:ValueId>0b3e9ff1-8683-5354-bfe5-572f7bd3be2e</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccountingRegisterList.Бухгалтерия" category="List">
+				<xr:TypeId>380bb607-3112-5494-a2fb-685b0e5b5050</xr:TypeId>
+				<xr:ValueId>5394641e-068a-5dc0-8ffe-3b3e32d392f6</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccountingRegisterManager.Бухгалтерия" category="Manager">
+				<xr:TypeId>b7ba719e-3fad-5e5d-8eb1-6c46984e8e0e</xr:TypeId>
+				<xr:ValueId>2e791240-74ab-5b35-9f9c-b9d5b1c5abca</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Бухгалтерия</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Бухгалтерия</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Buxgalteriya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Accounting</v8:content></v8:item></Synonym><ChartOfAccounts>ChartOfAccounts.СчетаУчета</ChartOfAccounts><Correspondence>true</Correspondence><PeriodAdjustmentLength>0</PeriodAdjustmentLength><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="a5554462-49eb-5e81-81d5-6b91ffc19e35"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><Balance>true</Balance></Properties></Resource>
+			<Resource uuid="928e36f1-c840-5402-b256-c6ad35dd3c92"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Quantity</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><Balance>false</Balance><AccountingFlag>ChartOfAccounts.СчетаУчета.AccountingFlag.Количественный</AccountingFlag></Properties></Resource>
+			<Attribute uuid="ffa2c21f-15e2-5e8e-8144-34adf3f04159"><Properties><Name>Содержание</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Содержание</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mazmuni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Description</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>150</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Dimension uuid="a90f10b1-27f5-5a19-9cc4-536ffcab42a8"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><Balance>true</Balance></Properties></Dimension>
+		</ChildObjects>
+	</AccountingRegister>
+</MetaDataObject>

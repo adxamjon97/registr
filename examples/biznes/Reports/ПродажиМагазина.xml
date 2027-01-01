@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="c37732bc-fed3-5ba6-a2b0-c0d9ad4b356f">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ПродажиМагазина" category="Object">
+				<xr:TypeId>3052dd75-c3ae-5083-b95e-8ceed890bb37</xr:TypeId>
+				<xr:ValueId>f52098de-fce9-5522-aef7-0062c6adbd7b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ПродажиМагазина" category="Manager">
+				<xr:TypeId>9795e3fc-7c69-5b6a-be52-b90fc844d1f6</xr:TypeId>
+				<xr:ValueId>0743cf93-4ec7-5358-8d28-8752c902dc70</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ПродажиМагазина</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Продажи магазина</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Dökon savdosi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Shop sales</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ПродажиМагазина.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

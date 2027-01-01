@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="c8cef684-7ae5-5bd8-b4ca-1fd7353603c0">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.РежимыНалогообложения" category="Ref">
+				<xr:TypeId>a64492bd-18cc-5e1c-873c-77a74fdd3845</xr:TypeId>
+				<xr:ValueId>8554c6e7-21c6-50ae-92e0-2c1b77e1e3e1</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.РежимыНалогообложения" category="Manager">
+				<xr:TypeId>20778617-a6c1-5772-b791-f10032cc101e</xr:TypeId>
+				<xr:ValueId>e64d9f19-3622-5bf6-a1c4-ceccca4ad028</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.РежимыНалогообложения" category="List">
+				<xr:TypeId>4125d9c4-614a-59d3-81e6-54a868d6719a</xr:TypeId>
+				<xr:ValueId>23123a08-a377-5ada-a2da-9ecfafb3ff37</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>РежимыНалогообложения</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Режимы налогообложения</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq rejimlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Tax modes</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="b4c26c7d-8445-5c5b-af4a-a9904a4e4978"><Properties><Name>НДС</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QQS</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>VAT</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="25d4fb9a-d5eb-5aaf-8784-af0e647d99eb"><Properties><Name>НалогСОборота</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Налог с оборота</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Aylanma soliği</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Turnover tax</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

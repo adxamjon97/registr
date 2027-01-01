@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Subsystem uuid="50ffbd2e-131b-583a-a70a-5aaa42e15598">
+		<Properties><Name>CRM</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>CRM</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>CRM</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>CRM</v8:content></v8:item></Synonym><IncludeInCommandInterface>true</IncludeInCommandInterface><Content><xr:Item xsi:type="xr:MDObjectRef">CommonCommand.ДоскаСделок</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.Сделка</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.Событие</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.ВоронкаПродаж</xr:Item></Content></Properties>
+		<ChildObjects/>
+	</Subsystem>
+</MetaDataObject>

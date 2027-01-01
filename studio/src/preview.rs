@@ -5,6 +5,7 @@ use crate::sheets::Draw;
 use eframe::egui::{self, Align, Align2, Color32, Context, CornerRadius, Id, Key, Layout, Modifiers, Rect, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
 use registr::objects::Obj;
 use registr::pages::{Paged, SIZES, Scale, Setup, picked, turned_on};
+use crate::remote::files;
 use registr::printer::{Job, Printer, Spool, key, stopped};
 use registr::sheet::{Sheet, sheet};
 use registr::value::Value;
@@ -114,7 +115,7 @@ impl Preview {
     fn look(&mut self, ctx: &Context) {
         if matches!(self.found, Found::Asked(..)) { return }
         let ((tx, rx), spool, ctx) = (channel(), self.spool.clone(), ctx.clone());
-        std::thread::spawn(move || { let _ = tx.send(spool.list()); ctx.request_repaint() });
+        std::thread::spawn(move || { let _ = tx.send(files::with_own(spool.list())); ctx.request_repaint() });
         self.found = Found::Asked(rx, Instant::now());
     }
     /// The printers are known: the one of the document, else the one that took such a document the last time, else the usual one of the system.
@@ -141,6 +142,7 @@ impl Preview {
         if self.sent.is_some() || self.wrong() { return }
         match self.found { Found::No => { self.look(ctx); self.due = true; return } Found::Asked(..) => { self.due = true; return } _ => {} }
         let Some(p) = self.chosen().map(|p| if p.title.is_empty() { p.name.clone() } else { p.title.clone() }) else { return };
+        if files::is_printed(&self.printer, &self.title, || registr::pdf::write(&self.paged, &self.title)) { ctx.request_repaint(); return }
         let doc = self.doc.clone();
         let Some(s) = sheet(&doc) else { return };
         let mut job = Job::of(s, &self.paged, &self.title);
@@ -185,7 +187,7 @@ impl Preview {
     }
     fn save(&mut self, mut p: PathBuf) {
         if p.extension().is_none() { p.set_extension("pdf"); }
-        (self.saved, self.error) = match std::fs::write(&p, registr::pdf::write(&self.paged, &self.title)) { Ok(()) => (t!("Сохранено: {file}", file = p.display()), String::new()), Err(e) => (String::new(), format!("{}: {e}", p.display())) };
+        (self.saved, self.error) = match std::fs::write(&p, registr::pdf::write(&self.paged, &self.title)) { Ok(()) => (t!("Сохранено: {file}", file = crate::saving::shown(&p)), String::new()), Err(e) => (String::new(), format!("{}: {e}", p.display())) };
     }
     /// True: the person goes back.
     pub fn keys(&mut self, ctx: &Context) -> bool {

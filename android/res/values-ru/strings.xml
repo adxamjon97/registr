@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="bases">Базы</string>
+  <string name="add">Добавить базу</string>
+  <string name="how">Откройте на компьютере QR-код с адресом сервера и отсканируйте его здесь.</string>
+  <string name="scan">Сканировать QR-код</string>
+  <string name="type">Ввести адрес</string>
+  <string name="address">Адрес, например https://app.example.ru</string>
+  <string name="keep">Добавить</string>
+  <string name="cancel">Отмена</string>
+  <string name="bad_address">Это не адрес сервера</string>
+  <string name="open_title">Соединение не шифруется</string>
+  <string name="open_text">Пароль и данные видны всем в этой сети. Такой адрес подходит только для своей сети.</string>
+  <string name="open_keep">Всё равно добавить</string>
+  <string name="remove">Убрать «%s» из списка?</string>
+  <string name="remove_text">База на сервере останется как есть.</string>
+  <string name="remove_yes">Убрать</string>
+  <string name="aim">Наведите камеру на QR-код</string>
+  <string name="no_camera">Камера недоступна. Введите адрес.</string>
+  <string name="lost">Сервер не отвечает</string>
+  <string name="lost_text">Проверьте сеть и повторите. Всё записанное сохранено.</string>
+  <string name="again">Повторить</string>
+  <string name="to_bases">К списку</string>
+  <string name="bad_seal">Сертификат сервера не принят</string>
+  <string name="bad_seal_text">Программа не подключается: вместо сервера может отвечать кто-то другой. Сообщите администратору.</string>
+  <string name="not_kept">Файл не сохранён</string>
+</resources>

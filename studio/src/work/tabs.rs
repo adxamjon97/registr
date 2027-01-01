@@ -9,13 +9,16 @@ use std::time::Duration;
 /// Everything of one tab. The one that is seen lies in `Work` itself, its place in `tabs` is empty.
 #[derive(Default)]
 pub(super) struct Place {
-    page: Page, over: Vec<Managed>, under: Vec<Waits>, find: String, back: Option<Box<Window>>, all: bool, section: usize,
-    preview: Option<Preview>, pdf: Option<PaperView>, paper: Option<(Rc<registr::objects::Obj>, String)>, uses: Option<Uses>,
+    pub page: Page, pub over: Vec<Managed>, pub under: Vec<Waits>, pub find: String, pub back: Option<Box<Window>>, pub all: bool, pub section: usize,
+    pub preview: Option<Preview>, pub pdf: Option<PaperView>, pub paper: Option<(Rc<registr::objects::Obj>, String)>, pub uses: Option<Uses>,
     /// What the bar shows of it while it is not seen.
-    face: Face,
+    pub face: Face,
+}
+impl Place {
+    pub fn is_empty(&self) -> bool { matches!(self.page, Page::Start) && self.over.is_empty() && self.under.is_empty() && self.paper.is_none() && self.pdf.is_none() && self.preview.is_none() }
 }
 #[derive(Default, Clone)]
-pub(super) struct Face { icon: &'static str, /** The way to what is open, from the list on. */ names: Vec<String>, dirty: bool, /** The section it belongs to. */ root: usize }
+pub(super) struct Face { pub icon: &'static str, /** The way to what is open, from the list on. */ pub names: Vec<String>, pub dirty: bool, /** The section it belongs to. */ root: usize }
 /// A thing that was opened: what it is, its name, when. A report has no number, only zeros.
 pub(super) type Recent = (Obj, String, i64);
 /// Menus below on the left that a key opens.
@@ -27,8 +30,8 @@ const NOWHERE: usize = usize::MAX;
 
 /// What a person chose for the window itself.
 #[derive(Clone, Copy, PartialEq)]
-pub struct Taste { /** As the system says. */ pub auto: bool, pub zoom: f32, /** Sections have names, not only pictures. */ pub names: bool, /** Signs of ours instead of pictures of the configuration. */ pub signs: bool, /** The code of the language of the window; empty: that of the user, else of the system. */ pub lang: &'static str, /** The configurator says nothing of the style of code. */ pub unstyled: bool, /** What its editor shows. */ pub sight: crate::sight::Sight }
-impl Default for Taste { fn default() -> Taste { Taste { auto: false, zoom: 1.0, names: false, signs: false, lang: "", unstyled: false, sight: Default::default() } } }
+pub struct Taste { /** The program does not start anew when a module is saved. */ pub stale: bool, /** Things open in windows of their own. */ pub apart: bool, /** As the system says. */ pub auto: bool, pub zoom: f32, /** Sections have names, not only pictures. */ pub names: bool, /** Signs of ours instead of pictures of the configuration. */ pub signs: bool, /** The code of the language of the window; empty: that of the user, else of the system. */ pub lang: &'static str, /** The configurator says nothing of the style of code. */ pub unstyled: bool, /** What its editor shows. */ pub sight: crate::sight::Sight }
+impl Default for Taste { fn default() -> Taste { Taste { stale: false, apart: false, auto: false, zoom: 1.0, names: false, signs: false, lang: "", unstyled: false, sight: Default::default() } } }
 
 const KEYS: [(&str, &[(&str, &str)]); 6] = words!([
     ("Список", &[("Ctrl+F, Alt+F", "Найти"), ("Ctrl+Alt+F", "Найти по этому значению"), ("Ctrl+Q", "Отменить поиск"), ("Enter", "Открыть"), ("F2", "Изменить"), ("Ins", "Создать"), ("F9", "Скопировать"), ("Ctrl+F9", "Создать папку"), ("Del", "Пометить на удаление"), ("F5", "Обновить"), ("Ctrl+A", "Выделить всё"), ("Ctrl+C", "Копировать строки"), ("Ctrl+P", "Печать списка")]),
@@ -78,9 +81,9 @@ impl Work {
         match (p, &self.back) { (Page::Form(_), Some(w)) => w.meta(), (Page::Start, _) => match self.over.first().and_then(|w| self.i.main_value(&w.f).ok()).and_then(|v| if let Value::Obj(o) = &v { if let registr::objects::Obj::Data(d) = &**o { Some(d.meta) } else { None } } else { None }) { Some(m) => m, None => NOWHERE }, _ => meta_of(p) }
     }
     /// Nothing is being typed or asked: the program may be started anew at night.
-    pub fn may_start_anew(&self) -> bool { self.free() && self.over.is_empty() && self.under.is_empty() && self.tabs.iter().all(|tab| !tab.face.dirty && tab.over.is_empty()) && !self.dirty() }
-    fn dirty(&self) -> bool { let page = |p: &Page| match p { Page::Form(f) => f.changed, Page::Access(a) => a.dirty(), Page::Home(h) => h.board.as_ref().is_some_and(|b| b.unsaved()), _ => false }; page(&self.page) || self.over.iter().any(Managed::dirty) || self.under.iter().any(|w| page(&w.page) || w.over.iter().any(Managed::dirty)) }
-    fn face(&self) -> Face {
+    pub fn may_start_anew(&self) -> bool { self.free() && self.over.is_empty() && self.under.is_empty() && self.tabs.iter().all(|tab| !tab.face.dirty && tab.over.is_empty()) && !self.dirty() && self.are_windows_clean() }
+    pub(super) fn dirty(&self) -> bool { let page = |p: &Page| match p { Page::Form(f) => f.changed, Page::Access(a) => a.dirty(), Page::Home(h) => h.board.as_ref().is_some_and(|b| b.unsaved()), _ => false }; page(&self.page) || self.over.iter().any(Managed::dirty) || self.under.iter().any(|w| page(&w.page) || w.over.iter().any(Managed::dirty)) }
+    pub(super) fn face(&self) -> Face {
         let root = self.root();
         let p = self.under.first().map_or(&self.page, |w| &w.page);
         let icon = match p { Page::Access(_) => icons::DATABASE, Page::Home(_) => icons::HOUSE, Page::Log(_) => icons::SCROLL_TEXT, Page::Contact(_) => icons::MESSAGE_SQUARE, Page::Devices(_) => icons::PRINTER, Page::Running(_) => icons::WORKFLOW, Page::Start if root == NOWHERE => if self.over.is_empty() { icons::PLUS } else { icons::FILE_TEXT }, _ => project::icon(self.i.cfg.objects[root].kind) };
@@ -92,7 +95,7 @@ impl Work {
     pub(super) fn held(&self) -> bool { self.over.last().is_some_and(|w| self.i.blocks_all(&w.f)) }
 
     // ---- tabs
-    fn store(&mut self) {
+    pub(super) fn store(&mut self) {
         // a report is made only while it is seen, it begins again when it is back
         if self.cook.busy() { self.cook.cancel(); if let Page::Report(w) = &mut self.page { w.again() } }
         let face = self.face();
@@ -101,7 +104,7 @@ impl Work {
     }
     /// A tab comes only to be closed: nothing in it is made fresh.
     pub(super) fn load_for_closing(&mut self, n: usize) { let p = std::mem::take(&mut self.tabs[n]); (self.page, self.over, self.under) = (p.page, p.over, p.under) }
-    fn load(&mut self, n: usize) {
+    pub(super) fn load(&mut self, n: usize) {
         self.at = n;
         let p = std::mem::take(&mut self.tabs[n]);
         (self.page, self.over, self.under, self.find, self.back, self.all, self.section, self.preview, self.pdf, self.paper, self.uses) = (p.page, p.over, p.under, p.find, p.back, p.all, p.section, p.preview, p.pdf, p.paper, p.uses);
@@ -186,6 +189,7 @@ impl Work {
     }
     /// The whole program is left: every tab with something to lose is seen and asked about. True: there is none.
     pub(super) fn all_left(&mut self, to: Leave) -> bool {
+        self.gather();
         // what is not written here was answered for
         if self.dirty() { self.empty() }
         let Some(n) = (0..self.tabs.len()).find(|n| *n != self.at && (self.tabs[*n].face.dirty || !self.tabs[*n].over.is_empty())) else { return true };
@@ -304,7 +308,7 @@ impl Work {
         let full = ui.max_rect();
         chrome::bar(ui, full);
         let faces: Vec<Face> = (0..self.tabs.len()).map(|n| if n == self.at { self.face() } else { self.tabs[n].face.clone() }).collect();
-        let (mut to, mut shut, mut rest, mut new) = (None, None, None, false);
+        let (mut to, mut shut, mut rest, mut apart, mut new) = (None, None, None, None, false);
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             sign(ui, self.dark).on_hover_text(t!("{name}\nБаза: {base}", name = self.name, base = self.base));
@@ -324,6 +328,7 @@ impl Work {
                         ui.set_width(240.0);
                         if !self.pinned(n) && line(ui, l, Line { icon: icons::X, label: t!("Закрыть"), note: "Ctrl+W", ..Default::default() }).clicked() { shut = Some(n); ui.close() }
                         if faces.len() > 1 && line(ui, l, Line { label: t!("Закрыть остальные"), icon: icons::X, ..Default::default() }).clicked() { rest = Some(n); ui.close() }
+                        if self.may_part(n) && line(ui, l, Line { label: t!("В отдельное окно"), icon: icons::APP_WINDOW, ..Default::default() }).clicked() { apart = Some(n); ui.close() }
                     });
                 }
             }));
@@ -333,6 +338,7 @@ impl Work {
         if new { self.new_tab() }
         if let Some(n) = to { self.turn(n) }
         if let Some(n) = shut { self.close_tab(n) }
+        if let Some(n) = apart { self.part(n) }
         if let Some(n) = rest { if self.free() { self.turn(n); self.others(n) } }
         if self.reach { fields::forget(ui.ctx()) }
     }
@@ -340,8 +346,8 @@ impl Work {
     pub(super) fn low(&mut self, l: &Look, ui: &mut Ui) {
         let menu = self.menu.take();
         let side = |r: &Response, ui: &Ui| { let id = Popup::default_response_id(r); if Popup::is_id_open(ui.ctx(), id) && ui.input(|i| i.key_pressed(Key::Escape)) { r.request_focus() } id };
-        if self.i.may_see_events() && rail_button(ui, l, icons::SCROLL_TEXT, t!("Журнал"), "", matches!(self.page, Page::Log(_)), self.taste.names).clicked() { self.to_journal() }
-        if self.aids() && rail_button(ui, l, icons::SPARKLES, t!("Помощник"), "Ctrl+I", self.helper.open, self.taste.names).clicked() { self.to_helper(false) }
+        if self.i.may_see_events() && rail_button(ui, l, icons::SCROLL_TEXT, t!("Журнал"), "", matches!(self.page, Page::Log(_)), self.has_names(ui)).clicked() { self.to_journal() }
+        if self.aids() && rail_button(ui, l, icons::SPARKLES, t!("Помощник"), "Ctrl+I", self.helper.open, self.has_names(ui)).clicked() { self.to_helper(false) }
         let r = self.place_button(ui, l, icons::HISTORY, t!("Недавно открытое"), "Ctrl+E");
         let id = side(&r, ui);
         if menu == Some(Menu::Recent) { Popup::open_id(ui.ctx(), id) }
@@ -370,6 +376,7 @@ impl Work {
                 let mut on = !self.taste.signs;
                 if ui.horizontal(|ui| { ui.add_space(8.0); look::switch(ui, l, &mut on, "", t!("Картинки разделов из конфигурации")) }).inner.changed() { self.taste.signs = !on }
             }
+            if !self.mode().is_bare() { ui.horizontal(|ui| { ui.add_space(8.0); look::switch(ui, l, &mut self.taste.apart, "", t!("Открывать в отдельном окне")) }); }
             let own: Vec<&str> = std::iter::once(t!("Авто")).chain(tr::LANGS.iter().map(|x| x.1)).collect();
             if let Some(n) = choice(ui, l, t!("Язык окна"), &own, tr::LANGS.iter().position(|x| x.0 == self.taste.lang).map_or(0, |n| n + 1)) { self.taste.lang = n.checked_sub(1).map_or("", |n| tr::LANGS[n].0) }
             ui.add_space(4.0);
@@ -398,6 +405,7 @@ impl Work {
     /// The window says everything in the language that was chosen, at once.
     pub(super) fn speak(&mut self) {
         crate::bases::speak(self.taste.lang, &self.i.user_lang());
+        if let Err(error) = self.i.speak_again() { self.note = error.to_string() }
         let ruling = self.section == self.parts.len();
         self.parts = registr::sections::interface(&self.i);
         self.section = if ruling { self.parts.len() } else { self.section.min(self.parts.len().saturating_sub(1)) };
@@ -461,7 +469,9 @@ impl Work {
         self.try_go(Leave::Access(Tab::Users))
     }
     /// A place of the rail: a picture, with its name when a person wants names.
-    pub(super) fn place_button(&self, ui: &mut Ui, l: &Look, i: &str, name: &str, key: &str) -> Response { rail_button(ui, l, i, name, key, false, self.taste.names) }
+    pub(super) fn place_button(&self, ui: &mut Ui, l: &Look, i: &str, name: &str, key: &str) -> Response { rail_button(ui, l, i, name, key, false, self.has_names(ui)) }
+    /// A phone shows these places in a list, where signs alone would say too little.
+    fn has_names(&self, ui: &Ui) -> bool { self.taste.names || self.is_phone(ui.ctx()) }
     /// The page of a new tab: what was opened, and everything there is by its name.
     pub(super) fn start(&mut self, l: &Look, ui: &mut Ui) {
         let mut go = None;
@@ -495,6 +505,9 @@ impl Work {
     }
     /// What is said stands below for a while, and goes away by itself.
     pub(super) fn toast(&mut self, l: &Look, ctx: &Context) {
+        let notices = self.i.notices.take();
+        // the same words again are news again
+        if !notices.is_empty() { self.note = notices.join("\n"); self.told.0.clear() }
         if self.told.0 != self.note { self.told = (self.note.clone(), Instant::now()) }
         if self.note.is_empty() { return }
         // a long text takes longer to read

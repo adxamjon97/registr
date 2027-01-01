@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"><ChildItems>
+<Button name="ЗаполнитьСотрудников" id="59"><Type>CommandBarButton</Type><CommandName>Form.Command.ЗаполнитьСотрудников</CommandName><ExtendedTooltip name="ЗаполнитьСотрудниковРасширеннаяПодсказка" id="60"/></Button>
+</ChildItems></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаНомер" id="35"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаНомерРасширеннаяПодсказка" id="36"/><ChildItems>
+<InputField name="Номер" id="26"><DataPath>Объект.Number</DataPath><ContextMenu name="НомерКонтекстноеМеню" id="27"/><ExtendedTooltip name="НомерРасширеннаяПодсказка" id="28"/></InputField>
+<InputField name="Дата" id="29"><DataPath>Объект.Date</DataPath><ContextMenu name="ДатаКонтекстноеМеню" id="30"/><ExtendedTooltip name="ДатаРасширеннаяПодсказка" id="31"/></InputField>
+<InputField name="Организация" id="32"><DataPath>Объект.Организация</DataPath><ContextMenu name="ОрганизацияКонтекстноеМеню" id="33"/><ExtendedTooltip name="ОрганизацияРасширеннаяПодсказка" id="34"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаШапка" id="49"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаШапкаРасширеннаяПодсказка" id="50"/><ChildItems>
+<InputField name="РабочихДней" id="37"><DataPath>Объект.РабочихДней</DataPath><ContextMenu name="РабочихДнейКонтекстноеМеню" id="38"/><ExtendedTooltip name="РабочихДнейРасширеннаяПодсказка" id="39"/><Events><Event name="OnChange">РабочихДнейПриИзменении</Event></Events></InputField>
+<InputField name="Статья" id="40"><DataPath>Объект.Статья</DataPath><ContextMenu name="СтатьяКонтекстноеМеню" id="41"/><ExtendedTooltip name="СтатьяРасширеннаяПодсказка" id="42"/></InputField>
+<LabelField name="СоциальныйНалог" id="43"><DataPath>Объект.СоциальныйНалог</DataPath><Font ref="style:NormalTextFont" bold="true" kind="StyleItem"/><ContextMenu name="СоциальныйНалогКонтекстноеМеню" id="44"/><ExtendedTooltip name="СоциальныйНалогРасширеннаяПодсказка" id="45"/></LabelField>
+<LabelField name="СуммаДокумента" id="46"><DataPath>Объект.СуммаДокумента</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Всего к выплате</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Jami qölga</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Total to pay</v8:content></v8:item></Title><Font ref="style:NormalTextFont" bold="true" kind="StyleItem"/><ContextMenu name="СуммаДокументаКонтекстноеМеню" id="47"/><ExtendedTooltip name="СуммаДокументаРасширеннаяПодсказка" id="48"/></LabelField>
+</ChildItems></UsualGroup>
+<Table name="Начисления" id="22"><DataPath>Объект.Начисления</DataPath><ContextMenu name="НачисленияКонтекстноеМеню" id="24"/><AutoCommandBar name="НачисленияКоманднаяПанель" id="23"/><ExtendedTooltip name="НачисленияРасширеннаяПодсказка" id="25"/><Events><Event name="AfterDeleteRow">НачисленияПослеУдаления</Event></Events><ChildItems>
+<InputField name="НачисленияСотрудник" id="1"><DataPath>Объект.Начисления.Сотрудник</DataPath><ContextMenu name="НачисленияСотрудникКонтекстноеМеню" id="2"/><ExtendedTooltip name="НачисленияСотрудникРасширеннаяПодсказка" id="3"/><Events><Event name="OnChange">НачисленияСотрудникПриИзменении</Event></Events></InputField>
+<InputField name="НачисленияОклад" id="4"><DataPath>Объект.Начисления.Оклад</DataPath><ContextMenu name="НачисленияОкладКонтекстноеМеню" id="5"/><ExtendedTooltip name="НачисленияОкладРасширеннаяПодсказка" id="6"/><Events><Event name="OnChange">НачисленияПересчитать</Event></Events></InputField>
+<InputField name="НачисленияДней" id="7"><DataPath>Объект.Начисления.Дней</DataPath><ContextMenu name="НачисленияДнейКонтекстноеМеню" id="8"/><ExtendedTooltip name="НачисленияДнейРасширеннаяПодсказка" id="9"/><Events><Event name="OnChange">НачисленияПересчитать</Event></Events></InputField>
+<InputField name="НачисленияНачислено" id="10"><DataPath>Объект.Начисления.Начислено</DataPath><ReadOnly>true</ReadOnly><ContextMenu name="НачисленияНачисленоКонтекстноеМеню" id="11"/><ExtendedTooltip name="НачисленияНачисленоРасширеннаяПодсказка" id="12"/></InputField>
+<InputField name="НачисленияСдельно" id="13"><DataPath>Объект.Начисления.Сдельно</DataPath><ReadOnly>true</ReadOnly><ContextMenu name="НачисленияСдельноКонтекстноеМеню" id="14"/><ExtendedTooltip name="НачисленияСдельноРасширеннаяПодсказка" id="15"/></InputField>
+<InputField name="НачисленияНалог" id="16"><DataPath>Объект.Начисления.Налог</DataPath><ReadOnly>true</ReadOnly><ContextMenu name="НачисленияНалогКонтекстноеМеню" id="17"/><ExtendedTooltip name="НачисленияНалогРасширеннаяПодсказка" id="18"/></InputField>
+<InputField name="НачисленияКВыплате" id="19"><DataPath>Объект.Начисления.КВыплате</DataPath><ReadOnly>true</ReadOnly><ContextMenu name="НачисленияКВыплатеКонтекстноеМеню" id="20"/><ExtendedTooltip name="НачисленияКВыплатеРасширеннаяПодсказка" id="21"/></InputField>
+</ChildItems></Table>
+<UsualGroup name="ГруппаПодвал" id="57"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаПодвалРасширеннаяПодсказка" id="58"/><ChildItems>
+<InputField name="Ответственный" id="51"><DataPath>Объект.Ответственный</DataPath><ContextMenu name="ОтветственныйКонтекстноеМеню" id="52"/><ExtendedTooltip name="ОтветственныйРасширеннаяПодсказка" id="53"/></InputField>
+<InputField name="Комментарий" id="54"><DataPath>Объект.Комментарий</DataPath><ContextMenu name="КомментарийКонтекстноеМеню" id="55"/><ExtendedTooltip name="КомментарийРасширеннаяПодсказка" id="56"/></InputField>
+</ChildItems></UsualGroup>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:DocumentObject.НачислениеЗарплаты</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+</Attributes>
+<Commands>
+<Command name="ЗаполнитьСотрудников" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Заполнить</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Töldiriş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Fill in</v8:content></v8:item></Title><Action>ЗаполнитьСотрудников</Action></Command>
+</Commands>
+</Form>

@@ -22,7 +22,10 @@ fn words(text: &str) -> Option<Vec<Word>> {
         let raw = &text[x.at as usize..end];
         // a line of slashes between queries is not a word
         let raw = if matches!(x.tok, Tok::Str(_)) { raw } else { raw.split("//").next().unwrap_or("") }.trim().trim_end_matches(['\u{feff}', '\u{200b}']).to_string();
-        v.push(Word { low: raw.to_lowercase(), name: matches!(x.tok, Tok::Ident(_)), text: raw });
+        // `&Конец` and `Смена.Конец` are names, not keywords
+        let name = matches!(x.tok, Tok::Ident(_));
+        let mark = v.last().map_or("", |w: &Word| if name && matches!(w.text.as_str(), "&" | ".") { &w.text } else { "" });
+        v.push(Word { low: format!("{mark}{}", raw.to_lowercase()), name, text: raw });
     }
     Some(v)
 }
@@ -288,18 +291,22 @@ pub fn query(text: &str) -> Option<String> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hint { pub line: usize, /** Letters from 1; 0, 0: the whole line. */ pub from: usize, pub to: usize, pub text: String }
 
-/// A module written by the rules: two spaces for a step, queries laid out, `=` of neighbours one under another, no empty lines at the edges of a method, brackets after `Новый`. What cannot be read stays as it is.
+/// A module written by the rules: two spaces for a step, queries laid out with full names of their tables, parts of a long method apart, `=` of neighbours one under another, an empty line after a query and after its parameters, no empty lines at the edges of a method, brackets after `Новый`. What cannot be read stays as it is.
 pub fn module(text: &str) -> String {
     use crate::tongue::{Tongue::{Russian, Uzbek}, translate, uzbek};
     if let Some(own) = uzbek(text) { return translate(&module(&translate(text, Uzbek, Russian, &own)), Russian, Uzbek, &own) }
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let was = text.replace("\r\n", "\n");
     let Some(t) = queries(&spaces(&was)).and_then(|t| brackets(&t)) else { return text.into() };
+    let t = crate::paragraphs::apart(&t);
     let mut lines: Vec<String> = t.split('\n').map(String::from).collect();
     let inside = strings(&lines);
     edges(&mut lines, &inside);
     let inside = strings(&lines);
+    crate::blanks::add(&mut lines, &inside);
+    let inside = strings(&lines);
     align(&mut lines, &inside);
+    crate::blanks::fill(&mut lines, &inside);
     let t = lines.join("\n");
     if t == was { return text.into() }
     t.replace('\n', eol)
@@ -339,6 +346,7 @@ fn queries(text: &str) -> Option<String> {
         let at = x.at as usize;
         let end = at + literal(&text[at..])?;
         let Some(q) = query(s) else { continue };
+        let q = crate::aliases::full(&q).filter(|named| !is_named_elsewhere(&t, k, &named.short)).map_or(q, |named| named.text);
         let line = &text[text[..at].rfind('\n').map_or(0, |n| n + 1)..];
         let pad: String = line.chars().take_while(|c| matches!(c, ' ' | '\t')).collect();
         // the text of a query stands two spaces deeper than its statement, in modules with tabs, too
@@ -351,6 +359,15 @@ fn queries(text: &str) -> Option<String> {
     }
     out.push_str(&text[from..]);
     Some(out)
+}
+/// Another text of the module speaks of these names, `СтрЗаменить(Запрос.Текст, "Т.Код", …)`: they have to stay.
+fn is_named_elsewhere(tokens: &[crate::lexer::Token], own: usize, short: &[String]) -> bool {
+    let speaks = |text: &str| {
+        let low = text.to_lowercase();
+        short.iter().any(|name| low.match_indices(&format!("{name}.")).any(|(at, _)| !low[..at].ends_with(|letter: char| letter.is_alphanumeric() || matches!(letter, '_' | '.' | '&'))))
+    };
+    let is_whole = |text: &str| query(text).is_some();
+    tokens.iter().enumerate().any(|(index, token)| matches!(&token.tok, Tok::Str(text) if index != own && speaks(text) && !is_whole(text)))
 }
 /// The length of the string a text begins with.
 fn literal(t: &str) -> Option<usize> {

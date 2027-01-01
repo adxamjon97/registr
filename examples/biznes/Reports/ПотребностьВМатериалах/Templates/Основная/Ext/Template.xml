@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataCompositionSchema xmlns="http://v8.1c.ru/8.1/data-composition-system/schema" xmlns:dcscom="http://v8.1c.ru/8.1/data-composition-system/common" xmlns:dcscor="http://v8.1c.ru/8.1/data-composition-system/core" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<dataSource><name>ИсточникДанных1</name><dataSourceType>Local</dataSourceType></dataSource>
+<dataSet xsi:type="DataSetQuery"><name>Данные</name>
+<field xsi:type="DataSetFieldField"><dataPath>Номенклатура</dataPath><field>Номенклатура</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></title></field>
+<field xsi:type="DataSetFieldField"><dataPath>Нужно</dataPath><field>Нужно</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Нужно</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kerak</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Needed</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧН=0</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧН=0</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧН=0</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
+<field xsi:type="DataSetFieldField"><dataPath>Остаток</dataPath><field>Остаток</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Остаток</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qoldiq</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>In stock</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧН=0</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧН=0</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧН=0</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
+<field xsi:type="DataSetFieldField"><dataPath>ВПути</dataPath><field>ВПути</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Заказано поставщикам</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yetkazuvçilardan kutilyapti</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Ordered</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧН=0</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧН=0</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧН=0</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
+<field xsi:type="DataSetFieldField"><dataPath>Купить</dataPath><field>Купить</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Купить</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sotib oliş kerak</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>To buy</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧН=0</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧН=0</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧН=0</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
+<dataSource>ИсточникДанных1</dataSource>
+<query>ВЫБРАТЬ
+	Итоги.Номенклатура КАК Номенклатура,
+	СУММА(Итоги.Нужно) КАК Нужно,
+	СУММА(Итоги.Остаток) КАК Остаток,
+	СУММА(Итоги.ВПути) КАК ВПути,
+	ВЫБОР КОГДА СУММА(Итоги.Нужно - Итоги.Остаток - Итоги.ВПути) &gt; 0 ТОГДА СУММА(Итоги.Нужно - Итоги.Остаток - Итоги.ВПути) ИНАЧЕ 0 КОНЕЦ КАК Купить
+ИЗ
+	(ВЫБРАТЬ
+		Расход.Номенклатура КАК Номенклатура,
+		Расход.Количество КАК Нужно,
+		0 КАК Остаток,
+		0 КАК ВПути
+	ИЗ
+		Документ.Производство.Товары КАК Расход
+	ГДЕ
+		Расход.Ссылка.Проведен
+		И НЕ Расход.Ссылка.Готово
+		И Расход.Номенклатура.ВидНоменклатуры &lt;&gt; ЗНАЧЕНИЕ(Перечисление.ВидыНоменклатуры.Услуга)
+	ОБЪЕДИНИТЬ ВСЕ
+	ВЫБРАТЬ
+		Товары.Номенклатура,
+		0,
+		Товары.КоличествоОстаток,
+		0
+	ИЗ
+		РегистрНакопления.ТоварыНаСкладах.Остатки КАК Товары
+	ОБЪЕДИНИТЬ ВСЕ
+	ВЫБРАТЬ
+		Заказы.Номенклатура,
+		0,
+		0,
+		Заказы.КоличествоОстаток
+	ИЗ
+		РегистрНакопления.ЗаказыПоставщикам.Остатки КАК Заказы) КАК Итоги
+СГРУППИРОВАТЬ ПО
+	Итоги.Номенклатура
+ИМЕЮЩИЕ
+	СУММА(Итоги.Нужно) &gt; 0</query></dataSet>
+<settingsVariant><dcsset:name>Основной</dcsset:name><dcsset:presentation xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Материалы</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Materiallar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Materials</v8:content></v8:item></dcsset:presentation><dcsset:settings><dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Номенклатура</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Нужно</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Остаток</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>ВПути</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Купить</dcsset:field></dcsset:item></dcsset:selection><dcsset:filter><dcsset:item xsi:type="dcsset:FilterItemComparison"><dcsset:use>false</dcsset:use><dcsset:left xsi:type="dcscor:Field">Номенклатура</dcsset:left><dcsset:comparisonType>Equal</dcsset:comparisonType><dcsset:userSettingID>a6693ebb-7184-529b-85d0-e3a1772c0b6f</dcsset:userSettingID></dcsset:item></dcsset:filter><dcsset:order><dcsset:item xsi:type="dcsset:OrderItemField"><dcsset:field>Купить</dcsset:field><dcsset:orderType>Desc</dcsset:orderType></dcsset:item></dcsset:order><dcsset:outputParameters><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Заголовок</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Потребность в материалах</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Materialga ehtiyoj</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Materials needed</v8:content></v8:item></dcscor:value></dcscor:item></dcsset:outputParameters><dcsset:item xsi:type="dcsset:StructureItemGroup"><dcsset:order><dcsset:item xsi:type="dcsset:OrderItemAuto"/></dcsset:order><dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemAuto"/></dcsset:selection></dcsset:item></dcsset:settings></settingsVariant>
+</DataCompositionSchema>

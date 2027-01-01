@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="f825f4c9-8c1c-5310-811a-be4bfc15c934">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.Инвентаризация" category="Object">
+				<xr:TypeId>0f4d318e-f670-5808-960b-ad0b26abb886</xr:TypeId>
+				<xr:ValueId>12001549-8dd1-5cb8-a485-52311eadd5e1</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.Инвентаризация" category="Ref">
+				<xr:TypeId>91322cd9-f04b-5c87-a3ee-fe41f2727da7</xr:TypeId>
+				<xr:ValueId>53759f83-1afe-5536-8876-98b9a6fa43e7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.Инвентаризация" category="Selection">
+				<xr:TypeId>32861a2a-a56e-588d-8e2a-7cf3ff58882a</xr:TypeId>
+				<xr:ValueId>3d8e1796-6a26-5c5e-80db-c355e160080d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.Инвентаризация" category="List">
+				<xr:TypeId>94bed463-fcb5-5a32-b93e-f725e617b426</xr:TypeId>
+				<xr:ValueId>ee3f7891-49a0-590c-bcc8-d36c1491a69a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.Инвентаризация" category="Manager">
+				<xr:TypeId>2f033300-4f83-54be-bd4a-28fe7b9b2b64</xr:TypeId>
+				<xr:ValueId>7394d348-8f7d-500d-a68a-8e6b1edd45f2</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Инвентаризация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Инвентаризация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Inventarizatsiya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Stock-taking</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Document.Инвентаризация.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.Инвентаризация.Form.ФормаСписка</DefaultListForm><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.ТоварыНаСкладах</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.ПрочиеДоходыИРасходы</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccountingRegister.Бухгалтерия</xr:Item></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="c322f211-c463-55e4-be81-e78058a4aa64"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="9f7558bd-b7ea-5255-a013-167912dc06a0"><Properties><Name>Склад</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Склад</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ombor</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Warehouse</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="3433e418-e6df-50e5-9476-bdc07de848dc"><Properties><Name>Статья</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статья</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Item</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.СтатьиДоходовИРасходов</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="a43382bf-4b8a-5fab-a24c-9deaf2c41263"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="17e562a2-88e0-52b1-bdcc-3909f922e2ba"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Izoh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comment</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<TabularSection uuid="b6f2e42e-b996-5710-ba61-3f3ef85b0a3e"><InternalInfo><xr:GeneratedType name="DocumentTabularSection.Инвентаризация.Товары" category="TabularSection"><xr:TypeId>9f04f5fe-16b7-5e03-91bd-6a6332d75fc4</xr:TypeId><xr:ValueId>4064505b-8df3-55a0-8468-242be5a657d9</xr:ValueId></xr:GeneratedType><xr:GeneratedType name="DocumentTabularSectionRow.Инвентаризация.Товары" category="TabularSectionRow"><xr:TypeId>54b988af-8109-5b28-b442-d3efdb6bd65c</xr:TypeId><xr:ValueId>5a3e8732-0a11-5598-83d9-723096f95ee2</xr:ValueId></xr:GeneratedType></InternalInfo><Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovarlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods</v8:content></v8:item></Synonym></Properties><ChildObjects>
+				<Attribute uuid="c35b1edc-c957-525f-a523-377cda268076"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+				<Attribute uuid="c35d4776-f08a-5450-9da0-2fa7da0945d4"><Properties><Name>КоличествоУчет</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>По учёту</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisobda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>On record</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+				<Attribute uuid="eb48dc1c-724a-5af2-a129-241b4117b901"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Quantity</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+				<Attribute uuid="5090da0f-365f-5865-9f8b-5ad1aa61b579"><Properties><Name>Цена</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Цена</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narxi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Price</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			</ChildObjects></TabularSection>
+			<Form>ФормаДокумента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

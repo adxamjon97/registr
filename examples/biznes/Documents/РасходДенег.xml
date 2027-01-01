@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="0bd225c2-6674-5a38-8817-8f592be187a9">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.РасходДенег" category="Object">
+				<xr:TypeId>17df479e-c73c-5689-98e7-4f8e3215f68c</xr:TypeId>
+				<xr:ValueId>ecba2b47-9e3a-5e35-87c2-840f9dad4643</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.РасходДенег" category="Ref">
+				<xr:TypeId>a05c165a-0fac-599c-8a73-1a34d6722f7a</xr:TypeId>
+				<xr:ValueId>19da2d7a-2496-51cb-b2f3-7a607c4715b8</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.РасходДенег" category="Selection">
+				<xr:TypeId>3adbfca5-6488-5530-9693-9bd97418498a</xr:TypeId>
+				<xr:ValueId>85f0d392-5949-5829-95ea-e75203e4e64c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.РасходДенег" category="List">
+				<xr:TypeId>1962a6d6-2a34-5c5e-b5e1-3c36f53c9397</xr:TypeId>
+				<xr:ValueId>d588f109-bf16-581d-966d-483c2b7c34ef</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.РасходДенег" category="Manager">
+				<xr:TypeId>673f2255-e203-5746-8b76-7d3b1f35010d</xr:TypeId>
+				<xr:ValueId>4be6c710-b807-5dbe-aae7-cdcfaa056ca0</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>РасходДенег</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расход денег</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Pul çiqimi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Money paid</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><BasedOn><xr:Item xsi:type="xr:MDObjectRef">Document.ЗаказПоставщику</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.ПоступлениеТоваров</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.ВозвратОтПокупателя</xr:Item></BasedOn><DefaultObjectForm>Document.РасходДенег.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.РасходДенег.Form.ФормаСписка</DefaultListForm><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.ДеньгиНаСчетах</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.Взаиморасчеты</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.ПрочиеДоходыИРасходы</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.РасчетыССотрудниками</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.РасчетыПоНалогам</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccountingRegister.Бухгалтерия</xr:Item></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="f20f38a6-a46d-51df-b1de-bb0db2154460"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="e0d31341-1bc9-507c-910b-dd1e5573a579"><Properties><Name>ДенежныйСчет</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Касса или счёт</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kassa yoki hisob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cash or account</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ДенежныеСчета</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="21dc1cd9-d4f7-55c9-9dee-6ef8acee3341"><Properties><Name>ВидОперации</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Операция</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Amal</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Operation</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыРасходаДенег</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="8af4fbf4-38f6-5646-9653-15280ca8896e"><Properties><Name>Контрагент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Контрагент</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kontragent</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Partner</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Контрагенты</v8:Type></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="bca4cfc1-efd2-59af-9c42-a2619162aebe"><Properties><Name>Сотрудник</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сотрудник</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xodim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Employee</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="f97490d5-dff7-59c8-a492-ece557f1ac16"><Properties><Name>ВидНалога</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид налога</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Tax</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыНалогов</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="1f47660e-c72e-5d9f-a0c4-8d0eb5ca16ad"><Properties><Name>Статья</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статья</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Item</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.СтатьиДоходовИРасходов</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="695c4266-ca39-50ff-8ea2-370d644d614f"><Properties><Name>Заказ</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Заказ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Buyurtma</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Order</v8:content></v8:item></Synonym><Type><v8:Type>cfg:DocumentRef.ЗаказПокупателя</v8:Type><v8:Type>cfg:DocumentRef.ЗаказПоставщику</v8:Type></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="6100d467-0ef2-5d22-b3d9-7d6b5e926f9e"><Properties><Name>Основание</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Основание</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Asos</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Basis</v8:content></v8:item></Synonym><Type><v8:Type>cfg:DocumentRef.ПоступлениеТоваров</v8:Type><v8:Type>cfg:DocumentRef.ВозвратОтПокупателя</v8:Type></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="2d8f48ed-8dc0-525f-9b2f-fe76ba3b1fea"><Properties><Name>СуммаДокумента</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="f0efc9a5-01f2-56a9-918d-bed0d5c2b4a5"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="9e607a89-016a-5311-bf6f-0611cc661f3b"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Izoh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comment</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Form>ФормаДокумента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

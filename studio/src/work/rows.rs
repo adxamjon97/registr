@@ -1,11 +1,22 @@
 //! Rows of tabular sections in the form made from the metadata: keys, cells of a spreadsheet, the menu of the right button.
 use super::*;
+use crate::phone;
 use crate::menu::{self, struck, CTRL_SHIFT};
 use eframe::egui::{Event, Popup, ViewportCommand};
 use registr::paste::{grid, told, ungrid};
 use registr::ui::{cell, At};
 
 type Cells = Vec<Vec<Cell>>;
+
+/// `−` and `+` of a card; false: the field holds no number now.
+fn step(i: &Interp, f: &mut Form, at: At, k: usize, by: i32) -> bool {
+    let Some(field) = at.and_then(|(tab, _)| f.tabs.get(tab)?.fields.get(k)).cloned() else { return false };
+    let Some(next) = f.cell_mut(at, k).and_then(|old| registr::ui::value(&old.edit, &field)).and_then(|now| phone::stepped(&now, by)) else { return false };
+    if let Some(old) = f.cell_mut(at, k) { *old = cell(i, &next, &field) }
+    f.changed = true;
+    f.relink(i, at, k);
+    true
+}
 /// Commands of rows here, in the order of the menu.
 const ROWS: [&str; 8] = ["add", "copy", "delete", "moveup", "movedown", "copytoclipboard", "paste", "selectall"];
 const HIGH: f32 = 40.0;
@@ -241,12 +252,15 @@ impl Rows {
         let count = f.tabs[n].rows.len();
         let mut todo = None;
         if count == 0 { return None }
-        let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), HIGH * count as f32), Sense::hover());
+        let names: Vec<(&str, bool)> = fields.iter().map(|x| (x.low.as_str(), x.ty.num.is_some())).collect();
+        let cards = phone::is_phone(ui.ctx()).then(|| phone::order(&names));
+        let high = cards.as_ref().map_or(HIGH, |order| phone::Card::high(order.len()));
+        let (all, _) = ui.allocate_exact_size(vec2(ui.available_width(), high * count as f32), Sense::hover());
         let w = (all.width() - LEFT - 32.0) / fields.len().max(1) as f32;
-        let place = |row: usize| egui::Rect::from_min_size(pos2(all.left(), all.top() + HIGH * row as f32), vec2(all.width(), HIGH));
+        let place = |row: usize| egui::Rect::from_min_size(pos2(all.left(), all.top() + high * row as f32), vec2(all.width(), high));
         let see = ui.clip_rect();
-        let first = (((see.top() - all.top()) / HIGH).floor().max(0.0) as usize).min(count);
-        let last = (((see.bottom() - all.top()) / HIGH).ceil().max(0.0) as usize + 1).min(count);
+        let first = (((see.top() - all.top()) / high).floor().max(0.0) as usize).min(count);
+        let last = (((see.bottom() - all.top()) / high).ceil().max(0.0) as usize + 1).min(count);
         if self.reveal { if let Some((_, r)) = self.at.filter(|a| a.0 == n) { ui.scroll_to_rect(place(r), None); self.reveal = false } }
         let typing = ui.memory(|m| m.focused().is_some());
         // Tab goes to the row after the last one that is seen
@@ -256,11 +270,33 @@ impl Rows {
             let r = place(row);
             let e = ui.interact(r, Id::unique(("row", n, row)), Sense::CLICK);
             let on = self.at == Some((n, row));
-            if !typing && (on || self.picks.len() > 1 && self.at.is_some_and(|a| a.0 == n) && self.picks.contains(&row)) { ui.painter().rect_filled(r, 0.0, l.sel); }
-            look::rule(ui, r, l);
-            look::icon(ui, pos2(r.left() + 17.0, r.center().y), pic, 16.0, l.muted);
+            if cards.is_none() && !typing && (on || self.picks.len() > 1 && self.at.is_some_and(|a| a.0 == n) && self.picks.contains(&row)) { ui.painter().rect_filled(r, 0.0, l.sel); }
+            if cards.is_none() {
+                look::rule(ui, r, l);
+                look::icon(ui, pos2(r.left() + 17.0, r.center().y), pic, 16.0, l.muted);
+            }
             if e.clicked() { let m = ui.input(|i| i.modifiers); ui.memory_mut(|m| if let Some(f) = m.focused() { m.surrender_focus(f) }); self.stand(n, row, m) }
             if let Some(x) = self.context(ui, l, i, f, &e, Some((n, row)), None) { todo = Some(x) }
+            if let Some(order) = &cards {
+                let card = phone::Card::new(r, order.len());
+                card.draw(ui, l, !typing && on);
+                for (place, k) in order.iter().copied().enumerate() {
+                    let (x, at) = (&fields[k], Some((n, row)));
+                    let mut c = card.field(place);
+                    if place > 0 { card.caption(ui, l, place, &x.label()) }
+                    if phone::is_amount(&x.low) {
+                        let (by, rest) = phone::steps(ui, l, c, (row, k, "steps"));
+                        c = rest;
+                        if let Some(by) = by { if step(i, f, at, k, by) { self.stand(n, row, Modifiers::NONE) } }
+                    }
+                    let did = ui.scope_builder(egui::UiBuilder::new().max_rect(c).id_salt((row, k)), |ui| plain_field(ui, l, i, f, at, k, x, "")).inner;
+                    if did == Did::Changed { self.back = None }
+                    if !matches!(did, Did::No | Did::Changed) { *far = Some((at, k, did)) }
+                    self.is_here(ui, at, k);
+                }
+                ui.scope_builder(egui::UiBuilder::new().max_rect(card.corner()).id_salt((row, "delete")), |ui| if icon_button(ui, l, icons::X, t!("Удалить строку"), false).clicked() { self.stand(n, row, Modifiers::NONE); todo = Some(Do::Row("delete")) });
+                continue
+            }
             for (k, x) in fields.iter().enumerate() {
                 let at = Some((n, row));
                 let c = egui::Rect::from_min_size(pos2(r.left() + LEFT + w * k as f32, r.top() + 4.0), vec2(w - 8.0, 32.0));
@@ -273,6 +309,8 @@ impl Rows {
             let c = egui::Rect::from_min_size(pos2(r.right() - 32.0, r.top() + 4.0), vec2(32.0, 32.0));
             ui.scope_builder(egui::UiBuilder::new().max_rect(c).id_salt((row, "delete")), |ui| if icon_button(ui, l, icons::X, t!("Удалить строку"), false).clicked() { self.stand(n, row, Modifiers::NONE); todo = Some(Do::Row("delete")) });
         }
+        // fields were put by hand, what follows begins under the last row
+        if cards.is_some() { ui.advance_cursor_after_rect(all); }
         todo
     }
     pub(super) fn begin(&mut self, n: usize, rows: usize) { self.stand(n, rows.saturating_sub(1), Modifiers::NONE) }

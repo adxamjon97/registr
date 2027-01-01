@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="bases">Bazalar</string>
+  <string name="add">Baza qöşiş</string>
+  <string name="how">Kompyuterda server manzilining QR kodini oçing va şu yerda öqiting.</string>
+  <string name="scan">QR kodni öqitiş</string>
+  <string name="type">Manzilni yoziş</string>
+  <string name="address">Manzil, masalan https://app.example.ru</string>
+  <string name="keep">Qöşiş</string>
+  <string name="cancel">Bekor qiliş</string>
+  <string name="bad_address">Bu server manzili emas</string>
+  <string name="open_title">Aloqa şifrlanmagan</string>
+  <string name="open_text">Parol va ma\'lumot şu tarmoqdagi hammaga körinadi. Bunday manzil faqat öz tarmoğingizda yaraydi.</string>
+  <string name="open_keep">Baribir qöşiş</string>
+  <string name="remove">«%s» röyxatdan olib taşlansinmi?</string>
+  <string name="remove_text">Serverdagi baza joyida qoladi.</string>
+  <string name="remove_yes">Olib taşlaş</string>
+  <string name="aim">Kamerani QR kodga qarating</string>
+  <string name="no_camera">Kamera işlamayapti. Manzilni yozing.</string>
+  <string name="lost">Server javob bermayapti</string>
+  <string name="lost_text">Tarmoqni tekşirib, qayta urinib köring. Yozilgan narsa yöqolmaydi.</string>
+  <string name="again">Qayta uriniş</string>
+  <string name="to_bases">Röyxatga</string>
+  <string name="bad_seal">Server sertifikati qabul qilinmadi</string>
+  <string name="bad_seal_text">Dastur ulanmaydi: server örniga boşqa kimdir javob berayotgan bölişi mumkin. Administratorga ayting.</string>
+  <string name="not_kept">Fayl saqlanmadi</string>
+</resources>

@@ -63,7 +63,7 @@ fn first_line(t: &str) -> &str { t.trim().lines().next().unwrap_or("").trim() }
 /// The first letter small: the words go on after others.
 fn small(t: &str) -> String { let mut c = t.chars(); c.next().map(|x| x.to_lowercase().chain(c).collect()).unwrap_or_default() }
 /// `Заказ 000125 от 25.12.2026 14:32:00` without its date: the time stands beside.
-fn undated(t: &str) -> &str { t.rfind(" от ").filter(|k| t[k + " от ".len()..].starts_with(|c: char| c.is_ascii_digit())).map_or(t, |k| &t[..k]) }
+use registr::langs::undated;
 
 /// `called`: how one object is called and how all of them are, for the metadata of the event.
 fn says(e: &Entry, called: &(String, String)) -> Says {

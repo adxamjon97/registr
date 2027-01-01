@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="03113bd2-7a27-58d0-9a61-27c133996a6a">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыРасчетов" category="Ref">
+				<xr:TypeId>525d298c-2cde-5db3-adef-79e61cfbfa99</xr:TypeId>
+				<xr:ValueId>72b5acd4-8960-5e67-a164-6fdae7c1dee8</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыРасчетов" category="Manager">
+				<xr:TypeId>3abe9596-6b82-505e-ac7d-44d9b18a9004</xr:TypeId>
+				<xr:ValueId>a77bb4b0-ff4a-5fca-86a9-b7037acdf8e0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыРасчетов" category="List">
+				<xr:TypeId>baaaded0-35c8-543c-bda1-a384cb454915</xr:TypeId>
+				<xr:ValueId>750747f2-645f-5630-972b-516a3a42e7bb</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыРасчетов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды расчётов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob-kitob turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of settlements</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="615d0593-50bd-5244-a4e3-9c5e1f2bb236"><Properties><Name>СПокупателем</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>С покупателем</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xaridor bilan</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>With a customer</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="9c970ba9-99cc-5f95-bcd7-518c49a37a59"><Properties><Name>СПоставщиком</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>С поставщиком</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yetkazuvçi bilan</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>With a supplier</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

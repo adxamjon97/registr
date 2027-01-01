@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<CommonModule uuid="c7f1cf53-ee62-55d5-af03-a42825567ddc">
+		<Properties><Name>ПроводкиДокументов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Проводки документов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hujjat yozuvlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Entries of documents</v8:content></v8:item></Synonym><Server>true</Server></Properties>
+	</CommonModule>
+</MetaDataObject>

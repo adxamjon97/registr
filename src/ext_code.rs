@@ -53,7 +53,9 @@ impl Hook {
             _ => return None,
         })
     }
-    fn ru(self) -> &'static str { match self { Self::Before => "&Перед", Self::After => "&После", Self::Around => "&Вместо", Self::Change => "&ИзменениеИКонтроль" } }
+    /// The word before a method: `&Вместо`.
+    #[must_use]
+    pub fn ru(self) -> &'static str { match self { Self::Before => "&Перед", Self::After => "&После", Self::Around => "&Вместо", Self::Change => "&ИзменениеИКонтроль" } }
 }
 
 /// A method in a text: its places and what stands around its name.
@@ -173,9 +175,9 @@ fn layout(text: &str) -> Result<Layout, String> {
 }
 
 /// A method of a module and what it is hooked on.
-pub(crate) struct Told { pub name: String, pub hooks: Vec<(Hook, String)> }
+pub(crate) struct Told { pub name: String, pub line: u32, pub hooks: Vec<(Hook, String)> }
 /// Methods of a module of an extension; none of one that cannot be read: a note says so.
-pub(crate) fn methods(text: &str) -> Vec<Told> { layout(text).map(|l| l.methods.into_iter().map(|m| Told { name: m.name, hooks: m.hooks }).collect()).unwrap_or_default() }
+pub(crate) fn methods(text: &str) -> Vec<Told> { layout(text).map(|l| l.methods.into_iter().map(|m| Told { name: m.name, line: m.line, hooks: m.hooks }).collect()).unwrap_or_default() }
 
 /// Whether a module of an extension has something for a module of the configuration; one that cannot be read may have.
 pub(crate) fn hooked(text: &str) -> bool { layout(text).is_ok_and(|l| l.methods.iter().any(|m| !m.hooks.is_empty())) }
@@ -391,10 +393,51 @@ pub fn place(text: &str, line: u32) -> Option<(String, u32)> {
     let past = text[at..end].matches('\n').count() as u32;
     Some((who.into(), number.parse::<u32>().ok()? + past.checked_sub(2)?))
 }
+/// Lines that are of extensions: whose, the number in its own module, the number in the woven one. Headings made here are not among them.
+#[must_use]
+pub(crate) fn spread(text: &str) -> Vec<(&str, u32, u32)> {
+    if !text.ends_with(END) { return vec![] }
+    let mut out = vec![];
+    let mut now: Option<(&str, u32)> = None;
+    for (line, number) in text.lines().zip(1u32..) {
+        if let Some(mark) = line.strip_prefix(MARK) { now = mark.split_once(' ').and_then(|(first, who)| Some((who, first.parse().ok()?))); continue }
+        let Some((who, own)) = &mut now else { continue };
+        out.push((*who, *own, number));
+        *own += 1;
+    }
+    out
+}
 /// `ОбщийМодуль.Код(57)` as people know it: `Расширение ОбщийМодуль.Код(3)`.
 pub(crate) fn told(shown: String, text: &str, line: u32) -> String {
     match place(text, line) {
         Some((who, own)) => format!("{who} {}", shown.replacen(&format!("({line})"), &format!("({own})"), 1)),
         None => shown,
     }
+}
+
+/// Where an extension already stands on a method: the line of its own one, counted from 1.
+pub(crate) fn standing(extension: &str, method: &str) -> Option<u32> {
+    let low = method.to_lowercase();
+    layout(extension).ok()?.methods.into_iter().find(|own| own.hooks.iter().any(|(_, target)| target.to_lowercase() == low)).map(|own| own.line)
+}
+/// The text of a method for an extension that stands on `method` of the module `text`.
+pub(crate) fn stub(text: &str, method: &str, name: &str, hook: Hook) -> Result<String, String> {
+    let all = layout(text)?;
+    let own = all.find(&method.to_lowercase()).ok_or_else(|| t!("В модуле нет метода «{name}»", name = method))?;
+    if own.func && matches!(hook, Hook::Before | Hook::After) { return Err(t!("У функции бывает только «Вместо» и «Изменение и контроль»").into()) }
+    // the platform wants the word of the hook next to the heading
+    let head = own.head(text, name, false);
+    let at = own.directives.iter().map(|directive| directive.len() + 2).sum::<usize>();
+    let (directives, heading) = head.split_at(at);
+    let begin = format!("{directives}{}(\"{}\")\n{heading}", hook.ru(), own.name);
+    Ok(match hook {
+        Hook::Change => {
+            // from the bracket on the text is the same, or the platform refuses the extension
+            let kind = if own.func { "Функция" } else { "Процедура" };
+            let later = if own.later { "Асинх " } else { "" };
+            format!("{directives}{}(\"{}\")\n{later}{kind} {name}{}\n", hook.ru(), own.name, &text[own.rest.clone()])
+        }
+        Hook::Around => format!("{begin}{}{}", own.call("ПродолжитьВызов", true), own.end()),
+        Hook::Before | Hook::After => format!("{begin}\t\n{}", own.end()),
+    })
 }

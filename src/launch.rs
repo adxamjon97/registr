@@ -99,7 +99,7 @@ impl Interp {
         let open = std::cell::Cell::new(0);
         let tell = || {
             if let Err(x) = i.ended_all() { say(format!("ошибка: {x}")) }
-            for m in i.messages.borrow_mut().drain(..) { say(format!("сообщение: {m}")) }
+            for m in i.messages.borrow_mut().drain(..).chain(i.notices.borrow_mut().drain(..)) { say(format!("сообщение: {m}")) }
             for a in std::mem::take(&mut *i.asks.borrow_mut()) {
                 use crate::form::{form, Ask};
                 open.set(open.get() + match a { Ask::Open(_) => 1, Ask::Close(_) => -1, _ => 0 });

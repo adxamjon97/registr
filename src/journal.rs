@@ -324,7 +324,7 @@ impl Interp {
         // as `Interp::name_of` says it, without a query and copies of the fields
         let f = d.fields.borrow();
         let g = |n: &str| m.field(n).and_then(|k| f.get(k)).map(Value::text).unwrap_or_default();
-        let title = if !stored { String::new() } else if matches!(m.kind, Kind::Document | Kind::Process) { format!("{} {} от {}", if m.synonym.is_empty() { &m.name } else { &m.synonym }, g("номер"), g("дата")) } else { g(if m.by_code { "код" } else { "наименование" }) };
+        let title = if !stored { String::new() } else if matches!(m.kind, Kind::Document | Kind::Process) { crate::langs::document(self.cfg.tongue(), if m.synonym.is_empty() { &m.name } else { &m.synonym }, &g("номер"), &g("дата")) } else { g(if m.by_code { "код" } else { "наименование" }) };
         let data = if stored { crate::db::ref_blob(&self.cfg, d.meta, &d.id.get()) } else { vec![] };
         self.journal_say(Level::Information, Said { event: event.into(), meta: format!("{}.{}", m.kind.ru(), m.name), data, text: title, ..Default::default() }, true)
     }

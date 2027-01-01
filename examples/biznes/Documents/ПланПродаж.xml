@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="90655c92-cf92-5623-bac1-31e0cb8c9e4d">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.ПланПродаж" category="Object">
+				<xr:TypeId>7b69c936-fe8c-58a5-a7a5-51c2b435bc0f</xr:TypeId>
+				<xr:ValueId>3d1c1fbc-5390-5979-a798-b5685fffeafd</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.ПланПродаж" category="Ref">
+				<xr:TypeId>02ebff85-168f-5653-9f24-3affb160bc10</xr:TypeId>
+				<xr:ValueId>3b53ef70-1f10-590d-96ca-0367370d1448</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.ПланПродаж" category="Selection">
+				<xr:TypeId>34babadd-a6e3-5696-b79b-4668d94dbbf5</xr:TypeId>
+				<xr:ValueId>301ce7bb-6c75-5e78-89b0-7fa30c9915a2</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.ПланПродаж" category="List">
+				<xr:TypeId>b850b341-4ec0-5651-ac80-0cc3ef7865f4</xr:TypeId>
+				<xr:ValueId>bf9510de-33c0-58f8-b452-0f3fd7d234b1</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.ПланПродаж" category="Manager">
+				<xr:TypeId>a040e744-d03d-5998-b432-4ce65397ea7a</xr:TypeId>
+				<xr:ValueId>ee0fe76c-2c61-5460-a11a-54a7a63aed59</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ПланПродаж</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>План продаж</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Savdo rejasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sales plan</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Document.ПланПродаж.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.ПланПродаж.Form.ФормаСписка</DefaultListForm><Posting>Deny</Posting><RegisterRecords></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="b69566ba-769d-54f7-9965-54b9cb3d304b"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="3dc72c02-8978-5f86-9c64-8d78aae8d400"><Properties><Name>Склад</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Склад</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ombor</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Warehouse</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="bf03fd11-b7c1-52c5-9a8b-070acc6aa95b"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="20a2b7d3-8c92-5bc5-8460-77270c65fcf2"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Izoh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comment</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<TabularSection uuid="120a9007-b347-54bf-ad53-b7234cf1807b"><InternalInfo><xr:GeneratedType name="DocumentTabularSection.ПланПродаж.Товары" category="TabularSection"><xr:TypeId>e10a8413-54d2-5cdd-b905-44f51ef93cb9</xr:TypeId><xr:ValueId>1d7bbbd0-9542-5042-8435-3b6c72d80169</xr:ValueId></xr:GeneratedType><xr:GeneratedType name="DocumentTabularSectionRow.ПланПродаж.Товары" category="TabularSectionRow"><xr:TypeId>e7d35b08-e23d-5ba1-b96d-8c98fe778a98</xr:TypeId><xr:ValueId>30cd0e98-8c07-5a1e-8d36-b55ab836680f</xr:ValueId></xr:GeneratedType></InternalInfo><Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovarlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods</v8:content></v8:item></Synonym></Properties><ChildObjects>
+				<Attribute uuid="db48aca6-4e93-5ba9-a545-b86415e67cd8"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+				<Attribute uuid="ea58fd9c-d835-5c5a-9074-e4ecf897c6ae"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Quantity</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			</ChildObjects></TabularSection>
+			<Form>ФормаДокумента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

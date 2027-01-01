@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="fd4dee17-8f38-5d7c-9854-fa48af10474e">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.СтатьиДоходовИРасходов" category="Object">
+				<xr:TypeId>1a330b41-ee88-52f5-938d-4f7c81f0cae2</xr:TypeId>
+				<xr:ValueId>a729910b-e9ae-5274-b812-aee97be6da1d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.СтатьиДоходовИРасходов" category="Ref">
+				<xr:TypeId>9d1c2f3f-be97-5363-8f8e-c3602c58201f</xr:TypeId>
+				<xr:ValueId>873bc011-5f27-51b4-909b-91e0b0f7456b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.СтатьиДоходовИРасходов" category="Selection">
+				<xr:TypeId>6509906f-6b4d-52da-b635-55b6f2df1167</xr:TypeId>
+				<xr:ValueId>5f83098d-ed7b-54cb-be70-88cf432eb4de</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.СтатьиДоходовИРасходов" category="List">
+				<xr:TypeId>dd7af718-6409-5907-bc9b-6262f2140864</xr:TypeId>
+				<xr:ValueId>ae696ed8-816a-5a8a-837e-8acd02773df0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.СтатьиДоходовИРасходов" category="Manager">
+				<xr:TypeId>cfb12b11-d2a6-5be4-bcd6-11cf980f3bd3</xr:TypeId>
+				<xr:ValueId>e0fecfbe-79d9-5c36-b88b-005c52916825</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СтатьиДоходовИРасходов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статьи доходов и расходов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Daromad va xarajat moddalari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Items of income and expenses</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>100</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects>
+			<Attribute uuid="943a3074-4aac-5a53-af0a-178f516c2fe2"><Properties><Name>СчетРасходов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Счёт расходов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xarajat sçyoti</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Expense account</v8:content></v8:item></Synonym><Type><v8:Type>cfg:ChartOfAccountsRef.СчетаУчета</v8:Type></Type></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

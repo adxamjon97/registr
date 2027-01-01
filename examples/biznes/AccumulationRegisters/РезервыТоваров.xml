@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="fbb496c8-94d9-5bfc-8d5b-52849b46ebff">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.РезервыТоваров" category="Record">
+				<xr:TypeId>b2518f9a-3adb-57af-83ae-c559aed2f0ec</xr:TypeId>
+				<xr:ValueId>a1601b32-9b4e-5541-af19-47e947a05548</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.РезервыТоваров" category="Manager">
+				<xr:TypeId>2ea070ce-d2d8-568b-98f8-54cc9ba2f61e</xr:TypeId>
+				<xr:ValueId>f715ec38-6547-5e7e-ad9b-7b64623f1f5d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.РезервыТоваров" category="Selection">
+				<xr:TypeId>761a339c-476d-5abe-b5e0-af3ea4817b93</xr:TypeId>
+				<xr:ValueId>3cfac68c-7ec2-5c7b-b793-e96f77547958</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.РезервыТоваров" category="List">
+				<xr:TypeId>0cf905a9-5fa9-58e7-b814-1f6fafc9f611</xr:TypeId>
+				<xr:ValueId>b14fa9ef-2683-5d84-954d-8415a08052e5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.РезервыТоваров" category="RecordSet">
+				<xr:TypeId>b72c1ac4-ecfb-5ada-a156-6f060bd369b4</xr:TypeId>
+				<xr:ValueId>104066e2-1db5-5daf-84e4-6f9d3a9a42c1</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.РезервыТоваров" category="RecordKey">
+				<xr:TypeId>8e9d9bde-b8ff-546f-8e1f-128af4abe956</xr:TypeId>
+				<xr:ValueId>0bde30c8-c259-5f24-9475-b2840d6de456</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>РезервыТоваров</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Резервы товаров</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar zaxirasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Reserved goods</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="e6cd9046-6431-5f9e-9709-c36b02b7619b"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Quantity</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="e2d3bacc-37fd-58ac-bd80-16984ff6c2d5"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Dimension>
+			<Dimension uuid="6b13afb9-b3e8-5bb9-8b62-0ec9bc97ab3b"><Properties><Name>Склад</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Склад</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ombor</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Warehouse</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type></Properties></Dimension>
+			<Dimension uuid="f91842f6-e6cc-5fc7-95cf-886a8854576f"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+			<Dimension uuid="ec6f09aa-fb06-5787-8982-5d5d05120273"><Properties><Name>Заказ</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Заказ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Buyurtma</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Order</v8:content></v8:item></Synonym><Type><v8:Type>cfg:DocumentRef.ЗаказПокупателя</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

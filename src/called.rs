@@ -90,7 +90,7 @@ impl Interp {
         }
         let mut f: Vec<_> = of.iter().map(|k| o.fields[*k].clone()).collect();
         f.extend(usual);
-        for (id, row) in self.rows_of(m, ids, f)? { say(id, &row, &|| Self::name_of(o, &row[of.len()..]))? }
+        for (id, row) in self.rows_of(m, ids, f)? { say(id, &row, &|| self.name_of(o, &row[of.len()..]))? }
         Ok(out)
     }
     /// The texts of all references among these values, asked for together. Empty ones are not among them.

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="b3805366-531d-507b-ba78-65aa74f63521">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.Сотрудники" category="Object">
+				<xr:TypeId>4ddceefe-310b-5371-92b0-7ae7178e2753</xr:TypeId>
+				<xr:ValueId>17b5e3d4-e77a-5b88-92d3-71987f994414</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.Сотрудники" category="Ref">
+				<xr:TypeId>704a2c0f-8ca3-5db9-a327-be747df33d34</xr:TypeId>
+				<xr:ValueId>e7ef565c-092f-5710-8abb-ff87046199f3</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.Сотрудники" category="Selection">
+				<xr:TypeId>4e50e973-60a4-545f-80e9-92f95280ce82</xr:TypeId>
+				<xr:ValueId>7edd96b8-d313-578b-bcdd-cd867e46dc45</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.Сотрудники" category="List">
+				<xr:TypeId>39607571-68b4-5143-bd8f-ff9a6e6b5c6b</xr:TypeId>
+				<xr:ValueId>c47baf79-ed5c-5787-a4a9-6be47690bb7f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.Сотрудники" category="Manager">
+				<xr:TypeId>5900ad7c-7f09-5473-8ddb-b0aa500280de</xr:TypeId>
+				<xr:ValueId>046da23c-8a32-5286-a07d-688f1a9f3bbf</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Сотрудники</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сотрудники</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xodimlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Employees</v8:content></v8:item></Synonym><CodeLength>4</CodeLength><DescriptionLength>100</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects>
+			<Attribute uuid="006bec06-665e-5490-ad5a-5270ec623bca"><Properties><Name>Должность</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Должность</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Lavozim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Position</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>100</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="3d7c1c9e-cafe-50de-b6c5-f5d5d6c24ecb"><Properties><Name>Телефон</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Телефон</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Telefon</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Telephone</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>50</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="cec3b034-62ec-595f-b5fe-d8703df72d77"><Properties><Name>Пользователь</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Имя пользователя</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Foydalanuvçi nomi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>User name</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>100</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type><Indexing>Index</Indexing></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

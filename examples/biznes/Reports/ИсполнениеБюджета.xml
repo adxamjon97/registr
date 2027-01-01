@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="6f83a965-a893-5c96-8359-2275a0671257">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ИсполнениеБюджета" category="Object">
+				<xr:TypeId>4a332588-e982-5fbf-8532-053b3e0b55f9</xr:TypeId>
+				<xr:ValueId>0293ebef-44b5-5d56-8340-01fe595cc4e4</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ИсполнениеБюджета" category="Manager">
+				<xr:TypeId>ec60736f-8e92-5d75-b854-05b64823d60f</xr:TypeId>
+				<xr:ValueId>b634d60b-4ed3-5d74-a81a-0a46d0bdba5b</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИсполнениеБюджета</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Исполнение бюджета</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Byudjet bajarilişi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Budget against facts</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ИсполнениеБюджета.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

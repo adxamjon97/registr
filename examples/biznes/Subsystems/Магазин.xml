@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Subsystem uuid="00e565df-c5c0-534e-a759-6d5c89350fe7">
+		<Properties><Name>Магазин</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Магазин</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Dökon</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Shop</v8:content></v8:item></Synonym><IncludeInCommandInterface>true</IncludeInCommandInterface><Content><xr:Item xsi:type="xr:MDObjectRef">CommonCommand.РабочееМестоКассира</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.КассоваяСмена</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.ЧекПокупателя</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.ПродажиМагазина</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Catalog.Скидки</xr:Item><xr:Item xsi:type="xr:MDObjectRef">CommonCommand.БонусыПокупателя</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Catalog.ГруппыПокупателей</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Catalog.КассовыеМеста</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.УстановкаЦен</xr:Item></Content></Properties>
+		<ChildObjects/>
+	</Subsystem>
+</MetaDataObject>

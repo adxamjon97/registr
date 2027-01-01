@@ -18,8 +18,11 @@
 			<Subsystem>Настройки</Subsystem>
 			<Role>Администратор</Role>
 			<Role>Продавец</Role>
+			<Role>Кассир</Role>
 			<CommonTemplate>Registr_Страница_РабочееМестоРуководителя</CommonTemplate>
+			<CommonCommand>ОткрытьКассу</CommonCommand>
 			<CommonModule>Торговля</CommonModule>
+			<CommonForm>Касса</CommonForm>
 			<CommonForm>РабочийСтолРуководителя</CommonForm>
 			<HTTPService>Остатки</HTTPService>
 			<Constant>Организация</Constant>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="69fad3c4-4755-5867-851e-8ccd17400ee4">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.БонусыПокупателей" category="Record">
+				<xr:TypeId>af9e608d-a4e7-50a1-8a11-820baedb4b56</xr:TypeId>
+				<xr:ValueId>e40bac6f-1fc0-54a3-9c77-fd7656920a7d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.БонусыПокупателей" category="Manager">
+				<xr:TypeId>750220af-ff00-55c9-b8c1-dc0ec58fb0d2</xr:TypeId>
+				<xr:ValueId>68d284fd-f02c-532d-ad0c-52f7b58941e3</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.БонусыПокупателей" category="Selection">
+				<xr:TypeId>8095b44a-a1cf-5254-9ec4-49f6c47a7f72</xr:TypeId>
+				<xr:ValueId>4a12731e-e1b6-56fa-ae33-5e2a480cedd6</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.БонусыПокупателей" category="List">
+				<xr:TypeId>b2952125-9dc2-547d-8578-ec422aeba232</xr:TypeId>
+				<xr:ValueId>7cd93e60-8b4f-5b9d-b464-a92d28984441</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.БонусыПокупателей" category="RecordSet">
+				<xr:TypeId>6bdb01fd-84d7-5563-b78b-ac067a767041</xr:TypeId>
+				<xr:ValueId>b22a0e2e-8e7e-5c3c-b792-dd3193d29d69</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.БонусыПокупателей" category="RecordKey">
+				<xr:TypeId>dd623347-6b1e-5461-837f-701d48865ed9</xr:TypeId>
+				<xr:ValueId>3ed87e46-9bef-5986-b544-19c7f4390718</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>БонусыПокупателей</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Бонусы покупателей</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mijozlar bonusi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Bonuses of customers</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="79147102-ca69-5194-a2a4-e8c80f09c6f6"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="032403e2-ef1f-5062-adfd-2d1fe38508a6"><Properties><Name>Покупатель</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Покупатель</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xaridor</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Customer</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Контрагенты</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

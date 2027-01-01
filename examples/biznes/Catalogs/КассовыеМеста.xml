@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="165114cf-cba8-5bc1-8a66-05dce673e535">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.КассовыеМеста" category="Object">
+				<xr:TypeId>ab076a8a-2ec0-5d47-bf32-0acd15fac3b3</xr:TypeId>
+				<xr:ValueId>b71df497-31f8-53ae-99b4-cc62bef61721</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.КассовыеМеста" category="Ref">
+				<xr:TypeId>958a48fc-7d18-575a-b776-44e41934dac7</xr:TypeId>
+				<xr:ValueId>48450c00-049d-5dad-84fa-250797b2b307</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.КассовыеМеста" category="Selection">
+				<xr:TypeId>6b372ae0-3cde-551a-beea-5f898134551f</xr:TypeId>
+				<xr:ValueId>bd57fbb1-3e21-5237-9e19-9c2a58d019b4</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.КассовыеМеста" category="List">
+				<xr:TypeId>89bd8c51-548e-5449-91f1-d261b702b41d</xr:TypeId>
+				<xr:ValueId>4b0360ec-af3a-5f1e-b358-6cdb416d25bd</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.КассовыеМеста" category="Manager">
+				<xr:TypeId>99353a5d-bb22-5a1f-92d0-6cbc15cab298</xr:TypeId>
+				<xr:ValueId>5492d845-c0c6-518e-b307-d8a66d162054</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>КассовыеМеста</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Кассовые места</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kassalar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Tills</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>50</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects>
+			<Attribute uuid="bea9e296-826c-5037-8df6-ceda62076707"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="4754787f-67eb-544b-9576-f75592f57d3d"><Properties><Name>Склад</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Склад</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ombor</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Warehouse</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="0c20241a-2e74-59da-987d-c4e49069d201"><Properties><Name>ДенежныйСчет</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Касса или счёт</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kassa yoki hisob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cash or account</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ДенежныеСчета</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="9c04c22f-dbbf-5088-ad0c-e4463923c8ba"><Properties><Name>СчетКарт</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Деньги по картам</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Karta puli tuşadigan hisob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Money from cards</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ДенежныеСчета</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="0efe6021-e69c-5932-bd70-22e2d3e5549d"><Properties><Name>Контрагент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Контрагент</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kontragent</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Partner</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Контрагенты</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

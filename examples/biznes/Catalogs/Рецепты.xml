@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="fdf9be97-4e64-5949-b548-34c3b9d0fdeb">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.Рецепты" category="Object">
+				<xr:TypeId>770c8329-9082-5fc7-b833-fca1a91036ca</xr:TypeId>
+				<xr:ValueId>529a8b63-5792-5603-a15a-bc17148acf25</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.Рецепты" category="Ref">
+				<xr:TypeId>b5914078-763a-553a-aee8-938d93e2c521</xr:TypeId>
+				<xr:ValueId>97f5b476-9be7-5ea1-a40e-e23876138845</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.Рецепты" category="Selection">
+				<xr:TypeId>90c71589-c924-5e97-98af-70a355251e31</xr:TypeId>
+				<xr:ValueId>ba5005be-db33-59fc-86cd-1f9991570a15</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.Рецепты" category="List">
+				<xr:TypeId>a739a517-d6c9-5a4e-a01d-7506997e2bcd</xr:TypeId>
+				<xr:ValueId>2c9875fd-5341-574b-8b3f-30d96e91910b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.Рецепты" category="Manager">
+				<xr:TypeId>d07039b5-b364-51eb-8f08-9c74d2077fce</xr:TypeId>
+				<xr:ValueId>002f792e-9a5e-52ba-a840-960ade4135ab</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Рецепты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Рецепты</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Retseptlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Recipes</v8:content></v8:item></Synonym><CodeLength>6</CodeLength><DescriptionLength>150</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Catalog.Рецепты.Form.ФормаЭлемента</DefaultObjectForm></Properties>
+		<ChildObjects>
+			<Attribute uuid="04bcb963-fcbf-542a-a334-9ab626ff9315"><Properties><Name>Изделие</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Изделие</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mahsulot</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Product</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><FillChecking>ShowError</FillChecking><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="6a4cee99-e676-5ca4-9a77-6856e292f00b"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Quantity</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="f7a69ab0-69b9-5cb9-b7e8-1d195d619774"><Properties><Name>Основной</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Основной</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Asosiy</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Main</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<TabularSection uuid="264d3ac2-38c1-5c58-8db7-f26ba46fee90"><InternalInfo><xr:GeneratedType name="CatalogTabularSection.Рецепты.Товары" category="TabularSection"><xr:TypeId>712bc862-70c0-5735-afeb-7a92744daeb3</xr:TypeId><xr:ValueId>c79ef098-36ed-5241-8813-c4f129b2940a</xr:ValueId></xr:GeneratedType><xr:GeneratedType name="CatalogTabularSectionRow.Рецепты.Товары" category="TabularSectionRow"><xr:TypeId>f0728f56-fe89-5e76-8af3-04f17e983e85</xr:TypeId><xr:ValueId>40c57639-e53a-5938-9d4d-9042fc4bb23a</xr:ValueId></xr:GeneratedType></InternalInfo><Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovarlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods</v8:content></v8:item></Synonym></Properties><ChildObjects>
+				<Attribute uuid="37b8261d-0bdf-5b29-baa2-caab66c7ff62"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+				<Attribute uuid="36b36824-492c-5ebc-b25f-07a58b806411"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Quantity</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+				<Attribute uuid="db6fec8c-f7b2-51c7-9fd1-d1c33c547552"><Properties><Name>Цена</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Цена</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narxi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Price</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			</ChildObjects></TabularSection>
+			<Form>ФормаЭлемента</Form>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

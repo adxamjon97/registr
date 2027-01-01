@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="0af2d371-f1da-5956-b8ff-1490b8891830">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыДенежныхСчетов" category="Ref">
+				<xr:TypeId>3469a390-2076-5689-ad47-a102e3592816</xr:TypeId>
+				<xr:ValueId>7ab51fc4-f82a-56bf-a773-951c2e11e07f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыДенежныхСчетов" category="Manager">
+				<xr:TypeId>24ce247d-3d67-5e4d-96e4-a195413d06fc</xr:TypeId>
+				<xr:ValueId>b8c87cd8-9aa4-5924-a3c4-f556dcd63a45</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыДенежныхСчетов" category="List">
+				<xr:TypeId>c265a6dd-898b-5a71-88bb-dd1bc083fac8</xr:TypeId>
+				<xr:ValueId>fa6c5726-7274-551f-8f5e-9acd529f791b</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыДенежныхСчетов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды денежных счетов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Pul hisobi turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of money accounts</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="8e048323-1a5b-56d9-99c3-37e2ecfab4ef"><Properties><Name>Касса</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Касса</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kassa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cash</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="32424b07-64cb-515e-a3f4-955cffaa730c"><Properties><Name>Банк</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Банк</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bank</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Bank</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

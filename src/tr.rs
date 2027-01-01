@@ -4,7 +4,7 @@ use crate::langs::{self, Lang};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt::{Display, Write};
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::LazyLock;
 
 /// Codes and names of the languages, each name in its own one. Russian is the first: it is what the code holds.
@@ -15,11 +15,12 @@ pub const TABLE: &str = include_str!("tr.txt");
 static WORDS: LazyLock<HashMap<&'static str, [&'static str; OTHER]>> = LazyLock::new(|| read(TABLE));
 /// The language of the whole program. Until a window has chosen one it is Russian: programs without a window and tests do not depend on the machine.
 static NOW: AtomicUsize = AtomicUsize::new(0);
+static CHOSEN: AtomicBool = AtomicBool::new(false);
 thread_local! { /** One thread may speak another language: a test. */ static HERE: Cell<Option<usize>> = const { Cell::new(None) }; }
 
 fn read(t: &'static str) -> HashMap<&'static str, [&'static str; OTHER]> {
-    // the few texts with a line break live as long as the program
-    let clean = |s: &'static str| -> &'static str { if s.contains("\\n") { Box::leak(s.replace("\\n", "\n").into_boxed_str()) } else { s } };
+    // the few texts with a line break or a quotation mark, written as in code, live as long as the program
+    let clean = |s: &'static str| -> &'static str { if s.contains('\\') { Box::leak(s.replace("\\n", "\n").replace("\\\"", "\"").into_boxed_str()) } else { s } };
     t.lines().filter(|l| !l.starts_with('#')).filter_map(|l| { let mut c = l.split('\t').map(clean); Some((c.next()?, [c.next()?, c.next()?])) }).collect()
 }
 fn at() -> usize { HERE.get().unwrap_or_else(|| NOW.load(Relaxed)) }
@@ -29,7 +30,9 @@ pub fn code() -> &'static str { LANGS[at()].0 }
 /// How it says months, days and dates.
 pub fn lang() -> &'static Lang { langs::of(code()) }
 /// Everything is said in this language from now on; an unknown one is Russian.
-pub fn set(code: &str) { NOW.store(number(code).unwrap_or(0), Relaxed) }
+pub fn set(code: &str) { NOW.store(number(code).unwrap_or(0), Relaxed); CHOSEN.store(true, Relaxed) }
+/// The code of the language a window has chosen; none in a program without a window.
+pub fn chosen() -> Option<&'static str> { CHOSEN.load(Relaxed).then(code) }
 /// The same for this thread only, while `f` runs.
 pub fn within<T>(code: &str, f: impl FnOnce() -> T) -> T {
     struct Back(Option<usize>);
@@ -106,6 +109,7 @@ mod tests {
         for (n, ru, uz, en) in [(1, "1 место", "1 joy", "1 place"), (3, "3 места", "3 joy", "3 places"), (12, "12 мест", "12 joy", "12 places")] {
             assert_eq!(["ru", "uz", "en"].map(|l| within(l, || t!("{n} {n|место|места|мест}", n))), [ru, uz, en]);
         }
+        assert!(within("uz", || t!("Имена слева это области в коде: ПолучитьОбласть(\"Строка\"). Параметр пишется в угловых скобках: <Товар>.")).contains("GetArea(\"Row\")"));
         // no translation, no value, a strange bracket: nothing is lost
         assert_eq!(within("uz", || fill("Нет «{x}» {y} {", &[("x", &5)])), "Нет «5» {y} {");
         assert_eq!(within("uz", || tr("Склад").to_string()), "Склад");

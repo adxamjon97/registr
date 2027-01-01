@@ -11,7 +11,7 @@ type R<T> = Result<T, String>;
 /// The number of the form itself.
 pub const FORM: i64 = 0;
 /// Lines of XML between which the indent of their place stands.
-type Piece = Vec<String>;
+pub(crate) type Piece = Vec<String>;
 
 /// An element of the tree. `inner`: a bar that its owner has by itself, it is neither moved nor removed.
 #[derive(Clone, PartialEq, Debug)]
@@ -71,7 +71,7 @@ pub fn holds(tag: &str) -> bool { matches!(tag, "Form" | "UsualGroup" | "Pages" 
 // ---- the text ----
 
 /// Text without lines to lines: `<a><b>x</b></a>` becomes three of them.
-fn pretty(x: &str, nl: &str) -> Piece {
+pub(crate) fn pretty(x: &str, nl: &str) -> Piece {
     let (mut out, mut deep, mut at): (Piece, usize, usize) = (vec![], 0, 0);
     while let Some(i) = x[at..].find('<') {
         let from = at + i;
@@ -95,8 +95,8 @@ fn wrapped(mut p: Piece, tag: &str, nl: &str) -> Piece {
     p
 }
 /// Tabs before the line where something begins.
-fn indent(body: &str, at: usize) -> &str { let line = body[..at].rfind('\n').map_or(0, |i| i + 1); let l = &body[line..]; &l[..l.len() - l.trim_start_matches(['\t', ' ']).len()] }
-fn ends(body: &str) -> &'static str { if body.contains("\r\n") { "\r\n" } else { "\n" } }
+pub(crate) fn indent(body: &str, at: usize) -> &str { let line = body[..at].rfind('\n').map_or(0, |i| i + 1); let l = &body[line..]; &l[..l.len() - l.trim_start_matches(['\t', ' ']).len()] }
+pub(crate) fn ends(body: &str) -> &'static str { if body.contains("\r\n") { "\r\n" } else { "\n" } }
 /// The element as lines, to stand under another indent.
 fn cut_out(body: &str, n: N) -> Piece {
     let (r, old) = (n.range(), indent(body, n.range().start));
@@ -113,7 +113,7 @@ fn cut_out(body: &str, n: N) -> Piece {
     out
 }
 /// Where a new child goes and what is written there: after those that stand before it by the order of the platform.
-fn child_at(body: &str, up: N, tag: &str, order: &str, p: Piece) -> (Range<usize>, String) {
+pub(crate) fn child_at(body: &str, up: N, tag: &str, order: &str, p: Piece) -> (Range<usize>, String) {
     let nl = ends(body);
     let rank = |t: &str| order.split(' ').position(|x| x == t);
     let all: Vec<N> = up.children().filter(|c| c.is_element()).collect();
@@ -131,7 +131,7 @@ fn child_at(body: &str, up: N, tag: &str, order: &str, p: Piece) -> (Range<usize
     (r, format!("{head}>{inner}</{name}>"))
 }
 /// A node with its line; a container that is left empty goes with it.
-fn away(body: &str, n: N) -> (Range<usize>, String) {
+pub(crate) fn away(body: &str, n: N) -> (Range<usize>, String) {
     let r = n.range();
     let Some(up) = n.parent().filter(|p| p.is_element()) else { return (r, String::new()) };
     if up.children().filter(|c| c.is_element()).count() == 1 && up.children().all(|c| !c.is_text() || c.text().is_none_or(|t| t.trim().is_empty())) {
@@ -750,9 +750,12 @@ pub fn region(all: &[Element], id: i64) -> String {
     let table = std::iter::successors(all.iter().find(|e| e.id == id), |e| all.iter().find(|x| x.id == e.up && x.id != e.id)).find(|e| e.tag == "Table");
     table.map_or("ОбработчикиСобытийЭлементовШапкиФормы".into(), |t| format!("ОбработчикиСобытийЭлементовТаблицыФормы{}", t.name))
 }
-/// A new procedure in its region, or after the last one when the module has no such region.
+/// A new procedure in its region; a module without regions gets it after the last one. `at` may be empty: a module of an object knows no client.
 pub fn put_method(code: &str, name: &str, at: &str, params: &str, region: &str) -> Put {
-    let new = crate::tongue::like(code, format!("&{at}\nПроцедура {name}({params})\n  \nКонецПроцедуры\n"));
+    let whole = crate::regions::with_region(code, region);
+    let code = whole.as_deref().unwrap_or(code);
+    let directive = if at.is_empty() { String::new() } else { format!("&{at}\n") };
+    let new = crate::tongue::like(code, format!("{directive}Процедура {name}({params})\n  \nКонецПроцедуры\n"));
     let first = |l: &str| l.trim_start().split(|c: char| c.is_whitespace()).next().unwrap_or("").to_lowercase();
     let (mut from, mut deep, mut end) = (0, None, None);
     for l in code.split_inclusive('\n') {
@@ -768,10 +771,10 @@ pub fn put_method(code: &str, name: &str, at: &str, params: &str, region: &str) 
     let mut last = 0;
     let mut to = 0;
     for l in code.split_inclusive('\n') { to += l.len(); if matches!(first(l).split(['/', ';']).next().unwrap_or(""), "конецпроцедуры" | "конецфункции" | "endprocedure" | "endfunction" | "amaltamom" | "funksiyatamom") { last = to } }
-    let at = end.unwrap_or(if last > 0 { last } else { code.len() });
-    let (a, b) = (code[..at].trim_end(), &code[at..]);
+    let cut = end.unwrap_or(if last > 0 { last } else { code.len() });
+    let (a, b) = (code[..cut].trim_end(), &code[cut..]);
     let gap = if a.is_empty() { "" } else { "\n\n" };
     let after = if b.trim().is_empty() { "" } else if b.starts_with(['\n', '\r']) { "" } else { "\n" };
     let head = format!("{a}{gap}");
-    Put { line: head.matches('\n').count() + 3, code: format!("{head}{new}{after}{b}") }
+    Put { line: head.matches('\n').count() + if at.is_empty() { 2 } else { 3 }, code: format!("{head}{new}{after}{b}") }
 }

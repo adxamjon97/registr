@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="c8b9b8a8-aba8-5633-a6c8-b04034308073">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ИтогиСтадий" category="Ref">
+				<xr:TypeId>dff1f068-6f1b-5d3b-bc9b-b4698e68e12d</xr:TypeId>
+				<xr:ValueId>ba97acff-a54b-5cec-8a53-989beefcfc4f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ИтогиСтадий" category="Manager">
+				<xr:TypeId>4e874e03-74e8-5175-9e46-d90020f0793c</xr:TypeId>
+				<xr:ValueId>8c348201-aa0d-5645-9e9b-0bc16177236a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ИтогиСтадий" category="List">
+				<xr:TypeId>45f7effd-1a5f-5949-883a-559126267241</xr:TypeId>
+				<xr:ValueId>1f4e6bcc-170d-528f-85af-a1e2406be00e</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИтогиСтадий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Итоги стадий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bosqiç natijalari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Outcomes of stages</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="978c3828-5f92-5515-a69e-8b54e20b15b1"><Properties><Name>ВРаботе</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>В работе</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Işda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>In progress</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="d4296826-0642-5531-9417-03eda7727426"><Properties><Name>Успех</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Успех</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Muvaffaqiyat</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Success</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="c7086b7f-768c-5fd6-9cb8-07d64438c01a"><Properties><Name>Отказ</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Отказ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Rad etildi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Refused</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

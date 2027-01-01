@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"><ChildItems>
+<Button name="ЗаполнитьПоОстаткам" id="47"><Type>CommandBarButton</Type><CommandName>Form.Command.ЗаполнитьПоОстаткам</CommandName><ExtendedTooltip name="ЗаполнитьПоОстаткамРасширеннаяПодсказка" id="48"/></Button>
+</ChildItems></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаНомер" id="10"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаНомерРасширеннаяПодсказка" id="11"/><ChildItems>
+<InputField name="Номер" id="1"><DataPath>Объект.Number</DataPath><ContextMenu name="НомерКонтекстноеМеню" id="2"/><ExtendedTooltip name="НомерРасширеннаяПодсказка" id="3"/></InputField>
+<InputField name="Дата" id="4"><DataPath>Объект.Date</DataPath><ContextMenu name="ДатаКонтекстноеМеню" id="5"/><ExtendedTooltip name="ДатаРасширеннаяПодсказка" id="6"/></InputField>
+<InputField name="Организация" id="7"><DataPath>Объект.Организация</DataPath><ContextMenu name="ОрганизацияКонтекстноеМеню" id="8"/><ExtendedTooltip name="ОрганизацияРасширеннаяПодсказка" id="9"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаШапка" id="18"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаШапкаРасширеннаяПодсказка" id="19"/><ChildItems>
+<InputField name="Склад" id="12"><DataPath>Объект.Склад</DataPath><ContextMenu name="СкладКонтекстноеМеню" id="13"/><ExtendedTooltip name="СкладРасширеннаяПодсказка" id="14"/></InputField>
+<InputField name="Статья" id="15"><DataPath>Объект.Статья</DataPath><ContextMenu name="СтатьяКонтекстноеМеню" id="16"/><ExtendedTooltip name="СтатьяРасширеннаяПодсказка" id="17"/></InputField>
+</ChildItems></UsualGroup>
+<Table name="Товары" id="35"><DataPath>Объект.Товары</DataPath><ContextMenu name="ТоварыКонтекстноеМеню" id="37"/><AutoCommandBar name="ТоварыКоманднаяПанель" id="36"/><ExtendedTooltip name="ТоварыРасширеннаяПодсказка" id="38"/><ChildItems>
+<LabelField name="ТоварыНомерСтроки" id="20"><DataPath>Объект.Товары.LineNumber</DataPath><ContextMenu name="ТоварыНомерСтрокиКонтекстноеМеню" id="21"/><ExtendedTooltip name="ТоварыНомерСтрокиРасширеннаяПодсказка" id="22"/></LabelField>
+<InputField name="ТоварыНоменклатура" id="23"><DataPath>Объект.Товары.Номенклатура</DataPath><ContextMenu name="ТоварыНоменклатураКонтекстноеМеню" id="24"/><ExtendedTooltip name="ТоварыНоменклатураРасширеннаяПодсказка" id="25"/><Events><Event name="OnChange">ТоварыНоменклатураПриИзменении</Event></Events></InputField>
+<InputField name="ТоварыКоличествоУчет" id="26"><DataPath>Объект.Товары.КоличествоУчет</DataPath><ReadOnly>true</ReadOnly><ContextMenu name="ТоварыКоличествоУчетКонтекстноеМеню" id="27"/><ExtendedTooltip name="ТоварыКоличествоУчетРасширеннаяПодсказка" id="28"/></InputField>
+<InputField name="ТоварыКоличество" id="29"><DataPath>Объект.Товары.Количество</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>По факту</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Aslida</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Counted</v8:content></v8:item></Title><ContextMenu name="ТоварыКоличествоКонтекстноеМеню" id="30"/><ExtendedTooltip name="ТоварыКоличествоРасширеннаяПодсказка" id="31"/></InputField>
+<InputField name="ТоварыЦена" id="32"><DataPath>Объект.Товары.Цена</DataPath><ContextMenu name="ТоварыЦенаКонтекстноеМеню" id="33"/><ExtendedTooltip name="ТоварыЦенаРасширеннаяПодсказка" id="34"/></InputField>
+</ChildItems></Table>
+<UsualGroup name="ГруппаПодвал" id="45"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаПодвалРасширеннаяПодсказка" id="46"/><ChildItems>
+<InputField name="Ответственный" id="39"><DataPath>Объект.Ответственный</DataPath><ContextMenu name="ОтветственныйКонтекстноеМеню" id="40"/><ExtendedTooltip name="ОтветственныйРасширеннаяПодсказка" id="41"/></InputField>
+<InputField name="Комментарий" id="42"><DataPath>Объект.Комментарий</DataPath><ContextMenu name="КомментарийКонтекстноеМеню" id="43"/><ExtendedTooltip name="КомментарийРасширеннаяПодсказка" id="44"/></InputField>
+</ChildItems></UsualGroup>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:DocumentObject.Инвентаризация</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+</Attributes>
+<Commands>
+<Command name="ЗаполнитьПоОстаткам" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Заполнить по остаткам</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qoldiq böyiça töldiriş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Fill with what is in stock</v8:content></v8:item></Title><Action>ЗаполнитьПоОстаткам</Action></Command>
+</Commands>
+</Form>

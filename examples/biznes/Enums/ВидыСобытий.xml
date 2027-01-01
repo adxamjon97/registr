@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="5ad0e485-ab4d-5644-a83e-a1bc716619e5">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыСобытий" category="Ref">
+				<xr:TypeId>03e33d77-1c18-5284-8f76-b3984296f863</xr:TypeId>
+				<xr:ValueId>cfaec444-2957-5526-915e-1dd948ca0d2f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыСобытий" category="Manager">
+				<xr:TypeId>96a0a64f-27bc-56fa-bd5b-c8a647767a86</xr:TypeId>
+				<xr:ValueId>fd3ce6a6-eba6-5fd5-b1f9-ac46464a9f69</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыСобытий" category="List">
+				<xr:TypeId>634f4e65-b06d-52e2-9396-dfbefbb116fe</xr:TypeId>
+				<xr:ValueId>94479065-0874-572f-9a78-465fc5c9d6db</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыСобытий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды событий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Voqea turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of events</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="f31c274d-dde7-5bc3-a4d5-d344e8066e58"><Properties><Name>ТелефонныйЗвонок</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Звонок</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qönğiroq</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Call</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="38e585de-2e2c-59f1-ae04-fbd79276237d"><Properties><Name>Встреча</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Встреча</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Uçraşuv</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Meeting</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="7a2d5f33-42f0-56db-8121-5578b4a19d1a"><Properties><Name>Поручение</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Задача</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Vazifa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Task</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="2f6c7c34-b3d4-577a-81b8-ecca468ef643"><Properties><Name>Письмо</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Письмо</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xat</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Letter</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

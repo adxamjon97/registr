@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="3340b2c4-b6e2-55be-835b-67d133cb5712">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.ДенежныеСчета" category="Object">
+				<xr:TypeId>6852bf90-b337-54e6-8adf-8348e21af91b</xr:TypeId>
+				<xr:ValueId>d0cb44d8-ab2a-54c0-b675-e612ed9673e5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.ДенежныеСчета" category="Ref">
+				<xr:TypeId>66dd82b6-f8e2-5829-aea1-a1c3bb9509ad</xr:TypeId>
+				<xr:ValueId>c240a222-3bb7-5102-bc0f-5908ab1b6362</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.ДенежныеСчета" category="Selection">
+				<xr:TypeId>0786c315-3ba2-510b-af35-49cca160a952</xr:TypeId>
+				<xr:ValueId>5f41a1ea-6e00-5af6-a0f7-86e1b925f058</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.ДенежныеСчета" category="List">
+				<xr:TypeId>d60c2f23-f30d-53b9-b41b-c2bcfeb1bade</xr:TypeId>
+				<xr:ValueId>3128c7af-7d9e-549b-a924-18d557c4ed71</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.ДенежныеСчета" category="Manager">
+				<xr:TypeId>73bbed6e-fc92-51f1-80c9-34b94470f786</xr:TypeId>
+				<xr:ValueId>e29633cf-ae89-55aa-b8cc-9893213e64fe</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ДенежныеСчета</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Кассы и счета</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kassa va hisoblar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cash and accounts</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>100</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects>
+			<Attribute uuid="0bdd08c6-51d0-53b7-8bb5-57b0ab08ea19"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="6a654ed5-28d6-5373-a3e8-4eeb1fe1fc8a"><Properties><Name>ВидСчета</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид счёта</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kind of account</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыДенежныхСчетов</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="06771154-156a-5034-9f2e-c5eef166834d"><Properties><Name>НомерСчета</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Номер счёта</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob raqami</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Account number</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>30</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="4c2ce41e-1ded-5272-b65b-56c1b674ec77"><Properties><Name>БИК</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>МФО банка</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bank MFO</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Bank code</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>10</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="ce2071c7-bdbb-574f-9abb-dc0bf6240dd6">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ИсполнениеПлана" category="Object">
+				<xr:TypeId>bcf25061-e5b0-58ff-98ce-c275a6ee2b40</xr:TypeId>
+				<xr:ValueId>c7b0b2fb-2714-5912-9d5e-cac61b3e9265</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ИсполнениеПлана" category="Manager">
+				<xr:TypeId>77f9290a-eadb-571f-91de-e182ca89eab8</xr:TypeId>
+				<xr:ValueId>e9b0a2ba-8bd9-5f6f-9c47-0c8695d95b58</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИсполнениеПлана</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Исполнение плана</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Savdo rejasi bajarilişi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Plan against sales</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ИсполнениеПлана.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

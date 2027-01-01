@@ -48,6 +48,8 @@ pub struct Keyboard {
     /// The key that is held now.
     held: Option<Press>,
     holding: bool,
+    /// A finger has left the screen; the window hears of it in the next frame.
+    is_lifted: bool,
 }
 
 fn uncovered() -> eframe::egui::Id { eframe::egui::Id::unique("field over the keyboard") }
@@ -57,9 +59,20 @@ pub fn show_field(ui: &Ui, field: &eframe::egui::Response) {
 }
 
 impl Keyboard {
+    /// A lifted finger is a press that ends and a pointer that is nowhere, in one moment. What is pressed must still be under the pointer then:
+    /// else a field that gets the focus loses it at once.
+    fn lift(&mut self, ctx: &Context, events: &mut Vec<Event>) {
+        if std::mem::take(&mut self.is_lifted) { events.insert(0, Event::PointerGone) }
+        let Some(end) = events.iter().rposition(|event| matches!(event, Event::PointerButton { pressed: false, .. })) else { return };
+        let Some(gone) = events.iter().skip(end).position(|event| matches!(event, Event::PointerGone)) else { return };
+        events.remove(end + gone);
+        self.is_lifted = true;
+        ctx.request_repaint();
+    }
     /// Takes presses on the keyboard out of the input and puts what they type into it.
     pub fn catch(&mut self, ctx: &Context, input: &mut RawInput) {
         self.touched |= input.events.iter().any(|event| matches!(event, Event::Touch { .. }));
+        self.lift(ctx, &mut input.events);
         let Some(area) = self.area else { return };
         // a list of a field may hang over the keys: it is nearer to the person
         let is_covered = |pos: Pos2| ctx.layer_id_at(pos).is_some_and(|layer| layer.order != eframe::egui::Order::Background);
@@ -181,10 +194,10 @@ mod tests {
     use eframe::egui::{TextEdit, UiBuilder};
 
     /// A field with the focus and the keyboard under it; every step goes through the same way as in the window.
-    struct Stand { ctx: Context, keyboard: Keyboard, text: String, is_new: bool }
+    struct Stand { ctx: Context, keyboard: Keyboard, text: String, is_new: bool, field: Rect }
     impl Stand {
         fn new() -> Stand {
-            let mut stand = Stand { ctx: Context::default(), keyboard: Keyboard { allowed: true, letters: Some(Letters::Uzbek), ..Keyboard::default() }, text: String::new(), is_new: true };
+            let mut stand = Stand { ctx: Context::default(), keyboard: Keyboard { allowed: true, letters: Some(Letters::Uzbek), ..Keyboard::default() }, text: String::new(), is_new: true, field: Rect::NOTHING };
             (0..3).for_each(|_| stand.frame(vec![]));
             stand
         }
@@ -194,6 +207,9 @@ mod tests {
             let _ = self.ctx.clone().run_ui(input, |ui| {
                 let rest = self.keyboard.reserve(ui.ctx(), ui.max_rect());
                 let field = ui.scope_builder(UiBuilder::new().max_rect(rest), |ui| ui.add(TextEdit::singleline(&mut self.text))).inner;
+                // others ask about the field in the same frame, too
+                ui.ctx().read_response(field.id);
+                self.field = field.rect;
                 if std::mem::take(&mut self.is_new) { field.request_focus() }
                 self.keyboard.draw(ui, crate::look::of(false));
             });
@@ -204,6 +220,19 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_finger_gives_the_focus() {
+        let mut stand = Stand::new();
+        stand.ctx.memory_mut(|memory| if let Some(field) = memory.focused() { memory.surrender_focus(field) });
+        stand.frame(vec![]);
+        let pos = stand.field.center();
+        let button = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        stand.frame(vec![Event::PointerMoved(pos), button(true), button(false), Event::PointerGone]);
+        assert!(stand.ctx.memory(|memory| memory.focused().is_some()), "the field has it while the finger is lifted");
+        stand.frame(vec![]);
+        assert!(stand.ctx.memory(|memory| memory.focused().is_some()), "and after that");
+        assert!(stand.ctx.pointer_latest_pos().is_none(), "the finger is nowhere");
+    }
     #[test]
     fn letters_go_to_the_field() {
         let mut stand = Stand::new();

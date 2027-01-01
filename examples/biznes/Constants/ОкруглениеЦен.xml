@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="ee2dfcbf-938c-5b51-ad2e-59ce35ab6414">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ОкруглениеЦен" category="Manager">
+				<xr:TypeId>476ec223-c414-588a-bdd1-2b2e82a815cb</xr:TypeId>
+				<xr:ValueId>df95d6ba-b73d-518d-aa7b-e1ffca870ab3</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ОкруглениеЦен" category="ValueManager">
+				<xr:TypeId>ded4a171-f689-5f59-b705-83a4222046bd</xr:TypeId>
+				<xr:ValueId>f310fecb-edfd-518e-992b-1b049216b866</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ОкруглениеЦен" category="ValueKey">
+				<xr:TypeId>7e253343-1b4f-5c3b-981c-1d2e30eb2c2f</xr:TypeId>
+				<xr:ValueId>7673ed07-e6ac-5bf9-8193-f1e2faf63a26</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОкруглениеЦен</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Округлять цены до</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narxni yaxlitlaş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Round prices to</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties>
+	</Constant>
+</MetaDataObject>

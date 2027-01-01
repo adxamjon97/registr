@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="1eaff8f3-e439-569c-b672-9956578a7923">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ВоронкаПродаж" category="Object">
+				<xr:TypeId>d79072f1-d00e-5015-9964-b2e67178a503</xr:TypeId>
+				<xr:ValueId>9e82e62d-3373-50dd-9207-0d8826919404</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ВоронкаПродаж" category="Manager">
+				<xr:TypeId>46539976-8cfc-5cd5-b98b-1519e96ac3e8</xr:TypeId>
+				<xr:ValueId>8fea118b-d099-5620-9aad-817fc584b479</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВоронкаПродаж</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Воронка продаж</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sotuv voronkasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sales funnel</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ВоронкаПродаж.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

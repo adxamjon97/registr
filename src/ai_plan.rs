@@ -294,6 +294,8 @@ impl Plan {
         let order = j.text_of("order").unwrap_or("");
         let by = if order.is_empty() { part.and_then(|p| out.iter().find(|x| x.1 == p.0)).map(|x| x.1.clone()) } else { counted.first().cloned().or_else(|| show.iter().zip(&out).filter(|_| self.size).find(|(n, _)| money(n) && column(n).is_ok_and(|c| c.sort == Sort::Number)).map(|(_, o)| o.1.clone())).or_else(|| show.iter().zip(&out).find(|(n, _)| column(n).is_ok_and(|c| matches!(c.sort, Sort::Number | Sort::Day))).map(|(_, o)| o.1.clone())).or_else(|| out.first().map(|o| o.1.clone())) };
         if let Some(b) = by { q += &format!("\nУПОРЯДОЧИТЬ ПО {b}{}", if order.starts_with("largest") { " УБЫВ" } else { "" }) }
+        // a person reads this query
+        let q = crate::aliases::full(&q).map_or(q, |named| named.text);
         Ok((j.text_of("text").unwrap_or("").trim().to_string(), q, from, to))
     }
 }

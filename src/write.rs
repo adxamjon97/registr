@@ -173,6 +173,12 @@ impl Interp {
             "создатьзадачу" | "createtask" if k == Kind::Task => Value::Obj(new()?),
             "создать" | "create" if matches!(k, Kind::Report | Kind::Processor) => Value::Obj(self.new_data(i, None)?),
             "этотузел" | "thisnode" if k == Kind::Exchange => self.this_node(i)?.unwrap_or(Value::Undefined),
+            "количество" | "count" if k == Kind::Enum => Value::int(m.values.len() as i64),
+            "индекс" | "indexof" if k == Kind::Enum => match need(a, 0)? {
+                Value::Ref(owner, id) if *owner == i => Value::int(m.values.iter().position(|value| value.2 == *id).map_or(-1, |place| place as i64)),
+                _ => Value::int(-1),
+            },
+            "получить" | "get" if k == Kind::Enum => match m.values.get(crate::interp::idx(need(a, 0)?)?) { Some(value) => Value::Ref(i, value.2), None => return Err("Индекс находится за границами перечисления".into()) },
             "пустаяссылка" | "emptyref" if k.has_ref() => Value::Ref(i, [0; 16]),
             "получитьссылку" | "getref" if k.stored() => Value::Ref(i, match given(a, 0) {
                 None => db::new_ref(),

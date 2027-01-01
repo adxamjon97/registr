@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="a270ba76-ddbe-592a-a2cd-80fc7e0e2a2a">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.УстановкаЦен" category="Object">
+				<xr:TypeId>aea31153-4bc2-56fe-bee5-2beb691803ad</xr:TypeId>
+				<xr:ValueId>ceb4c001-7a9f-5a61-9793-b4765596153b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.УстановкаЦен" category="Ref">
+				<xr:TypeId>00d6f846-5cd4-5a8c-8f0f-4301354fecf3</xr:TypeId>
+				<xr:ValueId>dab7184a-62ed-5871-9143-918a255132ac</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.УстановкаЦен" category="Selection">
+				<xr:TypeId>d2598073-3d74-5b58-b7e3-f5a3be77c891</xr:TypeId>
+				<xr:ValueId>8a09b261-6e5d-50a0-9b9c-1f78284a8338</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.УстановкаЦен" category="List">
+				<xr:TypeId>0572022f-b794-5790-a988-1a30ca4d42c5</xr:TypeId>
+				<xr:ValueId>b394a9e7-0084-5a82-9e37-acface9868c5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.УстановкаЦен" category="Manager">
+				<xr:TypeId>e0eb07f3-9bbf-56d1-9f7c-de824f0e24f1</xr:TypeId>
+				<xr:ValueId>ef7dc043-d242-5f5a-96e8-c33b8bc23997</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>УстановкаЦен</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Установка цен</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narx belgilaş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Setting of prices</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Document.УстановкаЦен.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.УстановкаЦен.Form.ФормаСписка</DefaultListForm><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">InformationRegister.ЦеныНоменклатуры</xr:Item></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="668f5031-e565-51ac-a141-75c4a5d51f27"><Properties><Name>ВидЦены</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид цены</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narx turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kind of price</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ВидыЦен</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="2e93ca84-8a6c-59ad-aaf4-46072d34bde8"><Properties><Name>Наценка</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Наценка, %</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ustama, %</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Markup, %</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>7</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="f616f046-31e0-577d-816a-5f3e3381f558"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="8eb02bc7-6cf5-5ae9-bb02-e528e2121f68"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Izoh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comment</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<TabularSection uuid="0e588fda-296b-5115-97f2-5f73884a6c05"><InternalInfo><xr:GeneratedType name="DocumentTabularSection.УстановкаЦен.Товары" category="TabularSection"><xr:TypeId>bdc0f290-1fdc-597c-ab78-bd8d9822d96f</xr:TypeId><xr:ValueId>6f04517c-71ef-5437-a57b-bcac74b59e06</xr:ValueId></xr:GeneratedType><xr:GeneratedType name="DocumentTabularSectionRow.УстановкаЦен.Товары" category="TabularSectionRow"><xr:TypeId>565e63bc-e655-5fb2-ad4d-f10f18eca2c6</xr:TypeId><xr:ValueId>9fc52618-e3d8-53ec-a00d-300785555644</xr:ValueId></xr:GeneratedType></InternalInfo><Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovarlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods</v8:content></v8:item></Synonym></Properties><ChildObjects>
+				<Attribute uuid="74374e9a-e618-5119-95ed-c9fc179050bc"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+				<Attribute uuid="81e4bc0f-6d22-5aca-aab0-f735e8e15fcc"><Properties><Name>Себестоимость</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Себестоимость</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tannarx</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cost</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+				<Attribute uuid="ed508c02-9ee6-5d70-bea7-bf6350d3c313"><Properties><Name>ПрежняяЦена</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Действующая цена</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hozirgi narx</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Current price</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+				<Attribute uuid="17635276-5978-5dd4-82a4-2d3f5fd30a79"><Properties><Name>Цена</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Цена</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narxi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Price</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			</ChildObjects></TabularSection>
+			<Form>ФормаДокумента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

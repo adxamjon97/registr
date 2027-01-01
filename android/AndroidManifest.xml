@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The names of the screens are written in full: a program of one's own has another package (src/apk.rs). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="uz.ochiqregistr.app">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <!-- A server of a shop is often in its own net without a certificate. The program warns of such an address before it is kept. -->
+  <application android:label="Registr" android:icon="@mipmap/icon" android:theme="@style/Plain" android:allowBackup="false" android:usesCleartextTraffic="true">
+    <activity android:name="uz.ochiqregistr.app.BasesActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+    <activity android:name="uz.ochiqregistr.app.ScanActivity" android:exported="false"/>
+    <activity android:name="uz.ochiqregistr.app.WindowActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"/>
+  </application>
+</manifest>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event><Event name="AfterWrite">ПослеЗаписи</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаНомер" id="10"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаНомерРасширеннаяПодсказка" id="11"/><ChildItems>
+<InputField name="Номер" id="1"><DataPath>Объект.Number</DataPath><ContextMenu name="НомерКонтекстноеМеню" id="2"/><ExtendedTooltip name="НомерРасширеннаяПодсказка" id="3"/></InputField>
+<InputField name="Дата" id="4"><DataPath>Объект.Date</DataPath><ContextMenu name="ДатаКонтекстноеМеню" id="5"/><ExtendedTooltip name="ДатаРасширеннаяПодсказка" id="6"/></InputField>
+<InputField name="Организация" id="7"><DataPath>Объект.Организация</DataPath><ContextMenu name="ОрганизацияКонтекстноеМеню" id="8"/><ExtendedTooltip name="ОрганизацияРасширеннаяПодсказка" id="9"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаШапка" id="21"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаШапкаРасширеннаяПодсказка" id="22"/><ChildItems>
+<InputField name="Отправитель" id="12"><DataPath>Объект.Отправитель</DataPath><ContextMenu name="ОтправительКонтекстноеМеню" id="13"/><ExtendedTooltip name="ОтправительРасширеннаяПодсказка" id="14"/></InputField>
+<InputField name="Получатель" id="15"><DataPath>Объект.Получатель</DataPath><ContextMenu name="ПолучательКонтекстноеМеню" id="16"/><ExtendedTooltip name="ПолучательРасширеннаяПодсказка" id="17"/></InputField>
+<InputField name="СуммаДокумента" id="18"><DataPath>Объект.СуммаДокумента</DataPath><ContextMenu name="СуммаДокументаКонтекстноеМеню" id="19"/><ExtendedTooltip name="СуммаДокументаРасширеннаяПодсказка" id="20"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаПодвал" id="29"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаПодвалРасширеннаяПодсказка" id="30"/><ChildItems>
+<InputField name="Ответственный" id="23"><DataPath>Объект.Ответственный</DataPath><ContextMenu name="ОтветственныйКонтекстноеМеню" id="24"/><ExtendedTooltip name="ОтветственныйРасширеннаяПодсказка" id="25"/></InputField>
+<InputField name="Комментарий" id="26"><DataPath>Объект.Комментарий</DataPath><ContextMenu name="КомментарийКонтекстноеМеню" id="27"/><ExtendedTooltip name="КомментарийРасширеннаяПодсказка" id="28"/></InputField>
+</ChildItems></UsualGroup>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:DocumentObject.ПеремещениеДенег</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+</Attributes>
+</Form>

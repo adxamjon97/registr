@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="695056c8-08af-581c-8bd5-f585dfa67d7a">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ИспользоватьПроизводство" category="Manager">
+				<xr:TypeId>66c07e9f-fe4a-5ded-a30b-dfc1f5b84e16</xr:TypeId>
+				<xr:ValueId>021ee9f1-f3c3-530c-b4b9-bb32d4e9ed43</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ИспользоватьПроизводство" category="ValueManager">
+				<xr:TypeId>5a9ea152-224f-5896-b9cf-af12901d5fde</xr:TypeId>
+				<xr:ValueId>a94cb438-9e1d-5ae6-b8e9-1b7d11af8c81</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ИспользоватьПроизводство" category="ValueKey">
+				<xr:TypeId>2702b630-37b3-53bc-8c7d-a8a939c4a269</xr:TypeId>
+				<xr:ValueId>91d00ada-b6de-5077-8499-45815b826caf</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИспользоватьПроизводство</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать производство</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Işlab çiqariş işlatilsin</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use production</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

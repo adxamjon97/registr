@@ -36,7 +36,7 @@ const REGISTER: &str = "Name Synonym Comment UseStandardCommands DefaultListForm
 const INFO: &str = "Name Synonym Comment UseStandardCommands EditType DefaultRecordForm DefaultListForm AuxiliaryRecordForm AuxiliaryListForm StandardAttributes InformationRegisterPeriodicity WriteMode MainFilterOnPeriod IncludeHelpInContents DataLockControlMode FullTextSearch EnableTotalsSliceFirst EnableTotalsSliceLast";
 pub(crate) const PARTS: &str = "Resource Dimension Attribute AccountingFlag ExtDimensionAccountingFlag EnumValue TabularSection Form Template Command Recalculation";
 pub(crate) const OBJECTS: &str = "Language Subsystem StyleItem Style CommonPicture SessionParameter Role CommonTemplate FilterCriterion CommonModule CommonAttribute ExchangePlan XDTOPackage WebService HTTPService WSReference EventSubscription ScheduledJob SettingsStorage FunctionalOption FunctionalOptionsParameter DefinedType CommonCommand CommandGroup Constant CommonForm Catalog Document DocumentNumerator Sequence DocumentJournal Enum Report DataProcessor InformationRegister AccumulationRegister ChartOfCharacteristicTypes ChartOfAccounts AccountingRegister ChartOfCalculationTypes CalculationRegister BusinessProcess Task ExternalDataSource IntegrationService";
-const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MetaDataObject xmlns=\"http://v8.1c.ru/8.3/MDClasses\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:v8ui=\"http://v8.1c.ru/8.1/data/ui\" xmlns:xr=\"http://v8.1c.ru/8.3/xcf/readable\" xmlns:cfg=\"http://v8.1c.ru/8.1/data/enterprise/current-config\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" version=\"2.18\">\n";
+pub(crate) const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MetaDataObject xmlns=\"http://v8.1c.ru/8.3/MDClasses\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:v8ui=\"http://v8.1c.ru/8.1/data/ui\" xmlns:xr=\"http://v8.1c.ru/8.3/xcf/readable\" xmlns:cfg=\"http://v8.1c.ru/8.1/data/enterprise/current-config\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" version=\"2.18\">\n";
 /// With its mark, if it has one.
 pub(crate) fn read_raw(p: &Path) -> R<String> { fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display())) }
 fn rank(order: &str, t: &str) -> usize { order.split(' ').position(|x| x == t).unwrap_or(usize::MAX) }
@@ -223,7 +223,7 @@ impl Draft {
         self.insert(way, tag, &o)
     }
     /// A child on its own line among the children of `way`.
-    fn insert(&mut self, way: Way, tag: &str, new: &str) -> R<()> {
+    pub(crate) fn insert(&mut self, way: Way, tag: &str, new: &str) -> R<()> {
         let body = self.text.trim_start_matches('\u{feff}').to_string();
         let (at, new) = self.see(way, |n| {
             // tabs before the line where something begins

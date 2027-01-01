@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="493c5ad2-48a4-5db6-bbea-6825313e8b95">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ПроцентБонусов" category="Manager">
+				<xr:TypeId>b5536e47-fcb0-532a-95ed-51d4596a081f</xr:TypeId>
+				<xr:ValueId>17d3ce5a-82f6-5f6e-92c8-c5853f10b7ad</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ПроцентБонусов" category="ValueManager">
+				<xr:TypeId>e224d266-1874-57ec-827e-a9d355a8a2fe</xr:TypeId>
+				<xr:ValueId>2704ed63-4e65-522b-a8e2-06b9e8744510</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ПроцентБонусов" category="ValueKey">
+				<xr:TypeId>2a1a2b22-69bc-53b2-be94-2b525393d640</xr:TypeId>
+				<xr:ValueId>579f198f-647d-53e1-81c7-44d1581ce1cc</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ПроцентБонусов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Бонусы с покупки, %</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xariddan bonus, %</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Bonuses of a purchase, %</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>5</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties>
+	</Constant>
+</MetaDataObject>

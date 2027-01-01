@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event><Event name="AfterWriteAtServer">ПослеЗаписиНаСервере</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаНомер" id="10"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаНомерРасширеннаяПодсказка" id="11"/><ChildItems>
+<InputField name="Номер" id="1"><DataPath>Объект.Number</DataPath><ContextMenu name="НомерКонтекстноеМеню" id="2"/><ExtendedTooltip name="НомерРасширеннаяПодсказка" id="3"/></InputField>
+<InputField name="Дата" id="4"><DataPath>Объект.Date</DataPath><ContextMenu name="ДатаКонтекстноеМеню" id="5"/><ExtendedTooltip name="ДатаРасширеннаяПодсказка" id="6"/></InputField>
+<InputField name="Организация" id="7"><DataPath>Объект.Организация</DataPath><ContextMenu name="ОрганизацияКонтекстноеМеню" id="8"/><ExtendedTooltip name="ОрганизацияРасширеннаяПодсказка" id="9"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаИтоги" id="18"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаИтогиРасширеннаяПодсказка" id="19"/><ChildItems>
+<LabelField name="Прибыль" id="12"><DataPath>Прибыль</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Прибыль</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Foyda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Profit</v8:content></v8:item></Title><ContextMenu name="ПрибыльКонтекстноеМеню" id="13"/><ExtendedTooltip name="ПрибыльРасширеннаяПодсказка" id="14"/></LabelField>
+<LabelField name="НДСКУплате" id="15"><DataPath>НДСКУплате</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>НДС к уплате</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tölanadigan QQS</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>VAT to pay</v8:content></v8:item></Title><ContextMenu name="НДСКУплатеКонтекстноеМеню" id="16"/><ExtendedTooltip name="НДСКУплатеРасширеннаяПодсказка" id="17"/></LabelField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаПодвал" id="26"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаПодвалРасширеннаяПодсказка" id="27"/><ChildItems>
+<InputField name="Ответственный" id="20"><DataPath>Объект.Ответственный</DataPath><ContextMenu name="ОтветственныйКонтекстноеМеню" id="21"/><ExtendedTooltip name="ОтветственныйРасширеннаяПодсказка" id="22"/></InputField>
+<InputField name="Комментарий" id="23"><DataPath>Объект.Комментарий</DataPath><ContextMenu name="КомментарийКонтекстноеМеню" id="24"/><ExtendedTooltip name="КомментарийРасширеннаяПодсказка" id="25"/></InputField>
+</ChildItems></UsualGroup>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:DocumentObject.ЗакрытиеМесяца</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+<Attribute name="Прибыль" id="2"><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Attribute>
+<Attribute name="НДСКУплате" id="3"><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Attribute>
+</Attributes>
+</Form>

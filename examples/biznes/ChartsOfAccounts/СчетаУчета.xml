@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<ChartOfAccounts uuid="70f50c46-3b80-5067-983f-4f9ab1ca6ca6">
+		<InternalInfo>
+			<xr:GeneratedType name="ChartOfAccountsObject.СчетаУчета" category="Object">
+				<xr:TypeId>233a9b9a-3b8a-5e8b-961b-85ebc42a2816</xr:TypeId>
+				<xr:ValueId>9820bdcd-eef9-5fac-8775-6769ae87ad69</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfAccountsRef.СчетаУчета" category="Ref">
+				<xr:TypeId>a2259c2a-f968-5eda-9341-e5653ea12633</xr:TypeId>
+				<xr:ValueId>e5e1e9c7-d75e-51de-ad84-87a427a39303</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfAccountsSelection.СчетаУчета" category="Selection">
+				<xr:TypeId>01f836b2-0fd4-516c-863d-a64e49599d7e</xr:TypeId>
+				<xr:ValueId>45fa3f95-0145-5a45-95e4-2e0718229410</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfAccountsList.СчетаУчета" category="List">
+				<xr:TypeId>4dc60a65-c99a-5850-9c9f-8107031860b6</xr:TypeId>
+				<xr:ValueId>7d9e3dc6-ebae-53d4-8193-a97ad3f15a14</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfAccountsManager.СчетаУчета" category="Manager">
+				<xr:TypeId>13d15660-728a-5e97-99cc-9df63b722e57</xr:TypeId>
+				<xr:ValueId>d3644870-9e74-55b0-9944-8cee18c784ba</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfAccountsExtDimensionTypes.СчетаУчета" category="ExtDimensionTypes">
+				<xr:TypeId>0a4ebc4b-0634-5846-9c86-4c2faacc1a8c</xr:TypeId>
+				<xr:ValueId>66897116-1ac1-53dd-80fc-3a5ce4c00722</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfAccountsExtDimensionTypesRow.СчетаУчета" category="ExtDimensionTypesRow">
+				<xr:TypeId>822087c7-3ccd-5a47-8672-dbdf4882d8dc</xr:TypeId>
+				<xr:ValueId>75a27050-43aa-5d98-bff8-551ab4bb40c5</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СчетаУчета</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Счета учёта</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sçyotlar rejasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Chart of accounts</v8:content></v8:item></Synonym><ExtDimensionTypes>ChartOfCharacteristicTypes.ВидыСубконто</ExtDimensionTypes><MaxExtDimensionCount>2</MaxExtDimensionCount><CodeLength>8</CodeLength><DescriptionLength>120</DescriptionLength><CodeSeries>WholeChartOfAccounts</CodeSeries><CheckUnique>true</CheckUnique><DefaultPresentation>AsCode</DefaultPresentation><AutoOrderByCode>true</AutoOrderByCode><OrderLength>8</OrderLength></Properties>
+		<ChildObjects>
+			<Attribute uuid="e1e4a132-8fd2-5ce2-aff1-375d9cc746eb"><Properties><Name>ЗакрыватьЕжемесячно</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Закрывать каждый месяц</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Har oy yopilsin</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Close every month</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<AccountingFlag uuid="21941e15-5bb0-5b34-88da-820f05ec16a8"><Properties><Name>Количественный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Учёт количества</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Miqdor hisobi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Counted in pieces</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></AccountingFlag>
+			<ExtDimensionAccountingFlag uuid="15edc83e-6ed8-5c65-8640-1ca9238f49a9"><Properties><Name>Суммовой</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Суммовой</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa böyiça</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>In money</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></ExtDimensionAccountingFlag>
+		</ChildObjects>
+	</ChartOfAccounts>
+</MetaDataObject>

@@ -314,7 +314,7 @@ fn windows_show_what_may_be_seen() {
     let (m, a) = (as_(&b, "Менеджер"), as_(&b, "Администратор"));
     let names = |i: &Interp| ui::sections(i).into_iter().flat_map(|s| s.1).map(|k| i.cfg.objects[k].name.clone()).collect::<Vec<_>>().join(" ");
     assert_eq!(names(&m), "Накладная Организации Товары Остатки");
-    assert_eq!(names(&a), "Накладная Списание Организации Товары Остатки Курс Секрет");
+    assert_eq!(names(&a), "Накладная Списание Организации Товары Остатки Доступ Цены Курс Секрет");
     let at = |i: &Interp, n: &str| i.cfg.objects.iter().position(|o| o.name == n).unwrap();
     let goods = at(&m, "Товары");
     let t = ui::list(&m, goods).unwrap();

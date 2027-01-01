@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="23b6741f-e612-5e00-b5ac-7964b9793f82">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ОсновнойВидЦен" category="Manager">
+				<xr:TypeId>6a902937-7cef-575d-9f68-9f338b2d8865</xr:TypeId>
+				<xr:ValueId>0162c93e-4fdb-5a4a-8cd4-a91809d049a0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ОсновнойВидЦен" category="ValueManager">
+				<xr:TypeId>7658b451-4334-554e-9851-c1a12449c833</xr:TypeId>
+				<xr:ValueId>4fe5398f-236e-541f-a9d6-45513c4bfa55</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ОсновнойВидЦен" category="ValueKey">
+				<xr:TypeId>3fe86ec9-87b5-5122-8be6-d9ad24c446c4</xr:TypeId>
+				<xr:ValueId>5f1e80b1-0871-5faf-8bcd-4bae9e648f1b</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОсновнойВидЦен</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид цен для продажи</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sotuv narxi turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Price for sales</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ВидыЦен</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

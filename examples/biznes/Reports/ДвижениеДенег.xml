@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="e8f25512-90bf-5ec9-b78c-6bff10695ecd">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ДвижениеДенег" category="Object">
+				<xr:TypeId>21940e31-41f4-5fd8-850b-dc7e3873f0a0</xr:TypeId>
+				<xr:ValueId>704ca7df-3f9c-5c4c-934f-519d577609cd</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ДвижениеДенег" category="Manager">
+				<xr:TypeId>b131ade5-5161-5f19-8743-3fdcb6a7c238</xr:TypeId>
+				<xr:ValueId>d37dceff-0f4d-581e-971b-e1487520559d</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ДвижениеДенег</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Движение денег</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Pul harakati</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Money flow</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ДвижениеДенег.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

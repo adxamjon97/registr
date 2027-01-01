@@ -128,6 +128,30 @@ Sinov, 2026-12-31, HTTPS bilan (nginx 1.30, Caddy 2, Apache 2.4; konteyner `regi
 | gRPC: javob, xato, 1000 xabarli oqim | işlaydi | işlaydi | işlaydi | işlaydi |
 | Connect (JSON) | işlaydi | işlaydi | işlaydi | işlaydi |
 
+### Brauzer va telefonda işlaş
+
+Dastur oynasi brauzerda oçiladi: Windows, Linux, macOS, Android, iPhone. Qurilmaga heç narsa örnatilmaydi, hisob serverda qilinadi.
+
+```sh
+registr-studio --serve /srv/registr/conf /var/lib/registr/registr.db        # http://127.0.0.1:8088, faqat şu kompyuter
+```
+
+Boşqa qurilmalar uçun HTTPS kerak, ikki yöli bor:
+
+1. Registr'ning özi: `REGISTR_HTTP_CERT=… REGISTR_HTTP_KEY=… registr-studio --serve <konfiguratsiya> <baza> 0.0.0.0:8443`.
+2. Nginx orqali: `deploy/nginx/registr-window.conf`. Unga alohida nom bering, masalan `app.example.ru`.
+
+Bilib qöying:
+
+- Foydalanuvçisi yöq bazaga boşqa kompyuterdan kirib bölmaydi. Avval foydalanuvçi qöşing: `registr user …`.
+- Har oynaga serverda bitta jarayon tuşadi. Köpi bilan 64 oyna oçiladi.
+- Aloqa uzilsa yoki telefon uxlab qolsa, oyna 10 daqiqa kutadi va yozilmagan matn joyida turadi.
+- Ekran 600 nuqtadan tor bölsa, telefon körinişi oçiladi: bölimlar pastda, jadval qatorlari karta bölib turadi.
+- Telefonda «Ekranga qöşiş» tanlansa, Registr ilova kabi alohida oynada oçiladi.
+- Konfigurator brauzerda oçilmaydi, u Linux, Windows va macOS uçun.
+- Konfiguratorda «Ещё» → «Telefon uçun yiğiş»: serverni işga tuşiradi, manzilni QR kod qilib körsatadi va öz nomingizdagi APK ni yiğadi. APK imzosining kaliti `~/.config/registr/android/` da qoladi, nusxasini saqlang: kalitsiz ilovani yangilab bölmaydi.
+- Brauzer yangi bölsin: Chrome va Edge 103, Firefox 113, Safari 16.4 yoki undan keyingi.
+
 ## 4. Konteyner
 
 Bitta konteyner, baza SQLite:

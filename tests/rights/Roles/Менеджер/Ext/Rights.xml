@@ -94,4 +94,5 @@
 <name>ТекущаяТаблица1(Поле)</name>
 <condition>Т ИЗ #ИмяТекущейТаблицы КАК Т ЛЕВОЕ СОЕДИНЕНИЕ РегистрСведений.Доступ КАК Д ПО Т.#Поле = Д.Организация И Д.Сотрудник = &amp;Сотрудник ГДЕ НЕ Д.Организация ЕСТЬ NULL</condition>
 </restrictionTemplate>
+<object><name>CommonForm.СписокТоваров</name><right><name>View</name><value>true</value></right></object>
 </Rights>

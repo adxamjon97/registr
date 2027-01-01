@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="9afe6022-30e7-57f2-b08f-591c0aae49e7">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ДоляОплатыБонусами" category="Manager">
+				<xr:TypeId>d114ceaa-8f95-55a2-a2f5-f17fa6409610</xr:TypeId>
+				<xr:ValueId>3321fe9b-02ad-5e5b-a1b1-62e90833150b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ДоляОплатыБонусами" category="ValueManager">
+				<xr:TypeId>f23bc0dd-7d3a-5e38-9242-821520100ab3</xr:TypeId>
+				<xr:ValueId>485beb71-af45-5d23-b5d1-36fb93a98817</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ДоляОплатыБонусами" category="ValueKey">
+				<xr:TypeId>b925c781-c301-5564-ae9c-8c7278edc38c</xr:TypeId>
+				<xr:ValueId>c45ea335-2c5b-5913-8061-bdc74707a180</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ДоляОплатыБонусами</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Бонусами не больше, % чека</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bonus bilan köpi, çekning % i</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>With bonuses at most, % of a receipt</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>3</v8:Digits><v8:FractionDigits>0</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties>
+	</Constant>
+</MetaDataObject>

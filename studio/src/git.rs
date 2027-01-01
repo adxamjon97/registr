@@ -7,6 +7,8 @@ pub enum Mark { New, Changed, Gone }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State { pub branch: String, pub files: Vec<(Mark, PathBuf)> }
 
+/// Who commits here, as git knows it.
+pub fn author(root: &Path) -> Option<String> { git(root, &["config", "user.name"]).ok().map(|name| name.trim().to_string()).filter(|name| !name.is_empty()) }
 fn git(root: &Path, a: &[&str]) -> Result<String, String> {
     let mut c = Command::new("git");
     c.arg("-C").arg(root).args(["-c", "core.quotepath=off"]).args(a);

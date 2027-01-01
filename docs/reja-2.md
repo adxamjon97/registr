@@ -198,10 +198,10 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | № | Imkoniyat | 1C'da qanday | Bizda (bor/qisman/yöq, fayl) | Yaxşiroq yeçim | Muhimligi | Hajmi |
 | --- | --- | --- | --- | --- | :-: | :-: |
 | J1 | Ilova serveri | Klaster: `ragent`, `rmngr`, `rphost` [s17]; kiçik iş uçun avtonom server [s22] | **yöq**. README "Hozirça yöq": har oyna bazaga özi ulanadi | Bitta dastur `registr serve`: HTTPS, tokio, har seansga yengil holat, bajariş alohida oqimlarda. Konfiguratsiya xotirada bitta nusxa (`Arc<Config>` tayyor: `src/interp.rs:69`), seans qiymatlari `Rc` da, şuning uçun bitta seans bitta oqimda bajariladi. Alohida menejer jarayoni kerak emas, seans holati va qulflar PostgreSQL da | 1 | L |
-| J2 | Mijoz va server protokoli | Asosiy mijoz TCP, yupqa va veb mijoz HTTP(S) [s17] | **yöq**. Forma modeli interfeysdan ajratilgan: `src/form.rs:1` | WebSocket yoki HTTP/2 ustida ikkilik xabar: forma holatining faqat farqi. Bir bosiş = bitta borib keliş. Röyxat oqim bilan keladi. Eski versiya bilan moslik raqami | 1 | L |
+| J2 | Mijoz va server protokoli | Asosiy mijoz TCP, yupqa va veb mijoz HTTP(S) [s17] | **bor**: oyna serverda çiziladi, brauzerga faqat özgargan qismi boradi (`src/relay.rs`, `studio/src/remote.rs`) | WebSocket yoki HTTP/2 ustida ikkilik xabar: forma holatining faqat farqi. Bir bosiş = bitta borib keliş. Röyxat oqim bilan keladi. Eski versiya bilan moslik raqami | 1 | L |
 | J3 | `&НаКлиенте`, `&НаСервере` ajratiş | Kompilyatsiyada tekşiriladi, kontekst uzatiladi [T] | **qisman**. `src/parser.rs:93` server şoxlari olinadi, hammasi bitta jarayonda | Mijoz kodi ham serverda bajariladi, mijoz faqat çizadi: tarmoqqa qiymat emas, oyna farqi ketadi. Sekin aloqada: `ПодключитьОбработчикОжидания` va oddiy hisoblar mijozda WASM bilan, keyinroq | 1 | L |
-| J4 | Yupqa mijoz | Alohida örnatiladigan dastur [s17] | **qisman**. egui oynasi bor, tarmoq orqali işlamaydi: `studio/src/work.rs:26` | Şu oynaning özi J2 bilan. Örnatilgan fayl kiçikligi hisobga olinib, launcher içida | 1 | M |
-| J5 | Veb mijoz | Brauzer, örnatmasdan, PWA; server uçun Apache yoki IIS [s23] | **yöq**. Yöq | [M] Ikki yöl: egui WASM (tez tayyor, katta fayl, matn tanlaş va ekran öquvçisi zaif) yoki HTML ga J2 farqini qöyuvçi yengil mijoz. Qaror (31.12.2026): birinçisi, çunki client hamma qurilmada bitta kod bölişi kerak; ikkinçisi egui'ning ekran öquvçisi yetmasa. Alohida veb server kerak emas | 2 | L |
+| J4 | Yupqa mijoz | Alohida örnatiladigan dastur [s17] | **bor**: brauzer va Android ilovasi şu oynani server orqali oçadi | Şu oynaning özi J2 bilan. Örnatilgan fayl kiçikligi hisobga olinib, launcher içida | 1 | M |
+| J5 | Veb mijoz | Brauzer, örnatmasdan, PWA; server uçun Apache yoki IIS [s23] | **bor**: `registr-studio --serve`, telefon körinişi bilan | [M] Ikki yöl: egui WASM (tez tayyor, katta fayl, matn tanlaş va ekran öquvçisi zaif) yoki HTML ga J2 farqini qöyuvçi yengil mijoz. Qaror (31.12.2026): birinçisi, çunki client hamma qurilmada bitta kod bölişi kerak; ikkinçisi egui'ning ekran öquvçisi yetmasa. Alohida veb server kerak emas | 2 | L |
 | J6 | Yuk taqsimlaş | Yangi seans tezroq serverga, 2 barobar farq bölsa köçadi [s17] | **yöq**. Yöq | Bir server yetgunça qilinmaydi. Keyin holatsiz nusxalar va oldida oddiy proksi, seans holati bazada | 3 | L |
 | J7 | Nosozlikka çidamlilik | Nosozlik darajasi, seans nusxalari [s17] | **yöq**. Yöq | PostgreSQL replikasi va ikkinçi `registr serve`. Özimiz konsensus yozmaymiz | 3 | L |
 | J8 | Qulflar boşqaruvi | Klaster menejerida [s17] | **qisman**. `src/locks.rs`, `src/db.rs:166`: PostgreSQL maslahat qulflari, registr butunligiça qulflanadi | Ölçov qiymatlari xeşi böyiça qulf, doim bir xil tartibda olinadi (özaro kutiş bölmaydi). Parallel ötkazişda asosiy tösiq şu | 1 | M |
@@ -225,7 +225,7 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 | K6 | HTTP servislar | Ildiz URL, şablon, metod, modul [s26] | **bor** (`src/service.rs`, `src/host.rs`): `registr http`, `/healthz`, işonçli proksi, SIGTERM da işni tugatib töxtaydi. TLS nginx yoki Caddy da: `docs/ornatish.md` | J1 içida: `HTTPServices/*.xml` marşrutga aylanadi, alohida Apache yoki IIS naşri kerak emas. OpenAPI hujjati özi yasaladi | 1 | M |
 | K7 | SOAP servis va mijoz | `WSПрокси`, veb servislar [s26] | **yöq**. `src/metadata.rs:14` da nomi | Faqat mijoz tomoni (WSDL dan) va eski almaşinuv uçun zarur servislar. Yangi işga HTTP va JSON | 3 | L |
 | K8 | OData | 3.0, Atom va JSON, avtomatik, huquq bilan [s27] | **yöq**. Yöq | Metama'lumotdan yasaladi, OData 3 JSON qismi (eski mijozlar uçun). Yonida sodda JSON API: `$filter` sörov daraxtiga ögiriladi, RLS özi işlaydi | 2 | M |
-| K9 | WebSocket | 8.3.27 dan mijoz sifatida [s2] | **yöq**. Yöq | Mijoz ham, server ham (J1): xabar kelganda BSL hodisasi. Server tomoni 1C'da körsatilmagan [T] | 3 | M |
+| K9 | WebSocket | 8.3.27 dan mijoz sifatida [s2] | **qisman**: oyna uçun server tomoni bor (`src/relay.rs`), BSL dagi mijoz yöq | Mijoz ham, server ham (J1): xabar kelganda BSL hodisasi. Server tomoni 1C'da körsatilmagan [T] | 3 | M |
 | K10 | Integratsiya servislari, xabarlar navbati | 1С:Шина bilan [s28]; gRPC e'loni 2026 [s4] | **yöq**. Yöq | "Çiqiş qutisi" jadvali: xabar hujjat bilan bir tranzaksiyada yoziladi, alohida işçi yuboradi (kamida bir marta, takror kaliti bilan). Ulagiçlar: HTTP, keyin RabbitMQ yoki Kafka | 2 | M |
 | K11 | Almaşinuv rejalari | Özgarişni röyxatga oliş, raqamli xabar, tasdiq [s29] | **qisman**. Tugunlar bor: `src/write.rs:61`. Röyxatga oliş va xabar yöq (README) | Bitta umumiy jurnal jadvali (obyekt, versiya raqami), tugunda "qayergaça oldi" soni. 1C'dagi har tugunga alohida yozuv örniga: N tugunda yoziş N marta emas, 1 marta. Tugunga xos filtr tanlaşda | 1 | L |
 | K12 | Taqsimlangan baza (РИБ) | Bir xil konfiguratsiya, xabar orqali [s29] | **yöq**. Yöq | K11 dan keyin. Konfiguratsiya xabarda emas, xeş bilan alohida keladi | 3 | L |
@@ -256,8 +256,8 @@ Bu yerda 1C'ning konfigurator, EDT, administratsiya, server, integratsiya, mobil
 
 | № | Imkoniyat | 1C'da qanday | Bizda (bor/qisman/yöq, fayl) | Yaxşiroq yeçim | Muhimligi | Hajmi |
 | --- | --- | --- | --- | --- | :-: | :-: |
-| M1 | Mobil mijoz (serverga ulanadi) | Android, iOS; avtonom rejimli turi ham [s34] | **yöq**. Yöq | J2 protokoli ustida. Avval J5 ning telefon körinişi (örnatmasdan), keyin alohida ilova. Dökonga qöyiş [E] | 2 | L |
-| M2 | Mobil platforma (telefondagi baza) | Mahalliy baza, almaşinuv bilan [s34] | **yöq**. Yadro SQLite bilan işlaydi, Android uçun yiğiş sinalmagan [T] | Bir xil yadro telefonda, K11 bilan sinxron. Ombor uçun: skaner, internetsiz sanaş | 3 | L |
+| M1 | Mobil mijoz (serverga ulanadi) | Android, iOS; avtonom rejimli turi ham [s34] | **qisman**: Android ilovasi bor (`android/`), telefonda sinalmagan; iOS yöq | J2 protokoli ustida. Avval J5 ning telefon körinişi (örnatmasdan), keyin alohida ilova. Dökonga qöyiş [E] | 2 | L |
+| M2 | Mobil platforma (telefondagi baza) | Mahalliy baza, almaşinuv bilan [s34] | **yöq**. Yadro SQLite bilan işlaydi, Android (ARM64, API 26) uçun özgarişsiz yiğiladi, telefonda işga tuşirilmagan [T] | Bir xil yadro telefonda, K11 bilan sinxron. Ombor uçun: skaner, internetsiz sanaş | 3 | L |
 | M3 | Ilova yiğiş xizmati | Bulut xizmati yoki yiğuvçi [s34] | **yöq**. Yöq | [E] Bitta umumiy ilova, konfiguratsiya serverdan keladi: har mijozga alohida yiğiş şart emas. Dökon akkaunti alohida qaror | 3 | M |
 | M4 | Kamera bilan kod öqiş, geojoy, push | Bor [T] | **yöq**. Yöq | Brauzer `BarcodeDetector` hamma joyda yöq, WASM öquvçi zaxira. M1 bilan birga | 3 | M |
 
@@ -403,7 +403,7 @@ Tasdiqlanmagunça kod yozilmaydi: A3 (xossalar palitrasi), A4 (tur tanlaş oynas
 
 - its.1c.ru sahifalari va infostart maqolalarining köpi oçilmadi, 1c-dn.com sahifalari 404 berdi, veb sörovlar çegarasi ham tugab qoldi. Şuning uçun [T] belgili qatorlar xotiradan.
 - wonderland blogida ayrim havolalar maqola örniga umumiy röyxatni berdi. 8.5.x haqidagi [s3] va [s4] gaplar faqat sarlavha va qisqa matnga tayanadi.
-- `.cf` içidagi qöllab-quvvatlaş holati `edtconv` dan ötganda saqlanişi, studio ning Windows va macOS da işlaşi, yadroning Android'da yiğilişi sinalmadi.
+- `.cf` içidagi qöllab-quvvatlaş holati `edtconv` dan ötganda saqlanişi, studio ning Windows va macOS da işlaşi sinalmadi.
 
 ## Manbalar
 

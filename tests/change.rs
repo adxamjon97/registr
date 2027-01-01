@@ -52,7 +52,7 @@ fn only_the_change_is_in_the_file() {
     // the order and the name
     assert!(d.shift(&[("Attribute", "Цена")], false).unwrap() && !d.shift(&[("Attribute", "Артикул")], false).unwrap());
     d.set(&[("Attribute", "Артикул")], "Name", "КодПоставщика").unwrap();
-    assert_eq!(names(&d, &[]), ["КодПоставщика", "Штрихкод", "Цена", "Единица"]);
+    assert_eq!(names(&d, &[]), ["КодПоставщика", "Штрихкод", "Цена", "Единица", "Фото"]);
     assert_eq!(d.title(&[("Attribute", "КодПоставщика")], "ru").unwrap(), "Код поставщика");
     d.save().unwrap();
     meta::load(&c.0).unwrap();
@@ -141,7 +141,10 @@ fn a_name_is_not_found_where_it_is_another_thing() {
     // «Товары» is a catalog and a table of documents
     let v = change::rename(&c.0, Kind::Catalog, "Товары", "Номенклатура").unwrap();
     let has: Vec<String> = v.iter().map(|p| p.strip_prefix(&c.0).unwrap().to_string_lossy().replace('\\', "/")).collect();
-    assert_eq!(has, Vec::<String>::new());
+    // the cash desk speaks of both: the catalog has another name, the table of the sale keeps its own
+    assert_eq!(has, ["CommonForms/Касса/Ext/Form/Module.bsl"]);
+    let desk = std::fs::read_to_string(&v[0]).unwrap();
+    assert!(desk.contains("Справочник.Номенклатура КАК Товары") && desk.contains("Справочники.Номенклатура.") && desk.contains("Реализация.Товары.Добавить()") && !desk.contains("Справочник.Товары"), "{desk}");
     let d = Draft::open(&change::file(&c.0, Kind::Document, "Реализация")).unwrap();
     assert_eq!(d.items(&[], "ru").unwrap().iter().filter(|i| i.tag == "TabularSection").map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Товары"]);
     assert_eq!(d.types(&[("TabularSection", "Товары"), ("Attribute", "Товар")]).unwrap(), [Part::Ref("Catalog".into(), "Номенклатура".into())]);
@@ -167,10 +170,10 @@ fn a_deleted_object_leaves_roles_and_subsystems() {
     let c = copy("gone");
     let all = |n: &str| change::mentions(&c.0, Kind::Document, n).unwrap();
     assert!(all("Оплата").keys().any(|p| p.starts_with(c.0.join("Roles"))) && all("Оплата").keys().any(|p| p.starts_with(c.0.join("Subsystems"))));
-    // the desk of the head asks for payments in its query
-    let desk = c.0.join("CommonForms/РабочийСтолРуководителя/Ext/Form/Module.bsl");
-    assert_eq!(change::needs(&c.0, Kind::Document, "Оплата").unwrap().into_keys().collect::<Vec<_>>(), [desk.clone()]);
-    std::fs::write(desk, "").unwrap();
+    // the desk of the head asks for payments in its query, the cash desk writes them
+    let desks = ["Касса", "РабочийСтолРуководителя"].map(|name| c.0.join(format!("CommonForms/{name}/Ext/Form/Module.bsl")));
+    assert_eq!(change::needs(&c.0, Kind::Document, "Оплата").unwrap().into_keys().collect::<Vec<_>>(), desks);
+    desks.iter().for_each(|desk| std::fs::write(desk, "").unwrap());
     assert_eq!(change::needs(&c.0, Kind::Document, "Оплата").unwrap().len(), 0);
     let sells: Vec<_> = all("Реализация").into_iter().filter(|(p, _)| !p.starts_with(c.0.join("Documents"))).collect();
     change::delete(&c.0, Kind::Document, "Оплата").unwrap();

@@ -270,7 +270,7 @@ impl Scan<'_> {
         m.vars = vec![HashMap::new(); m.methods.len()];
         // types go from one variable to another; a few rounds are enough for real code
         for round in 0..5 {
-            m.next = vec![HashMap::new(); m.methods.len()];
+            m.next = m.methods.iter().map(|method| self.given(&method.0, &method.1)).collect();
             for n in 0..m.methods.len() { let r = m.methods[n].3.clone(); (m.now, m.ways) = (m.vars[n].clone(), vec![]); self.block(&mut m, n, r, T::Unknown, round == 4) }
             m.vars = std::mem::take(&mut m.next);
         }
@@ -347,6 +347,17 @@ impl Scan<'_> {
             let k = Kind::by_word(["ссылка", "объект"].iter().find_map(|x| k.strip_suffix(x))?)?;
             Some((m.low[i + 2].clone(), self.cfg.find(k, name)?))
         })
+    }
+    /// What the platform gives to a handler of a form: the object that is read or written.
+    fn given(&self, method: &str, parameters: &[String]) -> HashMap<String, T> {
+        let place = match method {
+            "причтениинасервере" | "послезаписинасервере" | "onreadatserver" | "afterwriteatserver" => 0,
+            // `Отказ` stands before it
+            "передзаписьюнасервере" | "призаписинасервере" | "beforewriteatserver" | "onwriteatserver" => 1,
+            _ => return HashMap::new(),
+        };
+        let object = self.form.and_then(|form| ["объект", "object"].iter().find_map(|name| form.attrs.get(*name)));
+        object.zip(parameters.get(place)).map(|(kind, name)| (name.clone(), *kind)).into_iter().collect()
     }
     /// What a name without a dot is, when the module itself does not say: a field of its object, an attribute of its form.
     fn root(&self, m: &Module, n: usize, i: usize) -> Option<(T, Option<String>)> {

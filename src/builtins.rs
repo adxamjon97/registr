@@ -75,6 +75,7 @@ const ENUMS: &[(&str, &[&str])] = &[
     ("ВидПоляФормы|FormFieldType", &["ПолеВвода|InputField", "ПолеНадписи|LabelField", "ПолеФлажка|CheckBoxField", "ПолеПереключателя|RadioButtonField", "ПолеКартинки|PictureField", "ПолеТабличногоДокумента|SpreadsheetDocumentField", "ПолеТекстовогоДокумента|TextDocumentField", "ПолеHTMLДокумента|HTMLDocumentField", "ПолеГеографическойСхемы|GeographicalSchemaField", "ПолеPDFДокумента|PDFDocumentField"]),
     ("ВидГруппыФормы|FormGroupType", &["ОбычнаяГруппа|UsualGroup", "Страницы|Pages", "Страница|Page", "ГруппаКолонок|ColumnGroup", "КоманднаяПанель|CommandBar", "Подменю|Popup", "ГруппаКнопок|ButtonGroup"]),
     ("ВидПереключателя|RadioButtonType", &["Авто|Auto", "Переключатель|RadioButtons", "Тумблер|Tumbler"]),
+    ("ВидФлажка|CheckBoxType", &["Авто|Auto", "Флажок|CheckBox", "Выключатель|Switcher", "Тумблер|Tumbler"]),
     ("ВидКнопкиФормы|FormButtonType", &["ОбычнаяКнопка|UsualButton", "Гиперссылка|Hyperlink", "КнопкаКоманднойПанели|CommandBarButton", "ГиперссылкаКоманднойПанели|CommandBarHyperlink"]),
     ("ВидДекорацииФормы|FormDecorationType", &["Надпись|Label", "Картинка|Picture"]),
     ("ГруппировкаПодчиненныхЭлементовФормы|ChildFormItemsGroup", &["Вертикальная|Vertical", "Горизонтальная|Horizontal", "ГоризонтальнаяЕслиВозможно|HorizontalIfPossible", "ГоризонтальнаяВсегда|AlwaysHorizontal"]),
@@ -435,7 +436,7 @@ impl Interp {
         })();
         r
     }
-    pub(crate) fn format(&self, v: &Value, f: &str) -> Res {
+    pub fn format(&self, v: &Value, f: &str) -> Res {
         // a sign in quotes does not end a part
         let mut quote = None;
         let parts = f.split(|c: char| match quote { None if matches!(c, '\'' | '"') => { quote = Some(c); false } None => c == ';', Some(q) => { if q == c { quote = None } false } });

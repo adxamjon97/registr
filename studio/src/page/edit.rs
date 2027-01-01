@@ -153,7 +153,7 @@ impl Board {
         let (ctx, name) = (ctx.clone(), format!("{}.json", self.page.plain_name()));
         let (page, pic) = (t!("Страница").to_string(), t!("Картинка").to_string());
         std::thread::spawn(move || {
-            let d = rfd::FileDialog::new();
+            let d = crate::saving::opening();
             let _ = tx.send(match k { Pick::Out => d.set_file_name(name).add_filter(page, &["json"]).save_file().map(File::Out), Pick::In => d.add_filter(page, &["json"]).pick_file().map(File::In), Pick::Picture => d.add_filter(pic, &["png", "jpg", "jpeg", "gif", "bmp", "svg"]).pick_file().map(File::Picture) });
             ctx.request_repaint()
         });

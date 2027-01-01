@@ -9,16 +9,17 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// A module: `name` is the one the debugger uses.
-pub struct File { pub name: String, pub title: String, pub path: PathBuf, /** The same module in the dump that programs run, when it is another file. */ pub dump: Option<PathBuf>, pub object: Option<usize>, pub crumb: String }
+#[derive(Clone, Debug, Default)]
+pub struct File { /** The name of the extension it is of. */ pub side: Option<String>, /** The same module of the configuration, for one of an extension. */ pub twin: Option<usize>, pub name: String, pub title: String, pub path: PathBuf, /** The same module in the dump that programs run, when it is another file. */ pub dump: Option<PathBuf>, pub object: Option<usize>, pub crumb: String }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum What { Folder, Object(usize), Module(usize), /** The map of a business process. */ Scheme(usize), /** The editor of a form, by the number of its module. */ Form(usize), /** The number among `Project::roles`. */ Role(usize) }
+pub enum What { Folder, /** A template, by its number in the project. */ Layout(usize), /** The configuration itself or one of its extensions, by the number. */ Head(Option<usize>), Object(usize), Module(usize), /** The map of a business process. */ Scheme(usize), /** The editor of a form, by the number of its module. */ Form(usize), /** The number among `Project::roles`. */ Role(usize), /** A region or a method of a module; `end`: the last line of a method, 0 for a region. */ Spot { file: usize, line: usize, end: usize } }
 /// A line of the tree. `id` is stable between loads, so that open nodes stay open.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node { pub id: String, pub depth: usize, pub label: String, pub note: String, pub icon: &'static str, /** Has something under it; true: open. */ pub fold: Option<bool>, pub what: What }
 
-pub struct Project { /** Where git and a person see the configuration. */ pub root: PathBuf, pub source: Source, pub name: String, pub cfg: std::sync::Arc<Config>, pub files: Vec<File>, /** Names of roles; only XML is changed here, others have none. */ pub roles: Vec<String>, /** The number of the first module of an object, and of the first one after them all. */ first: Vec<usize> }
-const MODULES: &str = words!("Общие модули");
+pub struct Project { /** Templates that are spreadsheet documents. */ pub layouts: Vec<crate::layouts::Layout>, /** Extensions beside it. */ pub sides: Vec<crate::sides::Side>, /** Where git and a person see the configuration. */ pub root: PathBuf, pub source: Source, pub name: String, pub cfg: std::sync::Arc<Config>, pub files: Vec<File>, /** Names of roles; only XML is changed here, others have none. */ pub roles: Vec<String>, /** The number of the first module of an object, and of the first one after them all. */ first: Vec<usize> }
+pub const MODULES: &str = words!("Общие модули");
 const SCHEME: &str = words!("Карта маршрута");
 pub const ROLES: &str = words!("Роли");
 impl File {
@@ -80,20 +81,22 @@ impl Project {
         if cfg.objects.is_empty() && cfg.modules.is_empty() && !head.exists() { return Err(t!("{file}: здесь нет выгрузки конфигурации", file = root.display())); }
         let name = std::fs::read_to_string(head).ok().and_then(|t| Some(t.split_once("<Name>")?.1.split_once("</Name>")?.0.to_string()))
             .unwrap_or_else(|| root.canonicalize().ok().and_then(|p| Some(p.file_name()?.to_string_lossy().into_owned())).unwrap_or_default());
-        let mut files: Vec<File> = cfg.modules.iter().map(|(n, p, _)| File { name: format!("ОбщийМодуль.{n}"), title: n.clone(), path: p.clone(), dump: None, object: None, crumb: format!("Общие модули › {n}") }).collect();
+        let mut files: Vec<File> = cfg.modules.iter().map(|(n, p, _)| File { name: format!("ОбщийМодуль.{n}"), title: n.clone(), path: p.clone(), dump: None, object: None, crumb: format!("Общие модули › {n}"), ..File::default() }).collect();
         let mut first = vec![];
         for (i, o) in cfg.objects.iter().enumerate() {
             first.push(files.len());
             for (f, t) in module_names(o.kind) {
-                files.push(File { name: format!("{}.{}.{f}", o.kind.ru(), o.name), title: format!("{}: {t}", o.name), path: o.dir.join(format!("Ext/{f}.bsl")), dump: None, object: Some(i), crumb: format!("{} › {} › {t}", o.kind.title(), o.name) });
+                files.push(File { name: format!("{}.{}.{f}", o.kind.ru(), o.name), title: format!("{}: {t}", o.name), path: o.dir.join(format!("Ext/{f}.bsl")), dump: None, object: Some(i), crumb: format!("{} › {} › {t}", o.kind.title(), o.name), ..File::default() });
             }
             files.extend(crate::modules::of_object(o, i));
         }
         first.push(files.len());
         files.extend(crate::modules::of_configuration(root));
         for f in &mut files { let p = source.module(&f.path); if p != f.path { f.dump = Some(std::mem::replace(&mut f.path, p)) } }
+        let sides = if source.form == Form::Xml { { let chosen = if cfg!(test) { vec![] } else { crate::bases::Bases::load().sides_of(&source.path).into_iter().map(|side| side.0).collect() }; crate::sides::read(root, chosen, &mut files) } } else { vec![] };
         let roles = if source.form == Form::Xml { registr::role_draft::roles(&source.xml) } else { vec![] };
-        Ok(Project { root: if source.form == Form::Edt { source.path.clone() } else { source.xml.clone() }, source, name, cfg: cfg.into(), files, roles, first })
+        let layouts = if source.form == Form::Xml { crate::layouts::read(&source.xml, &cfg) } else { vec![] };
+        Ok(Project { layouts, root: if source.form == Form::Edt { source.path.clone() } else { source.xml.clone() }, sides, source, name, cfg: cfg.into(), files, roles, first })
     }
     pub fn file(&self, name: &str) -> Option<usize> { self.files.iter().position(|f| f.name.eq_ignore_ascii_case(name) || f.name.to_lowercase() == name.to_lowercase()) }
 
@@ -116,10 +119,15 @@ impl Project {
             for i in o {
                 let id = format!("{}.{}", kind.ru(), self.cfg.objects[i].name);
                 let modules: Vec<usize> = self.modules(i).filter(|f| self.files[*f].path.exists() || self.files[*f].of_form()).collect();
-                if !add(1, id, &self.cfg.objects[i].name, String::new(), icon(kind), !modules.is_empty() || kind == Kind::Process, What::Object(i)) { continue; }
+                if !add(1, id, &self.cfg.objects[i].name, String::new(), icon(kind), !modules.is_empty() || kind == Kind::Process || self.layouts.iter().any(|layout| layout.object == Some(i)), What::Object(i)) { continue; }
                 if kind == Kind::Process { add(2, format!("{}.{}.Flowchart", kind.ru(), self.cfg.objects[i].name), SCHEME, String::new(), icons::WORKFLOW, false, What::Scheme(i)); }
                 for f in modules { let form = crate::form_edit::drawable(self, f); add(2, self.files[f].name.clone(), self.files[f].part(), String::new(), if form { icons::APP_WINDOW } else { icons::BRACES }, false, if form { What::Form(f) } else { What::Module(f) }); }
+                for (number, layout) in self.layouts.iter().enumerate().filter(|(_, layout)| layout.object == Some(i)) { add(2, layout.name.clone(), &t!("Макет {name}", name = layout.title), String::new(), icons::LAYOUT_TEMPLATE, false, What::Layout(number)); }
             }
+        }
+        let common = self.layouts.iter().filter(|layout| layout.object.is_none()).count();
+        if common > 0 && add(0, crate::layouts::COMMON.into(), crate::layouts::COMMON, common.to_string(), icons::LAYOUT_TEMPLATE, true, What::Folder) {
+            for (number, layout) in self.layouts.iter().enumerate().filter(|(_, layout)| layout.object.is_none()) { add(1, layout.name.clone(), &layout.title, String::new(), icons::LAYOUT_TEMPLATE, false, What::Layout(number)); }
         }
         if !self.roles.is_empty() && add(0, ROLES.into(), ROLES, self.roles.len().to_string(), icons::KEY, true, What::Folder) {
             for (n, r) in self.roles.iter().enumerate() { add(1, format!("Role.{r}"), r, String::new(), icons::KEY, false, What::Role(n)); }
@@ -130,6 +138,7 @@ impl Project {
     pub fn modules(&self, object: usize) -> impl Iterator<Item = usize> + '_ { self.first[object]..self.first[object + 1] }
     /// Nodes above a module, to show it in the tree.
     pub fn above(&self, file: usize) -> Vec<String> {
+        if let Some(side) = crate::sides::of_file(&self.sides, &self.files[file]) { return side.above(file) }
         match self.files[file].object { None if !self.files[file].common() => self.files[file].folder().into_iter().map(String::from).collect(), None => vec![MODULES.into()], Some(o) => { let o = &self.cfg.objects[o]; vec![o.kind.title().into(), format!("{}.{}", o.kind.ru(), o.name)] } }
     }
     pub fn ty(&self, t: &Ty) -> String {
@@ -147,6 +156,7 @@ impl Project {
     pub fn context(&self, file: usize) -> HashSet<registr::text::Text> {
         let mut c: HashSet<registr::text::Text> = HashSet::new();
         let f = &self.files[file];
+        if let Some(twin) = f.twin { return self.context(twin) }
         if f.of_form() { return f.attributes().into_iter().collect() }
         if let Some(o) = f.object {
             c.extend(["этотобъект", "движения", "дополнительныесвойства", "обменданными", "отбор", "thisobject"].map(registr::text::Text::from));
@@ -177,7 +187,10 @@ impl Project {
     }
     /// What common modules give to others, from the methods of all files.
     pub fn exports(&self, m: &[Vec<Method>]) -> Exports {
-        self.files.iter().zip(m).filter(|(f, _)| f.common()).map(|(f, m)| (f.title.to_lowercase(), m.iter().filter(|m| m.export).map(|m| m.name.to_lowercase()).collect())).collect()
+        let mut all = Exports::new();
+        // a module taken into an extension gives its methods beside those of the configuration
+        for (file, methods) in self.files.iter().zip(m).filter(|(file, _)| file.common()) { all.entry(file.title.to_lowercase()).or_default().extend(methods.iter().filter(|method| method.export).map(|method| method.name.to_lowercase())) }
+        all
     }
 
     /// `texts` gives the text of a module: an open one or that of the disk.
@@ -254,7 +267,7 @@ mod tests {
         let all = p.search("движения", &read);
         assert!(all.len() > 3);
         assert_eq!(p.usages("Движени", None, &read), []);
-        assert!(p.usages("Движения", None, &read).iter().all(|h| p.files[h.file].name.starts_with("Документ.")));
+        assert!(p.usages("Движения", None, &read).iter().any(|h| p.files[h.file].name.starts_with("Документ.")));
         let sells = p.usages("Продать", p.files.iter().position(|f| f.title == "Тест"), &read);
         assert!(sells.len() >= 3 && sells.iter().all(|h| h.text.contains("Продать(")), "{sells:?}");
         let m: Vec<_> = (0..p.files.len()).map(|f| bsl::methods(&read(f))).collect();

@@ -27,7 +27,7 @@ fn folders(dir: &Path, inner: &str) -> Vec<(String, PathBuf)> {
 fn forms(dir: &Path) -> Vec<(String, PathBuf)> { folders(dir, "Ext").into_iter().filter(|x| x.1.join("Form.xml").is_file() || x.1.join("Form/Module.bsl").is_file()).map(|(n, p)| (n, p.join("Form/Module.bsl"))).collect() }
 /// Modules of forms and commands of an object with the number `i`.
 pub fn of_object(o: &MetaObj, i: usize) -> Vec<File> {
-    let file = |name: String, part: String, path: PathBuf| File { name, title: format!("{}: {part}", o.name), path, dump: None, object: Some(i), crumb: format!("{} › {} › {part}", o.kind.title(), o.name) };
+    let file = |name: String, part: String, path: PathBuf| File { name, title: format!("{}: {part}", o.name), path, dump: None, object: Some(i), crumb: format!("{} › {} › {part}", o.kind.title(), o.name), ..File::default() };
     let forms = forms(&o.dir.join("Forms")).into_iter().map(|(n, p)| file(format!("{}.{}.Форма.{n}", o.word(), o.name), format!("Форма {n}"), p));
     let commands = folders(&o.dir.join("Commands"), "Ext/CommandModule.bsl").into_iter().map(|(n, p)| file(format!("{}.{}.Command.{n}", o.kind.tag(), o.name), format!("Команда {n}"), p));
     forms.chain(commands).collect()
@@ -39,7 +39,7 @@ pub fn service_module(service: &str) -> String { format!("HTTPСервис.{serv
 
 /// Modules of the application, of common forms and of common commands.
 pub fn of_configuration(root: &Path) -> Vec<File> {
-    let file = |name: String, title: String, path: PathBuf, crumb: String| File { name, title, path, dump: None, object: None, crumb };
+    let file = |name: String, title: String, path: PathBuf, crumb: String| File { name, title, path, dump: None, object: None, crumb, ..File::default() };
     let own = OWN.iter().map(|((f, n), t)| file(n.to_string(), t.to_string(), root.join(format!("Ext/{f}.bsl")), t.to_string())).filter(|f| f.path.exists());
     let forms = forms(&root.join("CommonForms")).into_iter().map(|(n, p)| file(format!("ОбщаяФорма.{n}"), format!("{n}: Общая форма"), p, format!("{FORMS} › {n}")));
     let commands = folders(&root.join("CommonCommands"), "Ext/CommandModule.bsl").into_iter().map(|(n, p)| file(format!("CommonCommand.{n}"), format!("{n}: {COMMAND}"), p, format!("{COMMANDS} › {n}")));
@@ -49,7 +49,7 @@ pub fn of_configuration(root: &Path) -> Vec<File> {
 
 impl File {
     /// A module that others call by its name.
-    pub fn common(&self) -> bool { self.object.is_none() && self.name.starts_with("ОбщийМодуль.") }
+    pub fn common(&self) -> bool { self.object.is_none() && self.name.rsplit('/').next().is_some_and(|name| name.starts_with("ОбщийМодуль.")) }
     /// The folder of the tree for a module without an object.
     pub fn folder(&self) -> Option<&'static str> {
         [("ОбщаяФорма.", FORMS), ("CommonCommand.", COMMANDS), ("HTTPСервис.", SERVICES)].into_iter().find(|x| self.name.starts_with(x.0)).map(|x| x.1)
@@ -76,7 +76,7 @@ pub fn said(part: &str) -> String {
 /// Lines of the tree for modules without an object, under the open folders.
 pub fn nodes(p: &Project, open: &HashSet<String>) -> Vec<Node> {
     let files = &p.files;
-    let of = |folder: Option<&'static str>| files.iter().enumerate().filter(move |(_, f)| f.object.is_none() && !f.common() && f.folder() == folder);
+    let of = |folder: Option<&'static str>| files.iter().enumerate().filter(move |(_, f)| f.object.is_none() && f.side.is_none() && !f.common() && f.folder() == folder);
     let node = |i: usize, f: &File, depth, label: &str| Node { id: f.name.clone(), depth, label: label.into(), note: String::new(), icon: if crate::form_edit::drawable(p, i) { icons::APP_WINDOW } else { icons::BRACES }, fold: None, what: if crate::form_edit::drawable(p, i) { What::Form(i) } else { What::Module(i) } };
     let mut out: Vec<Node> = of(None).map(|(i, f)| node(i, f, 0, &f.title)).collect();
 

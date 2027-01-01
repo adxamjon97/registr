@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="bases">Bases</string>
+  <string name="add">Add a base</string>
+  <string name="how">Open the address of the server as a QR code on a computer and scan it here.</string>
+  <string name="scan">Scan the QR code</string>
+  <string name="type">Type the address</string>
+  <string name="address">Address, such as https://app.example.ru</string>
+  <string name="keep">Add</string>
+  <string name="cancel">Cancel</string>
+  <string name="bad_address">This is not an address of a server</string>
+  <string name="open_title">The connection is not encrypted</string>
+  <string name="open_text">Everybody in this net can see the password and the data. Use such an address only in a net of your own.</string>
+  <string name="open_keep">Add anyway</string>
+  <string name="remove">Remove “%s” from the list?</string>
+  <string name="remove_text">The base on the server stays as it is.</string>
+  <string name="remove_yes">Remove</string>
+  <string name="aim">Aim the camera at the QR code</string>
+  <string name="no_camera">The camera is not available. Type the address.</string>
+  <string name="lost">The server does not answer</string>
+  <string name="lost_text">Check the net and try again. Nothing that was written is lost.</string>
+  <string name="again">Try again</string>
+  <string name="to_bases">To the list</string>
+  <string name="bad_seal">The certificate of the server is not accepted</string>
+  <string name="bad_seal_text">The program does not connect: somebody else may answer in place of the server. Tell your administrator.</string>
+  <string name="not_kept">The file was not saved</string>
+</resources>

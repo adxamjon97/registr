@@ -44,7 +44,7 @@ pub fn read(b: &[u8], charset: &str) -> String {
     if t.contains('\0') { t.replace('\0', "") } else { t }
 }
 /// Base64 as it comes: strange signs are passed over, pieces with ends of their own are put together. True: nothing strange was there.
-fn base64(b: &[u8]) -> (Vec<u8>, bool) {
+pub(crate) fn base64(b: &[u8]) -> (Vec<u8>, bool) {
     let (mut o, mut n, mut bits, mut clean) = (Vec::with_capacity(b.len() / 4 * 3), 0u32, 0, true);
     for c in b {
         let v = match c { b'A'..=b'Z' => c - b'A', b'a'..=b'z' => c - b'a' + 26, b'0'..=b'9' => c - b'0' + 52, b'+' => 62, b'/' => 63, b'=' => { (n, bits) = (0, 0); continue } b' ' | b'\n' | b'\r' | b'\t' => continue, _ => { clean = false; continue } };

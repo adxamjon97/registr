@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="d8c277b9-cbd1-5848-99a0-833cea820b47">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ЖурналПроводок" category="Object">
+				<xr:TypeId>ea8186df-98c0-5d35-90b7-1a79b67bafc8</xr:TypeId>
+				<xr:ValueId>d1e793bb-6add-5411-91bc-1d0dca7d7cbf</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ЖурналПроводок" category="Manager">
+				<xr:TypeId>57b32055-2680-5b6d-825f-8acbaed7b46c</xr:TypeId>
+				<xr:ValueId>feeba499-b6c9-584f-b66b-c7ff05a12bae</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ЖурналПроводок</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Журнал проводок</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yozuvlar jurnali</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Journal of entries</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ЖурналПроводок.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

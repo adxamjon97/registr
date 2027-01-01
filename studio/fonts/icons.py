@@ -4,7 +4,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAMES = """files search git-branch play square ellipsis redo-dot arrow-down-to-dot arrow-up-from-dot x plus check
+NAMES = """baseline table-cells-merge table-cells-split bold italic underline text-align-start text-align-center blocks grid-2x2 layout-template files search git-branch play square ellipsis redo-dot arrow-down-to-dot arrow-up-from-dot x plus check
 chevron-right chevron-down triangle-alert circle-x save trash-2 sun-moon refresh-cw folder-open terminal database undo-2 redo-2
 crosshair arrow-right-to-line list-tree log-out text-search braces variable book-open file-text list layers table-2 tags
 arrow-left-right workflow square-check chart-column cog notebook-text hash calendar toggle-left link type shapes pause
@@ -22,8 +22,10 @@ square-function corner-down-left table binary scan-barcode app-window folder
 git-commit-horizontal git-compare gauge download
 grip-vertical palette text-align-end puzzle upload text-cursor-input columns-2
 rotate-cw panel-left maximize-2
-delete wifi-off archive credit-card banknote-arrow-up panels-top-left panel-top store
-usb ethernet-port cable""".split()
+delete archive credit-card menu
+usb ethernet-port cable waypoints wand-sparkles send languages
+qr-code hammer scan-line
+layout-grid coffee croissant milk cup-soda candy spray-can apple wheat gem shirt eraser store lock-open cookie cake-slice""".split()
 font = sys.argv[1] + "/font/"
 codes = json.load(open(font + "codepoints.json"))
 with open(HERE + "/../src/icons.rs", "w") as f:
@@ -38,5 +40,6 @@ s = subset.Subsetter(subset.Options(hinting=False, glyph_names=False))
 s.populate(unicodes=[codes[n] for n in NAMES])
 s.subset(t)
 for g in t.getGlyphOrder():  # Lucide says 0 for the left side of every drawing: they would stand too far left
+    t["glyf"][g].expand(t["glyf"])  # else it does not know its sides yet
     t["hmtx"][g] = (t["hmtx"][g][0], getattr(t["glyf"][g], "xMin", 0))
 t.save(HERE + "/lucide.ttf")

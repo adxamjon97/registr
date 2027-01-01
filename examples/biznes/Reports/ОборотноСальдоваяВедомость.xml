@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="55225770-b9d2-5960-b469-b85c8b471aec">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ОборотноСальдоваяВедомость" category="Object">
+				<xr:TypeId>977af954-4a3e-5fd5-a98c-25f67166f692</xr:TypeId>
+				<xr:ValueId>49f56b6b-12ed-5c81-8d0d-fbd78bc81a56</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ОборотноСальдоваяВедомость" category="Manager">
+				<xr:TypeId>65da28fa-7cd3-50ad-88aa-f5bae38d9288</xr:TypeId>
+				<xr:ValueId>da5b7c99-de04-5c05-b46e-c1c4295af1ab</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОборотноСальдоваяВедомость</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Оборотно-сальдовая ведомость</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Aylanma qaydnoma</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Trial balance</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ОборотноСальдоваяВедомость.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

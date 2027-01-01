@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="67debb62-0196-5bb7-a6b6-37f22ba4db92">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.ЗакрытиеМесяца" category="Object">
+				<xr:TypeId>687d737b-c841-5eff-a5a9-f6dda773285d</xr:TypeId>
+				<xr:ValueId>836a609d-4815-5df7-a57f-17ef296b0997</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.ЗакрытиеМесяца" category="Ref">
+				<xr:TypeId>5a5e0db4-a2be-50c8-8db4-5b0881cba142</xr:TypeId>
+				<xr:ValueId>55b0fad0-56ff-5405-a78d-1575ccc9d81a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.ЗакрытиеМесяца" category="Selection">
+				<xr:TypeId>b6f81574-14af-5670-a0e1-5f892374a6ac</xr:TypeId>
+				<xr:ValueId>010a5694-63cc-5f0f-8ce7-588197477d53</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.ЗакрытиеМесяца" category="List">
+				<xr:TypeId>bf97ce67-1264-52ce-b752-9cb73c3bdcfd</xr:TypeId>
+				<xr:ValueId>0c0a9db6-2788-58e1-afaf-a67836c7b95e</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.ЗакрытиеМесяца" category="Manager">
+				<xr:TypeId>4663f25c-5365-510c-92bc-528c4e4e1a7c</xr:TypeId>
+				<xr:ValueId>b69f23cf-458b-58d3-8315-a990bb011f14</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ЗакрытиеМесяца</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Закрытие месяца</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Oyni yopiş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Month closing</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Document.ЗакрытиеМесяца.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.ЗакрытиеМесяца.Form.ФормаСписка</DefaultListForm><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccountingRegister.Бухгалтерия</xr:Item></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="82b4a824-a36c-53cd-ad0e-4c244e3c7a28"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="5a205a18-75de-518d-90ca-0be802e8342b"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="2bbef977-f474-5408-80be-b6255adbf049"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Izoh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comment</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Form>ФормаДокумента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

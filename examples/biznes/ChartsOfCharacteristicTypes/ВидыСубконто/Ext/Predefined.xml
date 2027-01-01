@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PredefinedData xmlns="http://v8.1c.ru/8.3/xcf/predef" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="ChartOfCharacteristicTypesPredefinedItems" version="2.18">
+<Item id="17f475ce-9776-5671-8b8f-12c1ca7d8192"><Name>Контрагенты</Name><Code>001</Code><Description>Контрагенты</Description><Type><v8:Type xmlns:d="http://v8.1c.ru/8.1/data/enterprise/current-config">d:CatalogRef.Контрагенты</v8:Type></Type></Item>
+<Item id="3bd2988b-7829-5f7e-ad61-c98c4a0883c5"><Name>Номенклатура</Name><Code>002</Code><Description>Товары и услуги</Description><Type><v8:Type xmlns:d="http://v8.1c.ru/8.1/data/enterprise/current-config">d:CatalogRef.Номенклатура</v8:Type></Type></Item>
+<Item id="1a12c94b-bfe0-5720-b886-49239df3f485"><Name>Склады</Name><Code>003</Code><Description>Склады</Description><Type><v8:Type xmlns:d="http://v8.1c.ru/8.1/data/enterprise/current-config">d:CatalogRef.Склады</v8:Type></Type></Item>
+<Item id="b542629f-a038-50aa-998a-daf7ec199004"><Name>ДенежныеСчета</Name><Code>004</Code><Description>Кассы и счета</Description><Type><v8:Type xmlns:d="http://v8.1c.ru/8.1/data/enterprise/current-config">d:CatalogRef.ДенежныеСчета</v8:Type></Type></Item>
+<Item id="404f089b-f8aa-5db2-9c32-1bbc2d067810"><Name>Статьи</Name><Code>005</Code><Description>Статьи доходов и расходов</Description><Type><v8:Type xmlns:d="http://v8.1c.ru/8.1/data/enterprise/current-config">d:CatalogRef.СтатьиДоходовИРасходов</v8:Type></Type></Item>
+<Item id="78c459a4-794b-5016-a0fc-acf242468a4d"><Name>Сотрудники</Name><Code>006</Code><Description>Сотрудники</Description><Type><v8:Type xmlns:d="http://v8.1c.ru/8.1/data/enterprise/current-config">d:CatalogRef.Сотрудники</v8:Type></Type></Item>
+</PredefinedData>

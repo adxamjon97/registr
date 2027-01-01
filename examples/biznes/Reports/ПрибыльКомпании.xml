@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="5f31463f-4d6f-5b03-9ff4-cd06cbab5b88">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ПрибыльКомпании" category="Object">
+				<xr:TypeId>c2efadc1-b004-5810-a730-4fe4150c09d3</xr:TypeId>
+				<xr:ValueId>1995cc97-d810-5ab3-9fd6-8165cce34b38</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ПрибыльКомпании" category="Manager">
+				<xr:TypeId>da7b1ced-a343-5656-bd7c-35d928ee7214</xr:TypeId>
+				<xr:ValueId>295f8f62-0ed0-5ec3-ad25-e9ae2d0d10ec</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ПрибыльКомпании</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Прибыль компании</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya foydasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company profit</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ПрибыльКомпании.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

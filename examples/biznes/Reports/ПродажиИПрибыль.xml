@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="b31e2dd8-bfe3-5dc2-86d8-df1dad13c0c6">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ПродажиИПрибыль" category="Object">
+				<xr:TypeId>6d669e4d-0868-53fa-b6fe-f492819c72d4</xr:TypeId>
+				<xr:ValueId>2019985f-9d4f-5e09-8818-ccc08876a733</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ПродажиИПрибыль" category="Manager">
+				<xr:TypeId>cd69ca54-eebf-56ba-815e-0d41b51bc9a5</xr:TypeId>
+				<xr:ValueId>27215f0d-f72f-58a2-9c71-773513ed4ed5</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ПродажиИПрибыль</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Продажи и прибыль</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sotuv va foyda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sales and profit</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ПродажиИПрибыль.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

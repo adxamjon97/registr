@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Subsystem uuid="698acbeb-b102-5adb-ae13-0a6f044ca7e2">
+		<Properties><Name>Деньги</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Деньги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Pul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Money</v8:content></v8:item></Synonym><IncludeInCommandInterface>true</IncludeInCommandInterface><Content><xr:Item xsi:type="xr:MDObjectRef">Document.ПоступлениеДенег</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.РасходДенег</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.ПеремещениеДенег</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.НачислениеЗарплаты</xr:Item><xr:Item xsi:type="xr:MDObjectRef">InformationRegister.ОкладыСотрудников</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Catalog.ДенежныеСчета</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Catalog.СтатьиДоходовИРасходов</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.ДвижениеДенег</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.Долги</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.ПрибыльКомпании</xr:Item></Content></Properties>
+		<ChildObjects/>
+	</Subsystem>
+</MetaDataObject>

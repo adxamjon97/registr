@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="53689f96-f497-54fb-80ae-8a2f5afb7f8e">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.ВидыЦен" category="Object">
+				<xr:TypeId>440a1a97-f375-540c-a636-d3adf613bc09</xr:TypeId>
+				<xr:ValueId>f82440df-8735-59ba-a090-4d21cfe64fad</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.ВидыЦен" category="Ref">
+				<xr:TypeId>f0655d59-2bf6-5dea-a31a-53e16d6cb615</xr:TypeId>
+				<xr:ValueId>1ee23bd0-97a8-5826-a784-ab34115ed05f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.ВидыЦен" category="Selection">
+				<xr:TypeId>69b847cb-e2e8-58ec-850d-5a0da2a9235c</xr:TypeId>
+				<xr:ValueId>f1448d89-982d-5b35-90aa-63db3ee16f28</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.ВидыЦен" category="List">
+				<xr:TypeId>e8711ac1-232e-560b-874b-a8b625e80a23</xr:TypeId>
+				<xr:ValueId>f83f47e8-b441-5e7b-9212-030f82ef0b3a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.ВидыЦен" category="Manager">
+				<xr:TypeId>23c03f86-e476-5c7c-b5b1-0adc2d3da700</xr:TypeId>
+				<xr:ValueId>f0439b8f-6bc3-5a35-bd22-2023b567ee93</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыЦен</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды цен</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Narx turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of prices</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>50</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects/>
+	</Catalog>
+</MetaDataObject>

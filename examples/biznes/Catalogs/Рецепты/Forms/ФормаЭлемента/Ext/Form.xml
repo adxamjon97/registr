@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаИмя" id="10"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаИмяРасширеннаяПодсказка" id="11"/><ChildItems>
+<InputField name="Изделие" id="1"><DataPath>Объект.Изделие</DataPath><ContextMenu name="ИзделиеКонтекстноеМеню" id="2"/><ExtendedTooltip name="ИзделиеРасширеннаяПодсказка" id="3"/><Events><Event name="OnChange">ИзделиеПриИзменении</Event></Events></InputField>
+<InputField name="Количество" id="4"><DataPath>Объект.Количество</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>На сколько штук</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Neçta uçun</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>For how many</v8:content></v8:item></Title><ContextMenu name="КоличествоКонтекстноеМеню" id="5"/><ExtendedTooltip name="КоличествоРасширеннаяПодсказка" id="6"/></InputField>
+<CheckBoxField name="Основной" id="7"><DataPath>Объект.Основной</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ОсновнойКонтекстноеМеню" id="8"/><ExtendedTooltip name="ОсновнойРасширеннаяПодсказка" id="9"/></CheckBoxField>
+</ChildItems></UsualGroup>
+<InputField name="Наименование" id="12"><DataPath>Объект.Description</DataPath><ContextMenu name="НаименованиеКонтекстноеМеню" id="13"/><ExtendedTooltip name="НаименованиеРасширеннаяПодсказка" id="14"/></InputField>
+<Table name="Товары" id="24"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Что нужно</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Nima kerak</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>What it takes</v8:content></v8:item></Title><DataPath>Объект.Товары</DataPath><ContextMenu name="ТоварыКонтекстноеМеню" id="26"/><AutoCommandBar name="ТоварыКоманднаяПанель" id="25"/><ExtendedTooltip name="ТоварыРасширеннаяПодсказка" id="27"/><ChildItems>
+<InputField name="ТоварыНоменклатура" id="15"><DataPath>Объект.Товары.Номенклатура</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Материал или работа</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Material yoki iş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Material or work</v8:content></v8:item></Title><ContextMenu name="ТоварыНоменклатураКонтекстноеМеню" id="16"/><ExtendedTooltip name="ТоварыНоменклатураРасширеннаяПодсказка" id="17"/></InputField>
+<InputField name="ТоварыКоличество" id="18"><DataPath>Объект.Товары.Количество</DataPath><ContextMenu name="ТоварыКоличествоКонтекстноеМеню" id="19"/><ExtendedTooltip name="ТоварыКоличествоРасширеннаяПодсказка" id="20"/></InputField>
+<InputField name="ТоварыЦена" id="21"><DataPath>Объект.Товары.Цена</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Расценка за работу</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Iş haqi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Rate for work</v8:content></v8:item></Title><ContextMenu name="ТоварыЦенаКонтекстноеМеню" id="22"/><ExtendedTooltip name="ТоварыЦенаРасширеннаяПодсказка" id="23"/></InputField>
+</ChildItems></Table>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:CatalogObject.Рецепты</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+</Attributes>
+</Form>

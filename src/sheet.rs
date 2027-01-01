@@ -187,7 +187,8 @@ pub fn color(cfg: &Config, t: &str) -> Option<[u8; 3]> {
     if let Some(h) = t.strip_prefix('#') { return u32::from_str_radix(h, 16).ok().map(|n| [(n >> 16) as u8, (n >> 8) as u8, n as u8]) }
     let (k, n) = t.split_once(':').unwrap_or(("", t));
     match k {
-        "style" => style_item(cfg, n, "Color").and_then(|v| color(cfg, &v.1)),
+        // what every configuration has without an element of style of its own
+        "style" => style_item(cfg, n, "Color").and_then(|v| color(cfg, &v.1)).or(match n { "NegativeTextColor" => Some([0xC6, 0x28, 0x28]), _ => None }),
         "web" | "d3p1" | "" => web(&n.to_lowercase()).map(|c| c.2),
         _ => None,
     }
@@ -211,9 +212,10 @@ fn font(cfg: &Config, n: N) -> Font {
 }
 pub(crate) fn font_node(cfg: &Config, n: N) -> Value { font_value(&font(cfg, n)) }
 /// Reads `Template.xml` of a spreadsheet document.
-pub fn read(cfg: &Config, p: &Path) -> Result<Data, String> {
-    let t = crate::meta::read(p)?;
-    let d = crate::meta::parse(p, &t)?;
+pub fn read(cfg: &Config, p: &Path) -> Result<Data, String> { read_text(cfg, p, &crate::meta::read(p)?) }
+/// The same of a text that is not on the disk yet; `p` only names it in errors.
+pub fn read_text(cfg: &Config, p: &Path, t: &str) -> Result<Data, String> {
+    let d = crate::meta::parse(p, t.trim_start_matches('\u{feff}'))?;
     let r = d.root_element();
     let each = |t: &'static str| r.children().filter(move |c| c.tag_name().name() == t);
     let num = |n: N, t: &str| txt(n, t).parse::<i64>().ok();

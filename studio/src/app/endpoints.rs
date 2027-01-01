@@ -41,7 +41,7 @@ impl App {
         let Some(doc) = self.doc_mut().filter(|_| is_there) else { return };
         let old = doc.text.text();
         let gap = if old.trim().is_empty() { "" } else { "\n" };
-        let code = format!("{gap}\nФункция {handler}(Запрос)\n\n\tОтвет = Новый HTTPСервисОтвет(200);\n\tВозврат Ответ;\n\nКонецФункции\n");
+        let code = format!("{gap}\nФункция {handler}(Запрос)\n  Ответ = Новый HTTPСервисОтвет(200);\n  \n  Возврат Ответ;\nКонецФункции\n");
         let last = doc.text.lines().len();
         doc.text.go(last, usize::MAX);
         doc.text.insert(if old.ends_with('\n') || old.is_empty() { &code[1..] } else { &code });

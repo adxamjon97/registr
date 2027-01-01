@@ -14,6 +14,11 @@ pub enum Do {
     Undo, Redo, Back, Delete, BackWord, DeleteWord, Enter, Indent, Unindent, Comment, CopyLine, MoveUp, MoveDown,
 }
 
+impl Do {
+    /// The text stays as it is.
+    pub fn only_moves(self) -> bool { use Do::*; matches!(self, Left | Right | WordLeft | WordRight | Home | End | DocHome | DocEnd | Up(_) | Down(_) | All) }
+}
+
 pub struct Text {
     lines: Vec<String>,
     /// State of the highlighter at the start of each line; known up to its length.

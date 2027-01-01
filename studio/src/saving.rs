@@ -1,10 +1,32 @@
 //! Where files of a person are put when nobody has said it yet.
+use crate::remote::{self, files};
 use std::path::{Path, PathBuf};
 
 /// The dialog of a new file. Windows would begin in the folder of the program.
-pub fn dialog() -> rfd::FileDialog {
-    let dialog = rfd::FileDialog::new();
+pub fn dialog() -> Dialog {
+    let dialog = opening();
     match documents().filter(|_| cfg!(windows)) { Some(folder) => dialog.set_directory(folder), None => dialog }
+}
+/// The dialog of a file that is there.
+pub fn opening() -> Dialog { Dialog { system: rfd::FileDialog::new(), name: String::new(), kinds: vec![] } }
+/// How a person is told about a file: for one at a browser it lies among his downloads, not in a folder of the server.
+pub fn shown(path: &Path) -> String { if remote::here() { path.file_name().unwrap_or_default().to_string_lossy().into_owned() } else { path.display().to_string() } }
+
+/// A dialog of the system, or of the browser when the window is seen in one.
+pub struct Dialog { system: rfd::FileDialog, name: String, kinds: Vec<String> }
+impl Dialog {
+    pub fn set_title(self, title: impl Into<String>) -> Dialog { Dialog { system: self.system.set_title(title), ..self } }
+    pub fn set_directory(self, folder: impl AsRef<Path>) -> Dialog { Dialog { system: self.system.set_directory(folder), ..self } }
+    pub fn set_file_name(self, name: impl Into<String>) -> Dialog { let name = name.into(); Dialog { system: self.system.set_file_name(&name), name, ..self } }
+    pub fn add_filter(mut self, title: impl Into<String>, kinds: &[impl ToString]) -> Dialog {
+        self.kinds.extend(kinds.iter().map(ToString::to_string));
+        Dialog { system: self.system.add_filter(title, kinds), ..self }
+    }
+    pub fn save_file(self) -> Option<PathBuf> { if remote::here() { files::save_as(&self.name) } else { self.system.save_file() } }
+    pub fn pick_file(self) -> Option<PathBuf> { if remote::here() { files::pick(false, &self.kinds)?.into_iter().next() } else { self.system.pick_file() } }
+    pub fn pick_files(self) -> Option<Vec<PathBuf>> { if remote::here() { files::pick(true, &self.kinds) } else { self.system.pick_files() } }
+    /// Folders of a person cannot be reached from a server.
+    pub fn pick_folder(self) -> Option<PathBuf> { if remote::here() { None } else { self.system.pick_folder() } }
 }
 
 /// Whether this folder belongs to installed programs: data of a person do not live there.

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="8fcd7564-79cb-5828-88a6-3108b32d7d05">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.СтатьяИнвентаризации" category="Manager">
+				<xr:TypeId>4874d299-7be5-5c8d-a50b-e0beb0ecf836</xr:TypeId>
+				<xr:ValueId>800dbcdd-0872-524f-af48-326b0b4e25a5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.СтатьяИнвентаризации" category="ValueManager">
+				<xr:TypeId>9de96619-c4ea-53d6-8154-646aac3e62f6</xr:TypeId>
+				<xr:ValueId>437668a9-520f-512a-8884-a44488bdc9ec</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.СтатьяИнвентаризации" category="ValueKey">
+				<xr:TypeId>9b93ea79-012e-5eb1-a84a-de8f296ca49f</xr:TypeId>
+				<xr:ValueId>fd3049c7-1c32-5153-9e4c-82dab958c28b</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СтатьяИнвентаризации</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статья излишков и недостач</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ortiqça va kamomad moddasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Item for surplus and shortage</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.СтатьиДоходовИРасходов</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

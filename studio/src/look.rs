@@ -53,15 +53,29 @@ pub fn fonts() -> FontDefinitions {
 /// Fonts and colours of the window; false: they come with the next frame, there is nothing to draw with yet.
 pub fn ready(ctx: &egui::Context, dark: bool) -> bool {
     let id = egui::Id::unique("look");
-    let was: Option<bool> = ctx.data(|d| d.get_temp(id));
-    if was == Some(dark) { return true }
+    let now = (dark, DRESSED.load(std::sync::atomic::Ordering::Relaxed));
+    let was: Option<(bool, usize)> = ctx.data(|d| d.get_temp(id));
+    if was == Some(now) { return true }
     if was.is_none() { ctx.set_fonts(fonts()) }
     apply(ctx, of(dark));
-    ctx.data_mut(|d| d.insert_temp(id, dark));
+    ctx.data_mut(|d| d.insert_temp(id, now));
     ctx.request_repaint();
     was.is_some()
 }
-pub fn of(dark: bool) -> &'static Look { if dark { &DARK } else { &LIGHT } }
+/// Colours of a theme that is on, for the light window and for the dark one.
+static WORN: std::sync::RwLock<[Option<&'static Look>; 2]> = std::sync::RwLock::new([None; 2]);
+/// Grows with each change of a theme.
+static DRESSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub fn of(dark: bool) -> &'static Look { WORN.read().ok().and_then(|worn| worn[usize::from(dark)]).unwrap_or(if dark { &DARK } else { &LIGHT }) }
+/// Puts the colours of a theme on, `None` takes them off.
+pub fn dress(dark: bool, look: Option<Look>) {
+    let Ok(mut worn) = WORN.write() else { return };
+    let place = &mut worn[usize::from(dark)];
+    if place.is_none() && look.is_none() { return }
+    // a theme is changed by hand, so a few of them stay in memory
+    *place = look.map(|look| &*Box::leak(Box::new(look)));
+    DRESSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
 fn apply(ctx: &egui::Context, l: &Look) {
     ctx.set_theme(if l.dark { egui::Theme::Dark } else { egui::Theme::Light });
     ctx.all_styles_mut(|s| {

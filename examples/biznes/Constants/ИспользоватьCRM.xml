@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="f8670630-c061-5b49-bf2c-1342f707a552">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ИспользоватьCRM" category="Manager">
+				<xr:TypeId>649e9fbb-87a3-5a25-b34d-1e7c15c1e060</xr:TypeId>
+				<xr:ValueId>4541e383-a397-5267-9495-339641665d6b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ИспользоватьCRM" category="ValueManager">
+				<xr:TypeId>3923ace2-b281-571c-ade4-2289c9f220b6</xr:TypeId>
+				<xr:ValueId>f81a1a8c-8e02-5d58-8396-333db933899a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ИспользоватьCRM" category="ValueKey">
+				<xr:TypeId>c1f00d02-df99-5d32-94d9-d265208e0533</xr:TypeId>
+				<xr:ValueId>af27c87a-78b1-5a1d-9f2d-22fac3ca4441</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИспользоватьCRM</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать CRM</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>CRM işlatilsin</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use CRM</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

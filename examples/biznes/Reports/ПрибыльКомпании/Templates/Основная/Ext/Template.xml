@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataCompositionSchema xmlns="http://v8.1c.ru/8.1/data-composition-system/schema" xmlns:dcscom="http://v8.1c.ru/8.1/data-composition-system/common" xmlns:dcscor="http://v8.1c.ru/8.1/data-composition-system/core" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<dataSource><name>ИсточникДанных1</name><dataSourceType>Local</dataSourceType></dataSource>
+<dataSet xsi:type="DataSetQuery"><name>Данные</name>
+<field xsi:type="DataSetFieldField"><dataPath>Организация</dataPath><field>Организация</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></title></field>
+<field xsi:type="DataSetFieldField"><dataPath>Раздел</dataPath><field>Раздел</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Раздел</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bölim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Section</v8:content></v8:item></title></field>
+<field xsi:type="DataSetFieldField"><dataPath>Статья</dataPath><field>Статья</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Статья</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Item</v8:content></v8:item></title></field>
+<field xsi:type="DataSetFieldField"><dataPath>Сумма</dataPath><field>Сумма</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
+<dataSource>ИсточникДанных1</dataSource>
+<query>ВЫБРАТЬ
+	ПродажиОбороты.Организация КАК Организация,
+	ЗНАЧЕНИЕ(Перечисление.РазделыПрибыли.Выручка) КАК Раздел,
+	ЗНАЧЕНИЕ(Справочник.СтатьиДоходовИРасходов.ПустаяСсылка) КАК Статья,
+	ПродажиОбороты.СуммаОборот КАК Сумма
+ИЗ
+	РегистрНакопления.Продажи.Обороты(&amp;НачалоПериода, &amp;КонецПериода) КАК ПродажиОбороты
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ПродажиОбороты.Организация,
+	ЗНАЧЕНИЕ(Перечисление.РазделыПрибыли.СебестоимостьПродаж),
+	ЗНАЧЕНИЕ(Справочник.СтатьиДоходовИРасходов.ПустаяСсылка),
+	-ПродажиОбороты.СебестоимостьОборот
+ИЗ
+	РегистрНакопления.Продажи.Обороты(&amp;НачалоПериода, &amp;КонецПериода) КАК ПродажиОбороты
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ПрочиеОбороты.Организация,
+	ЗНАЧЕНИЕ(Перечисление.РазделыПрибыли.ПрочиеДоходы),
+	ПрочиеОбороты.Статья,
+	ПрочиеОбороты.ДоходОборот
+ИЗ
+	РегистрНакопления.ПрочиеДоходыИРасходы.Обороты(&amp;НачалоПериода, &amp;КонецПериода) КАК ПрочиеОбороты
+ГДЕ
+	ПрочиеОбороты.ДоходОборот &lt;&gt; 0
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ПрочиеОбороты.Организация,
+	ЗНАЧЕНИЕ(Перечисление.РазделыПрибыли.ПрочиеРасходы),
+	ПрочиеОбороты.Статья,
+	-ПрочиеОбороты.РасходОборот
+ИЗ
+	РегистрНакопления.ПрочиеДоходыИРасходы.Обороты(&amp;НачалоПериода, &amp;КонецПериода) КАК ПрочиеОбороты
+ГДЕ
+	ПрочиеОбороты.РасходОборот &lt;&gt; 0</query></dataSet>
+<totalField><dataPath>Сумма</dataPath><expression>Сумма(Сумма)</expression></totalField>
+<parameter><name>Период</name><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Период</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Davr</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Period</v8:content></v8:item></title><valueType><v8:Type>v8:StandardPeriod</v8:Type></valueType><value xsi:type="v8:StandardPeriod"><v8:variant xsi:type="v8:StandardPeriodVariant">ThisMonth</v8:variant></value><useRestriction>false</useRestriction></parameter>
+<parameter><name>НачалоПериода</name><valueType><v8:Type>xs:dateTime</v8:Type></valueType><useRestriction>true</useRestriction><expression>&amp;Период.ДатаНачала</expression></parameter>
+<parameter><name>КонецПериода</name><valueType><v8:Type>xs:dateTime</v8:Type></valueType><useRestriction>true</useRestriction><expression>&amp;Период.ДатаОкончания</expression></parameter>
+<settingsVariant><dcsset:name>Основной</dcsset:name><dcsset:presentation xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Прибыль</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Foyda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Profit</v8:content></v8:item></dcsset:presentation><dcsset:settings><dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Раздел</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Статья</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Сумма</dcsset:field></dcsset:item></dcsset:selection><dcsset:filter><dcsset:item xsi:type="dcsset:FilterItemComparison"><dcsset:use>false</dcsset:use><dcsset:left xsi:type="dcscor:Field">Организация</dcsset:left><dcsset:comparisonType>Equal</dcsset:comparisonType><dcsset:userSettingID>1670429c-c3c8-53d2-bf0d-d5f9e167aadb</dcsset:userSettingID></dcsset:item></dcsset:filter><dcsset:dataParameters><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Период</dcscor:parameter><dcscor:value xsi:type="v8:StandardPeriod"><v8:variant xsi:type="v8:StandardPeriodVariant">ThisMonth</v8:variant></dcscor:value><dcsset:userSettingID>6e9b83fb-acc0-505e-9640-8e2e3fe6010f</dcsset:userSettingID></dcscor:item></dcsset:dataParameters><dcsset:order><dcsset:item xsi:type="dcsset:OrderItemField"><dcsset:field>Раздел</dcsset:field><dcsset:orderType>Asc</dcsset:orderType></dcsset:item></dcsset:order><dcsset:outputParameters><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Заголовок</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Прибыль компании</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya foydasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company profit</v8:content></v8:item></dcscor:value></dcscor:item></dcsset:outputParameters><dcsset:item xsi:type="dcsset:StructureItemGroup"><dcsset:groupItems><dcsset:item xsi:type="dcsset:GroupItemField"><dcsset:field>Раздел</dcsset:field><dcsset:groupType>Items</dcsset:groupType><dcsset:periodAdditionType>None</dcsset:periodAdditionType></dcsset:item></dcsset:groupItems><dcsset:order><dcsset:item xsi:type="dcsset:OrderItemAuto"/></dcsset:order><dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemAuto"/></dcsset:selection><dcsset:item xsi:type="dcsset:StructureItemGroup"><dcsset:groupItems><dcsset:item xsi:type="dcsset:GroupItemField"><dcsset:field>Статья</dcsset:field><dcsset:groupType>Items</dcsset:groupType><dcsset:periodAdditionType>None</dcsset:periodAdditionType></dcsset:item></dcsset:groupItems><dcsset:order><dcsset:item xsi:type="dcsset:OrderItemAuto"/></dcsset:order><dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemAuto"/></dcsset:selection></dcsset:item></dcsset:item></dcsset:settings></settingsVariant>
+</DataCompositionSchema>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"></AutoCommandBar>
+<Events><Event name="OnReadAtServer">ПриЧтенииНаСервере</Event><Event name="BeforeWriteAtServer">ПередЗаписьюНаСервере</Event></Events>
+<ChildItems>
+<UsualGroup name="Главное" id="35"><Group>AlwaysHorizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГлавноеРасширеннаяПодсказка" id="36"/><ChildItems>
+<UsualGroup name="Поля" id="22"><Group>Vertical</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ПоляРасширеннаяПодсказка" id="23"/><ChildItems>
+<InputField name="Код" id="1"><DataPath>Объект.Code</DataPath><ContextMenu name="КодКонтекстноеМеню" id="2"/><ExtendedTooltip name="КодРасширеннаяПодсказка" id="3"/></InputField>
+<InputField name="Наименование" id="4"><DataPath>Объект.Description</DataPath><ContextMenu name="НаименованиеКонтекстноеМеню" id="5"/><ExtendedTooltip name="НаименованиеРасширеннаяПодсказка" id="6"/></InputField>
+<InputField name="Родитель" id="7"><DataPath>Объект.Parent</DataPath><ContextMenu name="РодительКонтекстноеМеню" id="8"/><ExtendedTooltip name="РодительРасширеннаяПодсказка" id="9"/></InputField>
+<InputField name="Артикул" id="10"><DataPath>Объект.Артикул</DataPath><ContextMenu name="АртикулКонтекстноеМеню" id="11"/><ExtendedTooltip name="АртикулРасширеннаяПодсказка" id="12"/></InputField>
+<InputField name="Штрихкод" id="13"><DataPath>Объект.Штрихкод</DataPath><ContextMenu name="ШтрихкодКонтекстноеМеню" id="14"/><ExtendedTooltip name="ШтрихкодРасширеннаяПодсказка" id="15"/></InputField>
+<InputField name="Единица" id="16"><DataPath>Объект.Единица</DataPath><ContextMenu name="ЕдиницаКонтекстноеМеню" id="17"/><ExtendedTooltip name="ЕдиницаРасширеннаяПодсказка" id="18"/></InputField>
+<InputField name="Цена" id="19"><DataPath>Объект.Цена</DataPath><ContextMenu name="ЦенаКонтекстноеМеню" id="20"/><ExtendedTooltip name="ЦенаРасширеннаяПодсказка" id="21"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаФото" id="33"><Group>Vertical</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаФотоРасширеннаяПодсказка" id="34"/><ChildItems>
+<PictureField name="АдресФото" id="24"><DataPath>АдресФото</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Фото</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Rasm</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Photo</v8:content></v8:item></Title><TitleLocation>None</TitleLocation><Width>30</Width><Height>12</Height><Hyperlink>true</Hyperlink><ContextMenu name="АдресФотоКонтекстноеМеню" id="25"/><ExtendedTooltip name="АдресФотоРасширеннаяПодсказка" id="26"/><Events><Event name="Click">АдресФотоНажатие</Event></Events></PictureField>
+<ButtonGroup name="КнопкиФото" id="31"><ExtendedTooltip name="КнопкиФотоРасширеннаяПодсказка" id="32"/><ChildItems>
+<Button name="ВыбратьФото" id="27"><Type>UsualButton</Type><CommandName>Form.Command.ВыбратьФото</CommandName><ExtendedTooltip name="ВыбратьФотоРасширеннаяПодсказка" id="28"/></Button>
+<Button name="УбратьФото" id="29"><Type>UsualButton</Type><CommandName>Form.Command.УбратьФото</CommandName><ExtendedTooltip name="УбратьФотоРасширеннаяПодсказка" id="30"/></Button>
+</ChildItems></ButtonGroup>
+</ChildItems></UsualGroup>
+</ChildItems></UsualGroup>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:CatalogObject.Товары</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+<Attribute name="АдресФото" id="2"><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>0</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Attribute>
+</Attributes>
+<Commands>
+<Command name="ВыбратьФото" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Выбрать фото</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Rasm tanlaş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Choose a photo</v8:content></v8:item></Title><Action>ВыбратьФото</Action></Command>
+<Command name="УбратьФото" id="2"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Убрать</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Olib taşlaş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Remove</v8:content></v8:item></Title><Action>УбратьФото</Action></Command>
+</Commands>
+</Form>

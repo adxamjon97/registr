@@ -49,6 +49,11 @@ fn who_sees_which_form() {
     let list = "CommonForm.СписокТоваров";
     // the common value, a role that is named, and an object that only some may see
     page(&d, "TwoColumnsEqualWidth", &[("LeftColumn", &[item(list, 1, true, &[("Менеджер", false)]), item(list, 2, false, &[("Администратор", true)])]), ("RightColumn", &[item("Catalog.Товары.ListForm", 3, true, &[]), item("Catalog.НетТакого.ListForm", 4, true, &[])])]);
+    let rights = |role: &str| d.0.join(format!("Roles/{role}/Ext/Rights.xml"));
+    let view = format!("<object><name>{list}</name><right><name>View</name><value>true</value></right></object>");
+    let (given, keeper) = (std::fs::read_to_string(rights("Кладовщик")).unwrap(), rights("Кладовщик"));
+    assert!(given.contains(&view), "the role of the storekeeper lets the common form be seen");
+    std::fs::write(&keeper, given.replace(&view, "")).unwrap();
     let see = |name: &str, password: &str| {
         let i = Interp::open_as(&d.0, &base, Login::Name { name: name.into(), password: password.into() }).unwrap();
         i.home().unwrap().unwrap().columns.iter().map(|c| c.iter().map(|p| p.height).collect::<Vec<_>>()).collect::<Vec<_>>()
@@ -57,13 +62,9 @@ fn who_sees_which_form() {
     assert_eq!(see("Администратор", "Пароль1"), [vec![1, 2], vec![3, 4]]);
     // «Просмотр» of the common form is not given to him, that of the catalog neither
     assert_eq!(see("Кладовщик", ""), [vec![], vec![4]]);
-    let f = d.0.join("Roles/Кладовщик/Ext/Rights.xml");
-    let t = std::fs::read_to_string(&f).unwrap();
-    let view = |n: &str| format!("<object><name>{n}</name><right><name>View</name><value>true</value></right></object>");
-    std::fs::write(&f, t.replace("</Rights>", &format!("{}</Rights>", view(list)))).unwrap();
+    std::fs::write(&keeper, given).unwrap();
     assert_eq!(see("Кладовщик", ""), [vec![1], vec![4]]);
-    let f = d.0.join("Roles/Менеджер/Ext/Rights.xml");
-    let t = std::fs::read_to_string(&f).unwrap();
-    std::fs::write(&f, t.replace("</Rights>", &format!("{}</Rights>", view(list)))).unwrap();
+    // the page hides it from this role, whatever the right says
+    assert!(std::fs::read_to_string(rights("Менеджер")).unwrap().contains(&view), "the manager has the right as well");
     assert_eq!(see("Менеджер", "")[0], [0; 0]);
 }

@@ -35,6 +35,8 @@ pub struct Around<'a> {
     pub stand: Stand,
     /// What it is about; a narrow field has no place for it.
     pub icon: &'static str,
+    /// How the value is written while nobody types in the field; empty: as it is typed.
+    pub looks: &'a str,
 }
 /// Where a field stands.
 #[derive(Clone, Copy, PartialEq)]
@@ -228,6 +230,8 @@ fn date(ui: &mut Ui, l: &Look, i: &Interp, id: Id, x: &Field, c: &mut Cell, a: &
     let down = if quiet { icons::CHEVRON_DOWN } else { icons::CALENDAR };
     let value = ui::value(&c.edit, x).and_then(|v| if let Value::Date(d) = v { Some(d) } else { None }).unwrap_or(0);
     let Edit::Text(t) = &mut c.edit else { return Did::No };
+    let mut idle = a.looks.to_string();
+    let t = if has || s.open || idle.is_empty() || value == 0 { t } else { &mut idle };
     let r = input(ui, l, id, t, if a.hint.is_empty() { if days { t!("дд.мм.гггг") } else { t!("чч:мм") } } else { a.hint }, false, (seen || quiet) as usize, a);
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, x.label()));
     whole(ui, &r, id, t);

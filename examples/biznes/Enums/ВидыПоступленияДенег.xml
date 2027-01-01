@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="4e99d525-6325-5e3d-94ab-0577c7ea89f4">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыПоступленияДенег" category="Ref">
+				<xr:TypeId>b33af8f6-983c-5a8c-bad9-9cc040c56d7a</xr:TypeId>
+				<xr:ValueId>da0572bf-36b1-5274-83b1-fc2d3e2a9f18</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыПоступленияДенег" category="Manager">
+				<xr:TypeId>c0a36606-bbb0-529e-a3ee-9af65b65fdd6</xr:TypeId>
+				<xr:ValueId>554af3bc-5a8b-5775-9825-2a3a831bd40e</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыПоступленияДенег" category="List">
+				<xr:TypeId>82ce2f5c-5d19-528f-bd49-e84c4bd73081</xr:TypeId>
+				<xr:ValueId>76a40b6e-cfa2-52b4-b898-fd277634944c</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыПоступленияДенег</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды поступления денег</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Pul kirim turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of money received</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="bb3e9572-81f5-5b2a-a946-ac4dda05cf81"><Properties><Name>ОплатаОтПокупателя</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Оплата от покупателя</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xaridordan tölov</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Payment from a customer</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="d3edac04-ad57-5412-9057-2296a66dd8b0"><Properties><Name>ВозвратОтПоставщика</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Возврат от поставщика</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yetkazuvçidan qaytgan pul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Refund from a supplier</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="28154153-1464-5a39-b227-abae36093876"><Properties><Name>ПрочийДоход</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Прочий доход</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Boşqa daromad</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Other income</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="84e75eeb-2263-5036-b96a-8ecc85a4aea6"><Properties><Name>ВзносСобственника</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Взнос собственника</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Egasi qöşgan pul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Paid in by the owner</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

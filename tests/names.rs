@@ -87,6 +87,8 @@ fn work(cfg: &Path, base: &Path, sale: [&str; 4]) -> Vec<String> {
     out
 }
 
+const DESK: &str = "CommonForms/Касса/Ext/Form/Module.bsl";
+
 #[test]
 fn every_part_of_the_example_may_have_another_name() {
     let (d, cfg) = start("plain");
@@ -114,8 +116,8 @@ fn every_part_of_the_example_may_have_another_name() {
             names::put(&p.iter().filter(|p| p.sure).collect::<Vec<_>>()).unwrap();
             let r = std::panic::catch_unwind(|| work(&cfg, &d.0.join("b.db"), sale)).unwrap_or_else(|_| panic!("{label}"));
             assert_eq!(r, good, "{label}");
-            // the path of a message is put together from pieces: only a person can tell
-            for x in p.iter().filter(|p| !p.sure) { assert!(x.text.starts_with("Сообщение.Поле ="), "{label}: {}", x.text) }
+            // the path of a message is put together from pieces, the cash desk fills rows of its form from others: only a person can tell
+            for x in p.iter().filter(|p| !p.sure && !p.path.ends_with(DESK)) { assert!(x.text.starts_with("Сообщение.Поле ="), "{label}: {}", x.text) }
         }
     }
     assert!(n > 40);
@@ -151,7 +153,7 @@ fn a_field_of_another_table_is_left_alone() {
         .replace("РАЗЛИЧНЫЕ Т.Цена,", "РАЗЛИЧНЫЕ Т.Стоит КАК Цена,").replace("(Т.Цена)", "(Т.Стоит)").replace("ГДЕ Т.Цена", "ГДЕ Т.Стоит").replace(").Цена > 0", ").Стоит > 0")
         .replace("С.Товар.Цена ИЗ (ВЫБРАТЬ Цена ИЗ", "С.Товар.Стоит КАК ТоварЦена ИЗ (ВЫБРАТЬ Цена ИЗ");
     assert_eq!(std::fs::read_to_string(&m).unwrap().replace("\r\n", "\n"), now);
-    let doubt: Vec<&str> = p.iter().filter(|p| !p.sure).map(|p| p.text.split(' ').next().unwrap()).collect();
+    let doubt: Vec<&str> = p.iter().filter(|p| !p.sure && !p.path.ends_with(DESK)).map(|p| p.text.split(' ').next().unwrap()).collect();
     assert_eq!(doubt, ["Чужое.Цена", "Если", "ВЫБРАТЬ", "В"]);
     // the same places once more: the files are others now
     assert!(names::put(&p.iter().filter(|p| p.sure).collect::<Vec<_>>()).unwrap_err().contains("изменился"));

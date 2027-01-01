@@ -9,13 +9,13 @@
 <field xsi:type="DataSetFieldField"><dataPath>НаКонец</dataPath><field>НаКонец</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Долг на конец</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
 <dataSource>ИсточникДанных1</dataSource>
 <query>ВЫБРАТЬ
-	Р.Контрагент КАК Контрагент,
-	Р.СуммаНачальныйОстаток КАК НаНачало,
-	Р.СуммаПриход КАК Увеличение,
-	Р.СуммаРасход КАК Уменьшение,
-	Р.СуммаКонечныйОстаток КАК НаКонец
+	РасчетыОстаткиИОбороты.Контрагент КАК Контрагент,
+	РасчетыОстаткиИОбороты.СуммаНачальныйОстаток КАК НаНачало,
+	РасчетыОстаткиИОбороты.СуммаПриход КАК Увеличение,
+	РасчетыОстаткиИОбороты.СуммаРасход КАК Уменьшение,
+	РасчетыОстаткиИОбороты.СуммаКонечныйОстаток КАК НаКонец
 ИЗ
-	РегистрНакопления.Расчеты.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода) КАК Р</query></dataSet>
+	РегистрНакопления.Расчеты.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода) КАК РасчетыОстаткиИОбороты</query></dataSet>
 <totalField><dataPath>НаНачало</dataPath><expression>Сумма(НаНачало)</expression></totalField>
 <totalField><dataPath>Увеличение</dataPath><expression>Сумма(Увеличение)</expression></totalField>
 <totalField><dataPath>Уменьшение</dataPath><expression>Сумма(Уменьшение)</expression></totalField>

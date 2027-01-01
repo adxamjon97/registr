@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="e8f32788-2025-5b2d-b6ec-7d5dacc1f8d8">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ОсновнойСклад" category="Manager">
+				<xr:TypeId>afda068d-8a4d-5a4f-a428-9a86f489983c</xr:TypeId>
+				<xr:ValueId>65774a17-f489-5bbd-86a9-76182739bb84</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ОсновнойСклад" category="ValueManager">
+				<xr:TypeId>24e6033b-a0c0-57f0-91d3-4e00a4ab53d6</xr:TypeId>
+				<xr:ValueId>ceb3fba9-ca9b-53c8-8abc-7dc08dc1ca29</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ОсновнойСклад" category="ValueKey">
+				<xr:TypeId>924df8f4-de4b-5883-8bff-e4d9d9005f05</xr:TypeId>
+				<xr:ValueId>e59f0a23-a595-588e-b946-13798f9a46df</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОсновнойСклад</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Основной склад</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Asosiy ombor</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Main warehouse</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

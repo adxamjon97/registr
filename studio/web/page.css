@@ -1,0 +1,15 @@
+:root { color-scheme: light dark; --ground: #f7f7f8; --text: #1b1d21; --main: #1f7a5c; }
+@media (prefers-color-scheme: dark) { :root { --ground: #1b1d21; --text: #e6e6e6; --main: #2f9e78; } }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ground); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+canvas { position: fixed; left: env(safe-area-inset-left); top: env(safe-area-inset-top); touch-action: none; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* seen by nobody, but a keyboard writes here; 16px: a phone does not zoom in */
+textarea { position: fixed; left: 0; top: 0; width: 1px; height: 1em; padding: 0; border: 0; opacity: 0; resize: none; outline: none; font-size: 16px; pointer-events: none; caret-color: transparent; }
+#note { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; text-align: center; background: color-mix(in srgb, var(--ground) 82%, transparent); }
+#note[hidden] { display: none; }
+#note p { margin: 0 24px; }
+#note button { font: inherit; min-height: 44px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--main); color: #fff; cursor: pointer; }
+.spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--text) 25%, transparent); border-top-color: var(--main); animation: turn 0.9s linear infinite; }
+.spin[hidden] { display: none; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 4s; } }
+.print { position: fixed; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }

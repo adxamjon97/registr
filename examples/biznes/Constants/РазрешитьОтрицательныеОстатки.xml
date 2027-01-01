@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="6c2bb0ba-3923-50f0-b67f-7af5008169e3">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.РазрешитьОтрицательныеОстатки" category="Manager">
+				<xr:TypeId>7b9dbf2f-7db5-5a03-a0b1-3265af45d60b</xr:TypeId>
+				<xr:ValueId>482a7ccf-13d5-5ef3-999a-41f317c20661</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.РазрешитьОтрицательныеОстатки" category="ValueManager">
+				<xr:TypeId>fa623cd6-2746-5e9b-9059-ca659a41d2fb</xr:TypeId>
+				<xr:ValueId>57d64664-a83f-5c81-9553-7d54fc2b2718</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.РазрешитьОтрицательныеОстатки" category="ValueKey">
+				<xr:TypeId>32b93c36-86ec-5d48-aa08-627ea6c0bfa4</xr:TypeId>
+				<xr:ValueId>f1801a84-162f-5fbc-bd62-216b79988a88</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>РазрешитьОтрицательныеОстатки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Разрешить продажу в минус</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Minusga sotişga ruxsat</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Allow negative stock</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

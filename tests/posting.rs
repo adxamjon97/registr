@@ -34,6 +34,11 @@ fn q(i: &Interp, text: &str) -> Result<String, String> {
 const LEFT: &str = "ВЫБРАТЬ О.Товар.Наименование КАК Имя, О.КоличествоОстаток ИЗ РегистрНакопления.Остатки.Остатки КАК О УПОРЯДОЧИТЬ ПО Имя";
 
 #[test]
+fn the_sets_of_a_document_are_a_collection() {
+    assert_eq!(base().call_export("Тест.НаборыДвижений", vec![]).unwrap().text(), "1 ОстаткиДа Да Да", "how many, each one, found by name, not found");
+}
+
+#[test]
 fn balance_is_exact_and_sale_reduces_it() {
     let i = base();
     assert_eq!(q(&i, LEFT).unwrap(), "Кольцо 10,5; Цепь 0,3");

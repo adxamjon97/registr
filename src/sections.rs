@@ -79,7 +79,7 @@ pub(crate) fn load(cfg: &Config) -> Result<Vec<Subsystem>, String> {
 
 /// A section of the window: what its user may open, in groups.
 #[derive(Debug, Clone)]
-pub struct Section { pub title: String, /** As its subsystem has it. */ pub picture: String, /** Of a subsystem, not of all objects of a kind. */ pub own: bool, pub groups: Vec<(String, Vec<usize>)>, /** Commands of the configuration, in groups, too. */ pub actions: Vec<(String, Vec<usize>)> }
+pub struct Section { /** Of a subsystem in the configuration, empty: made here. */ pub name: String, pub title: String, /** As its subsystem has it. */ pub picture: String, /** Of a subsystem, not of all objects of a kind. */ pub own: bool, pub groups: Vec<(String, Vec<usize>)>, /** Commands of the configuration, in groups, too. */ pub actions: Vec<(String, Vec<usize>)> }
 impl Section { pub fn has(&self, m: usize) -> bool { self.groups.iter().any(|g| g.1.contains(&m)) } }
 
 /// Sections as the configuration has them, the last one is «Все объекты». Without subsystems: a section for each kind.
@@ -88,20 +88,20 @@ pub fn interface(i: &Interp) -> Vec<Section> {
     let open: HashMap<usize, usize> = kinds.iter().enumerate().flat_map(|(n, k)| k.1.iter().map(move |m| (*m, n))).collect();
     let mut v: Vec<Section> = vec![];
     for s in &i.cfg.subsystems {
-        let mut c = Section { title: s.title.clone(), picture: s.picture.clone(), own: true, groups: vec![], actions: vec![] };
+        let mut c = Section { name: s.name.clone(), title: s.title.clone(), picture: s.picture.clone(), own: true, groups: vec![], actions: vec![] };
         let mut all = vec![];
         collect(i, s, &open, &kinds, &mut c, &mut all, true);
         c.actions = i.placed(&all);
         if !c.groups.is_empty() || !c.actions.is_empty() { v.push(c) }
     }
-    let all = |title: &str, k: &(&'static str, Vec<usize>)| Section { title: title.into(), picture: String::new(), own: false, groups: vec![(k.0.to_string(), k.1.clone())], actions: vec![] };
+    let all = |title: &str, k: &(&'static str, Vec<usize>)| Section { name: String::new(), title: title.into(), picture: String::new(), own: false, groups: vec![(k.0.to_string(), k.1.clone())], actions: vec![] };
     if v.is_empty() {
         // commands of objects are beside them, the common ones are in the first section
         let mut v: Vec<Section> = kinds.iter().map(|k| all(k.0, k)).collect();
         for n in 0..v.len() { let mine: Vec<(usize, String)> = i.cfg.actions.iter().enumerate().filter(|a| a.1.meta.map_or(n == 0, |m| v[n].has(m))).map(|a| (a.0, String::new())).collect(); v[n].actions = i.placed(&mine) }
         return v
     }
-    if !kinds.is_empty() { v.push(Section { title: t!("Все объекты").into(), picture: String::new(), own: false, groups: kinds.iter().map(|k| (k.0.to_string(), k.1.clone())).collect(), actions: vec![] }) }
+    if !kinds.is_empty() { v.push(Section { name: String::new(), title: t!("Все объекты").into(), picture: String::new(), own: false, groups: kinds.iter().map(|k| (k.0.to_string(), k.1.clone())).collect(), actions: vec![] }) }
     v
 }
 /// The things of the subsystem itself go by kinds, those of each part under its title.

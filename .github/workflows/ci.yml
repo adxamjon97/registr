@@ -73,10 +73,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck packaging/make.sh deploy/*.sh
+      - run: shellcheck packaging/make.sh android/build.sh deploy/*.sh
       - run: |
           mkdir -p tls/live/example.ru
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=example.ru -keyout tls/live/example.ru/privkey.pem -out tls/live/example.ru/fullchain.pem
           docker run --rm -v "$PWD/deploy/nginx/registr.conf:/etc/nginx/conf.d/registr.conf:ro" -v "$PWD/tls:/etc/letsencrypt:ro" nginx:1.28-alpine nginx -t
+          docker run --rm -v "$PWD/deploy/nginx/registr-window.conf:/etc/nginx/conf.d/registr-window.conf:ro" -v "$PWD/tls:/etc/letsencrypt:ro" nginx:1.28-alpine nginx -t
       - run: docker build -t registr:ci .
       - run: deploy/smoke.sh registr:ci

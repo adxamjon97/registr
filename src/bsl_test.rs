@@ -191,7 +191,7 @@ fn one(i: &Interp, s: &Suite, name: &str) -> R<(Case, bool)> {
 
     let verdict = match faults.first() { None => Verdict::Passed, Some(x) if x.is_unmet() && ready => Verdict::Failed, Some(_) => Verdict::Broken };
     let text = faults.iter().map(Exc::full).chain(screen).collect::<Vec<_>>().join("\n");
-    Ok((Case { module: s.module.clone(), name: name.into(), verdict, text, messages: i.messages.take(), time: start.elapsed() }, whole))
+    Ok((Case { module: s.module.clone(), name: name.into(), verdict, text, messages: i.messages.take().into_iter().chain(i.notices.take()).collect(), time: start.elapsed() }, whole))
 }
 
 /// Runs the tests of a configuration (a folder of XML) and writes the file for JUnit, when it was asked for.

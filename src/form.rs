@@ -158,6 +158,8 @@ fn read_item(cfg: &Config, n: N, w: What, parent: usize, out: &mut Vec<Item>) ->
     if i.what == What::Input { i.rule = crate::choice::Rule::read(n, l, true) }
     i.look = crate::aspects::read_item(n, |c| l.say(c));
     crate::shown::read(cfg, n, &mut i.look);
+    let said = text_of(n, "InputHint", l);
+    if !said.is_empty() { i.look.push(("подсказкаввода".into(), Value::str(&said))) }
     out.push(i);
     for c in n.children().filter(|c| c.is_element()) {
         if c.tag_name().name() == "AutoCommandBar" { let b = read_item(cfg, c, What::Bar, me, out); let fill = out[me].autofill && out[b].autofill; out[me].bar = Some(b); out[b].autofill = fill; }
@@ -308,6 +310,10 @@ impl Interp {
     /// The form that was found, `None`: the configuration has none.
     pub(crate) fn form_from(&self, found: Found, name: &str, params: &Value) -> Res<Option<Option<Rc<Obj>>>> { if let Found::Form(dir, meta, full) = found { self.form_in(&dir, meta, &full, name, params).map(Some) } else { Ok(None) } }
     pub(crate) fn form_in(&self, dir: &std::path::Path, meta: Option<usize>, full: &str, name: &str, params: &Value) -> Res<Option<Rc<Obj>>> {
+        // a form of an object opens with the right to see the object, a common one has a right of its own
+        if let Some(common) = full.strip_prefix("ОбщаяФорма.") {
+            if !self.can_named("view", &format!("commonform.{}", common.to_lowercase())) { return Err(format!("{} Просмотр: {full}", crate::rights::DENIED).into()) }
+        } else if let Some(m) = meta { self.need("view", m)? }
         let def = self.form_def(dir, meta, full)?;
         let p = RefCell::new(vec![]);
         for n in ["Ключ", "Key", "ЗначениеКопирования", "CopyingValue", "Основание", "Basis", "ЗначенияЗаполнения", "FillingValues", "ТекстЗаполнения", "FillingText", "Отбор", "Filter", "РежимВыбора", "ChoiceMode", "МножественныйВыбор", "MultipleChoice", "ЗакрыватьПриВыборе", "CloseOnChoice", "ТекущаяСтрока", "CurrentRow", "ТолькоПросмотр", "ReadOnly", "КлючНазначенияИспользования", "PurposeUseKey", "СформироватьПриОткрытии", "GenerateOnOpen", "КлючВарианта", "VariantKey", "ПользовательскиеНастройки", "UserSettings", "ФиксированныеНастройки", "FixedSettings", "Вариант", "Variant", "Расшифровка", "Details", "КлючПользовательскихНастроек", "UserSettingsKey"] {
@@ -1047,6 +1053,9 @@ impl Interp {
         let (found, params) = self.which_form(name, params)?;
         let params = &params;
         if let Found::Plain(m, which) = found {
+            // what the window has no list of its own for, and any register with a filter
+            let (kind, filtered) = (self.meta(m).kind, ["отбор", "filter"].iter().any(|name| self.get(params, name).is_ok_and(|v| !matches!(v, Value::Undefined))));
+            if matches!(which, 1 | 2) && (kind.listed_by_form() || kind.register() && filtered) { return self.made_form(m, which, name, params) }
             let key = if let Value::Obj(p) = params { self.get(&Value::Obj(p.clone()), "ключ").or_else(|_| self.get(params, "key")).ok() } else { None };
             self.asks.borrow_mut().push(match (which, key) { (0 | 3, Some(Value::Ref(m, id))) => Ask::Object(m, Some(id).filter(|i| *i != [0; 16])), (0 | 3, _) if self.meta(m).kind.stored() => self.plain(m, params.clone()), _ => Ask::Section(m) });
             return Ok(None);
@@ -1261,8 +1270,8 @@ impl Interp {
         if let Some(down) = l.bar.borrow().by_calc.filter(|_| l.bar.borrow().calc.is_some()) { by = vec![format!("{}{}", Interp::list_by(l, crate::feed::CALC), if down { " УБЫВ" } else { "" })] }
         if whole.is_some() { by.clear() }
         let groups: Vec<String> = if whole.is_some() || l.unordered.get() > 1 { vec![] } else { self.list_levels(l).iter().flat_map(|g| g.order().collect::<Vec<_>>()).map(|(t, d)| format!("{t}{}", if d { " УБЫВ" } else { "" })).collect() };
-        // nobody has said how: the newest first, because only the first rows are read, and names by the alphabet
-        if whole.is_none() && by.is_empty() && l.unordered.get() < 2 && (order_at(&text).is_none() || !groups.is_empty()) { if let Some(m) = l.table.get().map(|t| self.meta(t)) { by.extend([("дата", "Дата", " УБЫВ"), ("период", "Период", " УБЫВ"), ("наименование", "Наименование", "")].iter().find(|x| m.field(x.0).is_some()).and_then(|x| Some(at.column(x.1)? + x.2))) } }
+        // nobody has said how: the newest first, because only the first rows are read, and names by the alphabet or by the code they are shown by
+        if whole.is_none() && by.is_empty() && l.unordered.get() < 2 && (order_at(&text).is_none() || !groups.is_empty()) { if let Some(m) = l.table.get().map(|t| self.meta(t)) { let named = if m.by_code { ("код", "Код", "") } else { ("наименование", "Наименование", "") }; by.extend([("дата", "Дата", " УБЫВ"), ("период", "Период", " УБЫВ"), named].iter().find(|x| m.field(x.0).is_some()).and_then(|x| Some(at.column(x.1)? + x.2))) } }
         if !groups.is_empty() { let mut seen = std::collections::HashSet::new(); by = groups.into_iter().chain(by).filter(|b| seen.insert(b.trim_end_matches(" УБЫВ").to_string())).collect() }
         // rows that are equal in this keep one order, or a row could be on two pages
         if l.unordered.get() == 0 { if let (Some(m), Some(last)) = (l.table.get().map(|t| self.meta(t)), by.last().cloned()) { for n in ["ссылка", "регистратор", "номерстроки"] { if let Some(x) = m.fields.iter().find(|x| x.low == n) { let Some(x) = at.column(&x.name) else { continue }; if !by.iter().any(|b| b.trim_end_matches(" УБЫВ") == x) { by.push(format!("{x}{}", if last.ends_with(" УБЫВ") { " УБЫВ" } else { "" })) } } } } }
@@ -1750,7 +1759,7 @@ impl Interp {
             })(),
             "показатьпредупреждение" | "showmessagebox" => (|| ask(Ask::Warning { text: s(1)?, title: s(3)?, notify: arg(0).cloned().unwrap_or(Value::Undefined) }))(),
             "предупреждение" | "domessagebox" => (|| ask(Ask::Warning { text: s(0)?, title: s(2)?, notify: Value::Undefined }))(),
-            "показатьоповещениепользователя" | "showusernotification" => (|| { let t = [s(0)?, s(2)?].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(": ").replacen(":: ", ": ", 1); self.messages.borrow_mut().push(t); Ok(Value::Undefined) })(),
+            "показатьоповещениепользователя" | "showusernotification" => (|| { let t = [s(0)?, s(2)?].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(": ").replacen(":: ", ": ", 1); self.notices.borrow_mut().push(t); Ok(Value::Undefined) })(),
             "перейтипонавигационнойссылке" | "gotourl" => (|| { let t = s(0)?; if !t.contains("e1c") { crate::allow::link(&t)? } ask(Ask::Link(t)) })(),
             "выполнитьобработкуоповещения" | "executenotifyprocessing" | "runcallback" => (|| { self.notify(&need(0)?, arg(1).cloned().unwrap_or(Value::Undefined))?; Ok(Value::Undefined) })(),
             "оповестить" | "notify" => (|| { let o = self.opened.borrow().clone(); for f in o { self.fire(&f, 0, "notificationprocessing", vec![need(0)?, arg(1).cloned().unwrap_or(Value::Undefined), arg(2).cloned().unwrap_or(Value::Undefined)])?; } Ok(Value::Undefined) })(),

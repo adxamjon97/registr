@@ -111,7 +111,7 @@ fn every_example_answers_as_the_page_says() {
         i.call_export("Начало.Начать", vec![]).unwrap();
         i.messages.borrow_mut().clear();
         let r = i.call_export(&format!("Пример{k}.Начать"), vec![]);
-        let says: Vec<String> = i.messages.borrow().iter().flat_map(|m| m.to_string().split('\n').map(String::from).collect::<Vec<_>>()).collect();
+        let says: Vec<String> = i.messages.borrow().iter().chain(&i.notices.take()).flat_map(|m| m.to_string().split('\n').map(String::from).collect::<Vec<_>>()).collect();
         if let Err(x) = r { bad.push(format!("{}: {x}", e.ru)) }
         else if says != x.says { if write { news.push((x.line, x.says.len(), says)) } else { bad.push(format!("{}: {says:?}, а на странице {:?}", e.ru, x.says)) } }
         let own = format!("{} {}", x.code, e.near.join(" ")).to_lowercase();
@@ -258,6 +258,7 @@ fn the_guide_of_a_developer_is_right() {
     let texts = ["ru", "uz", "en"].map(|lang| std::fs::read_to_string(format!("docs/site/dasturchi.{lang}.md")).unwrap());
     let marks = |text: &str| text.lines().filter(|line| line.starts_with(['#', '|']) || line.starts_with("```")).map(|line| line.chars().take_while(|letter| !letter.is_whitespace()).collect::<String>()).collect::<Vec<_>>();
     for text in &texts {
+        assert!(text.lines().filter(|line| line.starts_with("## ")).count() >= 11, "the chapters have lost their headings");
         assert_eq!(marks(text), marks(&texts[0]), "the languages have different parts");
         for code in text.split("```bsl\n").skip(1).map(|rest| rest.split("\n```").next().unwrap()) {
             registr::parser::parse_module("", code, &Default::default()).unwrap_or_else(|error| panic!("{error}\n{code}"));

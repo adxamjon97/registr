@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"><ChildItems>
+<Button name="НовоеСобытие" id="91"><Type>CommandBarButton</Type><CommandName>Form.Command.НовоеСобытие</CommandName><ExtendedTooltip name="НовоеСобытиеРасширеннаяПодсказка" id="92"/></Button>
+</ChildItems></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event><Event name="AfterWriteAtServer">ПослеЗаписиНаСервере</Event><Event name="AfterWrite">ПослеЗаписи</Event><Event name="NotificationProcessing">ОбработкаОповещения</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаНомер" id="10"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаНомерРасширеннаяПодсказка" id="11"/><ChildItems>
+<InputField name="Номер" id="1"><DataPath>Объект.Number</DataPath><ContextMenu name="НомерКонтекстноеМеню" id="2"/><ExtendedTooltip name="НомерРасширеннаяПодсказка" id="3"/></InputField>
+<InputField name="Дата" id="4"><DataPath>Объект.Date</DataPath><ContextMenu name="ДатаКонтекстноеМеню" id="5"/><ExtendedTooltip name="ДатаРасширеннаяПодсказка" id="6"/></InputField>
+<InputField name="Организация" id="7"><DataPath>Объект.Организация</DataPath><ContextMenu name="ОрганизацияКонтекстноеМеню" id="8"/><ExtendedTooltip name="ОрганизацияРасширеннаяПодсказка" id="9"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаХод" id="20"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаХодРасширеннаяПодсказка" id="21"/><ChildItems>
+<InputField name="Стадия" id="12"><DataPath>Объект.Стадия</DataPath><ContextMenu name="СтадияКонтекстноеМеню" id="13"/><ExtendedTooltip name="СтадияРасширеннаяПодсказка" id="14"/></InputField>
+<LabelField name="Заказ" id="15"><DataPath>Заказ</DataPath><TitleLocation>None</TitleLocation><Hiperlink>true</Hiperlink><ContextMenu name="ЗаказКонтекстноеМеню" id="16"/><ExtendedTooltip name="ЗаказРасширеннаяПодсказка" id="17"/><Events><Event name="Click">ЗаказНажатие</Event></Events></LabelField>
+<Button name="ОформитьЗаказ" id="18"><Type>UsualButton</Type><DefaultButton>true</DefaultButton><CommandName>Form.Command.ОформитьЗаказ</CommandName><ExtendedTooltip name="ОформитьЗаказРасширеннаяПодсказка" id="19"/></Button>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаШапка" id="31"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаШапкаРасширеннаяПодсказка" id="32"/><ChildItems>
+<InputField name="Контрагент" id="22"><DataPath>Объект.Контрагент</DataPath><ContextMenu name="КонтрагентКонтекстноеМеню" id="23"/><ExtendedTooltip name="КонтрагентРасширеннаяПодсказка" id="24"/></InputField>
+<InputField name="Тема" id="25"><DataPath>Объект.Тема</DataPath><ContextMenu name="ТемаКонтекстноеМеню" id="26"/><ExtendedTooltip name="ТемаРасширеннаяПодсказка" id="27"/></InputField>
+<InputField name="Источник" id="28"><DataPath>Объект.Источник</DataPath><ContextMenu name="ИсточникКонтекстноеМеню" id="29"/><ExtendedTooltip name="ИсточникРасширеннаяПодсказка" id="30"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаПлан" id="42"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаПланРасширеннаяПодсказка" id="43"/><ChildItems>
+<InputField name="ПлановаяДата" id="33"><DataPath>Объект.ПлановаяДата</DataPath><ContextMenu name="ПлановаяДатаКонтекстноеМеню" id="34"/><ExtendedTooltip name="ПлановаяДатаРасширеннаяПодсказка" id="35"/></InputField>
+<InputField name="СуммаДокумента" id="36"><DataPath>Объект.СуммаДокумента</DataPath><ContextMenu name="СуммаДокументаКонтекстноеМеню" id="37"/><ExtendedTooltip name="СуммаДокументаРасширеннаяПодсказка" id="38"/></InputField>
+<InputField name="ПричинаОтказа" id="39"><DataPath>Объект.ПричинаОтказа</DataPath><ContextMenu name="ПричинаОтказаКонтекстноеМеню" id="40"/><ExtendedTooltip name="ПричинаОтказаРасширеннаяПодсказка" id="41"/></InputField>
+</ChildItems></UsualGroup>
+<Table name="Товары" id="68"><DataPath>Объект.Товары</DataPath><ContextMenu name="ТоварыКонтекстноеМеню" id="70"/><AutoCommandBar name="ТоварыКоманднаяПанель" id="69"/><ExtendedTooltip name="ТоварыРасширеннаяПодсказка" id="71"/><Events><Event name="AfterDeleteRow">ТоварыПослеУдаления</Event></Events><ChildItems>
+<LabelField name="ТоварыНомерСтроки" id="44"><DataPath>Объект.Товары.LineNumber</DataPath><ContextMenu name="ТоварыНомерСтрокиКонтекстноеМеню" id="45"/><ExtendedTooltip name="ТоварыНомерСтрокиРасширеннаяПодсказка" id="46"/></LabelField>
+<InputField name="ТоварыНоменклатура" id="47"><DataPath>Объект.Товары.Номенклатура</DataPath><ContextMenu name="ТоварыНоменклатураКонтекстноеМеню" id="48"/><ExtendedTooltip name="ТоварыНоменклатураРасширеннаяПодсказка" id="49"/><Events><Event name="OnChange">ТоварыНоменклатураПриИзменении</Event></Events></InputField>
+<InputField name="ТоварыКоличество" id="50"><DataPath>Объект.Товары.Количество</DataPath><ContextMenu name="ТоварыКоличествоКонтекстноеМеню" id="51"/><ExtendedTooltip name="ТоварыКоличествоРасширеннаяПодсказка" id="52"/><Events><Event name="OnChange">ТоварыПересчитать</Event></Events></InputField>
+<InputField name="ТоварыЦена" id="53"><DataPath>Объект.Товары.Цена</DataPath><ContextMenu name="ТоварыЦенаКонтекстноеМеню" id="54"/><ExtendedTooltip name="ТоварыЦенаРасширеннаяПодсказка" id="55"/><Events><Event name="OnChange">ТоварыПересчитать</Event></Events></InputField>
+<InputField name="ТоварыСумма" id="56"><DataPath>Объект.Товары.Сумма</DataPath><ContextMenu name="ТоварыСуммаКонтекстноеМеню" id="57"/><ExtendedTooltip name="ТоварыСуммаРасширеннаяПодсказка" id="58"/><Events><Event name="OnChange">ТоварыСуммаПриИзменении</Event></Events></InputField>
+<InputField name="ТоварыПроцентНДС" id="59"><DataPath>Объект.Товары.ПроцентНДС</DataPath><ReadOnly>true</ReadOnly><ContextMenu name="ТоварыПроцентНДСКонтекстноеМеню" id="60"/><ExtendedTooltip name="ТоварыПроцентНДСРасширеннаяПодсказка" id="61"/></InputField>
+<InputField name="ТоварыСуммаНДС" id="62"><DataPath>Объект.Товары.СуммаНДС</DataPath><ReadOnly>true</ReadOnly><ContextMenu name="ТоварыСуммаНДСКонтекстноеМеню" id="63"/><ExtendedTooltip name="ТоварыСуммаНДСРасширеннаяПодсказка" id="64"/></InputField>
+<InputField name="ТоварыВсего" id="65"><DataPath>Объект.Товары.Всего</DataPath><ReadOnly>true</ReadOnly><ContextMenu name="ТоварыВсегоКонтекстноеМеню" id="66"/><ExtendedTooltip name="ТоварыВсегоРасширеннаяПодсказка" id="67"/></InputField>
+</ChildItems></Table>
+<UsualGroup name="ГруппаИтоги" id="81"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаИтогиРасширеннаяПодсказка" id="82"/><ChildItems>
+<CheckBoxField name="ЦенаВключаетНДС" id="72"><DataPath>Объект.ЦенаВключаетНДС</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ЦенаВключаетНДСКонтекстноеМеню" id="73"/><ExtendedTooltip name="ЦенаВключаетНДСРасширеннаяПодсказка" id="74"/><Events><Event name="OnChange">ЦенаВключаетНДСПриИзменении</Event></Events></CheckBoxField>
+<LabelField name="СуммаНДС" id="75"><DataPath>Объект.СуммаНДС</DataPath><ContextMenu name="СуммаНДСКонтекстноеМеню" id="76"/><ExtendedTooltip name="СуммаНДСРасширеннаяПодсказка" id="77"/></LabelField>
+<LabelField name="ИтогДокумента" id="78"><DataPath>Объект.СуммаДокумента</DataPath><Font ref="style:NormalTextFont" bold="true" kind="StyleItem"/><ContextMenu name="ИтогДокументаКонтекстноеМеню" id="79"/><ExtendedTooltip name="ИтогДокументаРасширеннаяПодсказка" id="80"/></LabelField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаПодвал" id="89"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаПодвалРасширеннаяПодсказка" id="90"/><ChildItems>
+<InputField name="Ответственный" id="83"><DataPath>Объект.Ответственный</DataPath><ContextMenu name="ОтветственныйКонтекстноеМеню" id="84"/><ExtendedTooltip name="ОтветственныйРасширеннаяПодсказка" id="85"/></InputField>
+<InputField name="Комментарий" id="86"><DataPath>Объект.Комментарий</DataPath><ContextMenu name="КомментарийКонтекстноеМеню" id="87"/><ExtendedTooltip name="КомментарийРасширеннаяПодсказка" id="88"/></InputField>
+</ChildItems></UsualGroup>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:DocumentObject.Сделка</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+<Attribute name="Заказ" id="2"><Type><v8:Type>cfg:DocumentRef.ЗаказПокупателя</v8:Type></Type></Attribute>
+</Attributes>
+<Commands>
+<Command name="ОформитьЗаказ" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Оформить заказ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Buyurtma qiliş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Make an order</v8:content></v8:item></Title><Action>ОформитьЗаказ</Action></Command>
+<Command name="НовоеСобытие" id="2"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Звонок или задача</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qönğiroq yoki vazifa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Call or task</v8:content></v8:item></Title><Action>НовоеСобытие</Action></Command>
+</Commands>
+</Form>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="81b3d692-bb90-574d-bffe-ce6f21b2b9e7">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.КарточкаСчета" category="Object">
+				<xr:TypeId>bb0a5165-d47a-5fc4-a94d-6b0aa796a317</xr:TypeId>
+				<xr:ValueId>aac86d09-36ce-5b1b-8d98-60810f9a7931</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.КарточкаСчета" category="Manager">
+				<xr:TypeId>f47ab4dc-09b2-5e2b-a5e5-20b5f87f9091</xr:TypeId>
+				<xr:ValueId>04b2b411-f219-53e9-8d17-e48df356c138</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>КарточкаСчета</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Карточка счёта</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sçyot kartasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Account card</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.КарточкаСчета.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

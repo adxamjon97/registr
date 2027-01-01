@@ -89,6 +89,22 @@ mod tests {
     use registr::chart::Form;
     use registr::form::Ask;
     /// The desk of `examples/savdo` in both themes: cards, an empty chart and a full one, two clicks on a bar.
+    /// A budget that is overspent is written as it is, the bar has an end.
+    #[test]
+    fn a_budget_shows_how_much_is_done_as_a_bar() {
+        let i = Interp::open(std::path::Path::new("../examples/biznes"), ":memory:").unwrap();
+        i.call_export("ПервыйЗапуск.ЗаполнитьПустуюБазу", vec![]).unwrap();
+        let mut m = Managed::new(i.create_form("Документ.Бюджет.Форма.ФормаДокумента", &Value::Undefined).unwrap().unwrap());
+        let ctx = Context::default();
+        let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1200.0, 760.0));
+        for dark in [false, true, true] {
+            ctx.run_ui(RawInput { screen_rect: Some(screen), focused: true, ..Default::default() }, |ui| if look::ready(ui.ctx(), dark) { m.draw(ui, look::of(dark), &i, true, &mut Default::default()); }).textures_delta.clear();
+            m.run(&i);
+        }
+        let bar = m.items.iter().position(|item| item.name == "СтатьиИсполнение").unwrap();
+        assert!(m.is_meter(bar), "the column is a bar");
+        assert_eq!(m.measured(&i, bar, Some(0)), (0.0, "0 %".into()), "nothing is sold yet");
+    }
     #[test]
     fn a_form_has_cards_and_charts() {
         let i = Interp::open(std::path::Path::new("../examples/savdo"), ":memory:").unwrap();
@@ -103,7 +119,7 @@ mod tests {
         assert_eq!((m.charts[&days].pane.choice.view.form, m.charts[&goods].data.points.len()), (Some(Form::Column), 0));
         // the module changes the chart, the window sees it; a reference under a bar opens
         let v = i.path_value(&m.f, "лучшиетовары").unwrap();
-        let good = i.cfg.objects.iter().position(|o| o.name == "Товары").unwrap();
+        let good = i.cfg.objects.iter().position(|o| o.name == "Единицы").unwrap();
         let one = |t: &str, x| i.call_method(&v, t, vec![x]).unwrap();
         let (p, s) = (one("УстановитьТочку", Value::str("Чай")), one("УстановитьСерию", Value::str("Сумма")));
         i.call_method(&v, "УстановитьЗначение", vec![p, s, Value::int(5), Value::Ref(good, [7; 16])]).unwrap();

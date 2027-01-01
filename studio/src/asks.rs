@@ -181,6 +181,7 @@ fn a_person_answers_with_a_value() {
     p.click("Выбрать");
     assert!(p.w.asked.is_empty() && p.said().starts_with("Буквы: Шрифт"), "{}", p.said());
     p.click("Буквы");
+    for _ in 0..200 { if p.place("Arial").is_some() { break } std::thread::sleep(std::time::Duration::from_millis(20)); p.wait() }
     p.click("Как в стиле");
     assert!(p.w.asked.is_empty(), "{}", p.said());
     // another type

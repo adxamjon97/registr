@@ -575,7 +575,10 @@ fn like_set(p: &[char], s: &[char], e: Option<char>) -> bool {
 fn open(path: &str, look: bool) -> R<Connection> {
     let c = if look { Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX) } else { Connection::open(path) }.map_err(e)?;
     // FULL: what a person has been told is posted stays posted when the power goes out; with NORMAL the last documents could be lost
-    if !look { c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=OFF; PRAGMA cache_size=-65536; ATTACH '' AS work;").map_err(e)?; }
+    // opening writes, too, and among programs that post all the time one may wait long for its turn: 5 seconds of `rusqlite` were not enough
+    c.busy_timeout(std::time::Duration::from_secs(20)).map_err(e)?;
+    // 8000 pages, about 32 MB: with the usual thousand every twentieth document waited until the log had gone into the base
+    if !look { c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=OFF; PRAGMA cache_size=-65536; PRAGMA wal_autocheckpoint=8000; ATTACH '' AS work;").map_err(e)?; }
     // posting one document takes about forty statements, and the usual sixteen places made each of them be read anew
     c.set_prepared_statement_cache_capacity(128);
     // the plan of a statement does not follow the values it is given: SQLite read those with a condition of a partial index anew at every run

@@ -54,6 +54,9 @@ fn height(d: &Data, r: usize) -> f32 {
         if x.span.1 > 0 { 0.0 } else { lines.max(1) as f32 * size * 1.3 + 3.0 }
     }).fold(45.0 * Y, f32::max)
 }
+/// The height of a row in the numbers of a file, from pixels of paper.
+#[must_use]
+pub fn high_in_file(pixels: f32) -> f32 { pixels / Y }
 /// Where rows and columns stand, in pixels of paper.
 pub struct Lay { /** One more than there are rows. */ pub tops: Vec<f32>, pub lefts: Vec<Arc<Vec<f32>>>, pub wide: f32, cols: usize, /** Groups that may be folded; true: folded. */ pub folds: BTreeMap<usize, bool>, /** Cells that lie under a joined one. */ under: BTreeSet<(usize, usize)>, /** Rows of charts that are seen and how high their drawings are. */ plots: BTreeMap<usize, f32>, /** How wide the drawings are. */ across: f32, /** Pixels of the document in a pixel of a chart: a table may be made smaller on paper, its chart is not. */ pub near: f32, /** The width of a column beyond the last one, in pixels. */ fill: f32 }
 impl Lay {

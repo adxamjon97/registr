@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="5b1bf417-77da-5469-919e-1b1d38bb4879">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.РазделыСверки" category="Ref">
+				<xr:TypeId>d4ffb1f9-4e6d-59ac-a207-73801456b47c</xr:TypeId>
+				<xr:ValueId>b8f7d9fc-0c70-59d8-bee4-7184c739b769</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.РазделыСверки" category="Manager">
+				<xr:TypeId>2528d691-1d5b-5ff9-980b-067f1cff2c23</xr:TypeId>
+				<xr:ValueId>7b736fef-4af7-5863-b9d2-240289ee9ca0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.РазделыСверки" category="List">
+				<xr:TypeId>0439b967-3939-5908-b50a-99c279ca8d5f</xr:TypeId>
+				<xr:ValueId>02f62771-a740-5a89-8486-86d85c1d4fd4</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>РазделыСверки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Разделы сверки</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliştiriş bölimlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sections of the comparison</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="dd9fbc6e-072c-53f5-a3d1-ca33e7782da5"><Properties><Name>СверкаТовары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары на складах</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ombordagi tovarlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods in stock</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="3746db4a-9da6-5788-8f21-0a501704b044"><Properties><Name>СверкаПокупатели</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Долги покупателей</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mijozlar qarzi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Owed by customers</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="445fd782-5ed3-54ba-8be9-0345d06b347d"><Properties><Name>СверкаПоставщики</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Долги поставщикам</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yetkazuvçilarga qarz</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Owed to suppliers</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="92cef626-509b-595b-b6f4-802604f20caf"><Properties><Name>СверкаДеньги</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Деньги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Pullar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Money</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="95e4ea23-9282-54e4-888d-ed8fe6f0defc"><Properties><Name>СверкаСотрудники</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расчёты с сотрудниками</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xodimlar bilan hisob-kitob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Settlements with employees</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="ae25532d-bed3-55b5-85d7-b65b890f1201"><Properties><Name>СверкаВыручка</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Выручка, без НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Savdo tuşumi, QQSsiz</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sales, no VAT</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="e5f404d6-c0ff-50b1-be91-77c2340c76ff"><Properties><Name>СверкаСебестоимость</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Себестоимость продаж</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sotilgan tovar tannarxi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cost of sales</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="e3afd492-5b9e-5fe5-b916-5110d7aad594"><Properties><Name>СверкаПрочее</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Прочие доходы и расходы</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Boşqa daromad va xarajat</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Other income and expenses</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

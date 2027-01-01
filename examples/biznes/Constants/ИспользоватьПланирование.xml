@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="823ebf97-2f9f-5b94-9b54-0fc192e01368">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ИспользоватьПланирование" category="Manager">
+				<xr:TypeId>12370d77-f839-510f-ae49-9e588dfe6cfd</xr:TypeId>
+				<xr:ValueId>8b0cbbc4-ba2e-50b7-bbfc-6488c96977fa</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ИспользоватьПланирование" category="ValueManager">
+				<xr:TypeId>7499f553-4592-5b42-9c15-280e2188ee1e</xr:TypeId>
+				<xr:ValueId>5e26aad8-eebc-511d-8c1b-77dd4ecfa5d7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ИспользоватьПланирование" category="ValueKey">
+				<xr:TypeId>36671410-b759-5d09-b369-41c2e01386e8</xr:TypeId>
+				<xr:ValueId>4b1c9303-70b6-598a-ad53-df12a45aa0c9</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИспользоватьПланирование</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать планирование</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Rejalaştirişni işlatiş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use planning</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

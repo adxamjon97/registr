@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="6794dc52-7e9b-5a5d-9f33-58911ff59abc">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.ЗаказыПоставщикам" category="Record">
+				<xr:TypeId>79e7b448-17e1-5d07-a53d-6f9681a902c8</xr:TypeId>
+				<xr:ValueId>46a43861-eaff-5c78-8f15-39cf467d6224</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.ЗаказыПоставщикам" category="Manager">
+				<xr:TypeId>bba64c65-79e7-56c8-8d39-8e96c36011aa</xr:TypeId>
+				<xr:ValueId>90d25bb5-5203-5952-8125-517f04dfcc96</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.ЗаказыПоставщикам" category="Selection">
+				<xr:TypeId>4cfc3662-c795-5788-90d5-76a46a1303f6</xr:TypeId>
+				<xr:ValueId>5c401e74-5847-561f-9ca0-dabf7e757b6b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.ЗаказыПоставщикам" category="List">
+				<xr:TypeId>3c83950f-deb3-54f5-a160-c1964ffe2c78</xr:TypeId>
+				<xr:ValueId>173e540f-eeeb-517d-b794-8c90f8844132</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.ЗаказыПоставщикам" category="RecordSet">
+				<xr:TypeId>f0e8ab54-7906-5063-9c95-4d6e00e3bbbf</xr:TypeId>
+				<xr:ValueId>ce4eccd3-8fcc-5498-a3d7-e337001e7dd1</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.ЗаказыПоставщикам" category="RecordKey">
+				<xr:TypeId>0472d659-18e5-5970-91c3-d1f895704f71</xr:TypeId>
+				<xr:ValueId>fc419396-d03d-56ab-9665-55309ad2a2ef</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ЗаказыПоставщикам</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Заказы поставщикам</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yetkazuvçilarga buyurtmalar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Purchase orders</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="ad0fc8ad-268f-5862-b126-5e8a5b26471f"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Quantity</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="c2af730d-46fb-5f80-93b9-50b022dbf658"><Properties><Name>Заказ</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Заказ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Buyurtma</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Order</v8:content></v8:item></Synonym><Type><v8:Type>cfg:DocumentRef.ЗаказПоставщику</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+			<Dimension uuid="081d0fa8-a63f-5e3b-b339-fd9314fa191e"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

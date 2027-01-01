@@ -2,7 +2,56 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## 0.3.3 (unreleased)
+## Unreleased
+
+## 0.4.0 (2027-01-01)
+
+- **Registr Business** in `examples/biznes`: a configuration of our own for a company, in Russian, Uzbek and English. Its first stage is trade and warehouse: customer and purchase orders, reserves, receipts, sales, returns, transfers, stock-taking, money, debts, average cost and profit. An order shows what it waits for and opens the next document filled in. VAT and turnover tax are kept with dates. Five roles, eleven variants of reports, a first page with the figures of the day.
+- **CRM in Registr Business**: deals on a board by stages, calls and tasks, the card of a partner with its history, a sales funnel. One press makes an order of a deal. The page «Modules» switches CRM and accounting off: they leave the menu, their data stays.
+- **Accounting in Registr Business**: a chart of accounts, entries that appear when a document is posted and agree with the records of trade to the last tiyin, entries by hand, month closing, a trial balance, an account card, a comparison with trade. The accounts of every kind of entry are in a table with dates, not in the code. Services bought from a supplier are expenses now.
+- **Production in Registr Business**: recipes with materials and the pay for work, a task made from a customer order by one press, a purchase of the materials that are missing, the cost of goods of own make counted from what was spent, a report of output and one of materials needed, a role of the foreman. What a worker has earned is paid by the document of money paid. The module can be switched off.
+- **Payroll in Registr Business**: salaries with dates, a monthly sheet that is filled in by itself and takes the piecework of production, income tax and social tax at rates from a table, payment of wages and taxes. A day is never paid twice.
+- **Planning in Registr Business**: a sales plan of a month tells what to make and what to buy, and makes the tasks and the purchase order by one press; a budget stands beside the facts of the documents; two reports. The module can be switched off.
+- **A shop with a till in Registr Business**: shifts, goods as cards, search and barcodes, cash with change and cards, returns of any shift, money put in and taken out, counting at the end of the day. Receipts stay in the shift, and closing it writes stock, money, profit and accounting with one document. A role for cashiers, a report, a switch for those who have no shop.
+- **Prices, discounts and bonuses in Registr Business**: a document sets the prices of many goods from their cost and a markup, with rounding and a warning below the cost. Rules of discounts by goods, sum, group of customers, dates and hours are written once by a manager, the till puts the best one on every row. A customer's card earns bonuses, which pay for a part of a receipt and come back with a return.
+- **Changed in Registr Business**: prices are written by a document only, no longer by hand in the register. A base made with an earlier state of this configuration has to set its prices again.
+- Forms show the hint of an empty field (`InputHint`), the width of a large button and of a group that does not stretch, and a large figure at the right of its title.
+- `ПоказатьОповещениеПользователя` is a note that goes away by itself and no longer moves the form.
+- A transfer of money between cash desks with accounting switched on could not be posted.
+- A progress bar (`ProgressBarField`) is shown in forms and in their tables.
+- Information registers, charts of accounts and charts of characteristic types are in the menu and open as lists also when the configuration has no form for them. `ОткрытьФорму` of a list of a register keeps its `Отбор`.
+- A form opened by a module, such as a new document, shows the section of its object in the menu.
+- A common form asks for the right «Просмотр», a form of an object for that of its object.
+- `Перечисления.<name>`: `Количество()`, `Индекс()`, `Получить()`.
+- A column of cards in a form (a table without a header in a horizontal group) is drawn as a board.
+- The texts of a configuration follow the language of the window when its user has no language of his own, at once when it is changed.
+- `Документ.Движения` is a collection: `Для Каждого`, `Количество()`, `Найти()`.
+- **The program in a browser**: `registr-studio --serve <configuration> [<base>] [<address>]` opens the window of a user on any device, nothing is installed there. Each person has a window of his own, a break of the connection does not lose what was typed, files and printing go through the device. HTTPS with a certificate of your own or behind nginx.
+- **The view of a phone**: sections at the bottom, lists in two lines, rows of a document as cards with «−» and «+», the main button under the thumb.
+- **The program for Android**, 0.3 MB: scans the QR code of a server and opens the window of a user there. Saving, printing and the button «back» are those of the phone. Its file is not in the packages of 0.4.0 yet: until then a phone opens the window in its browser, and the designer makes an APK from a file built by `android/build.sh`.
+- **«Build for a phone»** in the designer: starts the server of windows and shows its address as a QR code, or makes an APK with a name, a picture, a package and a key of your own. Neither Java nor the Android SDK is needed.
+- A tap on a field of a touch screen does not lose the focus at once.
+- **Plugins of the editor**, written in BSL. A plugin says in its heading what it asks for, a person agrees, and it runs in a program of its own with nothing else: no files, no programs, no other sites. Five come with the editor: the signature of the author, code snippets, a check of translations, a dark theme, a messenger for Telegram. The page «Plugins» installs, writes and removes them.
+- **Templates are edited**: cells, areas, parameters, borders, colours, pictures, a preview with sample data; the file stays as 1C writes it.
+- **Extensions beside the configuration** in one tree: they are switched on and off, a method is taken into an extension by a button, both texts stand side by side, points of the debugger work in modules of extensions.
+- **Several windows**: a page of the configurator in a window of its own, two pages side by side, arrangements for several monitors that are kept. In the program a tab goes into a window of its own, too, or everything opens so.
+- When a module is saved, the program that was started from the configurator begins anew with the same pages, as soon as nothing in it is unsaved.
+- The head of a module lists events of the form, the object or the manager: a press makes the procedure and goes to its body. A button lays methods into `#Область`.
+- The structure of a module shows methods inside of their regions; a map of the code stands on the right; the last line may be scrolled to the top.
+- The page «Graph»: how objects of a configuration hold together.
+- A work place of a cash desk in the example: groups and goods as cards with pictures, search, large buttons «Pay» and «Clear».
+- An empty line stands after the text and after the parameters of a query, and an empty line inside a method has the spaces of its neighbours.
+- Tables of a query with names of one or two letters get full names when code is laid out: `Справочник.Товары КАК Т` becomes `КАК Товары`. The name stays when another text of the module speaks of it. Standard K-1 tells of short names in queries, too.
+- Parts of a long method are set apart by an empty line when code is laid out: what gets data, what goes through them, what gives the answer.
+- Each method has its cognitive complexity faintly after its heading; a press shows, line by line, where it comes from. It can be turned off in the menu «View».
+- Steps inside the text of a query have colours, too: one for every two cells.
+- Posting in a base in a file is faster: about 1.5 times in one program and 4 times when eight post at once (Linux, a disk of 420 flushes a second). SQLite flushes by `fdatasync`, and its log grows to 32 MB before it goes into the base. What is told to be posted stays after a power cut, as before.
+- A base in a file opens while other programs post all the time: it waits for its turn for 20 seconds instead of 5.
+- The guide for developers has its chapters again: in 0.3.3 their headings were lost.
+- A new name of an attribute reaches the object that a form is given when it is read or written (`ТекущийОбъект`).
+- A parameter called like a keyword, `&Конец`, does not break the layout of a query.
+
+## 0.3.3 (2027-01-01)
 
 - **Code in Uzbek**: `Agar … Unda`, `TANLA … MANBA` are read beside Russian and English words in modules and queries. `registr translate <configuration> <ru|en|uz> [new folder]` gives a configuration to 1C:Enterprise in Russian or English; names, strings and remarks stay. The editor colours and offers these words and shows a module in any of the three languages while the file keeps its own.
 - The designer asks once, when it speaks Uzbek and opens a configuration of 1C, whether words of the code are to be in Uzbek: no, on the screen only, or in the files. «Export for 1C» writes a copy in Russian or English and names the places to look at.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<FunctionalOption uuid="57cc0091-397f-5289-a9f4-46000580591d">
+		<Properties><Name>ИспользоватьМагазин</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать магазин</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Dökondan foydalaniş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use the shop</v8:content></v8:item></Synonym><Location>Constant.ИспользоватьМагазин</Location><PrivilegedGetMode>true</PrivilegedGetMode><Content><xr:Object>CommonCommand.РабочееМестоКассира</xr:Object><xr:Object>Document.КассоваяСмена</xr:Object><xr:Object>Document.ЧекПокупателя</xr:Object><xr:Object>Report.ПродажиМагазина</xr:Object><xr:Object>Catalog.Скидки</xr:Object><xr:Object>CommonCommand.БонусыПокупателя</xr:Object><xr:Object>Catalog.ГруппыПокупателей</xr:Object><xr:Object>Catalog.КассовыеМеста</xr:Object></Content></Properties>
+	</FunctionalOption>
+</MetaDataObject>

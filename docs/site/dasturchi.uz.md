@@ -1,6 +1,6 @@
 Noldan işlaydigan konfiguratsiyagaça. Har bobda faqat kerakli narsa va işlaydigan kod.
 
-Qoldiqlar Birinçi konfiguratsiya
+## Birinçi konfiguratsiya
 
 Registr'da öz formatimiz yöq. Konfiguratsiya oddiy papka: obyektlar XML'da, kod `.bsl` faylda. Uni 1C ham, Git ham, matn muharriri ham öqiydi.
 
@@ -16,11 +16,11 @@ registr check examples/savdo              # kod va sörov xatolari
 registr check examples/savdo --standards  # standartga mos emas joylar
 ```
 
-Qoldiqlar# 1C'dan kelgan konfiguratsiya
+### 1C'dan kelgan konfiguratsiya
 
 `.cf` fayl ham, XML papka ham oçiladi. Faqat özingiz işlatişga huquqi bor konfiguratsiyani oçing. Nima bir xil va nima hali yöqligi: [1C bilan farqlar](/diff.html).
 
-Qoldiqlar Obyektni tanlaş
+## Obyektni tanlaş
 
 Avval savolni bering, keyin obyektni tanlang.
 
@@ -33,13 +33,13 @@ Avval savolni bering, keyin obyektni tanlang.
 | Özgarmas qisqa röyxatmi? | Sanab ötiş | Tölov turi |
 | Butun baza uçun bitta qiymatmi? | Konstanta | Taşkilot nomi |
 
-Qoldiqlar# Uçta qoida
+### Uçta qoida
 
 - Miqdor va pulni hujjatdan emas, registrdan oling: [M-2](/standards/m-2.html).
 - Hisoblanadigan narsani saqlamang. Istisno: hujjat summasi, uni röyxatda köp körsatadi.
 - Qidiriladigan rekvizitga indeks qöying: artikul, ştrix-kod, taşqi raqam.
 
-Qoldiqlar Hujjatni ötkaziş
+## Hujjatni ötkaziş
 
 Hujjat nima bölganini yozadi, registr esa natijani saqlaydi. Orada `ОбработкаПроведения` turadi.
 
@@ -49,17 +49,16 @@ Hujjat nima bölganini yozadi, registr esa natijani saqlaydi. Orada `Обраб�
 
 ```bsl
 Процедура ОбработкаПроведения(Отказ, РежимПроведения)
-
   Движения.ОстаткиТоваров.Записывать = Истина;
+  
   Для Каждого СтрокаТовара Из Товары Цикл
-    Движение = Движения.ОстаткиТоваров.ДобавитьПриход();
-    Движение.Период = Дата;
-    Движение.Товар = СтрокаТовара.Товар;
-    Движение.Склад = Склад;
+    Движение            = Движения.ОстаткиТоваров.ДобавитьПриход();
+    Движение.Период     = Дата;
+    Движение.Товар      = СтрокаТовара.Товар;
+    Движение.Склад      = Склад;
     Движение.Количество = СтрокаТовара.Количество;
-    Движение.Стоимость = СтрокаТовара.Сумма;
+    Движение.Стоимость  = СтрокаТовара.Сумма;
   КонецЦикла;
-
 КонецПроцедуры
 ```
 
@@ -67,7 +66,7 @@ Töliq misol, qulf va özi tuşgan narx bilan: `examples/savdo/Documents/Реа�
 
 > !Bazani qölda tuzatmang. Jami summalar yozuvlarga mosligini `registr check <konfiguratsiya> <baza>` körsatadi, `--repair` qayta hisoblaydi.
 
-Qoldiqlar Sörovlar
+## Sörovlar
 
 Sörov tili 1C'niki bilan bir xil. Matni `Новый Запрос("` içida, bir qadam içkarida turadi, muharrir uni sörov ranglarida körsatadi.
 
@@ -77,19 +76,23 @@ Sörov tili 1C'niki bilan bir xil. Matni `Новый Запрос("` içida, bir
   |  Остатки.Товар КАК Товар,
   |  Остатки.КоличествоОстаток КАК Количество
   |ИЗ
-  |  РегистрНакопления.ОстаткиТоваров.Остатки(, Склад = &Склад) КАК Остатки
+  |  РегистрНакопления.ОстаткиТоваров.Остатки(
+  |    ,
+  |    Склад = &Склад) КАК Остатки
   |");
+
 Запрос.УстановитьПараметр("Склад", Склад);
+
 Выборка = Запрос.Выполнить().Выбрать();
 ```
 
-Qoldiqlar# Tez işlaşi uçun
+### Tez işlaşi uçun
 
 - Siklda sörov yöq: [S-1](/standards/s-1.html).
 - Virtual jadval şarti qavs içida: [S-2](/standards/s-2.html).
 - Faqat kerakli ustunlar: [S-4](/standards/s-4.html).
 
-Qoldiqlar# Ölçaş
+### Ölçaş
 
 ```sh
 registr fill    examples/savdo sinov.db --rows 100000   # öylab topilgan ma'lumot
@@ -98,17 +101,15 @@ registr measure examples/savdo sinov.db                 # röyxat, qidiruv, hiso
 
 Boş bazada hamma narsa tez. Köp ma'lumotda ölçanmagan sörovni tayyor deb hisoblamang.
 
-Qoldiqlar Formalar
+## Formalar
 
 Forma ikki qismdan iborat: mijozda oyna, serverda ma'lumot. Har protsedura qayerda işlaşi yozib qöyiladi.
 
 ```bsl
 &НаКлиенте
 Процедура ТоварыКоличествоПриИзменении(Элемент)
-
-  СтрокаТовара = Элементы.Товары.ТекущиеДанные;
+  СтрокаТовара       = Элементы.Товары.ТекущиеДанные;
   СтрокаТовара.Сумма = СтрокаТовара.Количество * СтрокаТовара.Цена;
-
 КонецПроцедуры
 ```
 
@@ -122,7 +123,7 @@ Formani sinaş uçun oyna şart emas:
 registr forms --press examples/savdo sinov.db   # har formani oçadi va tugmalarini bosadi
 ```
 
-Qoldiqlar Huquqlar
+## Huquqlar
 
 Rol nima qilişga ruxsat borligini aytadi. Foydalanuvçida bir neça rol bölişi mumkin, huquqlar qöşiladi.
 
@@ -137,27 +138,26 @@ REGISTR_USER=Лола registr forms examples/savdo savdo.db
 
 `НаСервереБезКонтекста` va HTTP servisda ham huquq tekşiriladi: şu foydalanuvçi köra olmaydigan qatorni kod ham körmaydi, `УстановитьПривилегированныйРежим` yozilgan joydan taşqari. Uni qisqa va sababi bilan işlating.
 
-Qoldiqlar Sinovlar
+## Sinovlar
 
 Sinov oddiy eksport protsedura. Har biri tranzaksiyada işlaydi, u oxirida bekor qilinadi, şuning uçun bazada iz qolmaydi.
 
 ```bsl
 // @Тест
 Процедура ПустойСкладНеПродает() Экспорт
-
-  Продажа = Документы.Реализация.СоздатьДокумент();
-  Продажа.Дата = ТекущаяДата();
-  СтрокаПродажи = Продажа.Товары.Добавить();
+  Продажа                  = Документы.Реализация.СоздатьДокумент();
+  Продажа.Дата             = ТекущаяДата();
+  СтрокаПродажи            = Продажа.Товары.Добавить();
   СтрокаПродажи.Количество = 1;
-
+  
   Попытка
     Продажа.Записать(РежимЗаписиДокумента.Проведение);
   Исключение
     // K-3: rad etilişi kutilgan
     Возврат;
   КонецПопытки;
+  
   ВызватьИсключение "Продали то, чего нет";
-
 КонецПроцедуры
 ```
 
@@ -168,7 +168,7 @@ registr test examples/savdo --junit natija.xml   # CI uçun
 
 Har yuborişda şu tört buyruq yetadi: `check`, `check --standards`, `test`, `forms --press`. Xato bölsa çiqiş kodi 1.
 
-Qoldiqlar Özbekça kod
+## Özbekça kod
 
 Kodni boşidan özbekça yozsa böladi: heç narsani yoqiş kerak emas, Registr rusça, inglizça va özbekça sözlarni bir xil tuşunadi. Bitta papkada uç tildagi modullar yonma-yon turaveradi.
 
@@ -178,16 +178,22 @@ Funksiya OmbordagiQoldiq(Tovar, Ombor) Eksport
     |TANLA
     |  Qoldiqlar.КоличествоОстаток DEB Qoldiq
     |MANBA
-    |  JamğarmaRegistri.ОстаткиТоваров.Qoldiqlar(, Товар = &Tovar VA Склад = &Ombor) DEB Qoldiqlar");
+    |  JamğarmaRegistri.ОстаткиТоваров.Qoldiqlar(
+    |    ,
+    |    Товар = &Tovar
+    |      VA Склад = &Ombor) DEB Qoldiqlar
+    |");
+  
   Sorov.ParametrQöy("Tovar", Tovar);
   Sorov.ParametrQöy("Ombor", Ombor);
+  
   Tanlov = Sorov.Bajar().Tanla();
   Agar Tanlov.Keyingi() Unda
     Natija = Tanlov.Qoldiq;
   AksHolda
     Natija = 0;
   AgarTamom;
-
+  
   Qaytar Natija;
 FunksiyaTamom
 ```
@@ -212,7 +218,7 @@ registr translate savdo uz            # modullar joyida özbekçaga ötadi
 
 Sörov bölagi alohida satrda tursa (`" QAYERDA …"`), buyruq uning joyini aytadi: uni özingiz tarjima qilasiz.
 
-Qoldiqlar Jamoa va Git
+## Jamoa va Git
 
 Konfiguratsiya matnli papka bölgani uçun Git bilan özi işlaydi.
 
@@ -227,7 +233,40 @@ registr compare savdo-eski savdo --report farq.html
 
 Bir joyni ikkalasi özgartirgan bölsagina savol beriladi. Yöq obyektga havola qolsa, birlaştiriş töxtaydi.
 
-Qoldiqlar AI yordamçi
+## Muharrir plaginlari
+
+Plagin oddiy BSL moduli. U muharrirga buyruq, tekşiruv yoki ranglar qöşadi. «Plaginlar» sahifasi çapdagi belgi bilan oçiladi: «Yangi plagin» işlaydigan namuna yaratadi.
+
+```bsl
+// Плагин: Подпись автора
+// Описание: Ставит имя автора над методом
+// Права: меняет модуль
+// Клавиши: Ctrl+Alt+S
+
+Процедура ПриНажатии(Редактор) Экспорт
+  Подпись = "// " + Формат(ТекущаяДата(), "ДЛФ=D") + ", " + Редактор.Автор;
+  Редактор.ВставитьСтрокуВыше(Подпись);
+КонецПроцедуры
+```
+
+- Huquqlar fayl boşida yoziladi: `modulni öqiydi`, `modulni özgartiradi`, `internet: api.example.ru`. Odam ularni köradi va ruxsat beradi.
+- Plagin alohida dastur bölib, xavfsiz rejimda işlaydi. Fayllar, dasturlar va boşqa saytlar unga yopiq, 30 soniyadan keyin töxtatiladi.
+- `Процедура ПослеПроверки(Редактор) Экспорт` konfiguratsiya tekşiruvi yangi xato topganda çaqiriladi.
+- Plagin özgartirgan hamma narsani bitta Ctrl+Z qaytaradi.
+
+`Редактор` da bor:
+
+| Nomi | Nima |
+|---|---|
+| `Текст`, `ВыделенныйТекст`, `ТекстСтроки`, `СловоПередКурсором` | öqiş va almaştiriş mumkin |
+| `НомерСтроки`, `ИмяМетода`, `ИмяМодуля`, `Автор` | kursor qayerda va kim yozyapti |
+| `ВставитьСтрокуВыше(Текст)`, `ВставитьСтрокуНиже(Текст)` | metod ustiga yoki kursor ostiga qator |
+| `КоличествоСтрок()`, `ПолучитьСтроку(Номер)`, `ЗаменитьСтроку(Номер, Текст)` | qatorlar bilan işlaş |
+| `Замечание(Номер, Текст)` | pastki röyxatdagi qator, bosilsa kodga olib boradi |
+| `Настройка(Имя)` | odam yozgan qiymat; fayl boşida `// Настройка: Имя` yoki `// Секрет: Имя` qatori kerak |
+| `ОшибкиПроверки()`, `ИменаМодулей()`, `ТекстМодуля(Имя)` | tekşiruv topgani va boşqa modullar |
+
+## AI yordamçi
 
 AI dasturi (Claude va boşqalar) bazani MCP orqali öqiydi, tanlangan foydalanuvçining huquqlari bilan.
 

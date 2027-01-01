@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="a22a007d-78ca-5d74-ad4a-ff672a8b4f93">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.ПеремещениеТоваров" category="Object">
+				<xr:TypeId>b7008955-7731-5e44-89dc-1083b7713ce2</xr:TypeId>
+				<xr:ValueId>f97a58be-16f0-5a06-98ee-d7bb9882e7ee</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.ПеремещениеТоваров" category="Ref">
+				<xr:TypeId>6717292b-a0ad-5183-862d-8a276f60bfc2</xr:TypeId>
+				<xr:ValueId>76324a7c-7c6f-557f-868f-919dea3494cb</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.ПеремещениеТоваров" category="Selection">
+				<xr:TypeId>9e673cb6-9c77-5011-b8dc-f421e283cd89</xr:TypeId>
+				<xr:ValueId>40e3f734-cd10-51b0-93f6-440507e1bdae</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.ПеремещениеТоваров" category="List">
+				<xr:TypeId>12adb2b0-413a-5cd0-87d7-85912f1a751b</xr:TypeId>
+				<xr:ValueId>25beb7d3-4a35-5e36-adb8-50e2fd7d25c6</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.ПеремещениеТоваров" category="Manager">
+				<xr:TypeId>97f2290b-e54f-5860-bf5f-9ad6785f0248</xr:TypeId>
+				<xr:ValueId>68df6dc9-57bc-5e6f-b511-7374d887eefb</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ПеремещениеТоваров</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Перемещение товаров</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar köçiriş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods transfer</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Document.ПеремещениеТоваров.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.ПеремещениеТоваров.Form.ФормаСписка</DefaultListForm><Posting>Allow</Posting><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.ТоварыНаСкладах</xr:Item><xr:Item xsi:type="xr:MDObjectRef">AccountingRegister.Бухгалтерия</xr:Item></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="085ac7af-6602-5469-823c-7cea5f085616"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="672a53eb-c365-55e3-b926-17c1d8ef2291"><Properties><Name>Отправитель</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Откуда</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qayerdan</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>From</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="1b3e5287-bdfe-54ed-acbb-04cb19ff0e27"><Properties><Name>Получатель</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Куда</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qayerga</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>To</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Склады</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="aa55667f-2d0b-5aa6-9c05-8c9a6cbc5d05"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="764c7d67-8f75-5f81-bd99-0d64287d3451"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Izoh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comment</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<TabularSection uuid="06edef89-af30-53ed-a452-f3b511a7c943"><InternalInfo><xr:GeneratedType name="DocumentTabularSection.ПеремещениеТоваров.Товары" category="TabularSection"><xr:TypeId>020a0153-282a-565b-a1f8-295dd6ad6d75</xr:TypeId><xr:ValueId>a5f0b1ab-b9b0-5145-bef8-3b6cd5ce1ea2</xr:ValueId></xr:GeneratedType><xr:GeneratedType name="DocumentTabularSectionRow.ПеремещениеТоваров.Товары" category="TabularSectionRow"><xr:TypeId>eddaafce-4c3d-5f46-b762-86b3da8ec6bf</xr:TypeId><xr:ValueId>0324af2d-f0ad-5ac7-bf7b-a25bec0e23fa</xr:ValueId></xr:GeneratedType></InternalInfo><Properties><Name>Товары</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovarlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods</v8:content></v8:item></Synonym></Properties><ChildObjects>
+				<Attribute uuid="a4782008-95ff-57f2-9bfb-c9f58c966405"><Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+				<Attribute uuid="9d07b3f4-6893-5e50-be39-e8bce9b363ae"><Properties><Name>Количество</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Количество</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soni</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Quantity</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>3</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			</ChildObjects></TabularSection>
+			<Form>ФормаДокумента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="9aefcc9a-4990-50c4-9600-9da25ff21a92">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ОстаткиТоваров" category="Object">
+				<xr:TypeId>142a06b6-f135-55cd-a591-f16f269553e2</xr:TypeId>
+				<xr:ValueId>cdd5d74c-0e25-5767-8e32-d33b90722407</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ОстаткиТоваров" category="Manager">
+				<xr:TypeId>2af2cf8e-a81b-5bff-8080-178c2d11885e</xr:TypeId>
+				<xr:ValueId>54d386a1-0a04-508c-bc87-d700879ba160</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОстаткиТоваров</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Остатки товаров</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar qoldiqlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods in stock</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ОстаткиТоваров.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

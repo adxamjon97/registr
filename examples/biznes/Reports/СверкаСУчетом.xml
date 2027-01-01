@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="7ee9ee70-4742-5dc0-93b3-f2ecb479697a">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.СверкаСУчетом" category="Object">
+				<xr:TypeId>491c9dbe-828f-5864-a579-75b2bfa44244</xr:TypeId>
+				<xr:ValueId>2a6c431f-50f5-5962-9860-2577871ac0d7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.СверкаСУчетом" category="Manager">
+				<xr:TypeId>a2f915b6-57f2-5a58-b608-3352f59df0b7</xr:TypeId>
+				<xr:ValueId>363afa0d-bd96-5f8c-b9b3-3d7ca45a5125</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СверкаСУчетом</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сверка с учётом</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob bilan soliştiriş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comparison with records</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.СверкаСУчетом.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

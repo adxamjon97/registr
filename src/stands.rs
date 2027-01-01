@@ -20,7 +20,7 @@ impl Interp {
         f.current.set(at)
     }
     /// The element a person is on: a table and not its column, and the first one he may type in when he has touched nothing yet.
-    pub(crate) fn stands_on(&self, o: &Rc<Obj>) -> Option<usize> {
+    pub fn stands_on(&self, o: &Rc<Obj>) -> Option<usize> {
         let f = form(o);
         if let Some(k) = f.current.get() { return Some(self.table_of(o, k).unwrap_or(k)) }
         let all = f.items.borrow();

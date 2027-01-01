@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="97b59976-9f47-50ab-b7d7-79c080704371">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ПотребностьВМатериалах" category="Object">
+				<xr:TypeId>530ea036-4cb8-5aef-9de9-f81a887dec02</xr:TypeId>
+				<xr:ValueId>46f2007e-aae7-58ee-9103-c67bffbc0c05</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ПотребностьВМатериалах" category="Manager">
+				<xr:TypeId>6302cfc3-081b-5203-b9dd-97530aa2744c</xr:TypeId>
+				<xr:ValueId>9237e757-28f0-5cff-ac24-c9735346fc94</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ПотребностьВМатериалах</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Потребность в материалах</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Materialga ehtiyoj</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Materials needed</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ПотребностьВМатериалах.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

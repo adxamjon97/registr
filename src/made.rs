@@ -2,7 +2,7 @@
 //! The description is written as `Form.xml` is and read by the same reader, so a module does with such a form all that it does with others.
 use crate::form::form;
 use crate::interp::{struct_put, Interp, Res};
-use crate::meta::{Field, Kind, MetaObj};
+use crate::meta::{Field, Kind, MetaObj, Role};
 use crate::objects::Obj;
 use crate::ui::visible;
 use crate::value::Value;
@@ -34,8 +34,14 @@ impl Interp {
     fn made_dir(&self, meta: usize, which: usize) -> PathBuf { self.meta(meta).dir.join(format!("Forms/{MARK}{which}")) }
     fn made_list(&self, o: &MetaObj) -> String {
         let mut items = String::new();
-        let columns = o.fields.iter().filter(|f| visible(f) || o.kind.register() && !f.ty.store);
-        columns.for_each(|f| { let _ = write!(items, r#"<LabelField name="Список{0}" id="1"><DataPath>Список.{0}</DataPath></LabelField>"#, safe(&f.name)); });
+        let mut columns: Vec<&Field> = o.fields.iter().filter(|f| visible(f) || o.kind.register() && !f.ty.store).collect();
+        // a record is found by its dimensions: they go before what it holds
+        if o.kind.register() { columns.sort_by_key(|f| match f.role { Role::Std => 0, Role::Dim => 1, Role::Res => 2, _ => 3 }) }
+        for column in columns {
+            // a register by days or months has no time to show
+            let days = if column.low == "период" && !matches!(o.period, "" | "секунда") { "<Format><v8:item><v8:lang>ru</v8:lang><v8:content>ДЛФ=D</v8:content></v8:item></Format>" } else { "" };
+            let _ = write!(items, r#"<LabelField name="Список{0}" id="1"><DataPath>Список.{0}</DataPath>{days}</LabelField>"#, safe(&column.name));
+        }
         format!(r#"{HEAD}<ChildItems><Table name="Список" id="1"><DataPath>Список</DataPath><ChildItems>{items}</ChildItems></Table></ChildItems><Attributes><Attribute name="Список" id="1"><Type><v8:Type>cfg:DynamicList</v8:Type></Type><MainAttribute>true</MainAttribute><Settings xsi:type="DynamicList"><MainTable>{}.{}</MainTable></Settings></Attribute></Attributes></Form>"#, o.kind.tag(), o.name)
     }
     fn made_thing(&self, o: &MetaObj) -> String {
@@ -44,7 +50,7 @@ impl Interp {
         o.fields.iter().filter(|f| visible(f) || o.kind.register() && !f.ty.store).for_each(|f| field(&mut items, "", main, f));
         for t in &o.tabs {
             let _ = write!(items, r#"<Table name="{0}" id="1"><DataPath>{main}.{0}</DataPath><ChildItems>"#, safe(&t.name));
-            t.fields.iter().filter(|f| f.role != crate::meta::Role::Std && !f.ty.store).for_each(|f| field(&mut items, &t.name, &format!("{main}.{}", t.name), f));
+            t.fields.iter().filter(|f| f.role != Role::Std && !f.ty.store).for_each(|f| field(&mut items, &t.name, &format!("{main}.{}", t.name), f));
             items.push_str("</ChildItems></Table>");
         }
         format!(r#"{HEAD}<ChildItems>{items}</ChildItems><Attributes><Attribute name="{main}" id="1"><Type><v8:Type>cfg:{}{holds}.{}</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute></Attributes></Form>"#, o.kind.tag(), o.name)

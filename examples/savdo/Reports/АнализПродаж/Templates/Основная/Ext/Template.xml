@@ -10,14 +10,14 @@
 <field xsi:type="DataSetFieldField"><dataPath>Себестоимость</dataPath><field>Себестоимость</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Себестоимость</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
 <dataSource>ИсточникДанных1</dataSource>
 <query>ВЫБРАТЬ
-	П.Период КАК Месяц,
-	П.Товар КАК Товар,
-	П.Контрагент КАК Контрагент,
-	П.КоличествоОборот КАК Количество,
-	П.СуммаОборот КАК Сумма,
-	П.СебестоимостьОборот КАК Себестоимость
+	ПродажиОбороты.Период КАК Месяц,
+	ПродажиОбороты.Товар КАК Товар,
+	ПродажиОбороты.Контрагент КАК Контрагент,
+	ПродажиОбороты.КоличествоОборот КАК Количество,
+	ПродажиОбороты.СуммаОборот КАК Сумма,
+	ПродажиОбороты.СебестоимостьОборот КАК Себестоимость
 ИЗ
-	РегистрНакопления.Продажи.Обороты(&amp;НачалоПериода, &amp;КонецПериода, Месяц) КАК П</query></dataSet>
+	РегистрНакопления.Продажи.Обороты(&amp;НачалоПериода, &amp;КонецПериода, Месяц) КАК ПродажиОбороты</query></dataSet>
 <calculatedField><dataPath>Прибыль</dataPath><expression>Сумма - Себестоимость</expression><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Прибыль</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></dcscor:value></dcscor:item></appearance></calculatedField>
 <totalField><dataPath>Количество</dataPath><expression>Сумма(Количество)</expression></totalField>
 <totalField><dataPath>Сумма</dataPath><expression>Сумма(Сумма)</expression></totalField>

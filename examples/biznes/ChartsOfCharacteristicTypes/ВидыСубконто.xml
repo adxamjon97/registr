@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<ChartOfCharacteristicTypes uuid="96577d2d-17f8-5fb0-af10-e8f7d6ccad90">
+		<InternalInfo>
+			<xr:GeneratedType name="ChartOfCharacteristicTypesObject.ВидыСубконто" category="Object">
+				<xr:TypeId>f9644a8a-7921-5f8b-81af-139ab1305857</xr:TypeId>
+				<xr:ValueId>1e1a7178-be07-57d1-bdd3-6634574ba763</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfCharacteristicTypesRef.ВидыСубконто" category="Ref">
+				<xr:TypeId>c55709e4-51f0-5df2-97cf-85c30ac7ee44</xr:TypeId>
+				<xr:ValueId>5757d4ef-5482-567a-8728-79ebb3ac2bee</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfCharacteristicTypesSelection.ВидыСубконто" category="Selection">
+				<xr:TypeId>c78b0fe1-28e7-5237-ac8f-df7bb9bb6b28</xr:TypeId>
+				<xr:ValueId>03137302-e54a-5219-a420-d267649a745f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfCharacteristicTypesList.ВидыСубконто" category="List">
+				<xr:TypeId>bd6bf25a-aed3-5aeb-b494-4ca659884b29</xr:TypeId>
+				<xr:ValueId>352db509-7e34-579e-a97b-3afb6ac8d8b0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfCharacteristicTypesCharacteristic.ВидыСубконто" category="Characteristic">
+				<xr:TypeId>0cc8a499-1e85-5c7e-88c8-34eb235133e7</xr:TypeId>
+				<xr:ValueId>b5c19a19-981c-533d-a6e8-0eb42fdd05f7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ChartOfCharacteristicTypesManager.ВидыСубконто" category="Manager">
+				<xr:TypeId>9c4ab5b0-63ad-56c1-b779-1a438596fd03</xr:TypeId>
+				<xr:ValueId>9974a95e-953b-50a0-8fd9-28cf643dc345</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыСубконто</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды аналитики</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Analitika turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of details</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><CodeType>String</CodeType><CodeAllowedLength>Variable</CodeAllowedLength><DescriptionLength>50</DescriptionLength><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><Type><v8:Type>cfg:CatalogRef.Контрагенты</v8:Type><v8:Type>cfg:CatalogRef.Номенклатура</v8:Type><v8:Type>cfg:CatalogRef.Склады</v8:Type><v8:Type>cfg:CatalogRef.ДенежныеСчета</v8:Type><v8:Type>cfg:CatalogRef.СтатьиДоходовИРасходов</v8:Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties>
+		<ChildObjects/>
+	</ChartOfCharacteristicTypes>
+</MetaDataObject>

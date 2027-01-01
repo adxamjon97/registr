@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="c4f1a076-5e3d-5803-b12e-ec69e19158b2">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.СтатьяУслуг" category="Manager">
+				<xr:TypeId>cae7cd0c-f82a-53f8-a9fc-edeb7a8b0f22</xr:TypeId>
+				<xr:ValueId>995db090-b992-5041-a1df-46dd6e4b3193</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.СтатьяУслуг" category="ValueManager">
+				<xr:TypeId>dfb2b2a5-2797-54f5-ba88-6867392ba413</xr:TypeId>
+				<xr:ValueId>1c6636db-c565-5c4b-b2f6-712b59468496</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.СтатьяУслуг" category="ValueKey">
+				<xr:TypeId>ac980fcb-5175-5b4e-bf31-a192619150d2</xr:TypeId>
+				<xr:ValueId>51ad92f5-3440-5337-9605-cbbecdfba9a6</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СтатьяУслуг</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статья для услуг</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xizmatlar moddasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Item for services</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.СтатьиДоходовИРасходов</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

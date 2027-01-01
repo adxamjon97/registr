@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="3798fe2b-0291-5343-b9e4-33bfc2645fa1">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыРасходаДенег" category="Ref">
+				<xr:TypeId>5a98f998-df7f-5f3a-b26e-362cc90c9b28</xr:TypeId>
+				<xr:ValueId>6d544abb-0d60-500f-b28d-9541b299e4ce</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыРасходаДенег" category="Manager">
+				<xr:TypeId>29950130-8ed8-5720-b9c2-8a0c2b64d2d7</xr:TypeId>
+				<xr:ValueId>f1db90d4-2b52-5e33-a984-2ab727dab1a9</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыРасходаДенег" category="List">
+				<xr:TypeId>5a6a78e7-1d4f-5fd2-b097-551049fc27c4</xr:TypeId>
+				<xr:ValueId>3de7284d-b247-56b2-ad4c-7ceb76db294d</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыРасходаДенег</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды расхода денег</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Pul çiqim turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of money paid</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="0af3fb15-d51e-560c-903b-1fc68a05c30f"><Properties><Name>ОплатаПоставщику</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Оплата поставщику</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yetkazuvçiga tölov</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Payment to a supplier</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="2b83ed0a-2365-5fef-9bc9-a2500bf9a4b0"><Properties><Name>ВозвратПокупателю</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Возврат покупателю</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xaridorga qaytarilgan pul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Refund to a customer</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="bffd9a02-2661-5a94-982b-c6f096d80a4f"><Properties><Name>ПрочийРасход</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расход компании</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya xarajati</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company expense</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="89bf69e5-14ae-5064-a9c8-9f3c371c060e"><Properties><Name>ВыплатаСобственнику</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Выплата собственнику</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Egasiga berilgan pul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Paid out to the owner</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="4773fe6c-9848-547c-9043-4fe002adac55"><Properties><Name>ВыплатаСотруднику</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Выплата сотруднику</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xodimga tölov</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Payment to an employee</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="250e01e7-1d1c-58a6-8099-9d7f781ab1eb"><Properties><Name>УплатаНалога</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Уплата налога</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq tölovi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Payment of a tax</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

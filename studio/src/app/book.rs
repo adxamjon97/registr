@@ -237,7 +237,8 @@ impl App {
         if self.book.hint.is_none() { return }
         if !did.focused && self.focus != Some("code") { self.book.hint = None; return }
         // without this the editor would lose the keyboard at Esc
-        ui.memory_mut(|m| m.set_focus_lock_filter(edit::id(), eframe::egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: true }));
+        let pane = self.pane();
+        ui.memory_mut(|m| m.set_focus_lock_filter(pane, eframe::egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: true }));
         let popup = !self.complete.rows.is_empty();
         if !popup && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) { self.book.hushed = self.book.hint.take().map(|h| h.open); return }
         let (Some(h), Some((_, d))) = (&self.book.hint, self.doc()) else { return };

@@ -12,12 +12,14 @@ impl Base {
     pub fn server(&self) -> bool { self.data.contains("://") }
 }
 #[derive(Default)]
-pub struct Bases { file: PathBuf, pub list: Vec<Base>, pub light: bool, /** What the window of a user looks like. */ pub taste: crate::work::Taste, /** Configurations whose person was asked about the language of code. */ pub asked: Vec<String> }
+pub struct Bases { file: PathBuf, pub list: Vec<Base>, pub light: bool, /** What the window of a user looks like. */ pub taste: crate::work::Taste, /** Configurations whose person was asked about the language of code. */ pub asked: Vec<String>, /** Extensions that were chosen for configurations: whose, the folder, whether it runs. */ sides: Vec<(String, String, bool)>, /** Arrangements of windows: whose configuration and the line. */ layouts: Vec<(String, String)> }
 
+/// The language of the browser that shows this window: it stands for that of the system.
+pub static ASKED_TONGUE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// The language of the whole window: what the person chose, else that of the user of the base, else that of the system. Tests stay with Russian.
 pub fn speak(chosen: &str, user: &str) {
     static SYSTEM: std::sync::LazyLock<String> = std::sync::LazyLock::new(tr::system);
-    if !cfg!(test) { tr::set(tr::choose(&[chosen, user, &SYSTEM])) }
+    if !cfg!(test) { tr::set(tr::choose(&[chosen, user, ASKED_TONGUE.get().map_or("", String::as_str), &SYSTEM])) }
 }
 /// Lines of a menu with the languages, each in its own name; what was chosen.
 pub fn languages(ui: &mut eframe::egui::Ui, l: &crate::look::Look, now: &str) -> Option<&'static str> {
@@ -44,6 +46,8 @@ pub fn crash() -> PathBuf { place().with_file_name("crash.txt") }
 pub fn drafts() -> PathBuf { place().with_file_name("drafts") }
 /// When and from where new versions come.
 pub fn update() -> PathBuf { place().with_file_name("update.txt") }
+/// Plugins of the editor and what they are let do.
+pub fn plugins() -> PathBuf { place().with_file_name("plugins") }
 /// How wide the helper is, and to which places a person has agreed to send words.
 pub fn helper() -> PathBuf { place().with_file_name("helper.txt") }
 /// Who entered which base the last time: only names.
@@ -68,7 +72,9 @@ pub fn keep_printer(file: &Path, key: &str, name: &str) -> std::io::Result<()> {
 }
 /// What is after «?» in an address may be a password, too.
 fn bare(base: &str) -> String { let b = if base.contains("://") { base.split('?').next().unwrap_or("").to_string() } else { std::fs::canonicalize(base).map_or(base.into(), |p| p.to_string_lossy().into_owned()) }; b.replace(['\t', '\n', '\r'], " ") }
+/// `REGISTR_SETTINGS`: a folder for a window whose person sits at another computer.
 fn place() -> PathBuf {
+    if let Some(folder) = std::env::var_os("REGISTR_SETTINGS").filter(|folder| !folder.is_empty()) { return PathBuf::from(folder).join("bases.txt") }
     let var = |n| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
     let dir = if cfg!(windows) { var("APPDATA") } else if cfg!(target_os = "macos") { var("HOME").map(|h| h.join("Library/Application Support")) } else { var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME")?.join(".config"))) };
     dir.unwrap_or_else(|| ".".into()).join("registr/bases.txt")
@@ -79,9 +85,24 @@ impl Bases {
         let t = std::fs::read_to_string(file).unwrap_or_default();
         let list = t.lines().filter_map(|l| { let mut c = l.split('\t'); Some(Base { name: c.next()?.into(), path: c.next()?.into(), data: c.next()?.into(), used: c.next()?.parse().ok()?, manner: Manner::from_text(c.next().unwrap_or_default()) }) }).collect();
         let has = |w: &str| t.lines().any(|l| l == w);
-        let taste = crate::work::Taste { auto: has("auto"), names: has("names"), signs: has("signs"), unstyled: has("unstyled"), sight: crate::sight::Sight::read(&t), lang: t.lines().find_map(|l| l.strip_prefix("lang ")).and_then(|c| tr::LANGS.iter().find(|x| x.0 == c)).map_or("", |x| x.0), zoom: t.lines().find_map(|l| l.strip_prefix("zoom ")?.parse().ok()).filter(|z| (0.5..=3.0).contains(z)).unwrap_or(1.0) };
+        let taste = crate::work::Taste { auto: has("auto"), names: has("names"), signs: has("signs"), unstyled: has("unstyled"), stale: has("stale"), apart: has("apart"), sight: crate::sight::Sight::read(&t), lang: t.lines().find_map(|l| l.strip_prefix("lang ")).and_then(|c| tr::LANGS.iter().find(|x| x.0 == c)).map_or("", |x| x.0), zoom: t.lines().find_map(|l| l.strip_prefix("zoom ")?.parse().ok()).filter(|z| (0.5..=3.0).contains(z)).unwrap_or(1.0) };
         let asked = t.lines().filter_map(|line| line.strip_prefix("tongue-asked ")).map(String::from).collect();
-        Bases { file: file.into(), list, light: has("light"), taste, asked }
+        let sides = t.lines().filter_map(|line| line.strip_prefix("side ")).filter_map(|line| { let mut parts = line.split('\t'); let is_on = parts.next()? == "on"; Some((parts.next()?.into(), parts.next()?.into(), is_on)) }).collect();
+        let layouts = t.lines().filter_map(|line| line.strip_prefix("layout ")?.split_once('\t')).map(|(root, line)| (root.into(), line.into())).collect();
+        Bases { file: file.into(), list, light: has("light"), taste, asked, sides, layouts }
+    }
+    /// Extensions that were chosen for a configuration, and whether they run.
+    pub fn sides_of(&self, root: &Path) -> Vec<(PathBuf, bool)> { let root = whole(root); self.sides.iter().filter(|side| side.0 == root).map(|side| (side.1.clone().into(), side.2)).collect() }
+    pub fn layouts_of(&self, root: &Path) -> Vec<crate::app::windows::Layout> { let root = whole(root); self.layouts.iter().filter(|layout| layout.0 == root).filter_map(|layout| crate::app::windows::Layout::from_text(&layout.1)).collect() }
+    pub fn keep_layouts(&mut self, root: &Path, layouts: &[crate::app::windows::Layout]) {
+        let root = whole(root);
+        self.layouts.retain(|layout| layout.0 != root);
+        self.layouts.extend(layouts.iter().map(|layout| (root.clone(), layout.to_text())));
+    }
+    pub fn keep_side(&mut self, root: &Path, folder: &Path, is_on: bool) {
+        let (root, folder) = (whole(root), folder.to_string_lossy().into_owned());
+        self.sides.retain(|side| side.0 != root || side.1 != folder);
+        self.sides.push((root, folder, is_on));
     }
     /// Dark or light, as the person or the system says.
     pub fn dark(&self, ctx: &eframe::egui::Context) -> bool { match ctx.system_theme() { Some(t) if self.taste.auto => t == eframe::egui::Theme::Dark, _ => !self.light } }
@@ -94,13 +115,19 @@ impl Bases {
         if self.taste.names { t.push_str("names\n") }
         if self.taste.signs { t.push_str("signs\n") }
         if self.taste.unstyled { t.push_str("unstyled\n") }
+        if self.taste.stale { t.push_str("stale\n") }
+        if self.taste.apart { t.push_str("apart\n") }
         self.taste.sight.write(&mut t);
         for path in &self.asked { t.push_str(&format!("tongue-asked {}\n", clean(path))) }
+        for (root, line) in &self.layouts { t.push_str(&format!("layout {}\t{line}\n", clean(root))) }
+        for (root, folder, is_on) in &self.sides { t.push_str(&format!("side {}\t{}\t{}\n", if *is_on { "on" } else { "off" }, clean(root), clean(folder))) }
         if !self.taste.lang.is_empty() { t.push_str(&format!("lang {}\n", self.taste.lang)) }
         if self.taste.zoom != 1.0 { t.push_str(&format!("zoom {}\n", self.taste.zoom)) }
         keep(&self.file, &t).map_err(|e| t!("Список баз не сохранён: {e}", e))
     }
 }
+/// The same folder is the same text, however it was given.
+fn whole(path: &Path) -> String { path.canonicalize().unwrap_or_else(|_| path.into()).to_string_lossy().into_owned() }
 /// Writes a file only this person can read; the old one stays when something goes wrong.
 pub fn keep(file: &Path, t: &str) -> std::io::Result<()> {
     std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))?;
@@ -134,10 +161,12 @@ mod tests {
         b.list = vec![Base { name: "Склад\tи касса".into(), path: "/т/у".into(), data: "postgres://u:p@h/b".into(), used: 5, manner: Manner { idle_seconds: 30, ..Manner::default() } }, Base::default()];
         (b.light, b.taste.lang, b.taste.signs) = (true, "uz", true);
         b.asked = vec!["/т/у моя".into()];
+        for is_on in [true, false] { b.keep_side(Path::new("/т/у"), Path::new("/т/Налоги"), is_on) }
         b.save().unwrap();
         let r = Bases::read(&d.join("a/bases.txt"));
         assert_eq!((r.list[0].name.as_str(), r.list[0].used, r.list[0].server(), r.list.len(), r.light), ("Склад и касса", 5, true, 2, true));
         assert_eq!((r.taste.lang, r.taste.signs), ("uz", true));
+        assert_eq!(r.sides_of(Path::new("/т/у")), [(PathBuf::from("/т/Налоги"), false)], "the last word about an extension");
         assert_eq!(r.asked, ["/т/у моя"], "the question does not come again");
         // a language this version does not have is none
         std::fs::write(d.join("b.txt"), "lang xx\n").unwrap();

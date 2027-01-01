@@ -130,7 +130,7 @@ impl Interp {
         if by.is_empty() { return Ok(()) }
         // «Заказ 000012 от 01.12.2026» is found by its number, then compared as a whole
         let mut whole: HashMap<String, Vec<String>> = HashMap::new();
-        if o.kind.numbered() { for t in low { if let Some(n) = t.rsplit_once(" от ").and_then(|x| x.0.split_whitespace().last()) { whole.entry(n.into()).or_default().push(t.clone()) } } }
+        if o.kind.numbered() { for t in low { if let Some(n) = Some(crate::langs::undated(t)).filter(|name| name.len() < t.len()).and_then(|name| name.split_whitespace().last()) { whole.entry(n.into()).or_default().push(t.clone()) } } }
         // as they are typed: the base may tell capitals from small letters
         let first = |t: &String| { let mut c = t.chars(); c.next().map(|x| x.to_uppercase().chain(c).collect::<String>()).unwrap_or_default() };
         let mut ask: Vec<String> = texts.iter().map(|t| t.trim().to_string()).chain(low.iter().cloned()).chain(low.iter().map(first)).chain(low.iter().map(|t| t.to_uppercase())).chain(whole.keys().map(|n| n.to_uppercase())).filter(|t| !t.is_empty()).collect();

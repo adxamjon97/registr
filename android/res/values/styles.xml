@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="ground">#ffffff</color>
+  <color name="text">#1b1d21</color>
+  <color name="muted">#666b70</color>
+  <color name="line">#dfe2e4</color>
+  <color name="main">#0b6b5d</color>
+  <style name="Plain" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:colorPrimary">@color/main</item>
+    <item name="android:colorAccent">@color/main</item>
+    <item name="android:windowBackground">@color/ground</item>
+    <item name="android:statusBarColor">@color/ground</item>
+    <item name="android:windowLightStatusBar">true</item>
+  </style>
+</resources>

@@ -13,7 +13,7 @@ use crate::parser::{parse_expr, Expr, Method, Module};
 use crate::value::Value;
 use values::PORTION;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::rc::Rc;
@@ -74,6 +74,8 @@ pub enum Event {
     /// The answer to `Studio::eval` and `Studio::set`: its number and the value or the error.
     Value(u64, Result<String, String>),
     Message(String),
+    /// The program has let its pages go to begin anew with the new texts: whose session it was and links to what was open.
+    Renewed(Vec<String>),
     /// What was measured: the answer to `Studio::measure(false)`, or it comes by itself when the program ends.
     Measured(Result<Box<Data>, String>),
     Closed,
@@ -106,7 +108,7 @@ impl Mark { fn new(point: Point) -> Self { Self { point, passed: Cell::new(0), w
 /// What all threads of the program share.
 struct Shared {
     out: Mutex<TcpStream>, cmds: Mutex<Receiver<Vec<String>>>,
-    stops: Mutex<Stops>, /** Grows each time when `stops` change. */ turn: AtomicUsize, pause: AtomicBool, gone: AtomicBool, stop: AtomicBool,
+    stops: Mutex<Stops>, /** Grows each time when `stops` change. */ turn: AtomicUsize, pause: AtomicBool, /** The texts of modules are new. */ stale: AtomicBool, /** Shows the window that they are: one that rests asks nothing. */ told_new: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>, gone: AtomicBool, stop: AtomicBool,
     /** A measurement goes, and its end is asked for. */ measured: AtomicBool, enough: AtomicBool, /** How many calls run now. */ deep: AtomicUsize,
     floor: Mutex<Floor>, bell: Condvar, /** Numbers for threads and for values that can be opened. */ threads: AtomicU64, values: AtomicU64,
 }
@@ -165,7 +167,7 @@ pub struct Runtime {
     all: Arc<Program>, shared: Arc<Shared>, me: u64, /** What the background job is called, empty for the program itself. */ job: String,
     calls: RefCell<Vec<Call>>,
     /// Points by modules, as of the turn; `filter`: the text of errors to stop at, in lower case.
-    marks: RefCell<HashMap<String, Rc<Marks>>>, turn: Cell<usize>, filter: RefCell<Option<String>>,
+    marks: RefCell<HashMap<String, Rc<Marks>>>, /** Modules whose points of extensions are among `marks`. */ woven: RefCell<HashSet<String>>, turn: Cell<usize>, filter: RefCell<Option<String>>,
     /// How the run goes on, and the depth of calls it was asked at.
     go: Cell<(Go, usize)>,
     /// An expression of the studio is being counted: its code does not stop.
@@ -179,7 +181,7 @@ impl Runtime {
     fn new(all: Arc<Program>, job: String) -> Self {
         let shared = all.0.clone();
         let me = shared.threads.fetch_add(1, Relaxed);
-        Self { all, shared, me, job, calls: Default::default(), marks: Default::default(), turn: Cell::new(0), filter: Default::default(), go: Cell::new((Go::Run, 0)), busy: Cell::new(false), told: Cell::new(false), held: Default::default() }
+        Self { all, shared, me, job, calls: Default::default(), marks: Default::default(), woven: Default::default(), turn: Cell::new(0), filter: Default::default(), go: Cell::new((Go::Run, 0)), busy: Cell::new(false), told: Cell::new(false), held: Default::default() }
     }
     /// The same for a background job that this session starts.
     pub(crate) fn seed(&self, job: impl Into<String>) -> Seed { Seed { all: self.all.clone(), job: job.into() } }
@@ -196,7 +198,7 @@ impl Runtime {
         let mut r = BufReader::new(s.try_clone().map_err(err)?);
         let (tx, cmds) = channel();
         let shared = Arc::new(Shared {
-            out: Mutex::new(s), cmds: Mutex::new(cmds), stops: Default::default(), turn: Default::default(), pause: Default::default(), gone: Default::default(), stop: Default::default(),
+            out: Mutex::new(s), cmds: Mutex::new(cmds), stops: Default::default(), turn: Default::default(), pause: Default::default(), stale: Default::default(), told_new: Default::default(), gone: Default::default(), stop: Default::default(),
             measured: Default::default(), enough: Default::default(), deep: Default::default(), floor: Default::default(), bell: Default::default(), threads: Default::default(), values: AtomicU64::new(1),
         });
         // the points come first, so that nothing runs past them
@@ -213,6 +215,7 @@ impl Runtime {
                 match &*m[0] {
                     "stops" => put(&sh, &m),
                     "pause" => sh.pause.store(true, Relaxed),
+                    "renew" => { sh.stale.store(true, SeqCst); if let Some(tell) = sh.told_new.get() { tell() } }
                     "measure" if m.get(1).is_some_and(|x| x == "true") => { sh.measured.store(true, SeqCst); profile::start() }
                     // a program that stands is woken
                     "measure" => { sh.enough.store(true, SeqCst); if sh.deep.load(SeqCst) == 0 { sh.give() } else if tx.send(m).is_err() { break } }
@@ -227,6 +230,8 @@ impl Runtime {
     }
     fn send(&self, f: &[&str]) { self.shared.send(f) }
     pub(crate) fn say(&self, t: &str) { self.send(&["message", t]); }
+    fn is_stale(&self) -> bool { self.shared.stale.load(Relaxed) }
+    fn renewed(&self, open: &[String]) { self.send(&std::iter::once("renewed").chain(open.iter().map(String::as_str)).collect::<Vec<_>>()) }
     fn push(&self, f: &Frame, method: Rc<Method>, code: Option<Rc<Code>>) {
         self.calls.borrow_mut().push(Call { module: f.module.clone(), method, code, line: 0, locals: f.locals.clone(), this: f.this.clone(), marks: None, turn: usize::MAX });
         self.shared.deep.fetch_add(1, SeqCst);
@@ -256,7 +261,7 @@ impl Runtime {
             if let Some(c) = c.last_mut() {
                 c.line = line;
                 c.locals.clone_from(&f.locals);
-                if c.turn != turn { (c.marks, c.turn) = (self.marks_of(&c.module.name, turn), turn); }
+                if c.turn != turn { (c.marks, c.turn) = (self.marks_of(&c.module, turn), turn); }
                 marks = c.marks.as_ref().filter(|m| m.contains_key(&line)).cloned();
                 // the lines of a text that `Выполнить` runs are not lines of the module
                 if c.code.is_some() { marks = None }
@@ -269,12 +274,12 @@ impl Runtime {
         let own = stepped || self.shared.pause.swap(false, Relaxed);
         let Some(why) = hit.or(own.then_some(None)) else { return Ok(()) };
         // a point that was taken away while others stood stops nobody
-        let still = || own || { let now = self.shared.turn.load(Acquire); let module = f.module.name.clone(); now == turn || self.marks_of(&module, now).is_some_and(|m| m.contains_key(&line)) };
+        let still = || own || { let now = self.shared.turn.load(Acquire); let module = f.module.clone(); now == turn || self.marks_of(&module, now).is_some_and(|m| m.contains_key(&line)) };
         let Some(floor) = profile::apart(|| self.shared.stand(self.me, i))?.filter(|_| still()) else { return Ok(()) };
         self.stand(i, f, floor, depth, why)
     }
     /// The points of a module after they have changed: those that stayed as they were go on with their counts.
-    fn marks_of(&self, module: &str, turn: usize) -> Option<Rc<Marks>> {
+    fn renew(&self, turn: usize) {
         if self.turn.get() != turn {
             self.turn.set(turn);
             let stops = self.shared.stops.lock().map(|s| s.clone()).unwrap_or_default();
@@ -287,8 +292,26 @@ impl Runtime {
                 all.entry(m.point.module.clone()).or_default().insert(m.point.line, m);
             }
             *self.marks.borrow_mut() = all.into_iter().map(|(n, m)| (n, Rc::new(m))).collect();
+            self.woven.borrow_mut().clear();
         }
-        self.marks.borrow().get(module).cloned()
+    }
+    fn marks_of(&self, module: &Module, turn: usize) -> Option<Rc<Marks>> {
+        self.renew(turn);
+        self.weave_marks(module);
+        self.marks.borrow().get(&module.name).cloned()
+    }
+    /// Points of `Расширение/ОбщийМодуль.Код` stand on the lines that this extension has in the module of the configuration.
+    fn weave_marks(&self, module: &Module) {
+        let of_extensions = |name: &String| name.split_once('/').is_some_and(|(_, own)| own == module.name);
+        if !self.marks.borrow().keys().any(of_extensions) || !self.woven.borrow_mut().insert(module.name.clone()) { return }
+
+        let mut marks = self.marks.borrow_mut();
+        let mut whole: Marks = marks.get(&module.name).map(|own| own.iter().map(|(line, mark)| (*line, Mark::new(mark.point.clone()))).collect()).unwrap_or_default();
+        for (who, own, line) in crate::ext_code::spread(&module.text) {
+            let Some(mark) = marks.get(&format!("{who}/{}", module.name)).and_then(|all| all.get(&own)) else { continue };
+            whole.insert(line, Mark::new(mark.point.clone()));
+        }
+        marks.insert(module.name.clone(), Rc::new(whole));
     }
     /// Whether a point stops here; the text says what is wrong with its condition.
     fn hit(&self, i: &Interp, f: &mut Frame, m: &Mark) -> Option<Option<String>> {
@@ -321,7 +344,7 @@ impl Runtime {
     /// An error has arisen at this line; the ones that only go up through the calls do not come here.
     pub(crate) fn fault(&self, i: &Interp, f: &mut Frame, text: &str) -> Res<()> {
         if self.told.replace(false) || self.busy.get() || self.shared.gone.load(Relaxed) || self.shared.stop.load(Relaxed) || wanted(i).is_err() { return Ok(()) }
-        self.marks_of("", self.shared.turn.load(Acquire));
+        self.renew(self.shared.turn.load(Acquire));
         if !self.filter.borrow().as_ref().is_some_and(|t| text.to_lowercase().contains(t)) { return Ok(()) }
         let depth = {
             let mut c = self.calls.borrow_mut();
@@ -348,7 +371,10 @@ impl Runtime {
         self.go.set((Go::Run, 0));
         if !self.job.is_empty() { self.send(&["job", &self.job]) }
         if let Some(x) = why { self.send(&["fault", &x]) }
-        let calls: Vec<[String; 4]> = self.calls.borrow().iter().rev().map(|c| { let (how, code) = c.code.as_ref().map_or((&*c.method.name.name, ""), |x| (x.how, &x.text)); [c.module.name.clone(), how.into(), c.line.to_string(), values::cut(code, 20_000)] }).collect();
+        let calls: Vec<[String; 4]> = self.calls.borrow().iter().rev().map(|c| { let (how, code) = c.code.as_ref().map_or((&*c.method.name.name, ""), |x| (x.how, &x.text)); 
+            let (module, line) = crate::ext_code::place(&c.module.text, c.line).map_or_else(|| (c.module.name.clone(), c.line), |(who, own)| (format!("{who}/{}", c.module.name), own));
+            [module, how.into(), line.to_string(), values::cut(code, 20_000)]
+        }).collect();
         self.send(&["stopped"].into_iter().chain(calls.iter().flatten().map(|x| &**x)).collect::<Vec<_>>());
         self.vars(i, 0);
         let cmds = lock(&self.shared.cmds);
@@ -441,6 +467,15 @@ impl Runtime {
         self.send(&m.iter().map(|x| &**x).collect::<Vec<_>>());
     }
 }
+impl Interp {
+    /// The studio that has started this program has new texts of modules.
+    #[must_use]
+    pub fn has_new_texts(&self) -> bool { self.debug.as_ref().is_some_and(Runtime::is_stale) }
+    /// `tell` is called, from another thread, when texts are new; only the first one is taken.
+    pub fn on_new_texts(&self, tell: impl Fn() + Send + Sync + 'static) { if let Some(own) = &self.debug { let _ = own.shared.told_new.set(Box::new(tell)); } }
+    /// Tells the studio that this program ends to begin anew. `open`: the user, then links to what is open.
+    pub fn begins_anew(&self, open: &[String]) { if let Some(debug) = &self.debug { debug.renewed(open) } }
+}
 /// A variable; `slot`: its place in the frame.
 struct Seen { name: String, value: Value, slot: Option<usize> }
 /// The variables of the call `k` as they are now: the text of `Выполнить` works with those of the call below it.
@@ -482,6 +517,8 @@ impl Studio {
     /// Begins to measure how fast the program runs (`profile.rs`), before it has begun, too; `false`: `Event::Measured` comes.
     pub fn measure(&self, on: bool) { if let Ok(mut l) = self.out.lock() { l.measure = on } self.send(&["measure", &on.to_string()]); }
     pub fn pause(&self) { self.send(&["pause"]); }
+    /// Modules are saved: the program begins anew when nothing in it waits for a person. `Event::Renewed` comes then.
+    pub fn renew(&self) { self.send(&["renew"]); }
     pub fn vars(&self, level: usize) { self.send(&["vars", &level.to_string()]); }
     /// Asks for parts of a value (`Var::inside`), a hundred from the number `from`: `Event::Parts` comes.
     pub fn parts(&self, inside: u64, from: usize) { self.send(&["parts", &inside.to_string(), &from.to_string()]); }
@@ -537,6 +574,7 @@ fn serve(l: &TcpListener, token: &str, out: &Mutex<Link>, closed: &AtomicBool, t
             "value" if m.len() > 3 => Event::Value(n(1), if m[2] == "1" { Ok(m[3].clone()) } else { Err(m[3].clone()) }),
             "measured" if m.len() > 1 => Event::Measured(Data::from_json(&m[1]).map(Box::new)),
             "message" if m.len() > 1 => Event::Message(m[1].clone()),
+            "renewed" => Event::Renewed(m[1..].to_vec()),
             _ => continue,
         };
         if tx.send(e).is_err() { return; }

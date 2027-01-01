@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="71c427d4-4c14-5cb8-ba3a-2ef038c2f807">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ОсновнойСчет" category="Manager">
+				<xr:TypeId>2dc436fb-5ee2-5abb-879b-9018f6bfeaa1</xr:TypeId>
+				<xr:ValueId>d1c52b6c-be56-579b-b2c8-7e9a734c3fa1</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ОсновнойСчет" category="ValueManager">
+				<xr:TypeId>322c4c37-cd05-5d43-b7fe-94925ed5e791</xr:TypeId>
+				<xr:ValueId>e77fb888-3795-5a5e-bde5-fab752226270</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ОсновнойСчет" category="ValueKey">
+				<xr:TypeId>bd8c3c12-21e6-5374-b720-2e6b97387dbd</xr:TypeId>
+				<xr:ValueId>05f1580b-7ae5-597a-b65e-2ccd0f8163b1</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОсновнойСчет</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Основная касса или счёт</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Asosiy kassa yoki hisob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Main cash or account</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.ДенежныеСчета</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

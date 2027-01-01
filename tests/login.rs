@@ -140,7 +140,7 @@ fn the_first_user_is_the_one_who_works() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/savdo");
     let i = Interp::open(&root, &b.0).unwrap();
     assert!(i.is_admin());
-    assert_eq!(i.roles().iter().map(|r| r.1.as_str()).collect::<Vec<_>>(), ["Администратор", "Продавец"]);
+    assert_eq!(i.roles().iter().map(|r| r.1.as_str()).collect::<Vec<_>>(), ["Администратор", "Кассир", "Продавец"]);
     assert_eq!(i.would_see(&["Продавец".into()]).unwrap(), ["Продажи", "Склад"]);
     assert_eq!(i.would_see(&["Администратор".into()]).unwrap().len(), 3);
     assert!(i.would_see(&[]).unwrap().is_empty() && registr::sections::interface(&i).len() == 4);

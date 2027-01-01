@@ -254,7 +254,7 @@ impl Dialog {
             let now = if list.is_some() { Value::Undefined } else { c.value.clone() };
             let mut cell = self.cells.remove(&id).unwrap_or_else(|| registr::ui::cell(i, &now, &f));
             let typed = matches!(cell.edit, Edit::Text(_));
-            let around = Around { hint: if typed && f.ty.date { t!("дд.мм.гггг") } else if list.is_some() { t!("Добавить") } else { t!("Значение") }, note: None, wish: &|| Wish { metas: f.ty.refs.clone(), folders: Folders::Both, ..Wish::default() }, first: &|_| None, far: false, stand: Stand::Line, icon: "" };
+            let around = Around { hint: if typed && f.ty.date { t!("дд.мм.гггг") } else if list.is_some() { t!("Добавить") } else { t!("Значение") }, note: None, wish: &|| Wish { metas: f.ty.refs.clone(), folders: Folders::Both, ..Wish::default() }, first: &|_| None, far: false, stand: Stand::Line, icon: "", looks: "" };
             let at = Id::unique(("setup value", id));
             let did = ui.allocate_ui(vec2(room, 32.0), |ui| { ui.set_width(room); fields::editor(ui, l, i, at, &f, &mut cell, &around) }).inner;
             let blank = matches!(&cell.edit, Edit::Text(t) if t.trim().is_empty()) || matches!(cell.edit, Edit::Pick(None));

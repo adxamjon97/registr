@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<CommonCommand uuid="a6da4a54-c41d-5c01-81d8-93ea08aac3ed">
+		<Properties><Name>Модули</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Модули</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modullar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Modules</v8:content></v8:item></Synonym><Group>NavigationPanelImportant</Group><Representation>Auto</Representation><ModifiesData>false</ModifiesData></Properties>
+	</CommonCommand>
+</MetaDataObject>

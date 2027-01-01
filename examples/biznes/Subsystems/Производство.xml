@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Subsystem uuid="bd006abf-ab95-5b3b-a201-f254e4efa99e">
+		<Properties><Name>Производство</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Производство</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Işlab çiqariş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Production</v8:content></v8:item></Synonym><IncludeInCommandInterface>true</IncludeInCommandInterface><Content><xr:Item xsi:type="xr:MDObjectRef">Document.Производство</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Catalog.Рецепты</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.ВыпускПродукции</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.ПотребностьВМатериалах</xr:Item></Content></Properties>
+		<ChildObjects/>
+	</Subsystem>
+</MetaDataObject>

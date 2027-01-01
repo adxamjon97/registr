@@ -6,15 +6,16 @@ use crate::manner::{FINGER_SCALE, Manner};
 use registr::window_mode::WindowMode;
 
 /// How the window is open and what belongs to it.
-pub(super) struct View { pub mode: WindowMode, pub manner: Manner, pub kiosk: Option<Kiosk>, /** A finger has touched the screen. */ pub touched: bool, /** A worker has left the kiosk. */ pub to_list: bool }
+pub(super) struct View { pub mode: WindowMode, pub manner: Manner, pub kiosk: Option<Kiosk>, /** A finger has touched the screen. */ pub touched: bool, /** A worker has left the kiosk. */ pub to_list: bool, /** What lies over the page of a phone. */ pub sheet: Option<super::phone::Sheet> }
 
 impl View {
-    pub fn new(manner: Manner) -> View { View { mode: WindowMode::Normal, manner, kiosk: None, touched: false, to_list: false } }
+    pub fn new(manner: Manner) -> View { View { mode: WindowMode::Normal, manner, kiosk: None, touched: false, to_list: false, sheet: None } }
     /// The modules have had their word: the window is made.
     pub fn settle(&mut self, mode: WindowMode) {
         self.mode = mode;
         self.kiosk = (mode == WindowMode::Kiosk).then(|| Kiosk::new(self.manner.code.clone(), self.manner.idle()));
     }
+    pub fn is_phone(&self, ui: &Ui) -> bool { !self.mode.is_bare() && crate::phone::is_phone(ui.ctx()) }
     pub fn scale(&self) -> f32 { if self.manner.is_for_finger(self.touched) { FINGER_SCALE } else { 1.0 } }
 }
 
@@ -132,8 +133,9 @@ mod tests {
         (0..3).for_each(|_| frame(&mut work, &ctx, vec![]));
         (work, ctx)
     }
-    fn frame(work: &mut Work, ctx: &Context, events: Vec<Event>) {
-        let input = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1024.0, 768.0))), events, focused: true, ..RawInput::default() };
+    fn frame(work: &mut Work, ctx: &Context, events: Vec<Event>) { frame_of(work, ctx, 1024.0, events) }
+    fn frame_of(work: &mut Work, ctx: &Context, wide: f32, events: Vec<Event>) {
+        let input = RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(wide, 768.0))), events, focused: true, ..RawInput::default() };
         let _ = ctx.run_ui(input, |ui| work.draw(ui));
     }
     fn press(work: &mut Work, ctx: &Context, modifiers: Modifiers, key: Key) { frame(work, ctx, vec![Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]); (0..3).for_each(|_| frame(work, ctx, vec![])) }
@@ -153,21 +155,23 @@ mod tests {
 
     #[test]
     fn field_keeps_the_focus_in_every_mode() {
-        for mode in [WindowMode::Normal, WindowMode::Workplace, WindowMode::FullscreenWorkplace, WindowMode::Kiosk] {
+        let monitor = [WindowMode::Normal, WindowMode::Workplace, WindowMode::FullscreenWorkplace, WindowMode::Kiosk].map(|mode| (mode, 1024.0));
+        // the last one is a phone
+        for (mode, wide) in monitor.into_iter().chain([(WindowMode::Normal, 390.0)]) {
             let (mut work, ctx) = opened(mode, Manner::default());
             let document = work.i.cfg.objects.iter().position(|object| object.name == "Реализация").unwrap();
             work.create(document, None, false);
-            (0..3).for_each(|_| frame(&mut work, &ctx, vec![]));
+            (0..3).for_each(|_| frame_of(&mut work, &ctx, wide, vec![]));
             // somewhere in the form there is a field to type into
             let has_field = (100..700).step_by(20).any(|height| {
-                let pos = pos2(600.0, height as f32);
+                let pos = pos2(wide * 0.58, height as f32);
                 let button = |pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
-                frame(&mut work, &ctx, vec![Event::PointerMoved(pos), button(true)]);
-                frame(&mut work, &ctx, vec![button(false)]);
-                frame(&mut work, &ctx, vec![]);
+                frame_of(&mut work, &ctx, wide, vec![Event::PointerMoved(pos), button(true)]);
+                frame_of(&mut work, &ctx, wide, vec![button(false)]);
+                frame_of(&mut work, &ctx, wide, vec![]);
                 ctx.text_edit_focused()
             });
-            assert!(has_field, "nothing takes the focus in {mode:?}");
+            assert!(has_field, "nothing takes the focus in {mode:?}, {wide}");
         }
     }
 

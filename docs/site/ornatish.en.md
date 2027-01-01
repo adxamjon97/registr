@@ -82,6 +82,27 @@ curl -u Администратор https://example.ru/hs/stock/version
 
 Shorter than nginx: `deploy/Caddyfile`. It gets the certificate by itself but does not limit requests.
 
+## A browser and a phone
+
+The window of the program opens in a browser of any device: Windows, Linux, macOS, Android, iPhone. Nothing is installed there, the server does the work.
+
+```sh
+registr-studio --serve /srv/registr/conf /var/lib/registr/registr.db        # http://127.0.0.1:8088, only this computer
+```
+
+Other devices need HTTPS. There are two ways:
+
+1. Registr itself: `REGISTR_HTTP_CERT=… REGISTR_HTTP_KEY=… registr-studio --serve <configuration> <base> 0.0.0.0:8443`.
+2. Nginx with the file `deploy/nginx/registr-window.conf`. Give it a name of its own, `app.example.ru`.
+
+- A base without users does not let anybody in from another computer. Add a user first: `registr user …`.
+- Each window is a process on the server, 64 windows at most.
+- After a break a window waits for 10 minutes and keeps what was typed.
+- A screen narrower than 600 points gets the view of a phone: sections at the bottom, rows of tables as cards.
+- «Build for a phone» in the designer starts the server, shows its address as a QR code and makes an APK with a name of your own. The signing key stays in `~/.config/registr/android/`. Keep a copy: without it the app cannot be updated.
+- The designer does not open in a browser. It works on Linux, Windows and macOS.
+- The browser must be at least Chrome or Edge 103, Firefox 113, Safari 16.4.
+
 ## Containers
 
 One container with an SQLite base:

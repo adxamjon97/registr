@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataCompositionSchema xmlns="http://v8.1c.ru/8.1/data-composition-system/schema" xmlns:dcscom="http://v8.1c.ru/8.1/data-composition-system/common" xmlns:dcscor="http://v8.1c.ru/8.1/data-composition-system/core" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<dataSource><name>ИсточникДанных1</name><dataSourceType>Local</dataSourceType></dataSource>
+<dataSet xsi:type="DataSetQuery"><name>Данные</name>
+<field xsi:type="DataSetFieldField"><dataPath>Раздел</dataPath><field>Раздел</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Раздел</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bölim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Section</v8:content></v8:item></title></field>
+<field xsi:type="DataSetFieldField"><dataPath>Учет</dataPath><field>Учет</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>По учёту</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisobda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>In the records</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
+<field xsi:type="DataSetFieldField"><dataPath>Проводки</dataPath><field>Проводки</field><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>По проводкам</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yozuvlarda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>In the entries</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></dcscor:value></dcscor:item></appearance></field>
+<dataSource>ИсточникДанных1</dataSource>
+<query>ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаТовары) КАК Раздел,
+	Остатки.СтоимостьКонечныйОстаток КАК Учет,
+	0 КАК Проводки
+ИЗ
+	РегистрНакопления.ТоварыНаСкладах.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаТовары) КАК Раздел,
+	0 КАК Учет,
+	Остатки.СуммаКонечныйОстатокДт - Остатки.СуммаКонечныйОстатокКт КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода, , , Счет В (ВЫБРАТЬ Правила.СчетДт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.УчетТоваров), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.УчетМатериалов), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.УчетПродукции)))) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаПокупатели) КАК Раздел,
+	Остатки.СуммаКонечныйОстаток КАК Учет,
+	0 КАК Проводки
+ИЗ
+	РегистрНакопления.Взаиморасчеты.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода, , , ВидРасчетов = ЗНАЧЕНИЕ(Перечисление.ВидыРасчетов.СПокупателем)) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаПокупатели) КАК Раздел,
+	0 КАК Учет,
+	Остатки.СуммаКонечныйОстатокДт - Остатки.СуммаКонечныйОстатокКт КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода, , , Счет В (ВЫБРАТЬ Правила.СчетДт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.РасчетыСПокупателями)))) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаПоставщики) КАК Раздел,
+	Остатки.СуммаКонечныйОстаток КАК Учет,
+	0 КАК Проводки
+ИЗ
+	РегистрНакопления.Взаиморасчеты.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода, , , ВидРасчетов = ЗНАЧЕНИЕ(Перечисление.ВидыРасчетов.СПоставщиком)) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаПоставщики) КАК Раздел,
+	0 КАК Учет,
+	-(Остатки.СуммаКонечныйОстатокДт - Остатки.СуммаКонечныйОстатокКт) КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода, , , Счет В (ВЫБРАТЬ Правила.СчетДт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.РасчетыСПоставщиками)))) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаДеньги) КАК Раздел,
+	Остатки.СуммаКонечныйОстаток КАК Учет,
+	0 КАК Проводки
+ИЗ
+	РегистрНакопления.ДеньгиНаСчетах.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаДеньги) КАК Раздел,
+	0 КАК Учет,
+	Остатки.СуммаКонечныйОстатокДт - Остатки.СуммаКонечныйОстатокКт КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода, , , Счет В (ВЫБРАТЬ Правила.СчетДт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.НаличныеДеньги), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ДеньгиВБанке)))) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаСотрудники) КАК Раздел,
+	Остатки.СуммаКонечныйОстаток КАК Учет,
+	0 КАК Проводки
+ИЗ
+	РегистрНакопления.РасчетыССотрудниками.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаСотрудники) КАК Раздел,
+	0 КАК Учет,
+	-(Остатки.СуммаКонечныйОстатокДт - Остатки.СуммаКонечныйОстатокКт) КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ОстаткиИОбороты(&amp;НачалоПериода, &amp;КонецПериода, , , Счет В (ВЫБРАТЬ Правила.СчетКт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.РаботаВПроизводстве)))) КАК Остатки
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаВыручка) КАК Раздел,
+	Обороты.СуммаОборот КАК Учет,
+	0 КАК Проводки
+ИЗ
+	РегистрНакопления.Продажи.Обороты(&amp;НачалоПериода, &amp;КонецПериода) КАК Обороты
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаВыручка) КАК Раздел,
+	0 КАК Учет,
+	Обороты.Сумма КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ДвиженияССубконто(&amp;НачалоПериода, &amp;КонецПериода, СчетКт В (ВЫБРАТЬ Правила.СчетКт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаТоваров), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаПродукции), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаУслуг)))) КАК Обороты
+ГДЕ
+	НЕ Обороты.Регистратор ССЫЛКА Документ.ЗакрытиеМесяца
+	И НЕ Обороты.Регистратор ССЫЛКА Документ.Операция
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаВыручка) КАК Раздел,
+	0 КАК Учет,
+	-Обороты.Сумма КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ДвиженияССубконто(&amp;НачалоПериода, &amp;КонецПериода, СчетДт В (ВЫБРАТЬ Правила.СчетДт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратПродажи)))) КАК Обороты
+ГДЕ
+	НЕ Обороты.Регистратор ССЫЛКА Документ.ЗакрытиеМесяца
+	И НЕ Обороты.Регистратор ССЫЛКА Документ.Операция
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаСебестоимость) КАК Раздел,
+	Обороты.СебестоимостьОборот КАК Учет,
+	0 КАК Проводки
+ИЗ
+	РегистрНакопления.Продажи.Обороты(&amp;НачалоПериода, &amp;КонецПериода) КАК Обороты
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаСебестоимость) КАК Раздел,
+	0 КАК Учет,
+	Обороты.Сумма КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ДвиженияССубконто(&amp;НачалоПериода, &amp;КонецПериода, СчетДт В (ВЫБРАТЬ Правила.СчетДт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.СписаниеСебестоимости), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.СписаниеПродукции)))) КАК Обороты
+ГДЕ
+	НЕ Обороты.Регистратор ССЫЛКА Документ.ЗакрытиеМесяца
+	И НЕ Обороты.Регистратор ССЫЛКА Документ.Операция
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаСебестоимость) КАК Раздел,
+	0 КАК Учет,
+	-Обороты.Сумма КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ДвиженияССубконто(&amp;НачалоПериода, &amp;КонецПериода, СчетКт В (ВЫБРАТЬ Правила.СчетКт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратСебестоимости), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратПродукции)))) КАК Обороты
+ГДЕ
+	НЕ Обороты.Регистратор ССЫЛКА Документ.ЗакрытиеМесяца
+	И НЕ Обороты.Регистратор ССЫЛКА Документ.Операция
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаПрочее) КАК Раздел,
+	Обороты.ДоходОборот - Обороты.РасходОборот КАК Учет,
+	0 КАК Проводки
+ИЗ
+	РегистрНакопления.ПрочиеДоходыИРасходы.Обороты(&amp;НачалоПериода, &amp;КонецПериода) КАК Обороты
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаПрочее) КАК Раздел,
+	0 КАК Учет,
+	Обороты.Сумма КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ДвиженияССубконто(&amp;НачалоПериода, &amp;КонецПериода, СчетКт В (ВЫБРАТЬ Счета.Ссылка ИЗ ПланСчетов.СчетаУчета КАК Счета ГДЕ Счета.ЗакрыватьЕжемесячно И НЕ Счета.Ссылка В (ВЫБРАТЬ Правила.СчетКт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаТоваров), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаПродукции), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаУслуг), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратСебестоимости), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратПродукции))) И НЕ Счета.Ссылка В (ВЫБРАТЬ Правила.СчетДт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратПродажи))))) КАК Обороты
+ГДЕ
+	НЕ Обороты.Регистратор ССЫЛКА Документ.ЗакрытиеМесяца
+	И НЕ Обороты.Регистратор ССЫЛКА Документ.Операция
+
+ОБЪЕДИНИТЬ ВСЕ
+
+ВЫБРАТЬ
+	ЗНАЧЕНИЕ(Перечисление.РазделыСверки.СверкаПрочее) КАК Раздел,
+	0 КАК Учет,
+	-Обороты.Сумма КАК Проводки
+ИЗ
+	РегистрБухгалтерии.Бухгалтерия.ДвиженияССубконто(&amp;НачалоПериода, &amp;КонецПериода, СчетДт В (ВЫБРАТЬ Счета.Ссылка ИЗ ПланСчетов.СчетаУчета КАК Счета ГДЕ Счета.ЗакрыватьЕжемесячно И НЕ Счета.Ссылка В (ВЫБРАТЬ Правила.СчетКт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаТоваров), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаПродукции), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ПродажаУслуг), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратСебестоимости), ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратПродукции))) И НЕ Счета.Ссылка В (ВЫБРАТЬ Правила.СчетДт ИЗ РегистрСведений.СчетаПроводок КАК Правила ГДЕ Правила.ВидПроводки В (ЗНАЧЕНИЕ(Перечисление.ВидыПроводок.ВозвратПродажи))))) КАК Обороты
+ГДЕ
+	НЕ Обороты.Регистратор ССЫЛКА Документ.ЗакрытиеМесяца
+	И НЕ Обороты.Регистратор ССЫЛКА Документ.Операция</query></dataSet>
+<calculatedField><dataPath>Разница</dataPath><expression>Учет - Проводки</expression><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Разница</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Farqi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Difference</v8:content></v8:item></title><appearance><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Формат</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></dcscor:value></dcscor:item></appearance></calculatedField>
+<totalField><dataPath>Учет</dataPath><expression>Сумма(Учет)</expression></totalField>
+<totalField><dataPath>Проводки</dataPath><expression>Сумма(Проводки)</expression></totalField>
+<totalField><dataPath>Разница</dataPath><expression>Сумма(Разница)</expression></totalField>
+<parameter><name>Период</name><title xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Период</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Davr</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Period</v8:content></v8:item></title><valueType><v8:Type>v8:StandardPeriod</v8:Type></valueType><value xsi:type="v8:StandardPeriod"><v8:variant xsi:type="v8:StandardPeriodVariant">ThisMonth</v8:variant></value><useRestriction>false</useRestriction></parameter>
+<parameter><name>НачалоПериода</name><valueType><v8:Type>xs:dateTime</v8:Type></valueType><useRestriction>true</useRestriction><expression>&amp;Период.ДатаНачала</expression></parameter>
+<parameter><name>КонецПериода</name><valueType><v8:Type>xs:dateTime</v8:Type></valueType><useRestriction>true</useRestriction><expression>&amp;Период.ДатаОкончания</expression></parameter>
+<settingsVariant><dcsset:name>Основной</dcsset:name><dcsset:presentation xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Сверка</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliştiriş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comparison</v8:content></v8:item></dcsset:presentation><dcsset:settings><dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Раздел</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Учет</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Проводки</dcsset:field></dcsset:item><dcsset:item xsi:type="dcsset:SelectedItemField"><dcsset:field>Разница</dcsset:field></dcsset:item></dcsset:selection><dcsset:dataParameters><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Период</dcscor:parameter><dcscor:value xsi:type="v8:StandardPeriod"><v8:variant xsi:type="v8:StandardPeriodVariant">ThisMonth</v8:variant></dcscor:value><dcsset:userSettingID>33c373db-4f6f-5c7b-a540-3fbb58e9ab04</dcsset:userSettingID></dcscor:item></dcsset:dataParameters><dcsset:order><dcsset:item xsi:type="dcsset:OrderItemField"><dcsset:field>Раздел</dcsset:field><dcsset:orderType>Asc</dcsset:orderType></dcsset:item></dcsset:order><dcsset:outputParameters><dcscor:item xsi:type="dcsset:SettingsParameterValue"><dcscor:parameter>Заголовок</dcscor:parameter><dcscor:value xsi:type="v8:LocalStringType"><v8:item><v8:lang>ru</v8:lang><v8:content>Сверка с учётом</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob bilan soliştiriş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comparison with records</v8:content></v8:item></dcscor:value></dcscor:item></dcsset:outputParameters><dcsset:item xsi:type="dcsset:StructureItemGroup"><dcsset:groupItems><dcsset:item xsi:type="dcsset:GroupItemField"><dcsset:field>Раздел</dcsset:field><dcsset:groupType>Items</dcsset:groupType><dcsset:periodAdditionType>None</dcsset:periodAdditionType></dcsset:item></dcsset:groupItems><dcsset:order><dcsset:item xsi:type="dcsset:OrderItemAuto"/></dcsset:order><dcsset:selection><dcsset:item xsi:type="dcsset:SelectedItemAuto"/></dcsset:selection></dcsset:item></dcsset:settings></settingsVariant>
+</DataCompositionSchema>

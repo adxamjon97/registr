@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Role uuid="730016fd-968c-5deb-bc08-19486e220c04">
+		<Properties><Name>Руководитель</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Руководитель</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Rahbar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Manager</v8:content></v8:item></Synonym><Comment>Видит всё, меняет цены, людей и заказы</Comment></Properties>
+	</Role>
+</MetaDataObject>

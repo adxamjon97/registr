@@ -6,11 +6,11 @@ fn files(folder: &Path) -> Vec<PathBuf> {
 }
 
 /// Examples of this copy of the source: not every copy has all.
-fn shown() -> impl Iterator<Item = &'static str> { ["savdo", "markaz"].into_iter().filter(|example| Path::new(env!("CARGO_MANIFEST_DIR")).join("examples").join(example).is_dir()) }
+fn shown() -> impl Iterator<Item = &'static str> { ["savdo", "biznes", "markaz"].into_iter().filter(|example| Path::new(env!("CARGO_MANIFEST_DIR")).join("examples").join(example).is_dir()) }
 
 #[test]
 fn objects_name_their_types_and_parts() {
-    const TYPED: [&str; 7] = ["Catalog", "Document", "Enum", "Report", "Constant", "AccumulationRegister", "InformationRegister"];
+    const TYPED: [&str; 10] = ["Catalog", "Document", "Enum", "Report", "Constant", "AccumulationRegister", "InformationRegister", "ChartOfAccounts", "ChartOfCharacteristicTypes", "AccountingRegister"];
     const PARTED: [&str; 7] = ["Catalog", "Document", "Enum", "Report", "AccumulationRegister", "InformationRegister", "Subsystem"];
     for example in shown() {
         let mut seen = 0;
@@ -31,7 +31,7 @@ fn objects_name_their_types_and_parts() {
 
 #[test]
 fn a_role_that_starts_the_client_opens_its_window() {
-    for role in ["savdo/Roles/Администратор", "savdo/Roles/Продавец", "markaz/Roles/Администратор", "markaz/Roles/Поддержка"].into_iter().filter(|role| shown().any(|example| role.starts_with(example))) {
+    for role in ["savdo/Roles/Администратор", "savdo/Roles/Продавец", "biznes/Roles/Администратор", "biznes/Roles/Продавец", "markaz/Roles/Администратор", "markaz/Roles/Поддержка"].into_iter().filter(|role| shown().any(|example| role.starts_with(example))) {
         let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("examples").join(role).join("Ext/Rights.xml")).unwrap();
         assert!(text.contains("<name>MainWindowModeNormal</name><value>true</value>"), "{role}");
     }

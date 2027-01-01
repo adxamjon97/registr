@@ -73,6 +73,18 @@ static LANGS: [Lang; 3] = [
 pub fn find(code: &str) -> Option<&'static Lang> { let c = code.trim().split(['_', '-']).next().unwrap_or("").to_lowercase(); LANGS.iter().find(|l| l.code == c) }
 /// One of a language that has no table is shown in Russian, the language of the program itself.
 pub fn of(code: &str) -> &'static Lang { find(code).unwrap_or(&LANGS[0]) }
+/// The words between a number of a document and its date, in the order of `LANGS`.
+pub const DATED: [&str; 3] = [" от ", ", ", " dated "];
+/// How a document is called: `Заказ 000012 от 01.12.2026`.
+pub fn document(code: &str, kind: &str, number: &str, date: &str) -> String {
+    let between = DATED[LANGS.iter().position(|lang| lang.code == of(code).code).unwrap_or(0)];
+    format!("{kind} {number}{between}{date}")
+}
+/// The same text without its date; one that is not a document stays as it is.
+pub fn undated(text: &str) -> &str {
+    let starts_date = |at: usize| text[at..].starts_with(|sign: char| sign.is_ascii_digit());
+    DATED.iter().filter_map(|between| text.rfind(between).filter(|at| starts_date(at + between.len()))).max().map_or(text, |at| &text[..at])
+}
 pub fn russian() -> &'static Lang { &LANGS[0] }
 /// `Л=ru_RU; ДП=Истина`: names in lower case and values without quotes.
 fn options(format: &str) -> Vec<(String, String)> { format.split([';', ',']).filter_map(|p| p.split_once('=')).map(|(k, v)| (k.trim().to_lowercase(), v.trim().trim_matches(['"', '\'']).to_lowercase())).collect() }

@@ -10,7 +10,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-pub(crate) const DENIED: &str = "Нарушение прав доступа!";
+/// How a refusal begins, in the words of the platform.
+pub const DENIED: &str = "Нарушение прав доступа!";
 /// Rights as the modules and as the files of roles name them.
 pub(crate) const RIGHTS: &[(&str, &str)] = &[
     ("Чтение", "Read"), ("Добавление", "Insert"), ("Изменение", "Update"), ("Удаление", "Delete"), ("Проведение", "Posting"), ("ОтменаПроведения", "UndoPosting"),

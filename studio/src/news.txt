@@ -1,5 +1,10 @@
 # What a person sees once after an update: «icon<TAB>Russian<TAB>Uzbek<TAB>English» under the version, the newest version first.
 # The package holds this file as NEWS.txt, so a new version is read about before it is installed.
+## 0.4.0
+store	Касса магазина: смены, карточки товаров, штрихкоды, возвраты, скидки и бонусы. Она в новой конфигурации «Registr Бизнес».	Dökon kassasi: smena, tovar kartalari, ştrix-kod, qaytariş, çegirma va bonus. U yangi «Registr Biznes» konfiguratsiyasida.	A till of a shop: shifts, cards of goods, barcodes, returns, discounts and bonuses. It is in the new configuration «Registr Business».
+briefcase	В ней же заказы, склад, CRM, производство, зарплата, план и бухгалтерия в одной базе.	Unda yana buyurtma, ombor, CRM, işlab çiqariş, oylik maoş, reja va buxgalteriya bitta bazada.	The same base holds orders, the warehouse, CRM, production, payroll, plans and accounting.
+smartphone	Программа открывается в браузере и на телефоне, ставить там ничего не нужно.	Dastur brauzerda va telefonda oçiladi, u yerga heç narsa örnatilmaydi.	The program opens in a browser and on a phone, nothing is installed there.
+code	В редакторе есть плагины, граф связей, правка макетов и расширения.	Muharrirda plaginlar, boğlanişlar grafi, maket tahriri va kengaytmalar bor.	The editor has plugins, a graph of links, editing of layouts and extensions.
 ## 0.3.3
 globe	Код можно писать на узбекском, а язык просмотра меняется внизу редактора.	Kodni özbekça yozsa böladi, körsatiş tili muharrir pastida almaşadi.	Code may be written in Uzbek; the language it is shown in changes below the editor.
 code	Редактор сам показывает строку, где нарушен стандарт кода: запрос в цикле, пароль в тексте и другие.	Kod muharriri standart buzilgan qatorni özi körsatadi: sikldagi sörov, matndagi parol va boşqalar.	The editor itself shows a line that does not keep a standard of code: a query in a cycle, a password in the text and others.

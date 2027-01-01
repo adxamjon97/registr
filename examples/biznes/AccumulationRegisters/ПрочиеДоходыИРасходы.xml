@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="2b3dc8fb-2bd2-5dfc-bf94-fca22f10d18d">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.ПрочиеДоходыИРасходы" category="Record">
+				<xr:TypeId>b5668cde-98e9-5fe1-b3b3-c021c01080b3</xr:TypeId>
+				<xr:ValueId>582ba9dd-b739-5f1e-99d7-956f2a751fc1</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.ПрочиеДоходыИРасходы" category="Manager">
+				<xr:TypeId>2491a7f4-ec8a-5646-86a5-6dc174be1b7e</xr:TypeId>
+				<xr:ValueId>33c79904-619d-5a0b-8030-9c851092287c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.ПрочиеДоходыИРасходы" category="Selection">
+				<xr:TypeId>e1dd4972-651b-54f0-9971-9b14fb2a0a6c</xr:TypeId>
+				<xr:ValueId>82468485-2311-528c-a6ae-6834bd58a3cd</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.ПрочиеДоходыИРасходы" category="List">
+				<xr:TypeId>783bf34d-c568-5c8a-9d3b-f9addc655e8f</xr:TypeId>
+				<xr:ValueId>8874809b-5c7a-505d-a8d0-cd2dc4058a15</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.ПрочиеДоходыИРасходы" category="RecordSet">
+				<xr:TypeId>4fb4bcba-0528-54ac-b138-674adfb9b573</xr:TypeId>
+				<xr:ValueId>aa008284-1898-5774-b1cc-29030e7d25e9</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.ПрочиеДоходыИРасходы" category="RecordKey">
+				<xr:TypeId>b3164eb1-a66b-595c-8963-353769605522</xr:TypeId>
+				<xr:ValueId>245412a8-7e04-5af3-a20b-652ed1bbfeda</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ПрочиеДоходыИРасходы</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Прочие доходы и расходы</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Boşqa daromad va xarajatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Other income and expenses</v8:content></v8:item></Synonym><RegisterType>Turnovers</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="1a56b99a-0f4b-591a-a232-0bd051e6484c"><Properties><Name>Доход</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Доход</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Daromad</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Income</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Resource uuid="590fc5f0-d8ed-55fa-b245-7c077557af37"><Properties><Name>Расход</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расход</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xarajat</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Expense</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="b65a3a49-b313-5fa3-866c-5fa38817e91c"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Dimension>
+			<Dimension uuid="4cec2c00-c0d7-5537-8d83-97a9553112c7"><Properties><Name>Статья</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статья</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Item</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.СтатьиДоходовИРасходов</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

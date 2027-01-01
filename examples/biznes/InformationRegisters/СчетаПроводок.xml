@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<InformationRegister uuid="e70fb50d-cdb6-52e2-b2d8-90b52f09e662">
+		<InternalInfo>
+			<xr:GeneratedType name="InformationRegisterRecord.СчетаПроводок" category="Record">
+				<xr:TypeId>0894be07-6103-5a1c-87f0-c58e57bc46a5</xr:TypeId>
+				<xr:ValueId>292bae26-f515-5156-8586-d515777c6938</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterManager.СчетаПроводок" category="Manager">
+				<xr:TypeId>1a468492-b445-5a66-8b12-77925b2edc41</xr:TypeId>
+				<xr:ValueId>e1b94c1d-a6af-5334-81ec-72630f32282f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterSelection.СчетаПроводок" category="Selection">
+				<xr:TypeId>03f9e8be-2787-5e91-9d6d-16a699fc90c5</xr:TypeId>
+				<xr:ValueId>67663051-d578-5fed-a407-5473d469bec3</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterList.СчетаПроводок" category="List">
+				<xr:TypeId>62ec6609-b030-5240-a924-6e12b72c79fc</xr:TypeId>
+				<xr:ValueId>98bdc439-6db1-5582-b37f-2205ab631496</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordSet.СчетаПроводок" category="RecordSet">
+				<xr:TypeId>0fc3e517-7216-50e7-be1c-e0ef0572fa26</xr:TypeId>
+				<xr:ValueId>e5fe833e-2ab7-540d-adbf-73cfd7792bed</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordKey.СчетаПроводок" category="RecordKey">
+				<xr:TypeId>faa474ba-9c3e-504b-8c89-7ba3e1efebf5</xr:TypeId>
+				<xr:ValueId>392269ed-76cd-50e7-a632-acb8874bb202</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordManager.СчетаПроводок" category="RecordManager">
+				<xr:TypeId>8bdac1cb-2fe8-5ac3-8449-0bc8b703b66a</xr:TypeId>
+				<xr:ValueId>7443597a-c20c-5829-8549-24522a7bc6e5</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СчетаПроводок</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Правила проводок</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yozuv qoidalari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Rules of entries</v8:content></v8:item></Synonym><InformationRegisterPeriodicity>Day</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="f3c3e774-8b4e-56ce-b758-41ff500806ee"><Properties><Name>СчетДт</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Дебет</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Debet</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Debit</v8:content></v8:item></Synonym><Type><v8:Type>cfg:ChartOfAccountsRef.СчетаУчета</v8:Type></Type></Properties></Resource>
+			<Resource uuid="ed43e15f-9e39-5d38-a7be-6a8ba7ff28d5"><Properties><Name>СчетКт</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Кредит</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kredit</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Credit</v8:content></v8:item></Synonym><Type><v8:Type>cfg:ChartOfAccountsRef.СчетаУчета</v8:Type></Type></Properties></Resource>
+			<Dimension uuid="df32a462-d09c-52d3-8ba6-2de83acf59ff"><Properties><Name>ВидПроводки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид проводки</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yozuv turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kind of entry</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыПроводок</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+		</ChildObjects>
+	</InformationRegister>
+</MetaDataObject>

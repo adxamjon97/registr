@@ -38,7 +38,7 @@ impl Dialog {
                 let r = ui.add(egui::TextEdit::multiline(s).id(id).desired_rows(5).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)));
                 if !self.begun { r.request_focus() }
             } else {
-                let around = Around { hint: if flag { t!("Да") } else { "" }, note: None, wish: &|| i.wish(&f, &|_| None), first: &|_| None, far: false, stand: crate::fields::Stand::Form, icon: "" };
+                let around = Around { hint: if flag { t!("Да") } else { "" }, note: None, wish: &|| i.wish(&f, &|_| None), first: &|_| None, far: false, stand: crate::fields::Stand::Form, icon: "", looks: "" };
                 if !self.begun && !flag { fields::pass_focus(ui) }
                 fields::editor(ui, l, i, id, &f, &mut self.cell, &around);
             }

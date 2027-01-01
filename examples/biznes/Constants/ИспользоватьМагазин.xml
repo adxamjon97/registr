@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="ae218aaa-f594-5164-b54d-4716e0461292">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ИспользоватьМагазин" category="Manager">
+				<xr:TypeId>4a34fd18-51fa-523f-a612-04a2a2a616c7</xr:TypeId>
+				<xr:ValueId>71eb2a64-2daf-529e-be8f-6b680ef9191c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ИспользоватьМагазин" category="ValueManager">
+				<xr:TypeId>30703f8b-7fae-5f38-8952-ce973ad14209</xr:TypeId>
+				<xr:ValueId>00716012-0388-5068-958f-766762184e36</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ИспользоватьМагазин" category="ValueKey">
+				<xr:TypeId>6af3b0b9-2163-5bfa-aabb-49fd43dba15f</xr:TypeId>
+				<xr:ValueId>0377a58b-8db3-5ffe-aae5-0f4fdeec3d18</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИспользоватьМагазин</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать магазин</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Dökondan foydalaniş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use the shop</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

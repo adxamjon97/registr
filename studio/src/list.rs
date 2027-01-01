@@ -229,12 +229,15 @@ impl List {
         self.head(ui, l, i, &mut act, &mut print, way, find);
         if print { act = self.print(i, base.1) }
         ui.add_space(8.0);
+        if crate::phone::is_phone(ui.ctx()) { look::field(ui, l, "find", t!("Найти"), find); ui.add_space(8.0) }
         self.filters(ui, l, i);
         if self.choosing.is_none() { self.hint(ui, l, i) }
         let doc = self.doc(i);
         match self.feed.heads(i) { Ok(h) => { if h.is_none() && !self.feed.ask.groups.is_empty() && self.feed.count > 0 { setup::crowd(ui, l) } self.folds.set(h) } Err(x) => { self.folds.set(None); self.note = Some(x) } }
         let feed = &self.feed;
         let cols = feed.fields.len();
+        let is_phone = crate::phone::is_phone(ui.ctx());
+        let row_high = if is_phone { crate::phone::ROW } else { HIGH };
         // a column is as wide as its texts ask, but neither a short nor a long one takes too little or too much
         let first = feed.line(i, 0).map_err(|x| self.note = Some(x)).ok().flatten().map(|x| x.0);
         let measure = |t: &str| ui.painter().layout_no_wrap(t.into(), sans(TEXT), l.text).size().x;
@@ -242,7 +245,7 @@ impl List {
         let need = (0..cols).map(|n| first.iter().flat_map(|p| p.iter().take(50)).map(|r| r.cells[n].as_str()).filter(|t| t.chars().count() < 60).map(measure).chain(self.bar.tally.iter().flat_map(|t| &t.sums).filter(|s| s.0 == n).map(|s| ui.painter().layout_no_wrap(feed.sum_text(i, n, s.1), bold(TEXT), l.text).size().x)).fold(small(&feed.fields[n].label()) + 20.0 + if feed.ask.sort.0 == n { 16.0 } else { 0.0 }, f32::max).clamp(64.0, 320.0) + 20.0).collect::<Vec<f32>>();
         // many columns are not pressed into the window: they go beyond its right edge
         let seen = egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), ui.available_height() - FOOT));
-        let wide = seen.width().max(need.iter().map(|x| x.min(WIDE)).sum::<f32>() + 52.0);
+        let wide = if is_phone { seen.width() } else { seen.width().max(need.iter().map(|x| x.min(WIDE)).sum::<f32>() + 52.0) };
         if std::mem::take(&mut self.bar.end) { ui.data_mut(|d| d.insert_temp(Id::unique(("aside", feed.meta)), wide)); }
         let aside = Self::aside(ui, l, Id::unique(("aside", feed.meta)), seen, wide);
         let mut table = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(seen.min - vec2(aside, 0.0), vec2(wide, seen.height()))));
@@ -253,8 +256,8 @@ impl List {
         for x in spread(need, ui.available_width() - 40.0 - 12.0) { edge.push(edge.last().unwrap_or(&0.0) + x) }
         let right = |n: usize| feed.fields[n].ty.num.is_some() && feed.fields[n].ty.count() == 1;
         let (mut sort, mut heads) = (None, vec![]);
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
-        for n in 0..cols {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), if is_phone { 0.0 } else { 32.0 }), Sense::hover());
+        for n in (0..cols).filter(|_| !is_phone) {
             let c = egui::Rect::from_min_max(pos2(r.left() + edge[n], r.top()), pos2(r.left() + edge[n + 1], r.bottom()));
             let e = ui.interact(c, Id::unique(("sort", feed.meta, n)), Sense::click());
             let (on, t) = (feed.ask.sort.0 == n, feed.fields[n].label());
@@ -274,8 +277,8 @@ impl List {
         let clear = feed.count == 0 && self.empty(ui, l);
         // the totals stand right under a short list and at the bottom of a long one
         let total = feed.count > 0 && feed.narrowed();
-        let room = (ui.available_height() - if total { bar::TOTAL } else { 0.0 }).max(HIGH);
-        let size = vec2(ui.available_width(), if total { room.min(self.folds.len(feed.count) as f32 * HIGH) } else { room });
+        let room = (ui.available_height() - if total { bar::TOTAL } else { 0.0 }).max(row_high);
+        let size = vec2(ui.available_width(), if total { room.min(self.folds.len(feed.count) as f32 * row_high) } else { room });
         let thing = signs::of(i, &i.cfg.objects[feed.meta].name, "", &registr::meta::Ty::refs(vec![feed.meta]));
         let (mut hit, mut open, mut only, mut menu, mut beside) = (None, false, None, None, None);
         let own = if self.choosing.is_none() { i.actions(feed.meta) } else { Default::default() };
@@ -287,7 +290,7 @@ impl List {
         let mut turned = None;
         let long = feed.count > 0;
         let mut failed = None;
-        if long { roll::rows(ui, l, Id::unique(("list", feed.meta)), size, HIGH, folds.len(feed.count), reveal, |ui, k| {
+        if long { roll::rows(ui, l, Id::unique(("list", feed.meta)), size, row_high, folds.len(feed.count), reveal, |ui, k| {
             let r = ui.max_rect();
             let k = match folds.at(k) { Some(Row::Data(k)) => k, Some(Row::Head(h)) => { if let Some(x) = folds.draw(ui, l, r, h) { turned = Some(x) } return } None => return };
             let e = ui.interact(r, ui.scope_id().with("row"), Sense::click());
@@ -295,6 +298,15 @@ impl List {
             let x = &p[n];
             let on = pick.has(&x.id);
             let (ground, ink) = setup::worn(l, &feed.ask.paints, &x.paints);
+            if is_phone {
+                let cells: Vec<(&str, bool, bool, &str)> = feed.fields.iter().zip(&x.cells).enumerate().map(|(n, (f, words))| (f.low.as_str(), right(n), !f.ty.refs.is_empty(), words.as_str())).collect();
+                let sign = if x.marked { (icons::TRASH_2, l.err) } else if x.folder { (icons::FOLDER_OPEN, l.acc) } else if doc { if x.posted { (icons::CIRCLE_CHECK, l.acc) } else { (icons::CIRCLE_DASHED, l.warn) } } else { (thing, l.muted) };
+                crate::phone::draw_row(ui, l, r, &cells, on || e.hovered(), Some(sign));
+                // one touch opens: there is no other way to go on with a row
+                if e.clicked() { hit = Some((k, egui::Modifiers::NONE)); open = true }
+                if e.secondary_clicked() && !on { hit = Some((k, egui::Modifiers::NONE)) }
+                return
+            }
             if on || e.hovered() || ground.is_some() { ui.painter().rect_filled(r, 0.0, if on { l.sel } else { ground.unwrap_or(l.hover) }); }
             look::rule(ui, r, l);
             // where the arrows go from, when several rows are chosen
@@ -373,7 +385,8 @@ impl List {
         ui.horizontal(|ui| {
             if self.choosing.is_some() && icon_button(ui, l, icons::ARROW_LEFT, t!("Не выбирать Esc"), false).clicked() { *act = Act::Back }
             look::trail(ui, l, way);
-            let right = 370.0 + if self.feed.tree { 80.0 } else { 0.0 } + if self.choosing.is_some() { 110.0 } else { 0.0 };
+            let is_phone = crate::phone::is_phone(ui.ctx());
+            let right = if is_phone { 88.0 } else { 370.0 } + if self.feed.tree { 80.0 } else { 0.0 } + if self.choosing.is_some() { 110.0 } else { 0.0 };
             let name = if self.choosing.is_some() { t!("Выбор: {title}", title = self.feed.title) } else { self.feed.title.clone() };
             if self.path.is_empty() || self.flat { look::title(ui, &name, right); } else {
                 // folders are a part of the way
@@ -390,8 +403,9 @@ impl List {
                         let x = self.feed.line(i, self.at).ok().flatten().map(|(p, n)| (p[n].id, p[n].folder));
                         match x { Some((id, folder)) if f == Folders::Both || folder == (f == Folders::Folders) => *act = Act::Open(id), Some(_) => self.note = Some(if f == Folders::Folders { t!("Здесь выбирают папку") } else { t!("Это папка, а нужен элемент") }.into()), None => {} }
                     }
+                    if is_phone { if icon_button(ui, l, icons::PLUS, t!("Создать"), false).clicked() { *act = Act::Create } return }
                     if plain_button(ui, l, icons::PLUS, t!("Создать"), "Ins").clicked() { *act = Act::Create }
-                } else if main_button(ui, l, icons::PLUS, t!("Создать"), "Ins").clicked() { *act = Act::Create }
+                } else if is_phone { if icon_button(ui, l, icons::PLUS, t!("Создать"), false).clicked() { *act = Act::Create } return } else if main_button(ui, l, icons::PLUS, t!("Создать"), "Ins").clicked() { *act = Act::Create }
                 if icon_button(ui, l, icons::REFRESH_CW, t!("Обновить F5"), false).clicked() { *act = Act::Refresh }
                 if self.choosing.is_none() && self.feed.count > 0 && icon_button(ui, l, icons::PRINTER, t!("Печать Ctrl+P"), false).clicked() { *print = true }
                 if self.choosing.is_none() && self.feed.count > 0 && i.has_map(self.feed.meta) && plain_button(ui, l, icons::WORKFLOW, t!("Карта"), "").clicked() { if let Some(id) = self.current(i) { *act = Act::Map(id) } }

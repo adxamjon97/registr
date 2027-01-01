@@ -270,8 +270,13 @@ impl Interp {
     pub fn pass(&self) -> Pass { Pass(self.access.user.borrow().as_ref().map(|u| u.id)) }
     /// The name of the user who works, empty in a base without users.
     pub fn user_name(&self) -> String { self.access.user.borrow().as_ref().map(|u| u.name.clone()).unwrap_or_default() }
-    /// The code of the language of this session: the one of its user, else the main one of the configuration.
-    pub fn lang(&self) -> String { self.access.user.borrow().as_ref().map(|u| u.lang.clone()).filter(|l| !l.is_empty()).unwrap_or_else(|| self.cfg.lang.clone()) }
+    /// The code of the language of this session: the one of its user, else that of the window when the configuration has it, else the main one of the configuration.
+    pub fn lang(&self) -> String {
+        let of_user = self.user_lang();
+        if !of_user.is_empty() { return of_user }
+        let of_window = self.tongue.borrow();
+        if of_window.is_empty() { self.cfg.lang.clone() } else { of_window.clone() }
+    }
     /// The code of the language written to the user who works, empty: none.
     pub fn user_lang(&self) -> String { self.access.user.borrow().as_ref().map(|u| u.lang.clone()).unwrap_or_default() }
     /// The roles of the user who works, by their names in the configuration.

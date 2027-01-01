@@ -50,6 +50,8 @@ impl Kind {
     /// Its references are values that the configuration lists.
     pub fn listed(self) -> bool { matches!(self, Kind::Enum | Kind::Points) }
     pub fn has_ref(self) -> bool { self.stored() || self.listed() }
+    /// Without a form of its own it is shown by one made from the metadata.
+    pub fn listed_by_form(self) -> bool { matches!(self, Kind::Info | Kind::Accounts | Kind::Chart) }
     pub fn register(self) -> bool { matches!(self, Kind::Accum | Kind::Info | Kind::Ledger | Kind::Calc | Kind::Recalc) }
 }
 /// The types a field may hold. `refs` are indexes of metadata objects. `any`: a type this version does not know.
@@ -225,6 +227,8 @@ pub struct Config {
 }
 impl Config {
     /// A text in several languages, for the person who works: in his language, else in the main one, else the first there is.
+    /// The code of the language its texts are shown in.
+    pub fn tongue(&self) -> &str { if self.show.is_empty() { &self.lang } else { &self.show } }
     pub(crate) fn say(&self, n: N) -> String { Some(&self.show).filter(|l| !l.is_empty()).and_then(|l| word_in(n, l)).filter(|t| !t.is_empty()).unwrap_or_else(|| words(n, &self.lang)) }
     fn synonym(&self, p: N) -> String { child(p, "Synonym").map(|s| self.say(s)).unwrap_or_default() }
 }

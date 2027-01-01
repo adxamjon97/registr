@@ -96,6 +96,8 @@ impl Interp {
     }
     /// Whether the rows of a table are documents of a dynamic list.
     pub(crate) fn list_of_documents(&self, o: &Rc<Obj>, t: usize) -> bool { self.with_list(o, t, |l| l.table.get()).flatten().is_some_and(|m| self.cfg.objects[m].kind == Kind::Document) }
+    /// Whether a document of the list is ever posted: a plan or a deal that is only kept has nothing to wait for.
+    pub(crate) fn list_may_post(&self, o: &Rc<Obj>, t: usize) -> bool { self.with_list(o, t, |l| l.table.get()).flatten().is_none_or(|m| !self.cfg.objects[m].no_posting) }
     pub fn list_bar(&self, o: &Rc<Obj>, t: usize) -> Bar { self.with_list(o, t, |l| l.bar.borrow().clone()).unwrap_or_default() }
     /// How many times the rows were read: the totals are counted again after it.
     pub fn list_turn(&self, o: &Rc<Obj>, t: usize) -> u64 { self.with_list(o, t, |l| l.turn.get()).unwrap_or(0) }

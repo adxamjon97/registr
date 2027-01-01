@@ -9,15 +9,17 @@ const UNFOLD_ALL: Key = Key::J;
 
 impl App {
     /// Lines of the menu «Вид»; `None` is a line between groups.
-    pub const VIEW: [Option<Cmd>; 18] = [Some(Cmd::Blanks), Some(Cmd::Levels), Some(Cmd::Brackets), Some(Cmd::Ruler), Some(Cmd::Wide), Some(Cmd::Numbers), None, Some(Cmd::Author), Some(Cmd::Authors), Some(Cmd::Past), None, Some(Cmd::Fold), Some(Cmd::Unfold), Some(Cmd::FoldAll), Some(Cmd::UnfoldAll), None, Some(Cmd::Back), Some(Cmd::Ahead)];
+    pub const VIEW: [Option<Cmd>; 20] = [Some(Cmd::Map), Some(Cmd::Blanks), Some(Cmd::Levels), Some(Cmd::Brackets), Some(Cmd::Ruler), Some(Cmd::Wide), Some(Cmd::Burden), Some(Cmd::Numbers), None, Some(Cmd::Author), Some(Cmd::Authors), Some(Cmd::Past), None, Some(Cmd::Fold), Some(Cmd::Unfold), Some(Cmd::FoldAll), Some(Cmd::UnfoldAll), None, Some(Cmd::Back), Some(Cmd::Ahead)];
 
     /// Whether a command of the view is on now; `None`: it is not a switch.
     pub fn seen_now(&self, c: Cmd) -> Option<bool> {
         Some(match c {
+            Cmd::Map => self.sight.map,
             Cmd::Blanks => self.sight.blanks,
             Cmd::Levels => self.sight.levels,
             Cmd::Brackets => self.sight.brackets,
             Cmd::Ruler => self.sight.ruler,
+            Cmd::Burden => self.sight.burden,
             Cmd::Author => self.sight.author,
             Cmd::Authors => self.sight.authors,
             Cmd::Numbers => self.tempo.beside && self.tempo.board().is_some(),
@@ -27,9 +29,11 @@ impl App {
 
     pub(super) fn look_other(&mut self, c: Cmd) {
         let (on, name) = match c {
+            Cmd::Map => (&mut self.sight.map, t!("Карта кода")),
             Cmd::Blanks => (&mut self.sight.blanks, t!("Пробелы и табуляции")),
             Cmd::Levels => (&mut self.sight.levels, t!("Цвета уровней отступа")),
             Cmd::Brackets => (&mut self.sight.brackets, t!("Цвета парных скобок")),
+            Cmd::Burden => (&mut self.sight.burden, t!("Сложность методов")),
             Cmd::Author => (&mut self.sight.author, t!("Автор текущей строки")),
             Cmd::Authors => (&mut self.sight.authors, t!("Авторы всех строк")),
             _ => (&mut self.sight.ruler, t!("Граница строки")),

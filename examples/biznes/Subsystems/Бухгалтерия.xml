@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Subsystem uuid="4ea853a5-a512-5f1e-8be3-283754b80677">
+		<Properties><Name>Бухгалтерия</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Бухгалтерия</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Buxgalteriya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Accounting</v8:content></v8:item></Synonym><IncludeInCommandInterface>true</IncludeInCommandInterface><Content><xr:Item xsi:type="xr:MDObjectRef">Report.ОборотноСальдоваяВедомость</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.СальдоПоАналитике</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.ЖурналПроводок</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.КарточкаСчета</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Report.СверкаСУчетом</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.Операция</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.ЗакрытиеМесяца</xr:Item><xr:Item xsi:type="xr:MDObjectRef">ChartOfAccounts.СчетаУчета</xr:Item><xr:Item xsi:type="xr:MDObjectRef">InformationRegister.СчетаПроводок</xr:Item></Content></Properties>
+		<ChildObjects/>
+	</Subsystem>
+</MetaDataObject>

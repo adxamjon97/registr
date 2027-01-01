@@ -16,6 +16,8 @@ const SHUT: &str = words!("База не открылась");
 /// A server that is silent longer does not answer; the system itself may wait for minutes.
 const SILENCE: Duration = Duration::from_secs(15);
 
+/// The window is for somebody at another computer: a base without users does not let him in.
+pub const FAR: &str = "REGISTR_FAR";
 #[derive(Debug)]
 pub enum Out { /** To the list of bases. */ Back, Enter(Login) }
 enum News { /** Who may be offered, `None` in a base without users; then what came of the user of the environment. */ Users(Option<Vec<String>>, Option<Option<Pass>>, /** The provider of accounts, as he is called. */ Option<String>), Checked(Option<Pass>) }
@@ -25,7 +27,7 @@ enum State { /** The base is asked who its users are. */ Look, /** Modules of th
 struct Drop { open: bool, /** The row the keyboard is at. */ at: Option<usize>, /** All the names, not only those like the typed one. */ all: bool, reveal: bool, top: f32 }
 
 pub struct Door {
-    pub xml: PathBuf, pub base: String, pub name: String, pub dark: bool, pub out: Option<Out>,
+    pub xml: PathBuf, pub base: String, pub name: String, pub dark: bool, /** The colours follow the system. */ pub is_auto: bool, pub out: Option<Out>,
     /** Where the last users are kept. */ file: PathBuf, /** The computer of the server. */ server: Option<String>,
     state: State, news: Option<Receiver<Result<News, String>>>, since: Instant, users: Vec<String>,
     /** Modules run when the base opens; how many times that was painted. */ begins: bool, painted: u8,
@@ -49,7 +51,7 @@ impl Door {
     }
     fn at(ctx: &Context, file: PathBuf, xml: PathBuf, base: &str, name: &str, dark: bool, me: Option<(String, String)>) -> Door {
         let user = me.as_ref().map_or_else(|| bases::last_user(&file, &hide_password(base)), |m| m.0.trim().into());
-        let mut d = Door { begins: registr::launch::begins(&xml), painted: 0, xml, base: base.into(), name: name.into(), dark, out: None, file, server: host(base), state: State::Look, news: None, since: Instant::now(), users: vec![], user, password: String::new(), seen: false, error: String::new(), caps: None, list: Drop::default(), focus: None, offer: None, signing: None };
+        let mut d = Door { begins: registr::launch::begins(&xml), painted: 0, xml, base: base.into(), name: name.into(), dark, is_auto: false, out: None, file, server: host(base), state: State::Look, news: None, since: Instant::now(), users: vec![], user, password: String::new(), seen: false, error: String::new(), caps: None, list: Drop::default(), focus: None, offer: None, signing: None };
         d.look(ctx, me);
         d
     }
@@ -105,6 +107,7 @@ impl Door {
     fn take(&mut self, r: Result<News, String>) {
         self.news = None;
         match r {
+            Ok(News::Users(None, ..)) if std::env::var_os(FAR).is_some() => self.off(t!("Вход только с компьютера сервера").into(), t!("В ней нет пользователей, поэтому войти мог бы кто угодно. Добавьте первого пользователя на компьютере, где работает сервер.").into()),
             Ok(News::Users(None, ..)) => self.out = Some(Out::Enter(Login::Env)),
             Ok(News::Users(Some(u), me, offer)) => {
                 (self.users, self.offer) = (u, offer);
@@ -159,7 +162,7 @@ impl Door {
     }
     fn keys(&mut self, ctx: &Context) {
         let hit = |k| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, k));
-        if hit(Key::Escape) { if self.signing.take().is_some() { self.form("") } else if self.list.open { self.list.open = false; self.focus = Some(user_id()) } else { self.out = Some(Out::Back) } return }
+        if hit(Key::Escape) { if self.signing.take().is_some() { self.form("") } else if self.list.open { self.list.open = false; self.focus = Some(user_id()) } else if !crate::remote::here() { self.out = Some(Out::Back) } return }
         if !matches!(self.state, State::Form) { return }
         let at = ctx.memory(|m| m.focused());
         if at == Some(user_id()) {
@@ -178,6 +181,7 @@ impl Door {
 
     pub fn draw(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        if let (true, Some(theme)) = (self.is_auto, ctx.system_theme()) { self.dark = theme == egui::Theme::Dark }
         if !look::ready(&ctx, self.dark) { return }
         let l = look::of(self.dark);
         self.receive();
@@ -186,7 +190,7 @@ impl Door {
         ui.painter().rect_filled(ui.max_rect(), 0.0, l.bg);
         Panel::top("login-top").exact_size(crate::chrome::HEIGHT).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin { left: 12, right: 16, top: 0, bottom: 0 })).show(ui, |ui| ui.horizontal_centered(|ui| {
             crate::chrome::bar(ui, ui.max_rect());
-            if icon_button(ui, l, icons::ARROW_LEFT, t!("К списку баз Esc"), false).clicked() { self.out = Some(Out::Back) }
+            if !crate::remote::here() && icon_button(ui, l, icons::ARROW_LEFT, t!("К списку баз Esc"), false).clicked() { self.out = Some(Out::Back) }
             let r = ui.available_rect_before_wrap();
             let w = text(ui, r.left_center(), &self.name, bold(TEXT), l.text, r.width() - 100.0 - crate::chrome::width());
             text(ui, r.left_center() + vec2(w + 8.0, 0.0), t!("Предприятие"), sans(TEXT), l.muted, 100.0);
@@ -260,8 +264,8 @@ impl Door {
             let r = part(0.0, 29.0);
             text(ui, r.left_center(), t!("Вход в базу"), bold(20.0), l.text, w);
             let r = part(2.0, 19.0);
-            let place = match self.server.as_deref() { Some("") => t!("сервер PostgreSQL").into(), Some(s) => t!("сервер {s}", s), None => t!("на этом компьютере").into() };
-            text(ui, r.left_center(), &format!("{}, {place}", self.name), sans(13.0), l.muted, w);
+            let place = match self.server.as_deref() { Some("") => t!("сервер PostgreSQL").to_string(), Some(s) => t!("сервер {s}", s), None if std::env::var_os(FAR).is_some() => String::new(), None => t!("на этом компьютере").into() };
+            text(ui, r.left_center(), &[self.name.as_str(), &place].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(", "), sans(13.0), l.muted, w);
 
             text(ui, part(34.0, 17.0).left_center(), t!("Пользователь"), sans(SMALL), l.muted, w);
             let field = part(4.0, 36.0);

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="8a43d9c6-55d3-5b6b-bc15-a0d4b7c28dc3">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.СальдоПоАналитике" category="Object">
+				<xr:TypeId>ab7d7cd9-6f34-5523-a9a8-8dc9414e9a62</xr:TypeId>
+				<xr:ValueId>38f73576-fe30-5a72-891d-82f146f5ae23</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.СальдоПоАналитике" category="Manager">
+				<xr:TypeId>a7e5b6b2-4229-5d65-9005-79b7b47f5f68</xr:TypeId>
+				<xr:ValueId>4e7e910b-955c-5a7c-9724-a31447b78098</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СальдоПоАналитике</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сальдо по аналитике</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Analitika böyiça qoldiq</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Balance by details</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.СальдоПоАналитике.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

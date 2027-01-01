@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Report uuid="75c83620-5f14-5217-b4a3-b48d48a78a71">
+		<InternalInfo>
+			<xr:GeneratedType name="ReportObject.ВыпускПродукции" category="Object">
+				<xr:TypeId>28807bc1-a3d5-5e50-bc20-85e94e01d44c</xr:TypeId>
+				<xr:ValueId>7a747f9a-8704-5f01-98f4-2b7cd46ded26</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ReportManager.ВыпускПродукции" category="Manager">
+				<xr:TypeId>f75c324f-c346-5a7f-8d4c-8fe75abc29d5</xr:TypeId>
+				<xr:ValueId>314f7800-504e-5a53-b02f-56b4f052bc7d</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВыпускПродукции</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Выпуск продукции</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mahsulot çiqariş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Output</v8:content></v8:item></Synonym><MainDataCompositionSchema>Report.ВыпускПродукции.Template.Основная</MainDataCompositionSchema></Properties>
+		<ChildObjects>
+			<Template>Основная</Template>
+		</ChildObjects>
+	</Report>
+</MetaDataObject>

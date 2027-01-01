@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event><Event name="AfterWrite">ПослеЗаписи</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаИмя" id="10"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаИмяРасширеннаяПодсказка" id="11"/><ChildItems>
+<InputField name="Наименование" id="1"><DataPath>Объект.Description</DataPath><ContextMenu name="НаименованиеКонтекстноеМеню" id="2"/><ExtendedTooltip name="НаименованиеРасширеннаяПодсказка" id="3"/></InputField>
+<InputField name="Процент" id="4"><DataPath>Объект.Процент</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Скидка, %</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çegirma, %</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Discount, %</v8:content></v8:item></Title><ContextMenu name="ПроцентКонтекстноеМеню" id="5"/><ExtendedTooltip name="ПроцентРасширеннаяПодсказка" id="6"/></InputField>
+<CheckBoxField name="Действует" id="7"><DataPath>Объект.Действует</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ДействуетКонтекстноеМеню" id="8"/><ExtendedTooltip name="ДействуетРасширеннаяПодсказка" id="9"/></CheckBoxField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаУсловия" id="21"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>На что и кому</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Nimaga va kimga</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>For what and for whom</v8:content></v8:item></Title><Group>Horizontal</Group><Representation>None</Representation><ExtendedTooltip name="ГруппаУсловияРасширеннаяПодсказка" id="22"/><ChildItems>
+<InputField name="Номенклатура" id="12"><DataPath>Объект.Номенклатура</DataPath><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Товар или группа</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar yoki guruh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods or a group</v8:content></v8:item></Title><ChoiceFoldersAndItems>FoldersAndItems</ChoiceFoldersAndItems><ContextMenu name="НоменклатураКонтекстноеМеню" id="13"/><ExtendedTooltip name="НоменклатураРасширеннаяПодсказка" id="14"/></InputField>
+<InputField name="СуммаОт" id="15"><DataPath>Объект.СуммаОт</DataPath><ContextMenu name="СуммаОтКонтекстноеМеню" id="16"/><ExtendedTooltip name="СуммаОтРасширеннаяПодсказка" id="17"/></InputField>
+<InputField name="ГруппаПокупателя" id="18"><DataPath>Объект.ГруппаПокупателя</DataPath><ContextMenu name="ГруппаПокупателяКонтекстноеМеню" id="19"/><ExtendedTooltip name="ГруппаПокупателяРасширеннаяПодсказка" id="20"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаСрок" id="35"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Когда</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qaçon</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>When</v8:content></v8:item></Title><Group>Horizontal</Group><Representation>None</Representation><ExtendedTooltip name="ГруппаСрокРасширеннаяПодсказка" id="36"/><ChildItems>
+<InputField name="ДатаНачала" id="23"><DataPath>Объект.ДатаНачала</DataPath><ContextMenu name="ДатаНачалаКонтекстноеМеню" id="24"/><ExtendedTooltip name="ДатаНачалаРасширеннаяПодсказка" id="25"/></InputField>
+<InputField name="ДатаОкончания" id="26"><DataPath>Объект.ДатаОкончания</DataPath><ContextMenu name="ДатаОкончанияКонтекстноеМеню" id="27"/><ExtendedTooltip name="ДатаОкончанияРасширеннаяПодсказка" id="28"/></InputField>
+<InputField name="ЧасНачала" id="29"><DataPath>Объект.ЧасНачала</DataPath><ContextMenu name="ЧасНачалаКонтекстноеМеню" id="30"/><ExtendedTooltip name="ЧасНачалаРасширеннаяПодсказка" id="31"/></InputField>
+<InputField name="ЧасОкончания" id="32"><DataPath>Объект.ЧасОкончания</DataPath><ContextMenu name="ЧасОкончанияКонтекстноеМеню" id="33"/><ExtendedTooltip name="ЧасОкончанияРасширеннаяПодсказка" id="34"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаДни" id="58"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаДниРасширеннаяПодсказка" id="59"/><ChildItems>
+<CheckBoxField name="Понедельник" id="37"><DataPath>Объект.Понедельник</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ПонедельникКонтекстноеМеню" id="38"/><ExtendedTooltip name="ПонедельникРасширеннаяПодсказка" id="39"/></CheckBoxField>
+<CheckBoxField name="Вторник" id="40"><DataPath>Объект.Вторник</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ВторникКонтекстноеМеню" id="41"/><ExtendedTooltip name="ВторникРасширеннаяПодсказка" id="42"/></CheckBoxField>
+<CheckBoxField name="Среда" id="43"><DataPath>Объект.Среда</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="СредаКонтекстноеМеню" id="44"/><ExtendedTooltip name="СредаРасширеннаяПодсказка" id="45"/></CheckBoxField>
+<CheckBoxField name="Четверг" id="46"><DataPath>Объект.Четверг</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ЧетвергКонтекстноеМеню" id="47"/><ExtendedTooltip name="ЧетвергРасширеннаяПодсказка" id="48"/></CheckBoxField>
+<CheckBoxField name="Пятница" id="49"><DataPath>Объект.Пятница</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ПятницаКонтекстноеМеню" id="50"/><ExtendedTooltip name="ПятницаРасширеннаяПодсказка" id="51"/></CheckBoxField>
+<CheckBoxField name="Суббота" id="52"><DataPath>Объект.Суббота</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="СубботаКонтекстноеМеню" id="53"/><ExtendedTooltip name="СубботаРасширеннаяПодсказка" id="54"/></CheckBoxField>
+<CheckBoxField name="Воскресенье" id="55"><DataPath>Объект.Воскресенье</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ВоскресеньеКонтекстноеМеню" id="56"/><ExtendedTooltip name="ВоскресеньеРасширеннаяПодсказка" id="57"/></CheckBoxField>
+</ChildItems></UsualGroup>
+<LabelDecoration name="Пояснение" id="60"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Пустое условие ничего не ограничивает. Дни недели не отмечены: скидка действует каждый день.</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Böş şart heç narsani çeklamaydi. Hafta kunlari belgilanmasa, çegirma har kuni işlaydi.</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>An empty condition limits nothing. No day of the week is marked: the discount works every day.</v8:content></v8:item></Title><ContextMenu name="ПояснениеКонтекстноеМеню" id="61"/><ExtendedTooltip name="ПояснениеРасширеннаяПодсказка" id="62"/></LabelDecoration>
+</ChildItems>
+<Attributes>
+<Attribute name="Объект" id="1"><Type><v8:Type>cfg:CatalogObject.Скидки</v8:Type></Type><MainAttribute>true</MainAttribute><SavedData>true</SavedData></Attribute>
+</Attributes>
+</Form>

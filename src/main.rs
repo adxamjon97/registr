@@ -467,6 +467,7 @@ fn forms(i: &Interp) {
     for n in &names {
         match i.create_form(n, &registr::value::Value::Undefined).and_then(|f| match f { Some(f) => i.show_form(&f).map(|y| y.then_some(f)), None => Ok(None) }) {
             // what the configuration says itself is no fault of the program
+            Err(x) if x.to_string().contains(&format!("{} Просмотр: ", registr::rights::DENIED)) => { own += 1; println!("{n}: роль не видит форму") }
             Err(x) => { if x.raised() { own += 1; println!("{n}: отказ конфигурации: {x}") } else { println!("{n}: {x}") } }
             Ok(None) => { own += 1; println!("{n}: форма отказалась открыться") }
             Ok(Some(f)) => {

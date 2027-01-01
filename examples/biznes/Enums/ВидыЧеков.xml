@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="f5d2434f-cc8c-5fd7-876c-2e4894e01df4">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыЧеков" category="Ref">
+				<xr:TypeId>db6888df-c7d7-5f77-bda3-a8d312fb7091</xr:TypeId>
+				<xr:ValueId>739ba19a-b866-5ec6-a2fb-2d6268762fdf</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыЧеков" category="Manager">
+				<xr:TypeId>8edb0e18-2897-593a-9a87-7feffd3a0bb3</xr:TypeId>
+				<xr:ValueId>584e88c2-0316-5860-b652-72443f8de899</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыЧеков" category="List">
+				<xr:TypeId>81d99c7f-270d-5ecd-a452-fb752a54baf4</xr:TypeId>
+				<xr:ValueId>702ea7bd-20fb-5e52-9e41-8afe3bc0df9d</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыЧеков</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды чеков</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çek turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of receipts</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="b737ba10-a485-513c-8dee-f8b36cf8c152"><Properties><Name>ЧекПродажи</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Продажа</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sotuv</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sale</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="d0c9f75f-d0b5-528c-885f-e20481072363"><Properties><Name>ЧекВозврата</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Возврат</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qaytariş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Return</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<InformationRegister uuid="3f961084-8eb8-50b1-ba67-ddd3628c7ac5">
+		<InternalInfo>
+			<xr:GeneratedType name="InformationRegisterRecord.ОкладыСотрудников" category="Record">
+				<xr:TypeId>64e4033b-8810-588f-8fe1-906129d88b58</xr:TypeId>
+				<xr:ValueId>9c51f6f9-383b-5bfe-873e-90fb8190b75a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterManager.ОкладыСотрудников" category="Manager">
+				<xr:TypeId>5bbc9688-b7d1-5dd1-9674-a152d0bccac1</xr:TypeId>
+				<xr:ValueId>abb08ac2-0adc-507d-a820-c3daccedf417</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterSelection.ОкладыСотрудников" category="Selection">
+				<xr:TypeId>4c4e5363-3473-5192-b582-bfaf84a6623a</xr:TypeId>
+				<xr:ValueId>518eb4bd-4f0a-5122-8f97-8e1f62e1ac35</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterList.ОкладыСотрудников" category="List">
+				<xr:TypeId>34f819e0-fbb6-54d6-8c66-19e383c5688d</xr:TypeId>
+				<xr:ValueId>91b107b1-1f7b-5533-9aa2-4472f9b59542</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordSet.ОкладыСотрудников" category="RecordSet">
+				<xr:TypeId>87eae152-af0e-5433-826f-e7002b336ecd</xr:TypeId>
+				<xr:ValueId>ecae06e2-191d-55c0-936a-27cdcf0dd26e</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordKey.ОкладыСотрудников" category="RecordKey">
+				<xr:TypeId>f233ea5b-b2d2-5511-ab11-f4909c23f26f</xr:TypeId>
+				<xr:ValueId>655cd86e-4860-50ff-a859-f7e348db23fc</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordManager.ОкладыСотрудников" category="RecordManager">
+				<xr:TypeId>08e5b603-d50b-58b5-b1c5-ed2c660858d7</xr:TypeId>
+				<xr:ValueId>23041838-1e2d-5a92-b1fc-570526d15cb4</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОкладыСотрудников</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Оклады сотрудников</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xodimlar oyligi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Salaries of employees</v8:content></v8:item></Synonym><InformationRegisterPeriodicity>Day</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="41f9c524-4480-5ee6-8351-d21570ffed50"><Properties><Name>Оклад</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Оклад</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Oylik</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Salary</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="61238415-57b6-50b3-9a77-1171997439b1"><Properties><Name>Сотрудник</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сотрудник</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xodim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Employee</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+		</ChildObjects>
+	</InformationRegister>
+</MetaDataObject>

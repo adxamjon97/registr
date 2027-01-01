@@ -76,7 +76,7 @@ fn news(source: &str, seen: &str, last: &str, language: &str) -> Vec<News> {
     source.lines().filter(|line| !line.starts_with("# ")).filter_map(|line| {
         if let Some(version) = line.strip_prefix("## ") { is_wanted = order(version, seen).is_gt() && order(version, last).is_le(); return None }
         let cells: Vec<&str> = line.split('\t').collect();
-        let icon = match *cells.first()? { "search" => icons::SEARCH, "sort" => icons::ARROW_DOWN_WIDE_NARROW, "zap" => icons::ZAP, "archive" => icons::ARCHIVE, "download" => icons::DOWNLOAD, "code" => icons::CODE, "globe" => icons::GLOBE, "mail" => icons::MAIL, _ => icons::CHECK };
+        let icon = match *cells.first()? { "search" => icons::SEARCH, "sort" => icons::ARROW_DOWN_WIDE_NARROW, "zap" => icons::ZAP, "archive" => icons::ARCHIVE, "download" => icons::DOWNLOAD, "code" => icons::CODE, "globe" => icons::GLOBE, "mail" => icons::MAIL, "store" => icons::STORE, "briefcase" => icons::BRIEFCASE_BUSINESS, "smartphone" => icons::SMARTPHONE, _ => icons::CHECK };
         (is_wanted && cells.len() > 1).then(|| News { icon, words: (*cells.get(column).unwrap_or(&cells[1])).to_string() })
     }).take(MOST_NEWS).collect()
 }
@@ -103,8 +103,7 @@ impl Renewal {
         Renewal { settings, all, own_folder, farewell: Rc::default(), presence: Rc::default(), ready: None, fault: None, previous: None, work: None, said: None, next: now + FIRST_LOOK, touched: now, is_confirmed: false }
     }
 
-    /// Nothing is known and nothing is asked.
-    #[cfg(test)]
+    /// Nothing is known and nothing is asked: for a window in a browser, and for tests.
     pub fn none() -> Renewal {
         let mut settings = Settings::read(&std::env::temp_dir().join("registr-no-such-file"));
         settings.seen = VERSION.into();

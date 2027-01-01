@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="48ddac93-cc44-5032-9312-66d277f2be86">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.ГруппыПокупателей" category="Object">
+				<xr:TypeId>53b75534-0f35-5894-b4c9-02f15014be11</xr:TypeId>
+				<xr:ValueId>1b0556ce-8934-5f2b-8d3e-1894f53de7f8</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.ГруппыПокупателей" category="Ref">
+				<xr:TypeId>d093679e-6083-5a29-b7db-cb8ce8dd2df4</xr:TypeId>
+				<xr:ValueId>c3d9a002-501e-5369-8ce9-ffb107078a7c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.ГруппыПокупателей" category="Selection">
+				<xr:TypeId>72af8a84-780e-512a-8cd6-49b1226a705d</xr:TypeId>
+				<xr:ValueId>7ed5383d-9e41-5425-9199-a4c2fcbc3386</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.ГруппыПокупателей" category="List">
+				<xr:TypeId>4794acae-5fd0-57ba-b941-36684d288e23</xr:TypeId>
+				<xr:ValueId>c0e1546c-4bdb-5bf2-ac7f-ff9a9dcf00d3</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.ГруппыПокупателей" category="Manager">
+				<xr:TypeId>d70929f3-892d-508f-8484-78089f8afdd2</xr:TypeId>
+				<xr:ValueId>94e902f1-e1ec-5556-b65f-d9b567ccec28</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ГруппыПокупателей</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Группы покупателей</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mijoz guruhlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Groups of customers</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>50</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects/>
+	</Catalog>
+</MetaDataObject>

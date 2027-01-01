@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="5dda67a2-6edd-5fec-a809-79b4669be1df">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.РасчетыССотрудниками" category="Record">
+				<xr:TypeId>f8057b45-c6ec-5195-8804-2c3737605212</xr:TypeId>
+				<xr:ValueId>d88c379d-78a2-5d54-b6d2-9f5ce35fc098</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.РасчетыССотрудниками" category="Manager">
+				<xr:TypeId>0a2390d2-7ff3-5324-970a-0eb483009cf4</xr:TypeId>
+				<xr:ValueId>65ca5384-d1b8-51fa-a7fa-74d1d430efc0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.РасчетыССотрудниками" category="Selection">
+				<xr:TypeId>a455edb8-966b-5f8c-9c3a-063a8d813444</xr:TypeId>
+				<xr:ValueId>e71a0aee-a2a4-5def-afc3-adb59ee29210</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.РасчетыССотрудниками" category="List">
+				<xr:TypeId>a1a20376-e5a3-5484-9403-10fc6717dbff</xr:TypeId>
+				<xr:ValueId>b4b19188-73f2-5252-b918-c6aadc77072f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.РасчетыССотрудниками" category="RecordSet">
+				<xr:TypeId>20b7f4e0-4197-55ce-b003-a65db7255d44</xr:TypeId>
+				<xr:ValueId>756305ce-870a-5b5b-b9d3-d659ced5f34f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.РасчетыССотрудниками" category="RecordKey">
+				<xr:TypeId>9ba46706-09c3-5df7-bf98-d709a1328791</xr:TypeId>
+				<xr:ValueId>169afa33-61ba-5c7e-a9ae-20a8d64fe2b1</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>РасчетыССотрудниками</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расчёты с сотрудниками</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xodimlar bilan hisob-kitob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Settlements with employees</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="214db120-1a66-5c6e-86f7-d2f79fe84a5a"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="2f1f576c-e2fd-5bb6-8f6b-546af1556aa4"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Dimension>
+			<Dimension uuid="e0db74e7-7323-5924-9a50-d29eab63b441"><Properties><Name>Сотрудник</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сотрудник</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xodim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Employee</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

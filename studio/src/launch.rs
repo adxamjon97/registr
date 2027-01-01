@@ -351,6 +351,7 @@ impl Launch {
 fn reveal(p: &Path) -> Result<(), String> { open(if p.is_dir() { p } else { p.parent().unwrap_or(p) }) }
 /// Opens a file or a folder with the program the system has for it.
 pub fn open(p: &Path) -> Result<(), String> {
+    if crate::remote::here() { return crate::remote::files::show(p) }
     let c = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
     std::process::Command::new(c).arg(p).spawn().map(|_| ()).map_err(|e| format!("{c}: {e}"))
 }

@@ -1,0 +1,379 @@
+# Name|Russian|Uzbek|English
+Адрес|Адрес|Manzil|Address
+Артикул|Артикул|Artikul|Article
+БИК|МФО банка|Bank MFO|Bank code
+БезНДС|Без НДС|QQSsiz|No VAT
+Банк|Банк|Bank|Bank
+ВводОстатков|Ввод начальных остатков|Boşlanğiç qoldiq kiritiş|Opening balances
+ВидНоменклатуры|Вид|Turi|Kind
+ВидОперации|Операция|Amal|Operation
+ВидРасчетов|Вид расчётов|Hisob-kitob turi|Kind of settlement
+ВидСчета|Вид счёта|Hisob turi|Kind of account
+ВидЦены|Вид цены|Narx turi|Kind of price
+ВидыДенежныхСчетов|Виды денежных счетов|Pul hisobi turlari|Kinds of money accounts
+ВидыНоменклатуры|Виды номенклатуры|Tovar turlari|Kinds of goods
+ВидыПоступленияДенег|Виды поступления денег|Pul kirim turlari|Kinds of money received
+ВидыРасходаДенег|Виды расхода денег|Pul çiqim turlari|Kinds of money paid
+ВидыРасчетов|Виды расчётов|Hisob-kitob turlari|Kinds of settlements
+ВидыСтавокНДС|Виды ставок НДС|QQS stavkasi turlari|Kinds of VAT rates
+ВидыЦен|Виды цен|Narx turlari|Kinds of prices
+ВзносСобственника|Взнос собственника|Egasi qöşgan pul|Paid in by the owner
+ВозвратОтПокупателя|Возврат от покупателя|Xaridordan qaytiş|Return from a customer
+ВозвратОтПоставщика|Возврат от поставщика|Yetkazuvçidan qaytgan pul|Refund from a supplier
+ВозвратПокупателю|Возврат покупателю|Xaridorga qaytarilgan pul|Refund to a customer
+ВозвратПоставщику|Возврат поставщику|Yetkazuvçiga qaytariş|Return to a supplier
+Всего|Всего|Jami|Total
+ВыплатаСобственнику|Выплата собственнику|Egasiga berilgan pul|Paid out to the owner
+ДатаОтгрузки|Дата отгрузки|Jönatiş kuni|Ship on
+ДатаПоступления|Дата поступления|Kelişi kutilgan kun|Expected on
+Деньги|Деньги|Pul|Money
+ДеньгиНаСчетах|Деньги на счетах|Hisoblardagi pul|Money on accounts
+ДенежныйСчет|Касса или счёт|Kassa yoki hisob|Cash or account
+ДенежныеСчета|Кассы и счета|Kassa va hisoblar|Cash and accounts
+Директор|Директор|Direktor|Director
+ДоговорнаяОтсрочка|Отсрочка, дней|Muhlat, kun|Days to pay
+Долги|Долги|Qarzlar|Debts
+Должность|Должность|Lavozim|Position
+Доход|Доход|Daromad|Income
+Единица|Единица|Ölçov birligi|Unit
+Единицы|Единицы измерения|Ölçov birliklari|Units
+Заказ|Заказ|Buyurtma|Order
+ЗаказПокупателя|Заказ покупателя|Mijoz buyurtmasi|Customer order
+ЗаказПоставщику|Заказ поставщику|Yetkazuvçiga buyurtma|Purchase order
+ЗаказыКВыполнению|Заказы к выполнению|Bajariladigan buyurtmalar|Orders to fulfil
+ЗаказыПокупателей|Заказы покупателей|Mijoz buyurtmalari|Customer orders
+ЗаказыПоставщикам|Заказы поставщикам|Yetkazuvçilarga buyurtmalar|Purchase orders
+Закупки|Закупки|Xarid|Purchases
+ИНН|ИНН|STIR|Tax number
+Инвентаризация|Инвентаризация|Inventarizatsiya|Stock-taking
+Касса|Касса|Kassa|Cash
+Количество|Количество|Soni|Quantity
+КоличествоУчет|По учёту|Hisobda|On record
+Комментарий|Комментарий|Izoh|Comment
+Контрагент|Контрагент|Kontragent|Partner
+Контрагенты|Контрагенты|Kontragentlar|Partners
+Кладовщик|Кладовщик|Omborçi|Storekeeper
+Материал|Материал|Xom aşyo|Material
+НДС|НДС|QQS|VAT
+НалогСОборота|Налог с оборота|Aylanma soliği|Turnover tax
+Настройки|Настройки|Sozlamalar|Settings
+Номенклатура|Товары и услуги|Tovar va xizmatlar|Goods and services
+НомерСчета|Номер счёта|Hisob raqami|Account number
+Нулевая|0 %|0 %|0 %
+ОплатаОтПокупателя|Оплата от покупателя|Xaridordan tölov|Payment from a customer
+ВыплатаСотруднику|Выплата сотруднику|Xodimga tölov|Payment to an employee
+ОплатаПоставщику|Оплата поставщику|Yetkazuvçiga tölov|Payment to a supplier
+Организация|Организация|Kompaniya|Company
+Организации|Организации|Kompaniyalar|Companies
+Основание|Основание|Asos|Basis
+Основная|Основная ставка|Asosiy stavka|Main rate
+ОсновнаяОрганизация|Основная организация|Asosiy kompaniya|Main company
+ОсновнойВидЦен|Вид цен для продажи|Sotuv narxi turi|Price for sales
+ОсновнойСклад|Основной склад|Asosiy ombor|Main warehouse
+ОсновнойСчет|Основная касса или счёт|Asosiy kassa yoki hisob|Main cash or account
+ОстаткиТоваров|Остатки товаров|Tovar qoldiqlari|Goods in stock
+Ответственный|Ответственный|Mas'ul|Responsible
+Отправитель|Откуда|Qayerdan|From
+ПеремещениеДенег|Перемещение денег|Pul köçiriş|Money transfer
+ПеремещениеТоваров|Перемещение товаров|Tovar köçiriş|Goods transfer
+Покупатель|Покупатель|Xaridor|Customer
+ПокупательФлаг|Покупатель|Xaridor|Customer
+Пользователь|Имя пользователя|Foydalanuvçi nomi|User name
+ПоставщикФлаг|Поставщик|Yetkazuvçi|Supplier
+Поставщик|Поставщик|Yetkazuvçi|Supplier
+ПоступлениеДенег|Поступление денег|Pul kirimi|Money received
+ПоступлениеТоваров|Поступление товаров|Tovar kirimi|Goods received
+ПолноеНаименование|Полное наименование|Töliq nomi|Full name
+Получатель|Куда|Qayerga|To
+Почта|Почта|Pöçta|E-mail
+ПрибыльКомпании|Прибыль компании|Kompaniya foydasi|Company profit
+Продажи|Продажи|Sotuv|Sales
+ПродажиИПрибыль|Продажи и прибыль|Sotuv va foyda|Sales and profit
+Продавец|Продавец|Sotuvçi|Seller
+Продукция|Продукция|Tayyor mahsulot|Finished goods
+ПрочиеДоходыИРасходы|Прочие доходы и расходы|Boşqa daromad va xarajatlar|Other income and expenses
+ПрочийДоход|Прочий доход|Boşqa daromad|Other income
+ПрочийРасход|Расход компании|Kompaniya xarajati|Company expense
+Процент|Процент|Foiz|Percent
+ПроцентНДС|НДС, %|QQS, %|VAT, %
+РазрешитьОтрицательныеОстатки|Разрешить продажу в минус|Minusga sotişga ruxsat|Allow negative stock
+РасходДенег|Расход денег|Pul çiqimi|Money paid
+Расход|Расход|Xarajat|Expense
+Расчеты|Расчёты|Hisob-kitoblar|Settlements
+РеализацияТоваров|Продажа товаров|Tovar sotuvi|Goods sold
+РежимНалогообложения|Режим налогообложения|Soliq rejimi|Tax mode
+РежимыНалогообложения|Режимы налогообложения|Soliq rejimlari|Tax modes
+РезервыТоваров|Резервы товаров|Tovar zaxirasi|Reserved goods
+Руководитель|Руководитель|Rahbar|Manager
+Администратор|Администратор|Administrator|Administrator
+Бухгалтер|Бухгалтер|Buxgalter|Accountant
+Себестоимость|Себестоимость|Tannarx|Cost
+Склад|Склад|Ombor|Warehouse
+Склады|Склады|Omborlar|Warehouses
+Сотрудники|Сотрудники|Xodimlar|Employees
+СПокупателем|С покупателем|Xaridor bilan|With a customer
+СПоставщиком|С поставщиком|Yetkazuvçi bilan|With a supplier
+СтавкаНДС|Ставка НДС|QQS stavkasi|VAT rate
+СтавкиНДС|Ставки НДС|QQS stavkalari|VAT rates
+Статья|Статья|Modda|Item
+СтатьиДоходовИРасходов|Статьи доходов и расходов|Daromad va xarajat moddalari|Items of income and expenses
+СтатьяИнвентаризации|Статья излишков и недостач|Ortiqça va kamomad moddasi|Item for surplus and shortage
+Стоимость|Стоимость|Qiymati|Value
+Сумма|Сумма|Summa|Amount
+СуммаДокумента|Сумма|Summa|Amount
+СуммаНДС|Сумма НДС|QQS summasi|VAT amount
+Телефон|Телефон|Telefon|Telephone
+Товар|Товар|Tovar|Goods
+Товары|Товары|Tovarlar|Goods
+ТоварыНаСкладах|Товары на складах|Ombordagi tovarlar|Goods in warehouses
+Услуга|Услуга|Xizmat|Service
+Фото|Фото|Rasm|Photo
+Цена|Цена|Narxi|Price
+ЦенаВключаетНДС|Цена включает НДС|Narx içida QQS bor|Price includes VAT
+ЦеныНоменклатуры|Цены|Narxlar|Prices
+Штрихкод|Штрихкод|Ştrix-kod|Barcode
+Взаиморасчеты|Расчёты с контрагентами|Kontragentlar bilan hisob-kitob|Settlements with partners
+ГлавнаяСтраница|Главная|Boş sahifa|Home
+Движение денег|Движение денег|Pul harakati|Money flow
+ДвижениеДенег|Движение денег|Pul harakati|Money flow
+РасчетСумм|Расчёт сумм|Summalar hisobi|Sums of rows
+ЗначенияПоУмолчанию|Значения по умолчанию|Standart qiymatlar|Default values
+Цены|Цены|Narxlar|Prices
+Запасы|Запасы|Zaxiralar|Stock
+Заказы|Заказы|Buyurtmalar|Orders
+ПервыйЗапуск|Первый запуск|Birinçi işga tuşiriş|First start
+ПечатьДокументов|Печать документов|Hujjatlarni çop etiş|Printing of documents
+РазделыПрибыли|Разделы прибыли|Foyda bölimlari|Sections of profit
+Выручка|Выручка, без НДС|Savdo tuşumi, QQSsiz|Sales, no VAT
+СебестоимостьПродаж|Себестоимость продаж|Sotilgan tovar tannarxi|Cost of sales
+ПрочиеДоходы|Прочие доходы|Boşqa daromadlar|Other income
+ПрочиеРасходы|Расходы компании|Kompaniya xarajatlari|Company expenses
+Возвраты|Возвраты|Qaytarişlar|Returns
+РасчетыСКонтрагентами|Расчёты с контрагентами|Kontragentlar bilan hisob-kitob|Settlements with partners
+CRM|CRM|CRM|CRM
+ВидСобытия|Вид|Turi|Kind
+ВидыСобытий|Виды событий|Voqea turlari|Kinds of events
+Воронка|Воронка|Voronka|Funnel
+ВоронкаПродаж|Воронка продаж|Sotuv voronkasi|Sales funnel
+ВРаботе|В работе|Işda|In progress
+Встреча|Встреча|Uçraşuv|Meeting
+Выполнено|Выполнено|Bajarildi|Done
+ДоскаСделок|Сделки|Bitimlar|Deals
+Другое|Другое|Boşqa|Other
+Звонок|Звонок|Qönğiroq|Call
+ИспользоватьCRM|Использовать CRM|CRM işlatilsin|Use CRM
+Источник|Источник|Manba|Source
+ИсточникиСделок|Источники сделок|Bitim manbalari|Sources of deals
+Итог|Итог|Natija|Outcome
+ИтогиСтадий|Итоги стадий|Bosqiç natijalari|Outcomes of stages
+Модули|Модули|Modullar|Modules
+Отказ|Отказ|Rad etildi|Refused
+ПлановаяДата|Ожидаемая дата|Kutilgan kun|Expected on
+Письмо|Письмо|Xat|Letter
+Порядок|Порядок|Tartib|Order
+Поручение|Задача|Vazifa|Task
+ПостоянныйКлиент|Постоянный клиент|Doimiy mijoz|Regular customer
+ПричинаОтказа|Причина отказа|Rad etiş sababi|Reason of refusal
+Результат|Результат|Natija|Result
+Реклама|Реклама|Reklama|Advertising
+Рекомендация|Рекомендация|Tavsiya|Recommendation
+Сайт|Сайт|Sayt|Website
+Сделка|Сделка|Bitim|Deal
+Сделки|Сделки|Bitimlar|Deals
+Событие|Задачи и звонки|Vazifa va qönğiroqlar|Tasks and calls
+Срок|Срок|Muddat|Due
+СтадииСделок|Стадии сделок|Bitim bosqiçlari|Stages of deals
+Стадия|Стадия|Bosqiç|Stage
+ТелефонныйЗвонок|Звонок|Qönğiroq|Call
+Тема|Тема|Mavzu|Subject
+Успех|Успех|Muvaffaqiyat|Success
+РазделыСверки|Разделы сверки|Soliştiriş bölimlari|Sections of the comparison
+СверкаТовары|Товары на складах|Ombordagi tovarlar|Goods in stock
+СверкаПокупатели|Долги покупателей|Mijozlar qarzi|Owed by customers
+СверкаПоставщики|Долги поставщикам|Yetkazuvçilarga qarz|Owed to suppliers
+СверкаДеньги|Деньги|Pullar|Money
+СверкаВыручка|Выручка, без НДС|Savdo tuşumi, QQSsiz|Sales, no VAT
+СверкаСебестоимость|Себестоимость продаж|Sotilgan tovar tannarxi|Cost of sales
+СверкаПрочее|Прочие доходы и расходы|Boşqa daromad va xarajat|Other income and expenses
+ВидыПроводок|Виды проводок|Yozuv turlari|Kinds of entries
+ПокупкаТоваров|Покупка товаров|Tovar xaridi|Purchase of goods
+ПокупкаУслуг|Покупка услуг|Xizmat xaridi|Purchase of services
+НДСПокупки|НДС поставщика|Yetkazuvçi QQSi|VAT of a supplier
+ПродажаТоваров|Продажа товаров|Tovar savdosi|Sale of goods
+ПродажаУслуг|Продажа услуг|Xizmat savdosi|Sale of services
+НДСПродажи|НДС с продажи|Savdo QQSi|VAT of a sale
+СписаниеСебестоимости|Себестоимость проданного|Sotilgan tovar tannarxi|Cost of what was sold
+ВозвратПродажи|Возврат от покупателя|Mijozdan qaytdi|Return from a customer
+НДСВозврата|НДС возврата от покупателя|Qaytgan tovar QQSi|VAT of a return from a customer
+ВозвратСебестоимости|Себестоимость возврата|Qaytgan tovar tannarxi|Cost of a return
+ВозвратТоваровПоставщику|Возврат поставщику|Yetkazuvçiga qaytdi|Return to a supplier
+НДСВозвратаПоставщику|НДС возврата поставщику|Yetkazuvçiga qaytgan tovar QQSi|VAT of a return to a supplier
+ПеремещениеМеждуСкладами|Перемещение между складами|Omborlararo köçiriş|Transfer between warehouses
+НаличныеДеньги|Наличные деньги|Naqd pul|Cash
+ДеньгиВБанке|Деньги в банке|Bankdagi pul|Money in the bank
+РасчетыСПокупателями|Расчёты с покупателями|Mijozlar bilan hisob-kitob|Settlements with customers
+РасчетыСПоставщиками|Расчёты с поставщиками|Yetkazuvçilar bilan hisob-kitob|Settlements with suppliers
+НачальныйОстаток|Начальный остаток|Boşlanğiç qoldiq|Opening balance
+ЗачетНДС|Зачёт НДС|QQSni hisobga oliş|Offset of VAT
+ЗакрытиеСчетов|Закрытие доходов и расходов|Daromad va xarajatlarni yopiş|Closing of income and expenses
+ГодоваяПрибыль|Прибыль года|Yillik foyda|Profit of the year
+СчетаУчета|Счета учёта|Sçyotlar rejasi|Chart of accounts
+ВидыСубконто|Виды аналитики|Analitika turlari|Kinds of details
+Бухгалтерия|Бухгалтерия|Buxgalteriya|Accounting
+СчетаПроводок|Правила проводок|Yozuv qoidalari|Rules of entries
+ВидПроводки|Вид проводки|Yozuv turi|Kind of entry
+СчетДт|Дебет|Debet|Debit
+СчетКт|Кредит|Kredit|Credit
+Счет|Счёт|Sçyot|Account
+СчетРасходов|Счёт расходов|Xarajat sçyoti|Expense account
+СтатьяУслуг|Статья для услуг|Xizmatlar moddasi|Item for services
+ИспользоватьБухгалтерию|Использовать бухгалтерию|Buxgalteriya işlatilsin|Use accounting
+ЗакрыватьЕжемесячно|Закрывать каждый месяц|Har oy yopilsin|Close every month
+Количественный|Учёт количества|Miqdor hisobi|Counted in pieces
+Суммовой|Суммовой|Summa böyiça|In money
+Содержание|Содержание|Mazmuni|Description
+Операция|Операция|Operatsiya|Manual entry
+Проводки|Проводки|Yozuvlar|Entries
+ПроводкиДокумента|Проводки|Yozuvlar|Entries
+ФормированиеПроводок|Формирование проводок|Yozuvlarni tuziş|Making of entries
+ОтменаПроводок|Отмена проводок|Yozuvlarni bekor qiliş|Undoing of entries
+АналитикаДт|Аналитика дебета|Debet analitikasi|Details of debit
+АналитикаДт2|Аналитика дебета 2|Debet analitikasi 2|Details of debit 2
+АналитикаКт|Аналитика кредита|Kredit analitikasi|Details of credit
+АналитикаКт2|Аналитика кредита 2|Kredit analitikasi 2|Details of credit 2
+Аналитика|Аналитика|Analitika|Details
+ЗакрытиеМесяца|Закрытие месяца|Oyni yopiş|Month closing
+Прибыль|Прибыль|Foyda|Profit
+НДСКУплате|НДС к уплате|Tölanadigan QQS|VAT to pay
+ОборотноСальдоваяВедомость|Оборотно-сальдовая ведомость|Aylanma qaydnoma|Trial balance
+СальдоПоАналитике|Сальдо по аналитике|Analitika böyiça qoldiq|Balance by details
+ЖурналПроводок|Журнал проводок|Yozuvlar jurnali|Journal of entries
+КарточкаСчета|Карточка счёта|Sçyot kartasi|Account card
+СверкаСУчетом|Сверка с учётом|Hisob bilan soliştiriş|Comparison with records
+ПроводкиДокументов|Проводки документов|Hujjat yozuvlari|Entries of documents
+Рецепты|Рецепты|Retseptlar|Recipes
+Изделие|Изделие|Mahsulot|Product
+Основной|Основной|Asosiy|Main
+НаЕдиницу|На единицу|Bittasiga|For one
+Рецепт|Рецепт|Retsept|Recipe
+Исполнитель|Исполнитель|Bajaruvçi|Worker
+Готово|Готово|Tayyor|Done
+Производство|Производство|Işlab çiqariş|Production
+ИспользоватьПроизводство|Использовать производство|Işlab çiqariş işlatilsin|Use production
+РасчетПроизводства|Расчёт производства|Işlab çiqariş hisobi|Production maths
+РасчетыССотрудниками|Расчёты с сотрудниками|Xodimlar bilan hisob-kitob|Settlements with employees
+ВыпускПродукции|Выпуск продукции|Mahsulot çiqariş|Output
+ПотребностьВМатериалах|Потребность в материалах|Materialga ehtiyoj|Materials needed
+УчетТоваров|Товары на складе|Ombordagi tovar|Goods in stock
+УчетМатериалов|Материалы на складе|Ombordagi material|Materials in stock
+УчетПродукции|Готовая продукция на складе|Ombordagi tayyor mahsulot|Products in stock
+ПродажаПродукции|Продажа продукции|Mahsulot sotuvi|Sale of products
+СписаниеПродукции|Себестоимость проданной продукции|Sotilgan mahsulot tannarxi|Cost of products sold
+ВозвратПродукции|Себестоимость возврата продукции|Qaytgan mahsulot tannarxi|Cost of products returned
+РасходМатериалов|Материалы в производство|Işlab çiqarişga material|Materials to production
+РаботаВПроизводстве|Работа в производстве|Işlab çiqarişdagi iş haqi|Work in production
+ВыпускИзделий|Выпуск изделий|Tayyor mahsulot çiqişi|Products made
+СверкаСотрудники|Расчёты с сотрудниками|Xodimlar bilan hisob-kitob|Settlements with employees
+Мастер|Мастер|Usta|Foreman
+Сотрудник|Сотрудник|Xodim|Employee
+СтраховыеПлатежи|Платежи в целевые фонды|Maqsadli jamğarmalarga tölovlar|Payments to state funds
+НачислениеОплатыТруда|Начисление оплаты труда|Iş haqi hisoblandi|Wages accrued
+УдержаниеНалога|Удержание налога|Soliq uşlab qolindi|Tax withheld
+НачислениеСоцналога|Начисление соцналога|Ijtimoiy soliq hisoblandi|Social tax accrued
+УплатаНалога|Уплата налога|Soliq tölovi|Payment of a tax
+ВидыНалогов|Виды налогов|Soliq turlari|Kinds of taxes
+НалогНаДоходы|Налог на доходы физлиц|Jismoniy şaxslar daromad soliği|Personal income tax
+СоциальныйНалог|Социальный налог|Ijtimoiy soliq|Social tax
+РасчетыПоНалогам|Расчёты по налогам|Soliqlar böyiça hisob-kitob|Settlements of taxes
+ВидНалога|Вид налога|Soliq turi|Tax
+СтавкиНалогов|Ставки налогов|Soliq stavkalari|Rates of taxes
+ОкладыСотрудников|Оклады сотрудников|Xodimlar oyligi|Salaries of employees
+Оклад|Оклад|Oylik|Salary
+СтатьяЗарплаты|Статья зарплаты|Iş haqi moddasi|Item of wages
+НачислениеЗарплаты|Начисление зарплаты|Oylik maoş|Payroll
+РабочихДней|Рабочих дней в месяце|Oydagi iş kuni|Working days
+Начисления|Начисления|Hisoblanganlar|Accruals
+Дней|Дней|Kun|Days
+Начислено|Начислено|Hisoblandi|Accrued
+Сдельно|Сдельно|Işbay|Piecework
+Налог|Налог|Soliq|Tax
+КВыплате|К выплате|Qölga|To pay
+РасчетЗарплаты|Расчёт зарплаты|Maoş hisobi|Counting wages
+ИспользоватьПланирование|Использовать планирование|Rejalaştirişni işlatiş|Use planning
+Планирование|Планирование|Reja|Planning
+ПланПродаж|План продаж|Savdo rejasi|Sales plan
+Бюджет|Бюджет|Byudjet|Budget
+Статьи|Статьи|Moddalar|Items
+Раздел|Раздел|Bölim|Section
+ИсполнениеПлана|Исполнение плана|Savdo rejasi bajarilişi|Plan against sales
+ИсполнениеБюджета|Исполнение бюджета|Byudjet bajarilişi|Budget against facts
+РасчетПлана|Расчёт плана|Reja hisobi|Planning maths
+# the shop
+Магазин|Магазин|Dökon|Shop
+РабочееМестоКассира|Касса|Kassa|Till
+КассовыеМеста|Кассовые места|Kassalar|Tills
+КассовоеМесто|Кассовое место|Kassa|Till
+КассоваяСмена|Кассовая смена|Kassa smenasi|Shift of a till
+ЧекПокупателя|Чек|Çek|Receipt
+СчетКарт|Деньги по картам|Karta puli tuşadigan hisob|Money from cards
+Смена|Смена|Smena|Shift
+СменаПродажи|Смена продажи|Sotilgan smena|Shift of the sale
+ВидЧека|Вид чека|Çek turi|Kind of receipt
+ВидыЧеков|Виды чеков|Çek turlari|Kinds of receipts
+ЧекПродажи|Продажа|Sotuv|Sale
+ЧекВозврата|Возврат|Qaytariş|Return
+СпособОплаты|Оплата|Tölov|Payment
+СпособыОплаты|Способы оплаты|Tölov turlari|Ways to pay
+Наличные|Наличные|Naqd|Cash
+Карта|Карта|Karta|Card
+Получено|Получено от покупателя|Mijoz berdi|Given by the customer
+Закрыта|Закрыта|Yopilgan|Closed
+НачалоСмены|Открыта|Oçilgan vaqti|Opened
+ОстатокНаНачало|Было в кассе|Boşida sanaldi|Counted at the start
+РасхождениеНаНачало|Расхождение в начале|Boşidagi farq|Difference at the start
+ДругойСчет|Касса или счёт|Kassa yoki hisob|Cash or account
+Время|Время|Vaqti|Time
+ДолжноБыть|Должно быть в кассе|Kassada böliş kerak|Must be in the till
+Посчитано|Посчитано|Sanaldi|Counted
+Расхождение|Излишек или недостача|Ortiqça yoki kamomad|Surplus or shortage
+ПродажиНаличными|Продажи за наличные|Naqd savdo|Cash sales
+ПродажиПоКартам|Продажи по картам|Karta savdosi|Card sales
+ВозвратыНаличными|Возвращено наличными|Naqd qaytarildi|Cash returned
+ВозвратыНаКарты|Возвращено на карты|Kartaga qaytarildi|Returned to cards
+Чеков|Чеков|Çeklar soni|Receipts
+ПродажиМагазина|Продажи магазина|Dökon savdosi|Shop sales
+ИспользоватьМагазин|Использовать магазин|Dökondan foydalaniş|Use the shop
+РозничныеПродажи|Розничные продажи|Çakana savdo|Retail sales
+Кассир|Кассир|Kassir|Cashier
+# prices, discounts, bonuses
+УстановкаЦен|Установка цен|Narx belgilaş|Setting of prices
+Наценка|Наценка, %|Ustama, %|Markup, %
+ПрежняяЦена|Действующая цена|Hozirgi narx|Current price
+Скидки|Скидки|Çegirmalar|Discounts
+ГруппыПокупателей|Группы покупателей|Mijoz guruhlari|Groups of customers
+ГруппаПокупателя|Группа покупателя|Mijoz guruhi|Group of the customer
+НомерКарты|Номер карты|Karta raqami|Card number
+Действует|Действует|Işlaydi|In use
+СуммаОт|Чек от суммы|Çek summasi kamida|Receipt not less than
+ДатаНачала|Начало|Boşlaniş sanasi|From the day
+ДатаОкончания|Окончание|Tugaş sanasi|To the day
+ЧасНачала|С часа|Soatdan|From the hour
+ЧасОкончания|До часа|Soatgaça|To the hour
+Понедельник|Пн|Duşanba|Mon
+Вторник|Вт|Seşanba|Tue
+Среда|Ср|Çorşanba|Wed
+Четверг|Чт|Payşanba|Thu
+Пятница|Пт|Juma|Fri
+Суббота|Сб|Şanba|Sat
+Воскресенье|Вс|Yakşanba|Sun
+ОкруглениеЦен|Округлять цены до|Narxni yaxlitlaş|Round prices to
+ПроцентБонусов|Бонусы с покупки, %|Xariddan bonus, %|Bonuses of a purchase, %
+ДоляОплатыБонусами|Бонусами не больше, % чека|Bonus bilan köpi, çekning % i|With bonuses at most, % of a receipt
+БонусыПокупателей|Бонусы покупателей|Mijozlar bonusi|Bonuses of customers
+БонусыПокупателя|Бонусы покупателя|Mijoz bonusi|Bonuses of a customer
+СкидкиИБонусы|Скидки и бонусы|Çegirma va bonus|Discounts and bonuses
+СуммаСкидки|Скидка|Çegirma|Discount
+СуммаБонусов|Оплачено бонусами|Bonus bilan tölandi|Paid with bonuses
+ПравилоСкидки|Какая скидка|Qaysi çegirma|Which discount
+БонусыОплачено|Оплачено бонусами|Bonus bilan tölandi|Paid with bonuses
+БонусыНачислено|Начислено бонусов|Yiğilgan bonus|Bonuses earned

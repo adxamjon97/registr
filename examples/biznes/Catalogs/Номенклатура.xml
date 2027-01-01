@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="c31490c9-649b-5ed3-a26c-3731557380a9">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.Номенклатура" category="Object">
+				<xr:TypeId>09fbd6d8-e191-5bcc-8b27-9c1904ee9540</xr:TypeId>
+				<xr:ValueId>eb9d1137-d13c-5eab-bb76-b13cdb9552f5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.Номенклатура" category="Ref">
+				<xr:TypeId>e040d984-bc62-54d7-912b-a313448c5615</xr:TypeId>
+				<xr:ValueId>372ffe7d-05bc-5718-b3ef-ee9832d860b5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.Номенклатура" category="Selection">
+				<xr:TypeId>c6e010a5-7d79-542d-bd3f-a98974d4224b</xr:TypeId>
+				<xr:ValueId>d695bd47-1e3b-5c96-8c82-db44ead78c1c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.Номенклатура" category="List">
+				<xr:TypeId>a2d0ddfb-41e2-56ea-86dd-a2d8ee4a6696</xr:TypeId>
+				<xr:ValueId>62186b85-6bd4-57f6-a3d3-13c0696d9ca9</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.Номенклатура" category="Manager">
+				<xr:TypeId>69f17971-84df-5c8f-9ee4-100f43513f99</xr:TypeId>
+				<xr:ValueId>847d13a0-2b11-57b9-b3fd-f14a83a1ba4b</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Номенклатура</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Товары и услуги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar va xizmatlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Goods and services</v8:content></v8:item></Synonym><Hierarchical>true</Hierarchical><HierarchyType>HierarchyFoldersAndItems</HierarchyType><CodeLength>6</CodeLength><DescriptionLength>150</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects>
+			<Attribute uuid="27db67bf-5ead-5c10-a1bc-ae1b34623492"><Properties><Name>Артикул</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Артикул</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Artikul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Article</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>25</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="03f0da6b-58ee-5fef-81af-5e8b713d85e0"><Properties><Name>Штрихкод</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Штрихкод</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ştrix-kod</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Barcode</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>50</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="dbb62fb7-c970-5e8a-9ead-110288042995"><Properties><Name>ВидНоменклатуры</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kind</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыНоменклатуры</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="91e85645-ad41-5a33-8e5f-fedb46442ce1"><Properties><Name>Единица</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Единица</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ölçov birligi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Unit</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Единицы</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="8f531dbf-a765-5192-9f8d-1cd2ef92463b"><Properties><Name>СтавкаНДС</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ставка НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QQS stavkasi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>VAT rate</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыСтавокНДС</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="f1723b0d-a5f8-578b-b91c-97f65be6f47d"><Properties><Name>Фото</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Фото</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Rasm</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Photo</v8:content></v8:item></Synonym><Type><v8:Type>v8:ValueStorage</v8:Type></Type><Use>ForFolderAndItem</Use></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

@@ -385,7 +385,7 @@ impl Window {
     /// The chart over the table; false: there is no table under it.
     fn over(&mut self, ui: &mut Ui, l: &Look, i: &Interp, cook: &mut Cook, all: Rect, a: &mut Asks) -> bool {
         if self.pane.as_ref().is_none_or(|p| p.choice.show == Show::Table) { return true }
-        let l = if sheets::as_paper(ui) { look::of(false) } else { l };
+        let l = if sheets::as_paper(ui) { &look::LIGHT } else { l };
         let paper = sheets::paint(if l.dark { registr::chart::NIGHT.paper } else { [255; 3] });
         ui.painter().rect_filled(Rect::from_min_max(ui.cursor().min, all.max), 0.0, paper);
         // the lines over the table are the title of the chart
@@ -481,10 +481,11 @@ impl Window {
         resp.on_hover_text(t);
     }
     fn head(&mut self, ui: &mut Ui, l: &Look, i: &Interp, a: &mut Asks) {
+        let narrow = crate::phone::is_phone(ui.ctx());
         ui.horizontal(|ui| {
             ui.label(RichText::new(&self.r.title).font(bold(20.0)));
             let name = self.own.clone().unwrap_or_else(|| self.r.variants.iter().find(|v| v.0 == self.s.variant).map(|v| v.1.clone()).unwrap_or_default());
-            let b = drop(ui, l, &name, t!("Вариант отчёта"), ui.available_width() - if self.pane.is_some() { 396.0 } else { 284.0 } - if l.dark { 40.0 } else { 0.0 });
+            let b = drop(ui, l, &name, t!("Вариант отчёта"), if narrow { ui.available_width() } else { ui.available_width() - if self.pane.is_some() { 396.0 } else { 284.0 } - if l.dark { 40.0 } else { 0.0 } });
             let (mut to, mut mine, mut gone) = (None, None, None);
             egui::Popup::menu(&b).show(|ui| {
                 ui.set_min_width(260.0);
@@ -508,24 +509,31 @@ impl Window {
                 match self.r.read(i, &t, now, 0) { Ok(mut s) => { s.auto = self.s.auto; s.span = self.s.span.map(|x| s.span.map_or(x, |own| if own.unit == Unit::Free { x } else { x.turn(own.unit, now) })); self.own = Some(n); self.take(s); a.said = self.changed(i, false) } Err(x) => a.said = Some(x.text.clone()) }
             }
             if let Some(n) = gone { self.book.own.retain(|o| o.0 != n); if self.own.as_ref() == Some(&n) { self.own = None } a.said = self.keep(i) }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.s.auto { if icon_button(ui, l, icons::REFRESH_CW, t!("Обновить F5"), false).clicked() { self.again() } } else if main_button(ui, l, icons::PLAY, t!("Сформировать"), "F5").clicked() { self.again() }
-                if toggle(ui, l, icons::ZAP, t!("Авто"), if self.s.auto { t!("Отчёт обновляется сам при каждом изменении") } else { t!("Отчёт обновляется по кнопке «Сформировать»") }, self.s.auto).clicked() { self.s.auto = !self.s.auto; if self.s.auto && self.shown.as_ref().is_none_or(|s| !same(s, &self.s)) { self.again() } a.said = self.keep(i) }
-                if icon_button(ui, l, icons::SLIDERS_HORIZONTAL, t!("Настройки отчёта"), self.panel).clicked() { self.panel = !self.panel; a.said = self.keep(i) }
-                if self.doc.is_some() { let mut d = sheets::Done::default(); sheets::buttons(ui, l, &|| self.paper(), &self.r.title, true, &mut d); if d.print && self.bare() { a.said = Some(t!("Печатать нечего: данных нет").into()) } else { a.print |= d.print } if d.said.is_some() { a.said = d.said } }
-                if let Some(now) = self.pane.as_ref().map(|p| p.choice.show) {
-                    ui.add_space(4.0);
-                    let (r, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());
-                    ui.painter().vline(r.center().x, r.y_range(), Stroke::new(1.0, l.line));
-                    ui.add_space(4.0);
-                    if let Some(s) = chart::switch(ui, l, now) {
-                        if let Some(p) = &mut self.pane { p.choice.show = s }
-                        self.seek();
-                        a.said = self.sighted(i);
-                    }
-                }
-            });
+            if !narrow { ui.with_layout(Layout::right_to_left(Align::Center), |ui| self.tools(ui, l, i, narrow, a)); }
         });
+        if narrow { ui.allocate_ui_with_layout(vec2(ui.available_width(), 36.0), Layout::right_to_left(Align::Center), |ui| self.tools(ui, l, i, narrow, a)); }
+    }
+    /// What is done with the report, from the right; `narrow`: in a line of its own, without words.
+    fn tools(&mut self, ui: &mut Ui, l: &Look, i: &Interp, narrow: bool, a: &mut Asks) {
+        if self.s.auto { if icon_button(ui, l, icons::REFRESH_CW, t!("Обновить F5"), false).clicked() { self.again() } } else if main_button(ui, l, icons::PLAY, t!("Сформировать"), "F5").clicked() { self.again() }
+        let auto_hint = if self.s.auto { t!("Отчёт обновляется сам при каждом изменении") } else { t!("Отчёт обновляется по кнопке «Сформировать»") };
+        let auto = if narrow { icon_button(ui, l, icons::ZAP, auto_hint, self.s.auto) } else { toggle(ui, l, icons::ZAP, t!("Авто"), auto_hint, self.s.auto) };
+        if auto.clicked() { self.s.auto = !self.s.auto; if self.s.auto && self.shown.as_ref().is_none_or(|s| !same(s, &self.s)) { self.again() } a.said = self.keep(i) }
+        if icon_button(ui, l, icons::SLIDERS_HORIZONTAL, t!("Настройки отчёта"), self.panel).clicked() { self.panel = !self.panel; a.said = self.keep(i) }
+        if self.doc.is_some() { let mut d = sheets::Done::default(); sheets::buttons(ui, l, &|| self.paper(), &self.r.title, true, &mut d); if d.print && self.bare() { a.said = Some(t!("Печатать нечего: данных нет").into()) } else { a.print |= d.print } if d.said.is_some() { a.said = d.said } }
+        if let Some(now) = self.pane.as_ref().map(|p| p.choice.show) {
+            if !narrow {
+                ui.add_space(4.0);
+                let (r, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());
+                ui.painter().vline(r.center().x, r.y_range(), Stroke::new(1.0, l.line));
+                ui.add_space(4.0);
+            }
+            if let Some(s) = chart::switch(ui, l, now) {
+                if let Some(p) = &mut self.pane { p.choice.show = s }
+                self.seek();
+                a.said = self.sighted(i);
+            }
+        }
     }
     /// Another choice as a whole.
     fn take(&mut self, s: Setup) { self.s = s; self.cells.clear() }
@@ -540,7 +548,7 @@ impl Window {
         let mut cell = self.cells.remove(&key).unwrap_or_else(|| if f.ty.boolean && matches!(shown, Value::Undefined) { Cell { edit: Edit::Flag(false), bad: false } } else { registr::ui::cell(i, &shown, &f) });
         let typed = matches!(cell.edit, Edit::Text(_));
         let mut out = None;
-        let around = Around { hint: if typed && f.ty.date { t!("дд.мм.гггг") } else { t!("Все") }, note: None, wish: &|| Wish { metas: f.ty.refs.clone(), folders: Folders::Both, ..Wish::default() }, first: &|_| None, far: false, stand: crate::fields::Stand::Line, icon: "" };
+        let around = Around { hint: if typed && f.ty.date { t!("дд.мм.гггг") } else { t!("Все") }, note: None, wish: &|| Wish { metas: f.ty.refs.clone(), folders: Folders::Both, ..Wish::default() }, first: &|_| None, far: false, stand: crate::fields::Stand::Line, icon: "", looks: "" };
         if fields::editor(ui, l, i, Id::unique(("condition", place, &key)), &f, &mut cell, &around) == fields::Did::Changed && !matches!(cell.edit, Edit::Lost(_)) {
             match registr::ui::value(&cell.edit, &f) {
                 Some(v) => { let c = self.cond(at); c.value = Plain::of(&v); c.on = !c.value.empty() && !(typed && matches!(&cell.edit, Edit::Text(t) if t.trim().is_empty())); out = Some(typed) }
@@ -553,12 +561,14 @@ impl Window {
     fn clear(&mut self, at: At) { let c = self.cond(at); c.on = false; c.value = Plain::None; self.cells.clear() }
     /// The period and the conditions people change every time.
     fn quick(&mut self, ui: &mut Ui, l: &Look, i: &Interp, a: &mut Asks) {
-        const W: f32 = 176.0;
+        const USUAL: f32 = 176.0;
         let mut at: Vec<At> = (0..self.s.params.len()).map(At::Param).collect();
         at.extend((0..self.s.filter.len()).filter(|k| self.s.filter[*k].how == "Равно").map(At::Filter));
         let width = ui.available_width();
+        // two in a line of a phone
+        let one = if crate::phone::is_phone(ui.ctx()) { ((width - 12.0) / 2.0).floor() } else { USUAL };
         let first = if self.s.span.is_some() { 266.0 } else { 0.0 };
-        let fit = |used: f32| (((width - used + 12.0) / (W + 12.0)) as usize).max(1);
+        let fit = |used: f32| (((width - used + 12.0) / (one + 12.0)) as usize).max(usize::from(used == 0.0));
         let mut rows: Vec<Vec<At>> = vec![];
         let n = fit(first).min(at.len());
         rows.push(at.drain(..n).collect());
@@ -570,14 +580,14 @@ impl Window {
             ui.horizontal(|ui| {
                 if n == 0 { if let Some(s) = self.s.span { self.period(ui, l, i, s, a) } }
                 for at in row {
-                    ui.allocate_ui(vec2(W, 52.0), |ui| ui.vertical(|ui| {
+                    ui.allocate_ui(vec2(one, 52.0), |ui| ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
                         let c = self.cond(at).clone();
                         let t = self.r.title_of(&c.path);
                         ui.add(egui::Label::new(RichText::new(&t).size(SMALL).color(l.muted)).truncate());
                         ui.horizontal(|ui| {
                             let on = c.on && !c.value.empty();
-                            ui.allocate_ui(vec2(if on { W - 26.0 } else { W }, 32.0), |ui| if let Some(typed) = self.value(ui, l, i, at, "quick") { a.said = self.changed(i, typed) });
+                            ui.allocate_ui(vec2(if on { one - 26.0 } else { one }, 32.0), |ui| if let Some(typed) = self.value(ui, l, i, at, "quick") { a.said = self.changed(i, typed) });
                             if on && small(ui, l, icons::X, &t!("Очистить: {t}", t)).clicked() { self.clear(at); a.said = self.changed(i, false) }
                         });
                     }));

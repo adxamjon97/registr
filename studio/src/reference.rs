@@ -531,7 +531,7 @@ fn example(ui: &mut Ui, l: &Look, head: &str, t: &str, out: &mut Vec<Act>) {
     if button(&mut over, frame.right(), frame.top() + 2.0, icons::COPY, t!("Скопировать")) { ui.ctx().copy_text(t.into()) }
 }
 /// Code in a frame; `colours`: as the editor shows it, with a place for a button.
-fn code(ui: &mut Ui, l: &Look, t: &str, colours: bool) -> Rect {
+pub fn code(ui: &mut Ui, l: &Look, t: &str, colours: bool) -> Rect {
     Frame::NONE.fill(l.side).stroke(Stroke::new(1.0, l.line)).corner_radius(6.0).inner_margin(Margin { left: 10, right: if colours { 36 } else { 10 }, top: 8, bottom: 8 }).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.add(egui::Label::new(coloured(l, t, colours)).wrap());

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<InformationRegister uuid="527de834-2415-5435-890f-c26506022164">
+		<InternalInfo>
+			<xr:GeneratedType name="InformationRegisterRecord.СтавкиНалогов" category="Record">
+				<xr:TypeId>d228276b-b0fb-5658-92ab-2b76096f5810</xr:TypeId>
+				<xr:ValueId>2ae71d77-e15c-5053-ad79-f5fe0bedaa1a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterManager.СтавкиНалогов" category="Manager">
+				<xr:TypeId>9f71791e-3b96-5c88-a326-7c871f9e954f</xr:TypeId>
+				<xr:ValueId>3fa2fc47-7c4d-5fc4-a30e-bfb58710f434</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterSelection.СтавкиНалогов" category="Selection">
+				<xr:TypeId>ae8d0aac-d59d-5518-9f93-6242a42c6408</xr:TypeId>
+				<xr:ValueId>1f5220b6-a477-5d21-8d33-0c22f6a49b85</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterList.СтавкиНалогов" category="List">
+				<xr:TypeId>f991743b-bbd9-574a-a4de-232f91f35a53</xr:TypeId>
+				<xr:ValueId>d4164262-ae2a-51ac-8e54-838dadb60ba6</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordSet.СтавкиНалогов" category="RecordSet">
+				<xr:TypeId>f334f56e-3dac-5409-9485-6bb81ce41178</xr:TypeId>
+				<xr:ValueId>4d553a13-f5f4-59bc-8187-b3f207631550</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordKey.СтавкиНалогов" category="RecordKey">
+				<xr:TypeId>12ae251d-149c-5e7c-81e1-3e9a4ac66283</xr:TypeId>
+				<xr:ValueId>e87e9315-bf88-5c49-8fc5-aa93f0fafac5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordManager.СтавкиНалогов" category="RecordManager">
+				<xr:TypeId>98b71db0-b99a-59f1-ae78-5b54b767ce04</xr:TypeId>
+				<xr:ValueId>49a1e370-8ce8-5f0a-9241-b19beb41bb16</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СтавкиНалогов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ставки налогов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq stavkalari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Rates of taxes</v8:content></v8:item></Synonym><InformationRegisterPeriodicity>Day</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="fa95ee3b-03e3-5a3a-8bf3-d30fbde67fdb"><Properties><Name>Процент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Процент</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Foiz</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Percent</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>5</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="3bdc8185-130c-5405-bab4-113d3d3ae772"><Properties><Name>ВидНалога</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид налога</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Tax</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыНалогов</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+		</ChildObjects>
+	</InformationRegister>
+</MetaDataObject>

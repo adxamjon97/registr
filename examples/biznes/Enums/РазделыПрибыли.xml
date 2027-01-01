@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="bb86ea45-8b2d-5298-969f-9e7c1cb0f5c7">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.РазделыПрибыли" category="Ref">
+				<xr:TypeId>8fd5f3c4-c52d-59c5-a7c4-0c064100a93f</xr:TypeId>
+				<xr:ValueId>075d9e6e-ee49-5e42-bec6-4e1e7d035221</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.РазделыПрибыли" category="Manager">
+				<xr:TypeId>830bd8be-82cc-51c5-a759-0b309f2da27c</xr:TypeId>
+				<xr:ValueId>9ce6b9bb-368b-583d-8bce-e08e0064ecb9</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.РазделыПрибыли" category="List">
+				<xr:TypeId>3fce34c5-ee2e-5137-bf21-bbdfa44953a4</xr:TypeId>
+				<xr:ValueId>069749f7-c280-56d7-90d0-04fa28bc316e</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>РазделыПрибыли</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Разделы прибыли</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Foyda bölimlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sections of profit</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="16818739-8a9d-535d-9ebd-1dfbeda38b8e"><Properties><Name>Выручка</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Выручка, без НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Savdo tuşumi, QQSsiz</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sales, no VAT</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="6bcd3a24-4123-549e-a925-1091ecab35ba"><Properties><Name>СебестоимостьПродаж</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Себестоимость продаж</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sotilgan tovar tannarxi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cost of sales</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="45b9ddb4-8bc8-5be0-b978-2b53d9591b09"><Properties><Name>ПрочиеДоходы</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Прочие доходы</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Boşqa daromadlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Other income</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="b43b17d6-6d70-5349-93cd-5d1973d802e3"><Properties><Name>ПрочиеРасходы</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расходы компании</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya xarajatlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company expenses</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

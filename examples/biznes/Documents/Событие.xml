@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="3f17a943-1d28-5c32-abf3-00477565dfe6">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.Событие" category="Object">
+				<xr:TypeId>93d5446f-e750-512d-abe0-f40a4ad9941a</xr:TypeId>
+				<xr:ValueId>048bee5d-de95-5efd-8f13-0b3f7b67b75c</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.Событие" category="Ref">
+				<xr:TypeId>c91b8019-7d0d-5eda-8fb6-6c1eacee7597</xr:TypeId>
+				<xr:ValueId>94464828-1d8d-516b-bfbb-f948aafe0151</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.Событие" category="Selection">
+				<xr:TypeId>0bcb6bad-64a1-5e05-b524-c762e56a2c21</xr:TypeId>
+				<xr:ValueId>dc7bd73d-d6ed-5635-bb71-2e90c99d90f7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.Событие" category="List">
+				<xr:TypeId>af2dff57-2c27-5cec-8892-266587643de8</xr:TypeId>
+				<xr:ValueId>0f9483dc-ec4e-553e-9dbe-a4255c7637c5</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.Событие" category="Manager">
+				<xr:TypeId>0a6f6560-566a-536c-b34a-af858c8b02e8</xr:TypeId>
+				<xr:ValueId>da037a55-a2a0-51d1-a679-1b719a735730</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Событие</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Задачи и звонки</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Vazifa va qönğiroqlar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Tasks and calls</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><BasedOn><xr:Item xsi:type="xr:MDObjectRef">Document.Сделка</xr:Item><xr:Item xsi:type="xr:MDObjectRef">Document.ЗаказПокупателя</xr:Item></BasedOn><DefaultObjectForm>Document.Событие.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.Событие.Form.ФормаСписка</DefaultListForm><Posting>Deny</Posting><RegisterRecords></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="5e554326-dafe-5dd9-9e00-21448096b43c"><Properties><Name>ВидСобытия</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kind</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыСобытий</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="0319e858-3bbd-5dad-890c-9efc2c0f360d"><Properties><Name>Тема</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Тема</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mavzu</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Subject</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>150</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="8d347339-d422-5d1c-85d3-efb02fb3e371"><Properties><Name>Срок</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Срок</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Muddat</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Due</v8:content></v8:item></Synonym><Type><v8:Type>xs:dateTime</v8:Type><v8:DateQualifiers><v8:DateFractions>DateTime</v8:DateFractions></v8:DateQualifiers></Type><FillChecking>ShowError</FillChecking><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="05b9d980-af2e-5a3b-aa16-6c6892b0d76b"><Properties><Name>Контрагент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Контрагент</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kontragent</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Partner</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Контрагенты</v8:Type></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="38b510a1-4858-5bfa-b9fb-88edef3c2a05"><Properties><Name>Сделка</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сделка</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bitim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Deal</v8:content></v8:item></Synonym><Type><v8:Type>cfg:DocumentRef.Сделка</v8:Type></Type><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="ccb6d7c5-7355-5dde-8c49-6c2c12794394"><Properties><Name>Выполнено</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Выполнено</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bajarildi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Done</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="1b38a5e8-6d5b-5199-bc82-4c3e1d394c31"><Properties><Name>Результат</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Результат</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Natija</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Result</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="66a1ce19-f904-5301-960f-d3f6cfa6bae8"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="0c580aa4-ad96-52bf-a502-0c448f6cc813"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Izoh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comment</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<Form>ФормаДокумента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

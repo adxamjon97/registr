@@ -83,7 +83,7 @@ fn doubtful_places_are_passed_over() {
 
 #[test]
 fn our_own_configurations_keep_them() {
-    for name in ["savdo", "markaz"] {
+    for name in ["savdo", "biznes", "markaz"] {
         let root = Path::new("examples").join(name);
         if !root.exists() { continue }
         let (modules, findings) = standards::whole(&root);

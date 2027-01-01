@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<CommonForm uuid="3b94023b-84ce-56f7-94e8-3e95d3fb1d10">
+		<Properties><Name>РабочееМестоКассира</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Касса</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kassa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Till</v8:content></v8:item></Synonym><FormType>Managed</FormType></Properties>
+	</CommonForm>
+</MetaDataObject>

@@ -173,7 +173,7 @@ pub fn buttons(ui: &mut Ui, l: &Look, make: &dyn Fn() -> Option<Rc<Obj>>, title:
         let Some(o) = make() else { return };
         let Some(s) = sheet(&o) else { return };
         let r = registr::sheet_out::save_sheet(s, &kind, title).and_then(|b| std::fs::write(&p, b).map_err(|e| format!("{}: {e}", p.display())));
-        done.said = Some(match r { Ok(()) => t!("Сохранено: {file}", file = p.display()), Err(x) => x });
+        done.said = Some(match r { Ok(()) => t!("Сохранено: {file}", file = crate::saving::shown(&p)), Err(x) => x });
     }
 }
 /// Cells as a table: other programs put it into cells.

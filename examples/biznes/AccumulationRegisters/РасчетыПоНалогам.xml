@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="347bf96c-9be8-5bb8-acef-b0ae7fe1fa09">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.РасчетыПоНалогам" category="Record">
+				<xr:TypeId>d885b88c-e1cc-5508-be02-8055b8d14ddc</xr:TypeId>
+				<xr:ValueId>95ff7462-8bf2-557f-ab59-354ad053174b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.РасчетыПоНалогам" category="Manager">
+				<xr:TypeId>66e109ce-4059-5356-ae45-69e242b5a7c5</xr:TypeId>
+				<xr:ValueId>1932a44d-7131-590b-976d-e79eab32e428</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.РасчетыПоНалогам" category="Selection">
+				<xr:TypeId>b715e3eb-8dc9-5502-ba26-68dfe3f332e3</xr:TypeId>
+				<xr:ValueId>38208076-4dc7-52bc-9942-72faa8810313</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.РасчетыПоНалогам" category="List">
+				<xr:TypeId>90efce97-a570-59ec-82db-3ad6b46e0666</xr:TypeId>
+				<xr:ValueId>25cb4d71-b418-543a-965d-428f51e35fae</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.РасчетыПоНалогам" category="RecordSet">
+				<xr:TypeId>27bc73fa-4748-575d-ba86-657c4d6f18dc</xr:TypeId>
+				<xr:ValueId>39a5bcc7-5a25-5efd-b651-e11e9e65688a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.РасчетыПоНалогам" category="RecordKey">
+				<xr:TypeId>012563a8-1691-552b-9cf1-7a9d5c110ed6</xr:TypeId>
+				<xr:ValueId>c083d33d-7745-5d50-88c6-1aad386869ef</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>РасчетыПоНалогам</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расчёты по налогам</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliqlar böyiça hisob-kitob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Settlements of taxes</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="695a83a3-2525-5510-b2ca-b5309db8004c"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="dd521d1f-704a-57e6-9e60-d73e52c04a7a"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Dimension>
+			<Dimension uuid="283a5f6d-93a0-53f8-a292-d266d2391b8b"><Properties><Name>ВидНалога</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид налога</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Tax</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыНалогов</v8:Type></Type></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

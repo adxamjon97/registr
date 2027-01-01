@@ -1,5 +1,6 @@
 //! A form of the configuration on the screen: elements of `Form.xml` in the look of the program.
 use crate::{icons, signs};
+use crate::phone;
 use crate::look::{self, Look, ROW, SMALL, TEXT, bold, caption, icon, icon_button, link, main_button, plain_button, sans, text};
 use crate::sheets;
 use crate::fields::{self, Around, Did};
@@ -23,6 +24,7 @@ mod days;
 mod hands;
 mod bar;
 mod place;
+mod tiles;
 
 /// What the person did; it runs after the drawing, because a module may change the form.
 enum Act { /** Rows have come to a table that stands on none. */ First(usize), /** A block of a graphical scheme, or an empty place; pressed twice. */ Block(usize, Option<usize>, bool), /** An area of a map is pressed; the others stay chosen. */ Area(usize, u32, bool), /** A point and a series of a chart, taken with two clicks. */ Part(usize, usize, usize), /** Days of a calendar are chosen; one is taken with two clicks. */ Days(usize, Vec<i64>), Day(usize, i64), Press(usize), /** A formatted document has got another text. */ Retype(usize, String), /** The text of a field changes. */ Typing(usize, String), Command(&'static str), /** A command by its whole name. */ Given(String), /** A standard command of a table. */ Table(usize, &'static str), /** A field becomes empty. */ Clear(usize, Option<usize>), /** What a field shows is opened. */ Show(usize, Option<usize>), /** Rows up to this one are chosen; one more is, or is not. */ Range(usize, usize), Turn(usize, usize), /** A branch of a tree opens or shuts. */ Branch(usize, usize), /** By a column of a list. */ Sort(usize, usize, bool), /** A link in a title. */ Follow(usize, String), /** Something new on the basis of this. */ Make(usize), /** A command of the configuration. */ Own(usize), Enter(usize, Option<usize>, Value), Stand(usize, usize), Open(usize, Option<usize>), Add(usize), Drop(usize), Page(usize, usize), Start(usize, Option<usize>, Option<usize>), Chosen(usize), Detail(usize, usize, usize), /** `Расшифровка` of a part of a drawing. */ Drawn(usize, Value) }
@@ -84,19 +86,47 @@ fn sign(command: &str, title: &str) -> &'static str {
         "ListSettings" => icons::SLIDERS_HORIZONTAL,
         "uses" => icons::LINK,
         "link" => icons::SHARE_2,
-        _ => match title.to_lowercase().split_whitespace().next().unwrap_or("") {
+        _ => match title.to_lowercase().split_whitespace().next().unwrap_or("").trim_end_matches(',') {
             "печать" | "напечатать" | "распечатать" | "print" | "çop" => icons::PRINTER,
             "провести" => icons::CIRCLE_CHECK,
             "обновить" => icons::REFRESH_CW,
             "удалить" => icons::TRASH_2,
-            "добавить" | "создать" => icons::PLUS,
+            "добавить" | "создать" | "новая" | "новый" | "yangi" | "new" => icons::PLUS,
             "найти" => icons::SEARCH,
+            "очистить" | "tozalaş" | "clear" => icons::ERASER,
+            "оплата" | "оплатить" | "tölaş" | "tölov" | "pay" | "payment" => icons::CREDIT_CARD,
             "рассчитать" | "пересчитать" | "calculate" => icons::CALCULATOR,
-            _ => "",
+            "наличные" | "naqd" | "cash" => icons::BANKNOTE,
+            "карта" | "karta" | "card" => icons::CREDIT_CARD,
+            "возврат" | "вернуть" | "qaytariş" | "return" => icons::UNDO_2,
+            "оплачено" | "tölandi" | "paid" => icons::CHECK,
+            _ => shift_sign(title),
         },
     }
 }
+/// What opens and closes a shift of a till: the verb is not always the first word.
+fn shift_sign(title: &str) -> &'static str {
+    match title.to_lowercase().as_str() {
+        "открыть смену" | "новая смена" | "smenani oçiş" | "yangi smena" | "open the shift" | "new shift" => icons::LOCK_OPEN,
+        "закрыть смену" | "smenani yopiş" | "close the shift" => icons::LOCK,
+        _ => "",
+    }
+}
 
+/// So many rows of a table are looked through for the widest figure.
+const MEASURED: usize = 50;
+/// Widths of columns: each has its part of the room, but not less than it needs; the others give that up.
+fn shares(parts: &[f32], needs: &[f32], room: f32) -> Vec<f32> {
+    let mut fixed = vec![false; parts.len()];
+    loop {
+        let taken: f32 = needs.iter().zip(&fixed).filter(|(_, fixed)| **fixed).map(|(need, _)| need).sum();
+        let free: f32 = parts.iter().zip(&fixed).filter(|(_, fixed)| !**fixed).map(|(part, _)| part).sum();
+        let share = |part: f32| (room - taken).max(0.0) * part / free.max(f32::MIN_POSITIVE);
+        let tight: Vec<usize> = (0..parts.len()).filter(|k| !fixed[*k] && share(parts[*k]) < needs[*k]).collect();
+        if tight.is_empty() { return (0..parts.len()).map(|k| if fixed[k] { needs[k] } else { share(parts[k]) }).collect() }
+        tight.into_iter().for_each(|k| fixed[k] = true);
+    }
+}
 impl Managed {
     pub fn new(f: Rc<Obj>) -> Managed { Managed { f, typed: HashMap::new(), marked: HashMap::new(), sought: Default::default(), hints: HashMap::new(), days: HashMap::new(), maps: HashMap::new(), routes: HashMap::new(), papers: HashMap::new(), charts: HashMap::new(), views: HashMap::new(), over: HashMap::new(), far: None, error: None, acts: vec![], spots: vec![], drawn: None, clash: None, uses: None, map: None, items: vec![], find: String::new(), reveal: false, hands: Default::default(), rules: vec![], look: HashMap::new(), pictures: Default::default(), go: None, note: None, link: None, small: false, room: 0.0, apart: false } }
     pub fn dirty(&self) -> bool { form(&self.f).dirty.get() || !self.typed.is_empty() }
@@ -257,22 +287,29 @@ impl Managed {
         let map = kept.and_then(|x| crate::running::way(ui, i, x));
         if self.small { self.small_head(ui, l, i, &std, &made, &own, &more) } else { ui.horizontal(|ui| {
             if !root { back = icon_button(ui, l, icons::ARROW_LEFT, t!("Назад Esc"), false).clicked() }
-            look::trail(ui, l, way);
+            // a phone keeps its line for the name: the arrow goes the same way, and rare things wait for a wider window
+            let is_phone = phone::is_phone(ui.ctx());
+            let map = map.filter(|_| !is_phone);
+            let kept = kept.filter(|_| !is_phone);
+            if !is_phone { look::trail(ui, l, way) }
             // without place buttons are pictures
             let tight = ui.available_width() < 640.0;
+            let is_footed = is_phone && !std.is_empty();
+            let std: Vec<(&'static str, &'static str)> = if is_footed { std[1..].iter().copied().filter(|(command, _)| *command != "Post").collect() } else { std.clone() };
             let small = |c: &str, t: &str| c == "Write" || tight && !sign(c, t).is_empty();
             let link = if tight || std.is_empty() { None } else { i.form_link(&self.f) };
-            let right = std.iter().enumerate().map(|(n, s)| if n > 0 && small(s.0, s.1) { 40.0 } else { ui.painter().layout_no_wrap(s.1.into(), bold(TEXT), l.text).size().x + if n == 0 { 56.0 } else if sign(s.0, s.1).is_empty() { 36.0 } else { 58.0 } }).sum::<f32>();
+            let right = std.iter().enumerate().map(|(n, s)| if (n > 0 || is_footed) && small(s.0, s.1) { 40.0 } else { ui.painter().layout_no_wrap(s.1.into(), bold(TEXT), l.text).size().x + if n == 0 { 56.0 } else if sign(s.0, s.1).is_empty() { 36.0 } else { 58.0 } }).sum::<f32>();
             ui.allocate_ui_with_layout(vec2((ui.available_width() - right - if doc.is_some() { 40.0 } else { 0.0 } - if kept.is_some() { 40.0 } else { 0.0 } - if map.is_some() { 40.0 } else { 0.0 } - if link.is_some() { 40.0 } else { 0.0 } - if menu { 40.0 } else { 0.0 } - if self.dirty() && !root { 80.0 } else { 16.0 }).max(80.0), 32.0), Layout::left_to_right(Align::Center), |ui| {
-                let words = look::fitting(ui, i.form_title(&self.f), 20.0, ui.available_width(), || i.form_title_short(&self.f));
-                ui.add(egui::Label::new(RichText::new(words).font(bold(20.0))).truncate())
+                let size = if is_phone { 17.0 } else { 20.0 };
+                let words = look::fitting(ui, i.form_title(&self.f), size, ui.available_width(), || i.form_title_short(&self.f));
+                ui.add(egui::Label::new(RichText::new(words).font(bold(size))).truncate())
             });
             if let Some(p) = doc { let words = ui.available_width() > right + 230.0; look::posted(ui, l, p, words) }
             if self.dirty() && !root && ui.available_width() > right + 70.0 { caption(ui, l, t!("изменён")) }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
               if menu { match noted(i, Place::Form(&self.f), others(ui, l, i, &made, &own, &more)) { Some(Other::Make(m)) => self.acts.push(Act::Make(m)), Some(Other::Own(k)) => self.acts.push(Act::Own(k)), Some(Other::Command(c)) => self.acts.push(Act::Command(c)), None => {} } }
               for (n, (c, t)) in std.iter().enumerate() {
-                let r = if n == 0 { main_button(ui, l, if matches!(*c, "Create") { icons::PLUS } else { icons::CHECK }, t, if *c == "Create" { "Ins" } else { "Ctrl+Enter" }) } else if *c == "Write" { icon_button(ui, l, icons::SAVE, t!("Записать Ctrl+S"), false) } else if small(c, t) { icon_button(ui, l, sign(c, t), t, false) } else { plain_button(ui, l, sign(c, t), t, "") };
+                let r = if n == 0 && !is_footed { main_button(ui, l, if matches!(*c, "Create") { icons::PLUS } else { icons::CHECK }, t, if *c == "Create" { "Ins" } else { "Ctrl+Enter" }) } else if *c == "Write" { icon_button(ui, l, icons::SAVE, t!("Записать Ctrl+S"), false) } else if small(c, t) { icon_button(ui, l, sign(c, t), t, false) } else { plain_button(ui, l, sign(c, t), t, "") };
                 if r.clicked() { self.acts.push(Act::Command(c)) }
                 if n + 1 == std.len() { if let Some(t) = &link { if icon_button(ui, l, icons::SHARE_2, t!("Скопировать ссылку"), false).clicked() { self.link = Some(t.clone()) } } if let Some(x) = kept { if icon_button(ui, l, icons::LINK, t!("Где используется"), false).clicked() { self.uses = Some(x) } } if let Some(p) = map { if icon_button(ui, l, icons::WORKFLOW, t!("Карта"), false).clicked() { self.map = Some(p) } } }
               }
@@ -291,6 +328,11 @@ impl Managed {
             ui.add_space(8.0);
         }
         if let Some(b) = bar { if !self.kids(b).is_empty() { self.item(ui, l, i, b); ui.add_space(8.0) } }
+        // on a phone the first command stands under the thumb
+        if let Some((command, words)) = std.first().filter(|_| !self.small && self.drawn.is_none() && phone::is_phone(ui.ctx())) {
+            let sign = if *command == "Create" { icons::PLUS } else { icons::CHECK };
+            if phone::foot(ui, "managed", |ui| phone::wide_button(ui, l, sign, words)).clicked() { self.acts.push(Act::Command(command)) }
+        }
         let area = ScrollArea::vertical().id_salt(("form", &form(&self.f).id));
         if self.small { area.auto_shrink([false, true]).max_height(self.room) } else { area.auto_shrink([false, self.drawn.is_some()]).vscroll(self.drawn.is_none()) }.show(ui, |ui| {
             let bottom = if self.drawn.is_some() { 0.0 } else if self.small { ui.cursor().top() + self.room } else { ui.clip_rect().bottom() };
@@ -377,7 +419,7 @@ impl Managed {
                     return
                 }
                 let tip = format!("{} {}", self.tip(k), self.key_of(k)).trim().to_string();
-                let r = ui.add_enabled_ui(x.enabled, |ui| if let Some(r) = self.picture_button(ui, l, i, k, &t, &tip) { r } else if x.main { main_button(ui, l, icons::CHECK, &t, &tip) } else if x.link { ui.add(egui::Label::new(self.styled_text(l, k, &t, l.acc)).sense(Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand) } else { plain_button(ui, l, self.button_sign(k, &t), &t, &tip) }).inner;
+                let r = ui.add_enabled_ui(x.enabled, |ui| if self.is_large(k) { self.large_button(ui, l, i, k, &t, &tip) } else if let Some(r) = self.picture_button(ui, l, i, k, &t, &tip) { r } else if x.main { main_button(ui, l, if self.button_sign(k, &t) == icons::PLUS { icons::PLUS } else { icons::CHECK }, &t, &tip) } else if x.link { ui.add(egui::Label::new(self.styled_text(l, k, &t, l.acc)).sense(Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand) } else { plain_button(ui, l, self.button_sign(k, &t), &t, &tip) }).inner;
                 if r.clicked() { self.acts.push(Act::Press(k)) }
             }
             What::Picture if self.picture(ui, l, i, k) => {}
@@ -426,6 +468,11 @@ impl Managed {
                 self.value_picture(ui, l, i, k, None, r);
                 if resp.clicked() { self.acts.push(Act::Press(k)) }
             }
+            What::Other if self.is_meter(k) => {
+                if x.title_at != TitleAt::None { let title = i.title_of(&self.f, k); ui.label(self.styled_title(l, i, k, &title, l.muted)); }
+                let (place, _) = ui.allocate_exact_size(vec2(ui.available_width().min(FIELD), 32.0), Sense::hover());
+                self.meter(ui, l, i, k, None, place);
+            }
             What::Other => {
                 let t = match x.tag.as_str() { "SpreadSheetDocumentField" | "ПолеТабличногоДокумента" => t!("Табличный документ"), "HTMLDocumentField" | "ПолеHTMLДокумента" => t!("HTML-документ"), "ChartField" => t!("Диаграмма"), "PictureField" | "ПолеКартинки" => t!("Картинка"), "TextDocumentField" | "ПолеТекстовогоДокумента" => t!("Текстовый документ"), t => t };
                 Frame::NONE.stroke(Stroke::new(1.0, l.line)).corner_radius(6.0).inner_margin(12).show(ui, |ui| { ui.set_width(ui.available_width()); caption(ui, l, &t!("{t}: эта версия ещё не показывает такие поля", t)) });
@@ -435,12 +482,25 @@ impl Managed {
                 if x.what == What::Check {
                     let (tip, all) = (self.tip(k), ui.available_width());
                     let text = self.styled_title(l, i, k, &title, l.text).size(TEXT);
-                    place::row(ui, &[22.0, (all - 26.0).max(20.0)], 4.0, |ui, n| if n == 0 { self.edit(ui, l, i, k, None) } else { ui.add_space(7.0); let r = ui.add(egui::Label::new(text.clone()).wrap()); if !tip.is_empty() { r.on_hover_text(&tip); } });
+                    // a switch stands at the right edge when its words are at the left
+                    if self.is_switch(k) && x.title_at == TitleAt::Left {
+                        place::row(ui, &[(all - place::SWITCH - 8.0).max(20.0), place::SWITCH], 8.0, |ui, n| if n == 1 { self.edit(ui, l, i, k, None) } else { ui.add_space(7.0); let words = ui.add(egui::Label::new(text.clone()).wrap()); if !tip.is_empty() { words.on_hover_text(&tip); } });
+                        return
+                    }
+                    let mark = if self.is_switch(k) { place::SWITCH + 4.0 } else { 22.0 };
+                    place::row(ui, &[mark, (all - mark - 4.0).max(20.0)], 4.0, |ui, n| if n == 0 { self.edit(ui, l, i, k, None) } else { ui.add_space(7.0); let r = ui.add(egui::Label::new(text.clone()).wrap()); if !tip.is_empty() { r.on_hover_text(&tip); } });
                     return
                 }
                 // only this field is narrow, what stands under it is not
                 ui.vertical(|ui| {
                     if x.stretch != Some(true) && !x.multiline && ui.available_width() > FIELD { ui.set_max_width(FIELD) }
+                    let is_right = x.what == What::Label && matches!(registr::shown::word(&x, "горизонтальноеположение"), "Право" | "Right");
+                    if x.title_at == TitleAt::Left && (self.large(k) || is_right) && !title.is_empty() {
+                        // a large figure at the right of its name, as on a receipt
+                        let named = self.styled_title(l, i, k, &title, l.text);
+                        ui.horizontal(|ui| { ui.label(named); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| self.edit(ui, l, i, k, None)) });
+                        return
+                    }
                     if !title.is_empty() { let need = i.path_field(&self.f, &x.path).is_some_and(|f| f.0.required); let r = ui.label(self.styled_title(l, i, k, &format!("{title}{}", if need { " *" } else { "" }), l.muted)); let tip = self.tip(k); if !tip.is_empty() { r.on_hover_text(tip); } ui.add_space(2.0) }
                     self.edit(ui, l, i, k, None)
                 });
@@ -457,6 +517,7 @@ impl Managed {
     fn edit(&mut self, ui: &mut Ui, l: &Look, i: &Interp, k: usize, row: Option<usize>) {
         let x = self.items[k].clone();
         if self.is_picture(k) { let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), if x.link { Sense::click() } else { Sense::hover() }); self.value_picture(ui, l, i, k, row, r); if resp.clicked() { self.acts.push(Act::Press(k)) } return }
+        if self.is_meter(k) { let (place, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover()); return self.meter(ui, l, i, k, row, place) }
         let Some((mut f, _)) = i.item_field(&self.f, k) else { ui.add_sized([ui.available_width(), 32.0], egui::Label::new(RichText::new("—").color(l.muted))).on_hover_text(t!("Нет таких данных в этой версии")); return };
         f.title = i.title_of(&self.f, k);
         let is = |g: fn(&registr::choice::Rule) -> Option<bool>| f.rule.as_ref().and_then(|r| g(r));
@@ -493,7 +554,8 @@ impl Managed {
             let pad = if x.what == What::Label && row.is_none() { 0.0 } else if sign.is_empty() { 10.0 } else { fields::LEFT as f32 };
             let r = if pad > 10.0 { Rect::from_min_max(pos2(r.left() + pad - 10.0, r.top()), r.max) } else { r };
             let pad = pad.min(10.0);
-            if d != Default::default() { Managed::cell_text(ui, l, if pad > 0.0 { r } else { r.expand2(vec2(10.0, 0.0)) }, &t, &d, f.ty.num.is_some() && row.is_some(), c) } else if f.ty.num.is_some() && row.is_some() { let g = ui.painter().layout_no_wrap(t.clone(), sans(TEXT), c); ui.painter().galley(pos2(r.right() - pad - g.size().x, r.center().y - g.size().y / 2.0), g, c); } else { text(ui, pos2(r.left() + pad, r.center().y), &t, sans(TEXT), c, r.width() - pad); }
+            let is_right = row.is_some() && f.ty.num.is_some() || matches!(registr::shown::word(&x, "горизонтальноеположение"), "Право" | "Right");
+            if d != Default::default() { Managed::cell_text(ui, l, if pad > 0.0 { r } else { r.expand2(vec2(10.0, 0.0)) }, &t, &d, is_right, c) } else if is_right { let g = ui.painter().layout_no_wrap(t.clone(), sans(TEXT), c); ui.painter().galley(pos2(r.right() - pad - g.size().x, r.center().y - g.size().y / 2.0), g, c); } else { text(ui, pos2(r.left() + pad, r.center().y), &t, sans(TEXT), c, r.width() - pad); }
             // a hint that says what is seen already only covers the next field
             let cut = ui.painter().layout_no_wrap(t.clone(), sans(TEXT), c).size().x > r.width() - pad;
             if (if cut { resp.on_hover_text(t) } else { resp }).clicked() && x.link { self.acts.push(Act::Press(k)) }
@@ -504,8 +566,14 @@ impl Managed {
         // a mark nobody may change is seen and not pressed
         if let (What::Check, false, Value::Bool(b)) = (x.what, can, &v) {
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+            if self.is_switch(k) { place::switch(ui, l, pos2(if row.is_some() { r.center().x } else { r.left() + place::SWITCH / 2.0 }, r.center().y), *b, false); return }
             place::mark(ui, l, if row.is_some() { r.center().x } else { r.left() + 8.0 }, r.center().y, *b);
             return
+        }
+        if let (true, Value::Bool(is_on)) = (self.is_switch(k), &v) {
+            let (place, _) = ui.allocate_exact_size(vec2(ui.available_width().max(place::SWITCH), 32.0), Sense::hover());
+            let middle = pos2(if row.is_some() { place.center().x } else { place.left() + place::SWITCH / 2.0 }, place.center().y);
+            return self.switch(ui, l, i, k, row, middle, *is_on)
         }
         let list = i.choice_list(&self.f, k);
         if !list.is_empty() {
@@ -534,7 +602,9 @@ impl Managed {
                     if r.changed() { Did::Changed } else { Did::No }
                 } else {
                     let o = &self.f;
-                    let around = Around { hint: "", note: self.hands.why.get(&key).or_else(|| self.marked.get(&key)).or_else(|| self.hints.get(&key)).map(String::as_str), wish: &|| i.item_wish(o, k, row, &f), first: &|w| i.item_first(o, w), far: true, stand: if row.is_some() { fields::Stand::Cell } else { fields::Stand::Form }, icon: sign };
+                    let hint = x.look.iter().rev().find(|look| look.0 == "подсказкаввода").map(|look| i.text(&look.1).unwrap_or_default()).filter(|_| row.is_none()).unwrap_or_default();
+                    let looks = if f.ty.date && !x.format.is_empty() { i.show_text(o, k, row) } else { String::new() };
+                    let around = Around { hint: &hint, note: self.hands.why.get(&key).or_else(|| self.marked.get(&key)).or_else(|| self.hints.get(&key)).map(String::as_str), wish: &|| i.item_wish(o, k, row, &f), first: &|w| i.item_first(o, w), far: true, stand: if row.is_some() { fields::Stand::Cell } else { fields::Stand::Form }, icon: sign, looks: &looks };
                     fields::editor(ui, l, i, id, &f, &mut c, &around)
                 }
             }).inner);
@@ -631,6 +701,7 @@ impl Managed {
         if !matches!(x.title_at, TitleAt::None | TitleAt::Auto) && !x.title.is_empty() { ui.label(RichText::new(&x.title).font(bold(TEXT))); ui.add_space(4.0) }
         if let Some(b) = x.bar { if !self.kids(b).is_empty() { self.item(ui, l, i, b); ui.add_space(6.0) } }
         if list && (n > 10 && !self.small || self.hands.seek || !self.find.is_empty() || !self.sought.0.is_empty()) { let t = format!("find{k}"); ui.horizontal(|ui| { ui.set_max_width(320.0); look::field(ui, l, &t, t!("Найти в списке"), &mut self.find) }); ui.add_space(6.0) }
+        if let Some(tiling) = self.tiling(i, k) { return self.tiles(ui, l, i, k, tiling, n, bottom) }
         let cols = self.columns(k);
         if cols.is_empty() { if self.drawn.is_some() { self.nothing(ui, l) } return }
         if list { self.filters(ui, l, i, k, &cols) }
@@ -644,14 +715,21 @@ impl Managed {
         let banned = |c: &str| x.bans.iter().any(|b| b == c);
         let (adds, dels) = (can && x.autofill && !banned("add"), can && !banned("delete"));
         let del = if dels { 32.0 } else { 0.0 };
-        let full = ui.available_width().max(part.len() as f32 * 70.0 + del);
-        let sum: f32 = part.iter().sum();
+        // a figure that is typed in must be seen whole: a cut one looks like another figure
+        let figure = |c: usize| (0..n.min(MEASURED)).map(|row| ui.painter().layout_no_wrap(i.show_text(&self.f, c, Some(row)), sans(TEXT), l.text).size().x + 32.0).fold(0.0, f32::max);
+        let need: Vec<f32> = f.iter().zip(&cols).map(|(f, c)| if can && f.as_ref().is_some_and(|f| f.ty.num.is_some()) { figure(*c) } else { 0.0 }).chain(made.iter().map(|_| 0.0)).collect();
+        let full = ui.available_width().max(part.iter().zip(&need).map(|(_, need)| need.max(70.0)).sum::<f32>() + del);
         let mut edge = vec![0.0];
-        for p in &part { edge.push(edge.last().unwrap_or(&0.0) + (full - del) * p / sum) }
+        for wide in shares(&part, &need, full - del) { edge.push(edge.last().unwrap_or(&0.0) + wide) }
         let twigs = i.twigs(&self.f, k);
+        let cards = (phone::is_phone(ui.ctx()) && self.drawn.is_none() && twigs.is_none() && cols.len() > 1).then(|| {
+            let names: Vec<(&str, bool)> = f.iter().zip(&cols).map(|(f, c)| f.as_ref().map_or((self.items[*c].name.as_str(), false), |f| (f.low.as_str(), f.ty.num.is_some()))).collect();
+            phone::order(&names)
+        });
+        let full = if cards.is_some() { ui.available_width() } else { full };
         let mut draw = |ui: &mut Ui| {
             ui.set_width(full);
-            let head = !x.look.iter().any(|x| x.0 == "шапка" && matches!(x.1, Value::Bool(false)));
+            let head = cards.is_none() && !x.look.iter().any(|x| x.0 == "шапка" && matches!(x.1, Value::Bool(false)));
             let r = if head { ui.allocate_exact_size(vec2(full, ROW), Sense::hover()).0 } else { Rect::from_min_size(ui.cursor().min, vec2(full, 0.0)) };
             if head { for (c, w) in cols.iter().enumerate().map(|(n, c)| (n, *c)).zip(edge.windows(2)) {
                 let t = if self.items[c.1].title_at == TitleAt::None { String::new() } else if f[c.0].as_ref().is_some_and(|f| f.low == "номерстроки") { "№".into() } else { i.title_of(&self.f, c.1) };
@@ -695,7 +773,7 @@ impl Managed {
             let len = some.as_ref().map_or_else(|| folds.len(n), |s| s.len());
             if n > 0 && x.row.is_none() { self.acts.push(Act::First(k)) }
             if len == 0 { ui.add_space(8.0); caption(ui, l, if list && i.list_bar(&self.f, k).on() { t!("За этот период и с этим отбором ничего нет") } else if n > 0 || !self.find.trim().is_empty() { t!("Ничего не найдено") } else if list { t!("Пока ничего нет") } else { t!("Нет строк") }); ui.add_space(8.0) }
-            let high = if can { 40.0 } else { LINE };
+            let high = match &cards { Some(order) if can => phone::Card::high(order.len()), Some(_) => phone::ROW, None => if can { 40.0 } else { LINE } };
             let foot = if adds { 40.0 } else { 0.0 };
             let rest = bottom - ui.cursor().top() - foot - total - 8.0;
             let max = if self.small { rest.max(3.0 * high) } else if rest > 200.0 { rest } else if x.height > 0.0 { x.height * high } else { 10.0 * high };
@@ -714,6 +792,16 @@ impl Managed {
                 if let Some(c) = ground { ui.painter().rect_filled(rect, 0.0, c); }
                 self.spots.extend(cols.iter().zip(edge.windows(2)).map(|(c, w)| crate::work::drops::Spot { at: pos2(rect.left() + w[0], rect.top()), wide: w[1] - w[0], high, item: *c, row: Some(r) }));
                 let on = x.row == Some(r);
+                if let Some(order) = &cards {
+                    if can {
+                        self.card_of(ui, l, i, (k, r), &cols, order, rect, on && !typing, dels);
+                        // fields were put by hand, the next card begins under this one
+                        ui.advance_cursor_after_rect(rect);
+                    } else { self.card_row(ui, l, i, r, &cols, &f, rect, on || resp.hovered()) }
+                    if resp.clicked() { self.picked(k, r, ui.input(|i| i.modifiers)); if !can { self.acts.push(Act::Stand(k, r)); self.acts.push(Act::Open(k, None)) } }
+                    self.context(ui, l, i, &resp, k, Some(r));
+                    continue
+                }
                 // where rows are typed in, the current one is seen when the keys are for rows
                 let lit = if x.picks.len() > 1 { x.picks.contains(&r) } else { on && (!can || self.hands.table == Some(k) && !typing) };
                 if lit || resp.hovered() && !can { ui.painter().rect_filled(rect, 0.0, if lit { l.sel } else { l.hover }); }
@@ -730,6 +818,7 @@ impl Managed {
                         None => cell,
                     };
                     let cell = if Some(c) == cols.first() { self.row_picture(ui, l, i, k, r, cell) } else { cell };
+                    if self.is_meter(*c) { self.meter(ui, l, i, *c, Some(r), cell); continue }
                     if list && self.is_picture(*c) { self.value_picture(ui, l, i, *c, Some(r), cell); continue }
                     if (list || self.drawn.is_some()) && self.items[*c].what == What::Check { if let Ok(Value::Bool(b)) = i.show_value(&self.f, *c, Some(r)) { place::mark(ui, l, cell.center().x, rect.center().y, b); continue } }
                     if list && !self.rules.is_empty() {
@@ -766,6 +855,37 @@ impl Managed {
         if let Some(x) = turned { folds.turn(x) }
         if list { self.hands.folds.insert(k, folds); self.calc_dialog(ui.ctx(), l, i, k, &cols); self.settings(ui.ctx(), l, i, k, &cols) }
         if adds && link(ui, l, icons::PLUS, t!("Строка")).on_hover_text("Ins").clicked() { self.acts.push(Act::Add(k)) }
+    }
+    /// A row that is written, as a card.
+    #[allow(clippy::too_many_arguments)]
+    fn card_of(&mut self, ui: &mut Ui, l: &Look, i: &Interp, (k, r): (usize, usize), cols: &[usize], order: &[usize], rect: Rect, on: bool, dels: bool) {
+        let card = phone::Card::new(rect, order.len());
+        card.draw(ui, l, on);
+        for (place, c) in order.iter().map(|at| cols[*at]).enumerate() {
+            let mut field = card.field(place);
+            if place > 0 { card.caption(ui, l, place, &i.title_of(&self.f, c)) }
+            let is_amount = i.item_field(&self.f, c).is_some_and(|(f, _)| phone::is_amount(&f.low));
+            if is_amount && self.items[c].enabled {
+                let (by, rest) = phone::steps(ui, l, field, (k, r, c, "steps"));
+                field = rest;
+                let next = by.and_then(|by| phone::stepped(&i.show_value(&self.f, c, Some(r)).ok()?, by));
+                if let Some(next) = next {
+                    self.acts.push(Act::Stand(k, r));
+                    self.typed.remove(&(c, Some(r)));
+                    let entered = i.enter(&self.f, c, Some(r), next);
+                    self.say(i, entered);
+                }
+            }
+            ui.scope_builder(egui::UiBuilder::new().max_rect(field).id_salt((k, r, c)), |ui| self.edit(ui, l, i, c, Some(r)));
+        }
+        if dels { ui.scope_builder(egui::UiBuilder::new().max_rect(card.corner()).id_salt(("del", k, r)), |ui| if icon_button(ui, l, icons::X, t!("Удалить строку"), false).clicked() { self.acts.push(Act::Stand(k, r)); self.acts.push(Act::Drop(k)) }); }
+    }
+    /// A row that is only read, in two lines.
+    #[allow(clippy::too_many_arguments)]
+    fn card_row(&self, ui: &Ui, l: &Look, i: &Interp, r: usize, cols: &[usize], fields: &[Option<Field>], rect: Rect, on: bool) {
+        let shown: Vec<String> = cols.iter().map(|c| i.show_text(&self.f, *c, Some(r))).collect();
+        let cells: Vec<(&str, bool, bool, &str)> = fields.iter().zip(&shown).map(|(f, words)| f.as_ref().map_or(("", false, false, words.as_str()), |f| (f.low.as_str(), f.ty.num.is_some(), !f.ty.refs.is_empty(), words.as_str()))).collect();
+        phone::draw_row(ui, l, rect, &cells, on, None);
     }
 }
 pub enum Other { Make(usize), Own(usize), Command(&'static str) }
@@ -841,4 +961,12 @@ pub fn dialog(ctx: &egui::Context, l: &Look, title: &str, message: &str, buttons
     // Esc is the last answer, usually «Нет» or «Отмена»
     if hit.is_none() && m.should_close() { hit = buttons.last().map(|b| b.0.clone()) }
     hit
+}
+
+#[test]
+fn a_column_gets_what_its_figures_need() {
+    assert_eq!(shares(&[1.0, 1.0, 2.0], &[0.0, 0.0, 0.0], 400.0), [100.0, 100.0, 200.0], "each has its part");
+    assert_eq!(shares(&[1.0, 1.0, 2.0], &[160.0, 0.0, 0.0], 400.0), [160.0, 80.0, 160.0], "the others give up what one needs");
+    // the second one becomes too narrow only after the first has got its own
+    assert_eq!(shares(&[1.0, 1.0, 2.0], &[190.0, 90.0, 0.0], 400.0), [190.0, 90.0, 120.0], "one after another");
 }

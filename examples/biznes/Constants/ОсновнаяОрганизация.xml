@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="42d644e3-829c-5f29-8962-cf9c196e7eea">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ОсновнаяОрганизация" category="Manager">
+				<xr:TypeId>e409a072-05ab-5336-9dd0-6dadcc56905b</xr:TypeId>
+				<xr:ValueId>cce7497b-1b0a-5d9b-a5f0-00e1e4f6f29d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ОсновнаяОрганизация" category="ValueManager">
+				<xr:TypeId>7ed0a2ba-bc30-5d16-95de-0c6386c3354e</xr:TypeId>
+				<xr:ValueId>1f89743e-586b-5050-b30a-c1d50a220e74</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ОсновнаяОрганизация" category="ValueKey">
+				<xr:TypeId>4fd0a9e9-5378-586a-944e-b64888350810</xr:TypeId>
+				<xr:ValueId>0d7c922f-5772-5b3e-a97d-ac5a16692568</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОсновнаяОрганизация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Основная организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Asosiy kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Main company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="9872a9da-9c36-5fb8-90fb-51365055fba2">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.СпособыОплаты" category="Ref">
+				<xr:TypeId>06117895-a70f-5eda-96a3-d9e008f18a50</xr:TypeId>
+				<xr:ValueId>8a9d5033-baba-50ca-92e4-8fcdc8bb17b0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.СпособыОплаты" category="Manager">
+				<xr:TypeId>9cfd0284-36cc-591d-8a45-0bd282c52faa</xr:TypeId>
+				<xr:ValueId>52bc5a4f-16b6-57c7-b51f-f6085a9ba381</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.СпособыОплаты" category="List">
+				<xr:TypeId>ef0304b5-18e1-5a39-868c-7811de438408</xr:TypeId>
+				<xr:ValueId>7a6e98bc-02a5-5823-9bdd-8ac264c3ce59</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СпособыОплаты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Способы оплаты</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tölov turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Ways to pay</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="8acc731e-fda0-5f73-bdf5-2fb34d450ac9"><Properties><Name>Наличные</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Наличные</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Naqd</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cash</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="73e6a148-a70b-5b1f-94e2-9ba2608f5dfa"><Properties><Name>Карта</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Карта</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Karta</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Card</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

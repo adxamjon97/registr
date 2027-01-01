@@ -303,8 +303,10 @@ impl List {
             ui.horizontal_wrapped(|ui| {
                 if doc { self.period_box(ui, l, i) }
                 if self.feed.posts {
+                    // on a phone the words take the whole line
+                    let sign = |picture: &'static str| if crate::phone::is_phone(ui.ctx()) { "" } else { picture };
                     let on = match self.feed.ask.posted { None => 0, Some(true) => 1, Some(false) => 2 };
-                    if let Some(n) = segment(ui, l, id("posted", 0), "", &[("", t!("Все")), (icons::CIRCLE_CHECK, t!("Проведён")), (icons::CIRCLE_DASHED, t!("Не проведён"))], on, on > 0) { posted = Some([None, Some(true), Some(false)][n]) }
+                    if let Some(n) = segment(ui, l, id("posted", 0), "", &[("", t!("Все")), (sign(icons::CIRCLE_CHECK), t!("Проведён")), (sign(icons::CIRCLE_DASHED), t!("Не проведён"))], on, on > 0) { posted = Some([None, Some(true), Some(false)][n]) }
                 }
                 for k in &flags {
                     let on = self.feed.ask.only.iter().find(|o| o.field == *k).map_or(0, |o| if matches!(o.value, Value::Bool(true)) { 1 } else { 2 });

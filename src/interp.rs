@@ -78,6 +78,8 @@ pub struct Interp {
     #[allow(dead_code)] // the same
     outlines: outline::Session,
     pub messages: RefCell<Vec<String>>,
+    /// `ПоказатьОповещениеПользователя`: what goes away by itself and stops nobody.
+    pub notices: RefCell<Vec<String>>,
     /// Fields that messages are about; a window takes them.
     pub marks: RefCell<Vec<Mark>>,
     /// Descriptions of forms that were read, forms on the screen, and what modules want from the window.
@@ -111,6 +113,8 @@ pub struct Interp {
     /// What people use, see `usage.rs`.
     pub(crate) usage: crate::usage::Here,
     /// Files of the configuration that modules have asked about.
+    /// The language of the window this session works in, when the configuration has it.
+    pub(crate) tongue: RefCell<String>,
     pub(crate) described: crate::meta_xml::Cache,
     /// What modules want to be written above the main window.
     pub(crate) caption: crate::system::Caption,
@@ -149,26 +153,36 @@ const TYPES: [(&str, &str); 23] = [
 impl Interp {
     /// In a base with users: for the one that `REGISTR_USER` and `REGISTR_PASSWORD` name.
     pub fn open(root: &std::path::Path, db_path: &str) -> R<Interp> { Self::open_as(root, db_path, crate::users::Login::Env) }
-    pub fn open_as(root: &std::path::Path, db_path: &str, who: crate::users::Login) -> R<Interp> {
-        let i = Self::prepare(root, db_path)?;
+    pub fn open_as(root: &std::path::Path, db_path: &str, who: crate::users::Login) -> R<Interp> { Self::entered(Self::prepare(root, db_path)?, who) }
+    /// For work on the base before the program itself opens it. The studio waits for one program only: this one does not go to it.
+    pub(crate) fn open_unseen(root: &std::path::Path, db_path: &str, who: crate::users::Login) -> R<Interp> { Self::entered(Self::prepare_for(root, db_path, None)?, who) }
+    fn entered(i: Interp, who: crate::users::Login) -> R<Interp> {
         i.sign_in(who)?;
         i.journal_opened();
         i.speak()
     }
-    /// The texts of the configuration in the language of the user who has entered, when it is not the main one and the configuration has it.
+    /// The texts of the configuration in the language of this session.
     pub(crate) fn speak(mut self) -> R<Interp> {
         self.tell_extensions();
-        let l = self.lang();
-        if l.eq_ignore_ascii_case(&self.cfg.lang) || crate::metadata::language(&self.cfg.root, &l).is_none() { return Ok(self) }
-        let cfg = crate::meta::load_in(&self.cfg.root, &l)?;
+        self.speak_again()?;
+        Ok(self)
+    }
+    /// The same after the window has chosen another language. Forms that are open keep the texts they have.
+    pub fn speak_again(&mut self) -> R<()> {
+        let of_window = crate::tr::chosen().filter(|code| crate::metadata::language(&self.cfg.root, code).is_some()).unwrap_or_default();
+        self.tongue.replace(of_window.into());
+        let wanted = self.lang();
+        if wanted.eq_ignore_ascii_case(self.cfg.tongue()) || crate::metadata::language(&self.cfg.root, &wanted).is_none() { return Ok(()) }
+        let cfg = crate::meta::load_in(&self.cfg.root, &wanted)?;
         // forms and descriptions that were read on the way in have the texts of the main language
         // which extensions work without the safe mode is known from the base, not from the files
         let cfg = Config { extended: self.cfg.extended.clone(), ..cfg };
         (self.cfg, self.described, self.forms, self.sheets) = (std::sync::Arc::new(cfg), Default::default(), Default::default(), Default::default());
-        Ok(self)
+        Ok(())
     }
     /// A base with its tables, open for nobody yet: `sign_in` says for whom. The window of entry keeps it while a person types.
-    pub(crate) fn prepare(root: &std::path::Path, db_path: &str) -> R<Interp> {
+    pub(crate) fn prepare(root: &std::path::Path, db_path: &str) -> R<Interp> { Self::prepare_for(root, db_path, Some(crate::debug::Runtime::from_env)) }
+    fn prepare_for(root: &std::path::Path, db_path: &str, studio: Option<fn() -> R<Option<crate::debug::Runtime>>>) -> R<Interp> {
         let db_path = &*crate::keep::place(db_path);
         // a configuration that does not read leaves no empty base behind
         let first = if db_path.contains("://") || std::path::Path::new(db_path).is_file() { None } else { Some(crate::ext::applied(root).map_or(root.into(), |a| a.origin)) };
@@ -187,7 +201,7 @@ impl Interp {
         if moves { copied.clone()? }
         if !new && origin.is_unsorted() { crate::resort::texts(&c)? }
         c.atomic(|| { c.lock("migrate")?; db::migrate_by(&c, &cfg, crate::shape::plan_again(&c, &cfg, plan)?)?; if new || is_older { crate::origin::note(&c)? } crate::journal::number(&c, db_path, new) })?;
-        let i = Interp::around(std::sync::Arc::new(cfg), c, crate::jobs::Here::new(db_path), crate::debug::Runtime::from_env()?);
+        let i = Interp::around(std::sync::Arc::new(cfg), c, crate::jobs::Here::new(db_path), studio.map_or(Ok(None), |ask| ask())?);
         i.atomic(|| i.first_rows(false)).map_err(|x| x.to_string())?;
         i.patience()?;
         if moves { i.journal_note("_$InfoBase$_.DBConfigUpdate", String::new(), String::new()) }
@@ -198,7 +212,7 @@ impl Interp {
     pub(crate) fn around(cfg: std::sync::Arc<Config>, db: Db, jobs: crate::jobs::Here, debug: Option<crate::debug::Runtime>) -> Interp {
         let module_index = cfg.modules.iter().enumerate().map(|(i, m)| (m.0.to_lowercase().into(), i)).collect();
         let zone = RefCell::new(crate::words::zone_of(&db));
-        let i = Interp { cfg, db, drawn: Cell::new(false), leading: Default::default(), picks: Cell::new(None), seen: Default::default(), told: Default::default(), journal: crate::journal::Here::new(jobs.file()), usage: crate::usage::Here::new(jobs.file()), caption: Default::default(), described: Default::default(), spool: Default::default(), window: Cell::new(None), sink: Default::default(), parted: Cell::new(false), jobs, debug, links: Default::default(), temps: Default::default(), drafts: Default::default(), extra: Default::default(), access: Default::default(), zone, seat: Default::default(), holds: Default::default(), ears: Default::default(), customer: Default::default(), telling: Default::default(), xdto: Default::default(), forms: Default::default(), opened: Default::default(), asks: Default::default(), sheets: Default::default(), session: Default::default(), session_module: Default::default(), known: Default::default(), spare: Default::default(), profile: Default::default(), outlines: Default::default(), modules: Default::default(), objects: Default::default(), managers: Default::default(), module_index, messages: Default::default(), marks: Default::default(), trans: Cell::new((0, false)), depth: Cell::new(0), modes: Default::default() };
+        let i = Interp { cfg, db, drawn: Cell::new(false), leading: Default::default(), picks: Cell::new(None), seen: Default::default(), told: Default::default(), journal: crate::journal::Here::new(jobs.file()), usage: crate::usage::Here::new(jobs.file()), caption: Default::default(), described: Default::default(), tongue: Default::default(), spool: Default::default(), window: Cell::new(None), sink: Default::default(), parted: Cell::new(false), jobs, debug, links: Default::default(), temps: Default::default(), drafts: Default::default(), extra: Default::default(), access: Default::default(), zone, seat: Default::default(), holds: Default::default(), ears: Default::default(), customer: Default::default(), telling: Default::default(), xdto: Default::default(), forms: Default::default(), opened: Default::default(), asks: Default::default(), sheets: Default::default(), session: Default::default(), session_module: Default::default(), known: Default::default(), spare: Default::default(), profile: Default::default(), outlines: Default::default(), modules: Default::default(), objects: Default::default(), managers: Default::default(), module_index, messages: Default::default(), notices: Default::default(), marks: Default::default(), trans: Cell::new((0, false)), depth: Cell::new(0), modes: Default::default() };
         i.watch_extensions();
         i
     }
@@ -805,7 +819,7 @@ impl Interp {
         // to one who may not see it, it is not there
         let f = Self::named_by(o);
         let Some(v) = self.leniently(|| self.fetch(*m, id, &f))? else { return Ok(Self::lost(id)) };
-        Ok(Self::name_of(o, &v))
+        Ok(self.name_of(o, &v))
     }
     pub(crate) fn lost(id: &[u8; 16]) -> String { format!("<Объект не найден> ({})", value::hex(id)) }
     /// The fields the text of a reference is made of.
@@ -814,17 +828,17 @@ impl Interp {
         let f: Vec<Field> = of.iter().filter_map(|n| o.fields.iter().find(|f| f.low == *n).cloned()).collect();
         if f.is_empty() { o.fields.iter().take(1).cloned().collect() } else { f }
     }
-    pub(crate) fn name_of(o: &MetaObj, v: &[Value]) -> String {
+    pub(crate) fn name_of(&self, o: &MetaObj, v: &[Value]) -> String {
         let f = Self::named_by(o);
         let g = |n: &str| f.iter().position(|f| f.low == n).map(|i| v[i].text()).unwrap_or_default();
-        if matches!(o.kind, Kind::Document | Kind::Process) { format!("{} {} от {}", if o.synonym.is_empty() { &o.name } else { &o.synonym }, g("номер"), g("дата")) } else if o.by_code { g("код") } else { g("наименование") }
+        if matches!(o.kind, Kind::Document | Kind::Process) { crate::langs::document(self.cfg.tongue(), if o.synonym.is_empty() { &o.name } else { &o.synonym }, &g("номер"), &g("дата")) } else if o.by_code { g("код") } else { g("наименование") }
     }
     /// The texts of many references of one kind; those that are not there are left out.
     pub(crate) fn texts(&self, m: usize, ids: &[[u8; 16]]) -> Res<Vec<([u8; 16], String)>> {
         if self.drawn.get() && !self.meta(m).kind.listed() { return Ok(ids.iter().map(|id| (*id, crate::form_design::sample_text(self.meta(m), id))).collect()) }
         if self.has_own_text(m) { return self.own_texts(m, ids) }
         let o = &self.cfg.objects[m];
-        Ok(self.rows_of(m, ids, Self::named_by(o))?.into_iter().map(|(id, r)| (id, Self::name_of(o, &r))).collect())
+        Ok(self.rows_of(m, ids, Self::named_by(o))?.into_iter().map(|(id, r)| (id, self.name_of(o, &r))).collect())
     }
     /// These fields of many things of one kind, a query for a portion of them.
     pub(crate) fn rows_of(&self, m: usize, ids: &[[u8; 16]], mut own: Vec<Field>) -> Res<Vec<([u8; 16], Vec<Value>)>> {
@@ -1181,6 +1195,8 @@ impl Interp {
             // the values of an enumeration in their order
             Obj::Manager(m) if self.meta(*m).kind.listed() => self.meta(*m).values.get(i).map(|v| Value::Ref(*m, v.2)),
             Obj::SysEnum(t) if crate::builtins::enum_nth(t, 0).is_some() => crate::builtins::enum_nth(t, i).map(|v| Value::Sys(t.clone(), v.into())),
+            // the sets of records of a document, a set for each of its registers
+            Obj::Movements(d) => { let Obj::Data(d) = &**d else { return Ok(None) }; self.meta(d.meta).registers.get(i).map(|r| Value::Obj(self.record_set(d, *r))) }
             Obj::Drawings(s) => self.drawings_nth(s, i),
             Obj::Wire(t) => return self.wire_nth(t, i),
             Obj::Branch(b) => b.rows.rows.borrow().get(i).cloned().map(Value::Obj),
@@ -1321,6 +1337,8 @@ match o {
                 self.atomic(|| self.write_sets(d))?;
                 Value::Undefined
             }
+            (Obj::Movements(d), "количество" | "count") => { let Obj::Data(d) = &**d else { return Err(miss()) }; Value::int(self.meta(d.meta).registers.len() as i64) }
+            (Obj::Movements(_), "найти" | "find") => { let name = self.text(need(0)?)?.to_lowercase(); self.get(v, &name).unwrap_or(Value::Undefined) }
             (Obj::Moment(..), "сравнить" | "compare") => {
                 let key = |v: &Value| match v { Value::Obj(o) => match &**o { Obj::Moment(d, r) => Ok((*d, db::to_sql(&self.cfg, r)?)), _ => Err(Exc::from("Нужен момент времени")) }, _ => Err(Exc::from("Нужен момент времени")) };
                 let (a, b) = (key(v)?, key(need(0)?)?);

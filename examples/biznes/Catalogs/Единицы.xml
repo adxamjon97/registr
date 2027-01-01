@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="86d28b55-7dc4-5992-a36d-b5e406c7d0e1">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.Единицы" category="Object">
+				<xr:TypeId>4afc9058-7ac8-5fd0-be67-cb2924710e7e</xr:TypeId>
+				<xr:ValueId>23df4b28-88ff-56d5-9c02-f0b9644cd6c8</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.Единицы" category="Ref">
+				<xr:TypeId>317ea3f3-f6a1-56b0-a6df-bb0457dc2e08</xr:TypeId>
+				<xr:ValueId>9bbdfc08-2f09-5d6f-ad2b-9bf1554a148a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.Единицы" category="Selection">
+				<xr:TypeId>459fbdda-bb38-5425-937e-4bdde169b8ff</xr:TypeId>
+				<xr:ValueId>cc03e7c5-245e-5837-a554-4ceecfcf3103</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.Единицы" category="List">
+				<xr:TypeId>c1d3069b-8082-5634-9101-3d5fd1925231</xr:TypeId>
+				<xr:ValueId>6fdbde6c-e1a9-534b-a30b-4a2ecd37007b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.Единицы" category="Manager">
+				<xr:TypeId>cec97ca8-2dd1-5cad-a12b-cce0095c0bb2</xr:TypeId>
+				<xr:ValueId>582fc310-6c60-5756-9b2b-a7b4c216b970</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Единицы</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Единицы измерения</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ölçov birliklari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Units</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>25</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects/>
+	</Catalog>
+</MetaDataObject>

@@ -26,7 +26,7 @@ impl Picker {
 /// `ДиалогВыбораФайла.Выбрать()`: the module waits for the answer, and the window with it.
 pub fn wait(f: Files) -> Vec<String> { show(f).unwrap_or_default().iter().map(|p| p.to_string_lossy().into_owned()).collect() }
 fn show(f: Files) -> Option<Vec<PathBuf>> {
-    let mut d = rfd::FileDialog::new();
+    let mut d = crate::saving::opening();
     if !f.title.is_empty() { d = d.set_title(&f.title) }
     if !f.dir.is_empty() { d = d.set_directory(&f.dir) }
     if !f.name.is_empty() { d = d.set_file_name(&f.name) }

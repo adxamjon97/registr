@@ -282,7 +282,7 @@ fn one(s: &mut Site, n: usize, lang: &str, id: &str, root: &Path, given: &Path, 
     let (names, rights) = roles(root, lang)?;
     let mut b = Book { cfg: &cfg, n, lang, paths, roles: names, rights, titles: own.iter().filter(|x| !x.1.0.title.is_empty()).map(|x| (*x.0, x.1.0.title.clone())).collect() };
     let title = index.as_ref().map(|x| x.0.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| conf_title(root, lang).unwrap_or_else(|| id.into()));
-    let source = |t: &Text| (id == "savdo").then(|| format!("docs/site/{id}/{}", t.file.file_name().unwrap_or_default().to_string_lossy()));
+    let source = |t: &Text| matches!(id, "savdo" | "biznes").then(|| format!("docs/site/{id}/{}", t.file.file_name().unwrap_or_default().to_string_lossy()));
     let home = (title.clone(), Some(format!("{base}/index.html")));
     let mut writers: HashMap<usize, Vec<usize>> = HashMap::new();
     for (k, o) in cfg.objects.iter().enumerate().filter(|x| x.1.kind == Kind::Document) { for r in &o.registers { writers.entry(*r).or_default().push(k) } }

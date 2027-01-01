@@ -7,6 +7,7 @@ use eframe::egui::{
     TextureHandle, TextureOptions, Ui, UiBuilder, pos2, vec2,
 };
 use registr::pdf_doc::{Dots, Fault, Paper};
+use crate::remote::files;
 use registr::printer::{Job, Printer, Spool};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -156,7 +157,7 @@ impl PaperView {
             (_, Some(paper)) => std::fs::write(&path, paper.bytes()),
             _ => return,
         };
-        self.said = Some(done.map(|()| t!("Сохранено: {file}", file = path.display())).map_err(|why| format!("{}: {why}", path.display())));
+        self.said = Some(done.map(|()| t!("Сохранено: {file}", file = crate::saving::shown(&path))).map_err(|why| format!("{}: {why}", path.display())));
     }
     fn ask_save(&mut self, ctx: &Context) {
         if self.asked.is_some() { return }
@@ -171,11 +172,12 @@ impl PaperView {
     fn ask_printers(&mut self, ctx: &Context) {
         if self.printers.is_some() { return }
         let ((sender, answer), ctx) = (channel(), ctx.clone());
-        std::thread::spawn(move || { let _ = sender.send(Spool::default().list()); ctx.request_repaint() });
+        std::thread::spawn(move || { let _ = sender.send(files::with_own(Spool::default().list())); ctx.request_repaint() });
         (self.printers, self.found) = (Some(answer), None);
     }
     fn print(&mut self, ctx: &Context, printer: &str) {
         let Some(paper) = self.paper() else { return };
+        if files::is_printed(printer, &self.title, || paper.bytes().to_vec()) { ctx.request_repaint(); return }
         let ctx = ctx.clone();
         match Job::of_file(paper, &self.title) {
             Ok(mut job) => { job.printer = printer.into(); self.sent = Some(job.start(&Spool::default(), move || ctx.request_repaint())); self.said = None }

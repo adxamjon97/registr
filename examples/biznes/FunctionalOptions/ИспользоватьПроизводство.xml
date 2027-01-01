@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<FunctionalOption uuid="2c8ee00d-1625-5ce6-8102-c0811b2c82d5">
+		<Properties><Name>ИспользоватьПроизводство</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать производство</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Işlab çiqariş işlatilsin</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use production</v8:content></v8:item></Synonym><Location>Constant.ИспользоватьПроизводство</Location><PrivilegedGetMode>true</PrivilegedGetMode><Content><xr:Object>Catalog.Рецепты</xr:Object><xr:Object>Document.Производство</xr:Object><xr:Object>Report.ВыпускПродукции</xr:Object><xr:Object>Report.ПотребностьВМатериалах</xr:Object></Content></Properties>
+	</FunctionalOption>
+</MetaDataObject>

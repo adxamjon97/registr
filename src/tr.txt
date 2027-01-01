@@ -1822,6 +1822,15 @@ Registr проводит сам	Registr özi bajaradi	Registr does it itself
 История строки	Qator tarixi	History of the line
 История строки {n}	{n}-qator tarixi	History of line {n}
 Автор текущей строки	Joriy qator muallifi	Author of the current line
+цикл	sikl	loop
+выбор	tanlov	choice
+Сложность методов	Metodlar murakkabligi	Complexity of methods
+сложность {n}	murakkablik {n}	complexity {n}
++{n} {why}, глубина {depth}	+{n} {why}, çuqurlik {depth}	+{n} {why}, depth {depth}
+ветка	şart	branch
+обработка ошибки	xatoni uşlaş	error handling
+вызов себя	özini çaqiriş	calls itself
+И / ИЛИ	VA / YOKI	AND / OR
 Авторы всех строк	Hamma qator mualliflari	Authors of all lines
 Кто и когда менял строку, {keys}	Qatorni kim va qaçon özgartirgan, {keys}	Who changed the line and when, {keys}
 Читаю историю…	Tarix öqilmoqda…	Reading the history…
@@ -2856,3 +2865,324 @@ https://… или общая папка вашей компании	https://…
 Выгрузить	Çiqariş	Export
 Готово: модулей {all}, переведено файлов {changed}	Tayyor: {all} ta modul, {changed} ta fayl tarjima qilindi	Done: modules {all}, files translated {changed}
 Проверьте сами: {count}	Özingiz tekşiring: {count} ta	Check yourself: {count}
+# src/module_events.rs
+Новый объект заполняется	Yangi obyekt töldirilyapti	A new object is being filled
+Проверка заполнения перед записью	Yozişdan oldin töldirilişni tekşiriş	What is filled is checked before writing
+Создан копированием	Nusxa oliş bilan yaratildi	Made by copying
+После записи	Yozilgandan keyin	After writing
+Перед записью	Yozişdan oldin	Before writing
+При записи, можно отменить	Yozilayotganda, bekor qilsa böladi	While writing, may be cancelled
+Перед удалением	Öçirişdan oldin	Before deleting
+Присваивается новый код	Yangi kod berilyapti	A new code is given
+Присваивается новый номер	Yangi raqam berilyapti	A new number is given
+Проведение отменяется	Ötkaziş bekor qilinyapti	The posting is being undone
+Перед выполнением задачи	Vazifa bajarilişidan oldin	Before the task is performed
+Отчёт формируется	Hisobot tuzilyapti	The report is being made
+Данные уходят в подчинённый узел	Ma'lumot quyi tugunga ketyapti	Data goes to a subordinate node
+Данные уходят в главный узел	Ma'lumot boş tugunga ketyapti	Data goes to the main node
+Данные пришли из подчинённого узла	Ma'lumot quyi tugundan keldi	Data has come from a subordinate node
+Данные пришли из главного узла	Ma'lumot boş tugundan keldi	Data has come from the main node
+Выбирается форма для открытия	Oçiladigan forma tanlanyapti	The form to open is chosen
+Ввод по строке: что предложить	Satr böyiça kiritiş: nima taklif qilinadi	Input by a string: what to offer
+Как объект называется на экране	Obyekt ekranda qanday nomlanadi	How the object is called on the screen
+Какие поля нужны для названия	Nom uçun qaysi maydonlar kerak	Which fields the name needs
+Перед началом работы	Iş boşlanişidan oldin	Before the work begins
+Программа начала работу	Dastur iş boşladi	The program has started
+Перед завершением работы	Iş tugaşidan oldin	Before the work ends
+Программа завершает работу	Dastur işni tugatyapti	The program is ending its work
+Сообщение от оборудования	Qurilmadan xabar	A message from a device
+Нужны параметры сеанса	Seans parametrlari kerak	Parameters of the session are needed
+Команда нажата	Buyruq bosildi	The command is pressed
+Форма создаётся на сервере	Forma serverda yaratilyapti	The form is being made on the server
+Форма открывается	Forma oçilyapti	The form is opening
+Открытая форма вызвана ещё раз	Oçiq forma yana çaqirildi	An open form is called again
+Перед закрытием, можно отменить	Yopilişdan oldin, bekor qilsa böladi	Before closing, may be cancelled
+Форма закрывается	Forma yopilyapti	The form is closing
+Объект прочитан из базы	Obyekt bazadan öqildi	The object is read from the base
+Перед записью на сервере	Serverda yozişdan oldin	Before writing on the server
+При записи, в транзакции	Yozilayotganda, tranzaksiya içida	While writing, in the transaction
+После записи на сервере	Serverda yozilgandan keyin	After writing on the server
+Пришло сообщение от другой формы	Boşqa formadan xabar keldi	A message has come from another form
+Значение выбрано в другой форме	Qiymat boşqa formada tanlandi	A value is chosen in another form
+Проверка заполнения на сервере	Töldirilişni serverda tekşiriş	What is filled is checked on the server
+Нужна ссылка на форму	Formaga havola kerak	A link to the form is needed
+Нажата ссылка	Havola bosildi	A link is pressed
+Переход внутри формы	Forma içida ötiş	Going to another part of the form
+Перед загрузкой сохранённых настроек	Saqlangan sozlamalar yuklanişidan oldin	Before the kept settings are loaded
+Сохранённые настройки загружены	Saqlangan sozlamalar yuklandi	The kept settings are loaded
+Настройки сохраняются	Sozlamalar saqlanyapti	The settings are being kept
+Значение изменено	Qiymat özgardi	The value is changed
+Нажатие мышью	Siçqonça bilan bosildi	Pressed with the mouse
+Нажата кнопка выбора	Tanlaş tugmasi bosildi	The button of choice is pressed
+Нажата кнопка очистки	Tozalaş tugmasi bosildi	The button that clears is pressed
+Нажата кнопка открытия	Oçiş tugmasi bosildi	The button that opens is pressed
+Нажата кнопка создания	Yaratiş tugmasi bosildi	The button that creates is pressed
+Нажаты стрелки числа	Sonning strelkalari bosildi	The arrows of a number are pressed
+Набирается текст: что предложить	Matn terilyapti: nima taklif qilinadi	A text is typed: what to offer
+Ввод текста закончен	Matn kiritib bölindi	The typing is over
+Текст меняется при наборе	Teriş vaqtida matn özgaryapti	The text changes while it is typed
+Двойной щелчок или Enter	Ikki marta bosiş yoki Enter	A double click or Enter
+Поле стало текущим	Maydon joriy böldi	The field has become the current one
+Другая строка стала текущей	Boşqa satr joriy böldi	Another row has become the current one
+Другая ячейка стала текущей	Boşqa katak joriy böldi	Another cell has become the current one
+Другая колонка стала текущей	Boşqa ustun joriy böldi	Another column has become the current one
+Перед добавлением строки	Satr qöşilişidan oldin	Before a row is added
+Перед изменением строки	Satr özgarişidan oldin	Before a row is changed
+Строку начали менять	Satrni özgartiriş boşlandi	A row is being edited
+Перед окончанием изменения строки	Satrni özgartiriş tugaşidan oldin	Before the editing of a row ends
+Строка изменена	Satr özgardi	The row is changed
+Перед удалением строки	Satr öçirilişidan oldin	Before a row is deleted
+Строка удалена	Satr öçirildi	The row is deleted
+Значение выбрано в списке	Qiymat röyxatda tanlandi	A value is chosen in the list
+Перед раскрытием ветки	Şox oçilişidan oldin	Before a branch is opened
+Перед сворачиванием ветки	Şox yiğilişidan oldin	Before a branch is folded
+Начато перетаскивание	Suriş boşlandi	The dragging has begun
+Можно ли положить сюда	Şu yerga qöysa böladimi	Whether it may be put here
+Положено перетаскиванием	Surib qöyildi	Dropped here
+Перетаскивание закончено	Suriş tugadi	The dragging is over
+Строки списка получены	Röyxat satrlari olindi	Rows of the list are read
+Открыта другая страница	Boşqa sahifa oçildi	Another page is opened
+Нажата расшифровка	Rasşifrovka bosildi	The details are pressed
+Страница загружена	Sahifa yuklandi	The page is loaded
+Рисуется день календаря	Kalendar kuni çizilyapti	A day of the calendar is drawn
+# studio/src/module_head.rs
+Разложить методы по областям	Metodlarni sohalarga ajratiş (#Region)	Put methods into regions
+События модуля	Modul hodisalari	Events of the module
+Чьи события	Kimning hodisalari	Whose events
+перейти	ötiş	go
+переход	ötiş	jump
+Карта кода	Kod xaritasi	Map of the code
+экспорт	eksport	export
+Все методы уже в областях	Hamma metod allaqaçon sohalarda	All methods are in regions already
+Между методами стоит #Если: области не расставлены	Metodlar orasida #Agar bor: sohalar qöyilmadi	There is an #If between methods: no regions were made
+Метод или область без конца: области не расставлены	Metod yoki sohaning oxiri yöq: sohalar qöyilmadi	A method or a region has no end: no regions were made
+Методы разложены по областям. Ctrl+Z вернёт как было	Metodlar sohalarga ajratildi. Ctrl+Z avvalgi holatga qaytaradi	Methods are put into regions. Ctrl+Z brings the old text back
+# studio/src/graph_view.rs
+Граф	Graf	Graph
+Регистры	Registrlar	Registers
+Другое	Boşqa	Other
+Дерево	Daraxt	Tree
+{things} {things|объект|объекта|объектов}, {links} {links|связь|связи|связей}	{things} ta obyekt, {links} ta boğlaniş	{things} {things|object|objects}, {links} {links|link|links}
+{links} {links|связь|связи|связей}	{links} ta boğlaniş	{links} {links|link|links}
+Нажмите на точку	Nuqtani bosing	Press a point
+Двойной щелчок по точке	Nuqtani ikki marta bosing	A double click on the point
+# studio/src/forms/tiles.rs
+Пока ничего не выбрано	Hali heç narsa tanlanmagan	Nothing is chosen yet
+# extensions beside the configuration
+В модуле нет метода «{name}»	Modulda «{name}» metodi yöq	The module has no method «{name}»
+У функции бывает только «Вместо» и «Изменение и контроль»	Funksiyada faqat «Örniga» va «Özgartiriş va nazorat» böladi	A function can only have «Instead» and «Change and control»
+Формы пока берутся в расширение только в 1С	Formalar kengaytmaga hozirça faqat 1C da olinadi	Forms are taken into an extension only in 1C so far
+работает вместо	örniga işlaydi	works instead
+работает перед	oldin işlaydi	works before
+работает после	keyin işlaydi	works after
+изменение и контроль	özgartiriş va nazorat	change and control
+«{name}» работает со следующего запуска	«{name}» keyingi işga tuşirişdan işlaydi	«{name}» works from the next start
+«{name}» выключено, со следующего запуска	«{name}» keyingi işga tuşirişdan öçiq	«{name}» is off from the next start
+Метод взят в расширение «{name}»	Metod «{name}» kengaytmasiga olindi	The method is taken into the extension «{name}»
+Метод взят в расширение. Ctrl+Z вернёт как было	Metod kengaytmaga olindi. Ctrl+Z avvalgi holga qaytaradi	The method is taken into the extension. Ctrl+Z brings back what was
+Метод уже в этом расширении	Metod şu kengaytmada bor	The method is already in this extension
+{path}: здесь нет расширения в XML	{path}: bu yerda XML körinişidagi kengaytma yöq	{path}: there is no extension in XML here
+Расширение «{name}» добавлено	«{name}» kengaytmasi qöşildi	The extension «{name}» is added
+Новое расширение	Yangi kengaytma	New extension
+Имя: буквы и цифры, без пробелов	Nomi: harf va raqamlar, böşliqsiz	Name: letters and digits, no spaces
+{path}: уже есть	{path}: allaqaçon bor	{path}: is already there
+{name}, только чтение	{name}, faqat öqiş	{name}, read only
+Взять «{name}» в расширение	«{name}»ni kengaytmaga oliş	Take «{name}» into an extension
+Различия	Farqlar	Differences
+Другие объекты	Boşqa obyektlar	Other objects
+основная	asosiy	main
+взят	olingan	taken
+свой	özi	own
+Работает вместе с программой	Dastur bilan birga işlaydi	Works together with the program
+Выключено	Öçirilgan	Off
+Добавить расширение	Kengaytma qöşiş	Add an extension
+Папка с расширением…	Kengaytma papkasi…	Folder with an extension…
+# several windows
+Окна	Oynalar	Windows
+В новое окно	Yangi oynaga	To a new window
+Разделить пополам	Ikkiga böliş	Split in two
+Мониторов: {count}	Monitorlar: {count}	Monitors: {count}
+Расположения	Joylaşuvlar	Arrangements
+Расположение «{name}» сохранено	«{name}» joylaşuvi saqlandi	The arrangement «{name}» is saved
+Открыто расположение «{name}»	«{name}» joylaşuvi oçildi	The arrangement «{name}» is open
+Разложите окна по мониторам и сохраните под именем	Oynalarni monitorlarga joylang va nom bilan saqlang	Put the windows on the monitors and save them under a name
+окон: {count}	oynalar: {count}	windows: {count}
+Сохранить расположение	Joylaşuvni saqlaş	Save the arrangement
+Имя: Три монитора, Дома	Nomi: Uç monitor, Uyda	Name: Three monitors, At home
+Окно программы обновляется, когда код сохранён	Kod saqlanganda dastur oynasi yangilanadi	The program window is renewed when code is saved
+Система не говорит, какие есть мониторы	Tizim qaysi monitorlar borligini aytmayapti	The system does not tell what monitors there are
+Монитор {number}: {name}	{number}-monitor: {name}	Monitor {number}: {name}
+Программа открыта заново с новым кодом	Dastur yangi kod bilan qayta oçildi	The program is open again with the new code
+В отдельное окно	Alohida oynaga	To a window of its own
+Открывать в отдельном окне	Alohida oynada oçiş	Open in a window of its own
+# templates
+{path}: это не табличный документ	{path}: bu jadval hujjati emas	{path}: not a spreadsheet document
+Выделите несколько ячеек	Bir neçta katakni belgilang	Select several cells
+Области «{name}» уже нет	«{name}» sohasi endi yöq	The area «{name}» is gone
+В макете должна остаться хотя бы одна строка и колонка	Maketda kamida bitta qator va ustun qolişi kerak	At least one row and one column must stay in the template
+Картинки «{name}» уже нет	«{name}» rasmi endi yöq	The picture «{name}» is gone
+Строки {row} в макете нет	Maketda {row}-qator yöq	The template has no row {row}
+Ячейки в макете нет	Maketda bunday katak yöq	The template has no such cell
+Макет «{name}» уже есть	«{name}» maketi allaqaçon bor	The template «{name}» is already there
+Модули не называют этот макет	Modullarda bu maket nomi uçramaydi	No module names this template
+Модули не выводят область «{area}»	Modullar «{area}» sohasini çiqarmaydi	No module puts out the area «{area}»
+Новый макет	Yangi maket	New template
+Новый общий макет	Yangi umumiy maket	New common template
+Общие макеты	Umumiy maketlar	Common templates
+Макет {name}	{name} maketi	Template {name}
+Имена слева это области в коде: ПолучитьОбласть(\"Строка\"). Параметр пишется в угловых скобках: <Товар>.	Çapdagi nomlar koddagi sohalar: GetArea(\"Row\"). Parametr burçakli qavsda yoziladi: <Tovar>.	Names on the left are areas in code: GetArea(\"Row\"). A parameter is written in angle brackets: <Item>.
+Просмотр	Köriş	Preview
+Рамка	Ramka	Border
+Все линии	Hamma çiziqlar	All lines
+Вокруг	Atrofida	Around
+Без рамки	Ramkasiz	No border
+Разделить ячейку	Katakni böliş	Split the cell
+Объединить ячейки	Kataklarni birlaştiriş	Merge the cells
+С примером	Namuna bilan	With a sample
+Строка выше	Yuqoriga qator	Row above
+Строка ниже	Pastga qator	Row below
+Удалить строки	Qatorlarni öçiriş	Delete rows
+Колонка слева	Çapga ustun	Column to the left
+Колонка справа	Öngga ustun	Column to the right
+Удалить колонки	Ustunlarni öçiriş	Delete columns
+Строка {n}	{n}-qator	Row {n}
+Строки {from}–{till}	{from}–{till}-qatorlar	Rows {from}–{till}
+Колонка {n}	{n}-ustun	Column {n}
+Колонки {from}–{till}	{from}–{till}-ustunlar	Columns {from}–{till}
+Ячейка {row}:{column}	Katak {row}:{column}	Cell {row}:{column}
+Ячейки {top}:{left} – {bottom}:{right}	Kataklar {top}:{left} – {bottom}:{right}	Cells {top}:{left} – {bottom}:{right}
+Параметр	Parametr	Parameter
+Имя параметра	Parametr nomi	Name of the parameter
+Например, Товар	Masalan, Tovar	For example, Item
+Что откроет двойной щелчок	Ikki marta bosganda nima oçiladi	What a double click opens
+Параметр расшифровки	Taqsimlaş parametri	Drill-down parameter
+Параметр внутри текста пишется так: [Номер]	Matn içidagi parametr şunday yoziladi: [Raqam]	A parameter inside a text is written so: [Number]
+Жирный	Qalin	Bold
+Курсив	Qiya	Italic
+Цвет текста	Matn rangi	Text colour
+Цвет фона	Fon rangi	Background colour
+Выравнивание	Tekislaş	Alignment
+Влево	Çapga	Left
+Центр	Markaz	Centre
+Вправо	Öngga	Right
+Верх	Yuqori	Top
+Середина	Örta	Middle
+Низ	Past	Bottom
+Переносить строки	Matnni keyingi qatorga öçiriş	Wrap text
+Вид числа и даты	Son va sana körinişi	Format of numbers and dates
+Без цвета	Rangsiz	No colour
+Нужно число от 1 до 5000	1 dan 5000 gaça son kerak	A number from 1 to 5000 is needed
+Убрать имя	Nomni olib taşlaş	Take the name away
+Показать код, где она выводится	U çiqariladigan kodni körsatiş	Show the code that puts it out
+Имя для этих колонок	Şu ustunlar uçun nom	Name for these columns
+Имя для этих строк	Şu qatorlar uçun nom	Name for these rows
+Новая область	Yangi soha	New area
+Показать код, где он используется	U işlatiladigan kodni körsatiş	Show the code that uses it
+Картинки	Rasmlar	Pictures
+Удалить картинку	Rasmni öçiriş	Delete the picture
+тридцать две тысячи	öttiz ikki ming	thirty-two thousand
+шт	dona	pcs
+Чай зелёный, 100 г	Kök çoy, 100 g	Green tea, 100 g
+ООО «Пример»	«Namuna» MÇJ	Example LLC
+Основной склад	Asosiy ombor	Main warehouse
+# plugins
+В начале файла нет строки «// Плагин: Имя»	Fayl boşida «// Plagin: Nomi» qatori yöq	The file does not begin with «// Plugin: Name»
+В плагине нет процедуры ПриНажатии(Редактор) или ПослеПроверки(Редактор)	Plaginda bosilganda yoki tekşiruvdan keyin işlaydigan protsedura yöq	The plugin has no procedure for a press or for the end of a check
+Плагину не разрешено менять модуль: в его начале нет «Права: меняет модуль»	Plaginga modulni özgartirişga ruxsat yöq: boşida bu huquq söralmagan	The plugin may not change the module: its heading does not ask for it
+Плагину не разрешено читать модуль: в его начале нет «Права: читает модуль»	Plaginga modulni öqişga ruxsat yöq: boşida bu huquq söralmagan	The plugin may not read the module: its heading does not ask for it
+Плагину не разрешено читать конфигурацию: в его начале нет «Права: читает конфигурацию»	Plaginga konfiguratsiyani öqişga ruxsat yöq: boşida bu huquq söralmagan	The plugin may not read the configuration: its heading does not ask for it
+Строки {row} в модуле нет	Modulda {row}-qator yöq	The module has no line {row}
+Нужен номер строки	Qator raqami kerak	The number of a line is needed
+строка {line}	{line}-qator	line {line}
+Плагин просит больше прав, чем ему дано: {rights}	Plagin berilganidan köp huquq söramoqda: {rights}	The plugin asks for more than it was given: {rights}
+Плагин остановился с ошибкой	Plagin xato bilan töxtadi	The plugin has stopped with an error
+Плагин не ответил за {n} секунд и остановлен	Plagin {n} soniyada javob bermadi va töxtatildi	The plugin has not answered in {n} seconds and is stopped
+Настройки плагина сохранены	Plagin sozlamalari saqlandi	The settings of the plugin are saved
+Плагин не установлен: {why}	Plagin örnatilmadi: {why}	The plugin is not installed: {why}
+Плагин «{name}» установлен	«{name}» plagini örnatildi	The plugin «{name}» is installed
+Плагин	Plagin	Plugin
+Плагины	Plaginlar	Plugins
+Мой плагин	Mening plaginim	My plugin
+Ставит дату и имя автора над методом	Metod ustiga sana va muallif ismini qöyadi	Puts the date and the name of the author above the method
+Разрешить плагину «{name}»?	«{name}» plaginiga ruxsat berasizmi?	Allow the plugin «{name}»?
+Больше ничего он сделать не сможет: файлы, программы и другие сайты для него закрыты	Boşqa heç narsa qila olmaydi: fayllar, dasturlar va boşqa saytlar unga yopiq	It can do nothing else: files, programs and other sites are closed to it
+Разрешить	Ruxsat beriş	Allow
+Плагин «{name}» работает…	«{name}» plagini işlayapti…	The plugin «{name}» is at work…
+Плагин «{name}» готов	«{name}» plagini tugadi	The plugin «{name}» is done
+Модуль изменился, пока плагин «{name}» работал: его правка не принята	«{name}» plagini işlagunça modul özgardi: uning tahriri olinmadi	The module has changed while the plugin «{name}» was at work: its edit is not taken
+Плагину не дано то, что он просит	Plaginga u söragan huquq berilmagan	The plugin is not given what it asks for
+Цвет «{name}» пишется как #RRGGBB	«{name}» rangi #RRGGBB körinişida yoziladi	The colour «{name}» is written as #RRGGBB
+Тема не знает цвета «{name}»	Mavzuda «{name}» degan rang yöq	A theme knows no colour «{name}»
+В теме «{name}» есть буквы, которые плохо видны на фоне	«{name}» mavzusida fonda yomon körinadigan harflar bor	The theme «{name}» has letters that are hard to see on the background
+Читает и меняет открытый модуль	Oçiq modulni öqiydi va özgartiradi	Reads and changes the open module
+Читает открытый модуль и ошибки проверки	Oçiq modulni va tekşiruv xatolarini öqiydi	Reads the open module and what the check has found
+Читает все модули конфигурации	Konfiguratsiyaning hamma modullarini öqiydi	Reads all modules of the configuration
+Обращается к сайту: {hosts}	Saytga murojaat qiladi: {hosts}	Talks to the site: {hosts}
+Интернет: {hosts}	Internet: {hosts}	Internet: {hosts}
+Вся конфигурация	Butun konfiguratsiya	The whole configuration
+Только открытый модуль	Faqat oçiq modul	Only the open module
+Только читает	Faqat öqiydi	Only reads
+Разрешения не нужны	Ruxsat kerak emas	No permission needed
+Новый плагин	Yangi plagin	New plugin
+Установить из файла	Fayldan örnatiş	Install from a file
+С ошибкой	Xatosi bor	With an error
+Установить	Örnatiş	Install
+только чтение	faqat öqiş	read only
+Удалить вместе с файлом	Fayli bilan öçiriş	Delete with the file
+Удалить плагин	Plaginni öçiriş	Delete the plugin
+Запомнить	Eslab qoliş	Remember
+Так выглядит код плагина	Plagin kodi şunaqa böladi	This is what the code of a plugin looks like
+Замечания плагина	Plagin izohlari	Remarks of the plugin
+Внимание: сервер виден другим компьютерам, а шифрования нет. Укажите сертификат в REGISTR_HTTP_CERT и REGISTR_HTTP_KEY или поставьте перед сервером обратный прокси с HTTPS	Diqqat: server boşqa kompyuterlarga körinadi, şifrlaş esa yöq. REGISTR_HTTP_CERT va REGISTR_HTTP_KEY da sertifikatni körsating yoki server oldiga HTTPS bilan teskari proksi qöying	Attention: other computers see the server, but there is no encryption. Name a certificate in REGISTR_HTTP_CERT and REGISTR_HTTP_KEY, or put a reverse proxy with HTTPS before the server
+Главная	Boş sahifa	Home
+Открыто	Oçiq	Open
+Программа	Dastur	Program
+Меньше на один	Bittaga kam	One less
+Больше на один	Bittaga köp	One more
+Закрыть: {name}	Yopiş: {name}	Close: {name}
+Это устройство	Şu qurilma	This device
+Вход только с компьютера сервера	Baza faqat server turgan kompyuterdan oçiladi	The base opens only at the computer of the server
+В ней нет пользователей, поэтому войти мог бы кто угодно. Добавьте первого пользователя на компьютере, где работает сервер.	Unda foydalanuvçilar yöq, şuning uçun istagan odam kira olardi. Birinçi foydalanuvçini server işlayotgan kompyuterda qöşing.	It has no users, so anybody could enter. Add the first user at the computer where the server works.
+Сборка для телефона	Telefon uçun yiğiş	Build for a phone
+Общее приложение	Umumiy ilova	Common app
+Одно приложение Registr. Конфигурацию берёт с сервера, пересобирать не нужно.	Bitta Registr ilovasi. Konfiguratsiyani serverdan özi oladi, qayta yiğiş kerak emas.	One Registr app. It takes the configuration from the server, no rebuilding is needed.
+Своё приложение	Öz ilovangiz	Your own app
+Отдельный APK со своим названием и значком.	Öz nomi va belgisi bilan alohida APK.	A separate APK with its own name and icon.
+На iPhone откройте этот же адрес в Safari и добавьте его на экран «Домой».	iPhone'da şu manzilni Safari'da oçing va boş ekranga qöşing.	On an iPhone open the same address in Safari and add it to the Home Screen.
+QR-код адреса	Manzilning QR kodi	QR code of the address
+Отсканируйте телефоном	Telefonda oçing va öqiting	Scan it with the phone
+В приложении Registr или обычной камерой: окно откроется и в браузере. В коде только адрес, пароля в нём нет.	Registr ilovasi yoki oddiy kamera bilan: oyna brauzerda ham oçiladi. Kodda faqat manzil bor, parol yöq.	With the Registr app or the usual camera: the window opens in a browser too. The code holds only the address, no password.
+Без HTTPS пароли идут открыто: так можно только в своей сети	HTTPS bölmasa, parollar oçiq ketadi: faqat öz tarmoğingizda şunday qiliş mumkin	Without HTTPS passwords go openly: only for your own network
+Название приложения	Ilova nomi	App name
+Имя пакета	Paket nomi	Package name
+Значок Registr	Registr belgisi	Registr icon
+Выбрать PNG	PNG tanlaş	Choose a PNG
+База на сервере, телефону нужен интернет	Baza serverda, telefonga internet kerak	The base is on the server, the phone needs a network
+Ключ подписи остаётся здесь: {folder}. Сохраните копию, без него приложение не обновить	Imzo kaliti şu yerda qoladi: {folder}. Nusxasini saqlab qöying, usiz ilovani yangilab bölmaydi	The signing key stays here: {folder}. Keep a copy, the app cannot be updated without it
+Разрешения: камера, интернет	Ruxsatlar: kamera, internet	Permissions: camera, network
+Запустить сервер	Serverni işga tuşiriş	Start the server
+Собрать APK	APK yiğiş	Build the APK
+Установить на подключённый телефон	Ulangan telefonga örnatiş	Install on the connected phone
+Сервер работает, пока открыт конфигуратор	Server konfigurator oçiq turganda işlaydi	The server works while the designer is open
+Готово: {path}	Tayyor: {path}	Ready: {path}
+Приложение установлено на телефон	Ilova telefonga örnatildi	The app is installed on the phone
+Нет файла {file}: он входит в пакет Registr	{file} fayli yöq: u Registr paketida keladi	There is no file {file}: it comes with the Registr package
+Нет программы adb. Скопируйте файл на телефон и откройте его там	adb dasturi yöq. Faylni telefonga köçirib, öşa yerda oçing	There is no adb program. Copy the file to the phone and open it there
+Телефон не принял приложение: {said}	Telefon ilovani qabul qilmadi: {said}	The phone did not take the app: {said}
+Адрес сервера	Server manzili	Server address
+Название приложения: от 1 до {most} знаков	Ilova nomi: 1 dan {most} belgigaça	App name: from 1 to {most} signs
+Имя пакета: латинские буквы, цифры и «_», хотя бы одна точка, например ru.example.sklad	Paket nomi: lotin harflari, raqamlar va «_», kamida bitta nuqta, masalan ru.example.sklad	Package name: Latin letters, digits and «_», at least one dot, such as ru.example.sklad
+Это имя пакета у общего приложения Registr, нужно свое	Bu Registr umumiy ilovasining paket nomi, öziniki kerak	This is the package of the common Registr app, choose your own
+Значок нужен в формате PNG	Belgi PNG formatida kerak	The icon must be a PNG
+Значок больше 1 МБ	Belgi 1 MB dan katta	The icon is larger than 1 MB
+Адрес сервера нужен такой: https://app.example.ru	Server manzili şunday böladi: https://app.example.ru	A server address looks like https://app.example.ru
+Это не программа для Android	Bu Android dasturi emas	This is not an Android program
+В общем приложении нет значка	Umumiy ilovada belgi yöq	The common app has no icon
+Файл приложения поврежден	Ilova fayli buzilgan	The app file is damaged
+В общем приложении нет «{old}»	Umumiy ilovada «{old}» yöq	The common app has no «{old}»
+Не удалось создать ключ	Kalit yaratib bölmadi	The key could not be made
+{file}: нет ключа	{file}: kalit yöq	{file}: no key
+{file}: нет сертификата	{file}: sertifikat yöq	{file}: no certificate
+Не удалось подписать приложение	Ilovaga imzo qöyib bölmadi	The app could not be signed
+Ключ подписи поврежден	Imzo kaliti buzilgan	The signing key is damaged
+{at} занят другой программой. Измените порт в адресе	{at} boşqa dastur bilan band. Manzildagi portni özgartiring	{at} is taken by another program. Change the port in the address

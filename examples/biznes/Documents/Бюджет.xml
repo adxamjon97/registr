@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Document uuid="b509b348-0d67-57a1-9706-3dda71b51d7c">
+		<InternalInfo>
+			<xr:GeneratedType name="DocumentObject.Бюджет" category="Object">
+				<xr:TypeId>b26ef672-0e77-5eaa-902b-e91ee6050961</xr:TypeId>
+				<xr:ValueId>ca210f43-af40-5e6f-8bd7-f54f040dca66</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentRef.Бюджет" category="Ref">
+				<xr:TypeId>6fb5c1de-954c-5d1a-8e27-37c69fbf5565</xr:TypeId>
+				<xr:ValueId>64681212-6667-5bfc-81b8-5b7baa955f5d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentSelection.Бюджет" category="Selection">
+				<xr:TypeId>861203a7-9e42-56af-a952-00a735a6aa7e</xr:TypeId>
+				<xr:ValueId>895203d6-259a-5f52-b454-e286f3e07cc4</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentList.Бюджет" category="List">
+				<xr:TypeId>88b1028f-dba2-51b1-9fc0-db0872c014e1</xr:TypeId>
+				<xr:ValueId>dd8625c0-fbf3-5504-9458-5a701a8ad024</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="DocumentManager.Бюджет" category="Manager">
+				<xr:TypeId>f753510c-3d1c-5d6b-832f-96d550b95a50</xr:TypeId>
+				<xr:ValueId>4b7e692f-578b-56dc-9b85-e4f163cbe115</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Бюджет</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Бюджет</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Byudjet</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Budget</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><DefaultObjectForm>Document.Бюджет.Form.ФормаДокумента</DefaultObjectForm><DefaultListForm>Document.Бюджет.Form.ФормаСписка</DefaultListForm><Posting>Deny</Posting><RegisterRecords></RegisterRecords></Properties>
+		<ChildObjects>
+			<Attribute uuid="f0e39058-7355-5722-b57e-a138324e68a5"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="446fb927-1f44-5f33-be90-b337afb1e74f"><Properties><Name>Ответственный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ответственный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Mas'ul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Responsible</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Сотрудники</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="dd67bcc1-bb80-5ea3-aa07-b741abf470f1"><Properties><Name>Комментарий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Комментарий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Izoh</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Comment</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Attribute>
+			<TabularSection uuid="1431658b-d3df-5507-ae6b-225802c4279e"><InternalInfo><xr:GeneratedType name="DocumentTabularSection.Бюджет.Статьи" category="TabularSection"><xr:TypeId>19b137c7-64de-571f-a93f-9fa611da6fc3</xr:TypeId><xr:ValueId>119c72b9-8d85-568c-8de5-172c80335131</xr:ValueId></xr:GeneratedType><xr:GeneratedType name="DocumentTabularSectionRow.Бюджет.Статьи" category="TabularSectionRow"><xr:TypeId>fc395406-5bab-5550-b799-44ec95aa79eb</xr:TypeId><xr:ValueId>8cfff924-099b-56ca-9385-957ca3cfaae0</xr:ValueId></xr:GeneratedType></InternalInfo><Properties><Name>Статьи</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статьи</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Moddalar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Items</v8:content></v8:item></Synonym></Properties><ChildObjects>
+				<Attribute uuid="0ea2f6df-49aa-55d5-b449-a2d4ef5b0f2c"><Properties><Name>Раздел</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Раздел</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bölim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Section</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.РазделыПрибыли</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+				<Attribute uuid="78227aa4-96a0-5834-86a6-06d9dfb015e6"><Properties><Name>Статья</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Статья</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modda</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Item</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.СтатьиДоходовИРасходов</v8:Type></Type></Properties></Attribute>
+				<Attribute uuid="59995381-8b74-54d8-8f83-5a3e0b7bff4d"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			</ChildObjects></TabularSection>
+			<Form>ФормаДокумента</Form>
+			<Form>ФормаСписка</Form>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

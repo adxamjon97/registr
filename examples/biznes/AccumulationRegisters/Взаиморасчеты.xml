@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<AccumulationRegister uuid="d81abb2b-31b5-593d-9544-09a0b74b8b5e">
+		<InternalInfo>
+			<xr:GeneratedType name="AccumulationRegisterRecord.Взаиморасчеты" category="Record">
+				<xr:TypeId>23f005b4-fa38-5f09-9243-fc67e21994cf</xr:TypeId>
+				<xr:ValueId>02f1c8ef-748f-50eb-a219-ae83238102b0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterManager.Взаиморасчеты" category="Manager">
+				<xr:TypeId>baeda40a-15c2-53ca-a0e9-3901ca2f26a0</xr:TypeId>
+				<xr:ValueId>989f3700-09dd-502b-93c9-0e1fb05e2c3a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterSelection.Взаиморасчеты" category="Selection">
+				<xr:TypeId>b171e55c-374f-52ea-973a-692ec0ed0794</xr:TypeId>
+				<xr:ValueId>be558008-7031-5b61-81a4-a9fd4076bddd</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterList.Взаиморасчеты" category="List">
+				<xr:TypeId>b2c7627f-9a8c-5cca-9cca-b999c71e11cb</xr:TypeId>
+				<xr:ValueId>6520e412-3ea8-527d-88e7-bf2649eb38f3</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordSet.Взаиморасчеты" category="RecordSet">
+				<xr:TypeId>6137ab0a-da5d-5597-bca1-0bddc17d9684</xr:TypeId>
+				<xr:ValueId>45968ca7-11f1-5eba-bd11-7b7beb8c51c8</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="AccumulationRegisterRecordKey.Взаиморасчеты" category="RecordKey">
+				<xr:TypeId>dd8db995-f436-5def-a33c-bb86201ab7cb</xr:TypeId>
+				<xr:ValueId>3bcaf59e-2a03-5c54-aaf9-5767263e5437</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>Взаиморасчеты</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Расчёты с контрагентами</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kontragentlar bilan hisob-kitob</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Settlements with partners</v8:content></v8:item></Synonym><RegisterType>Balance</RegisterType><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="f45f315b-767c-5079-8224-450fe164a4d3"><Properties><Name>Сумма</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сумма</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Summa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Amount</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>2</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Dimension uuid="d524f2ce-38d4-5ff3-a3fe-56445dc234cd"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type></Properties></Dimension>
+			<Dimension uuid="4ed5089e-86bb-5a37-adf8-7a5821403541"><Properties><Name>ВидРасчетов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Вид расчётов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob-kitob turi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kind of settlement</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыРасчетов</v8:Type></Type></Properties></Dimension>
+			<Dimension uuid="a8ab8c83-d9c1-5588-b0e9-1fc0785ff6f0"><Properties><Name>Контрагент</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Контрагент</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kontragent</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Partner</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Контрагенты</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+			<Dimension uuid="799c949f-edaf-532d-a178-00024050d065"><Properties><Name>Заказ</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Заказ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Buyurtma</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Order</v8:content></v8:item></Synonym><Type><v8:Type>cfg:DocumentRef.ЗаказПокупателя</v8:Type><v8:Type>cfg:DocumentRef.ЗаказПоставщику</v8:Type></Type><Indexing>Index</Indexing></Properties></Dimension>
+		</ChildObjects>
+	</AccumulationRegister>
+</MetaDataObject>

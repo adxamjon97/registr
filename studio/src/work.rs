@@ -15,8 +15,11 @@ use crate::report::{Cook, Window};
 use crate::view::sign;
 pub mod drops;
 mod aid;
+pub mod anew;
+mod apart;
 mod home;
 mod modes;
+mod phone;
 pub(crate) mod links;
 mod devices;
 mod rows;
@@ -59,8 +62,9 @@ struct Waits { page: Page, over: Vec<Managed>, find: String, target: Target, for
 enum Again { /** The plain form, and whether it closes. */ Plain(bool), Own(&'static str) }
 /// A question or a warning of a module: title, text, answers, who waits, what is typed.
 type Question = (String, String, Vec<(Value, String)>, Value, Option<Box<crate::input::Dialog>>);
-pub struct Work {
+pub struct Work { /** Another thread wakes the window when texts of modules are new. */ hears_new_texts: bool,
     own: devices::Own, /** Pages under this one: they wait for a value. */ under: Vec<Waits>, /** Sections of the user, `section` is the one seen. */ parts: Vec<Section>, i: Interp, /** Lists that were left: their place, filters and period wait. */ lists: HashMap<usize, List>, /** What is being typed in the search and since when. */ sought: (String, Instant), name: String, /** The title that a module has set. */ caption: Option<String>, base: String, page: Page, /** Forms of the configuration over the page, the last one is seen. */ over: Vec<Managed>, /** A spreadsheet document shown by itself. */ paper: Option<(Rc<registr::objects::Obj>, String)>, /** A document as it is printed. */ preview: Option<Preview>, /** A file of PDF that is looked at. */ pdf: Option<PaperView>, /** Pages a module has sent to a printer that is slow to answer. */ prints: Vec<std::sync::mpsc::Receiver<Result<String, String>>>, cook: Cook, /** The report a thing was opened from. */ back: Option<Box<Window>>, /** Where choices of reports are kept. */ kept: PathBuf, asked: Vec<Question>, /** Dialogs of files. */ files: crate::picker::Picker, /** The window of extensions. */ extends: Option<crate::extends::Extends>, find: String, pub dark: bool, note: String, leave: Option<Leave>, pub quit: bool, /** The configuration is not asked before the end. */ sure: bool, /** Another user wants to enter. */ pub out: bool, /** His name and his roles, empty in a base without users. */ user: (String, String), /** The section whose list stands beside. */ section: usize, side: bool, /** All the fields of the form are shown. */ all: bool, focus: Option<Id>, /** Others see this session. */ seated: bool, /** An administrator has ended it. */ ended: Option<Instant>, clash: Option<(Merge, Again)>, /** Where an object is used, over everything else. */ uses: Option<Uses>,
+    /** Pages in windows of their own. */ apart: Vec<apart::Apart>, /** How many there have been. */ parted: u64, /** One of them is being drawn, its state is here. */ is_apart: bool, /** This one has to come forward. */ forward: Option<u64>,
     tabs: Vec<tabs::Place>, /** The tab that is seen. */ at: usize, /** Its tab must come into sight. */ reach: bool, /** All tabs but this one are being closed. */ rest: Option<usize>, /** How far up the way to go, and how long it was at the last step. */ goal: Option<(usize, usize)>,
     /** What was opened, the last first. */ recent: Vec<tabs::Recent>, menu: Option<tabs::Menu>, /** The keys are shown. */ help: bool, /** Where to go when what is typed is taken: in how many frames, which tab. */ then: Option<(u8, Option<usize>)>, /** What was said and when. */ told: (String, Instant), taste: Taste, scan: crate::scan::Scan, /** Rows of the form made from the metadata. */ rows: rows::Rows, /** A link is asked for. */ jump: Option<Box<crate::input::Dialog>>, /** Files dropped onto the window. */ fallen: Option<drops::Fallen>,
     /** The first tab is the first page, it stays. */ homed: bool, /** What a person goes to by himself, and how many times. */ used: Vec<(home::Often, u32)>, /** The section beside a page that needs none. */ peek: bool, /** Groups of sections that are folded: `section\tgroup`. */ folded: std::collections::HashSet<String>, /** Pictures of sections by their names; what cannot be read is not tried again. */ signs: HashMap<String, Option<Rc<registr::picture::Image>>>,
@@ -88,9 +92,10 @@ fn section_picture(i: &Interp, seen: &mut HashMap<String, Option<Rc<registr::pic
     p
 }
 fn section_icon(i: &Interp, s: &Section) -> &'static str {
-    const WORDS: [(&str, &str); 26] = [("настрой", icons::SETTINGS), ("админ", icons::SETTINGS), ("нси", icons::SETTINGS), ("продаж", icons::SHOPPING_CART), ("маркет", icons::PERCENT), ("crm", icons::BRIEFCASE_BUSINESS), ("клиент", icons::BRIEFCASE_BUSINESS), ("закуп", icons::TRUCK), ("достав", icons::TRUCK), ("склад", icons::PACKAGE), ("запас", icons::PACKAGE), ("товар", icons::PACKAGE),
-        ("произв", icons::FACTORY), ("казнач", icons::WALLET), ("деньг", icons::WALLET), ("денеж", icons::WALLET), ("банк", icons::LANDMARK), ("касс", icons::WALLET), ("бухг", icons::CALCULATOR), ("финанс", icons::CALCULATOR), ("налог", icons::CALCULATOR), ("кадр", icons::USERS), ("зарплат", icons::USERS), ("персонал", icons::USERS), ("отчет", icons::CHART_COLUMN), ("главное", icons::HOUSE)];
-    let low = s.title.to_lowercase().replace('ё', "е");
+    const WORDS: [(&str, &str); 29] = [("настрой", icons::SETTINGS), ("админ", icons::SETTINGS), ("нси", icons::SETTINGS), ("продаж", icons::SHOPPING_CART), ("маркет", icons::PERCENT), ("crm", icons::BRIEFCASE_BUSINESS), ("клиент", icons::BRIEFCASE_BUSINESS), ("закуп", icons::TRUCK), ("достав", icons::TRUCK), ("склад", icons::PACKAGE), ("запас", icons::PACKAGE), ("товар", icons::PACKAGE),
+        ("произв", icons::FACTORY), ("казнач", icons::WALLET), ("деньг", icons::WALLET), ("денеж", icons::WALLET), ("банк", icons::LANDMARK), ("касс", icons::WALLET), ("магаз", icons::STORE), ("бухг", icons::CALCULATOR), ("финанс", icons::CALCULATOR), ("налог", icons::CALCULATOR), ("кадр", icons::USERS), ("зарплат", icons::USERS), ("персонал", icons::USERS), ("отчет", icons::CHART_COLUMN), ("главное", icons::HOUSE), ("планир", icons::CALENDAR), ("бюджет", icons::CALENDAR)];
+    // the title is in the language of the window, the name is not
+    let low = format!("{} {}", s.title, s.name).to_lowercase().replace('ё', "е");
     if s.own { return WORDS.iter().find(|w| low.contains(w.0)).map_or(icons::LAYERS, |w| w.1) }
     match &s.groups[..] { [(_, g)] => project::icon(i.cfg.objects[g[0]].kind), _ => icons::LIST_TREE }
 }
@@ -108,6 +113,7 @@ impl Work {
     #[cfg(test)]
     pub fn open(xml: &Path, base: &str, name: &str, dark: bool, who: Login) -> Result<Work, String> { Work::made(xml, base, name, dark, who, false) }
     fn made(xml: &Path, base: &str, name: &str, dark: bool, who: Login, home: bool) -> Result<Work, String> {
+        if let Ok(asked) = std::env::var(registr::ext_own::ASKED) { registr::ext_own::settle(xml, base, who.clone(), &asked)? }
         let i = Interp::open_as(xml, base, who)?;
         i.picks.set(Some(crate::picker::wait));
         i.in_window();
@@ -118,7 +124,7 @@ impl Work {
         crate::bases::speak(taste.lang, &i.user_lang());
         let (s, parts) = (kinds(&i), interface(&i));
         let first = s.first().and_then(|s| s.1.first()).map(|m| parts.iter().find_map(|p| p.groups.first()).map_or(*m, |g| g.1[0])).ok_or_else(|| match &*i.user_name() { "" => t!("В конфигурации нет документов и справочников").to_string(), u => t!("Пользователю «{u}» не открыт ни один раздел. Права даёт администратор базы.", u) })?;
-        let mut w = Work { own: Default::default(), under: vec![], pdf: None, fallen: None, parts, lists: HashMap::new(), sought: (String::new(), Instant::now()), name: name.into(), base: hide_password(base), over: vec![], paper: None, preview: None, prints: vec![], caption: None, cook: Cook::new(xml, base, Login::Pass(i.pass())), back: None, kept: crate::bases::reports(), asked: vec![], extends: None, files: Default::default(), page: Page::Start, find: String::new(), dark, note: String::new(), leave: None, sure: false, quit: false, out: false, user: (i.user_name(), roles(&i)), section: 0, side: s.iter().any(|s| s.1.len() > 1), all: false, focus: None, seated: false, ended: None, clash: None, uses: None, tabs: vec![Default::default()], at: 0, reach: true, rest: None, goal: None, then: None, recent: vec![], menu: None, help: false, told: (String::new(), Instant::now()), scan: Default::default(), rows: Default::default(), jump: None, homed: false, used: vec![], folded: Default::default(), signs: HashMap::new(), peek: false, helped: Instant::now(), helper: crate::helper::Panel::new(crate::helper::About::Data, String::new()), taste, view: modes::View::new(manner), i };
+        let mut w = Work { hears_new_texts: false, apart: vec![], parted: 0, is_apart: false, forward: None, own: Default::default(), under: vec![], pdf: None, fallen: None, parts, lists: HashMap::new(), sought: (String::new(), Instant::now()), name: name.into(), base: hide_password(base), over: vec![], paper: None, preview: None, prints: vec![], caption: None, cook: Cook::new(xml, base, Login::Pass(i.pass())), back: None, kept: crate::bases::reports(), asked: vec![], extends: None, files: Default::default(), page: Page::Start, find: String::new(), dark, note: String::new(), leave: None, sure: false, quit: false, out: false, user: (i.user_name(), roles(&i)), section: 0, side: s.iter().any(|s| s.1.len() > 1), all: false, focus: None, seated: false, ended: None, clash: None, uses: None, tabs: vec![Default::default()], at: 0, reach: true, rest: None, goal: None, then: None, recent: vec![], menu: None, help: false, told: (String::new(), Instant::now()), scan: Default::default(), rows: Default::default(), jump: None, homed: false, used: vec![], folded: Default::default(), signs: HashMap::new(), peek: false, helped: Instant::now(), helper: crate::helper::Panel::new(crate::helper::About::Data, String::new()), taste, view: modes::View::new(manner), i };
         w.helper = crate::helper::Panel::new(crate::helper::About::Data, format!("{:016x}", mark(&w.mine())));
         w.helper.setup = w.renewed();
         if !cfg!(test) { w.read_recent(); w.read_often(); w.read_folded() }
@@ -132,6 +138,7 @@ impl Work {
         w.find_devices();
         w.view.settle(w.i.window_mode());
         if home { w.begin_home() } else { w.go(first); w.place() }
+        if let (true, Ok(links)) = (home, std::env::var(anew::RETURN)) { w.open_again(&links) }
         w.asks();
         if let Err(x) = begun { w.note = t!("Начало работы: {x}", x) }
         Ok(w)
@@ -164,8 +171,8 @@ impl Work {
         // the list of the configuration, or ours when there is none or it does not open
         let name = format!("{}.{}.{}", o.word(), o.name, if matches!(k, Kind::Report | Kind::Processor) { "Форма" } else { "ФормаСписка" });
         let mut failed = String::new();
-        if self.i.has_form(&name) {
-            match self.i.create_form(&name, &Value::Undefined).and_then(|f| match f { Some(f) => self.i.show_form(&f).map(|y| y.then_some(f)), None => Ok(None) }) {
+        if k.listed_by_form() || self.i.has_form(&name) {
+            match self.i.open_named(&name, &Value::Undefined).and_then(|f| match f { Some(f) => self.i.show_form(&f).map(|y| y.then_some(f)), None => Ok(None) }) {
                 Ok(Some(f)) => { self.drop_own(); self.i.asks.borrow_mut().retain(|a| !matches!(a, Ask::Open(x) if Rc::ptr_eq(x, &f))); let mut w = Managed::new(f); w.say(&self.i, Ok(())); self.turn_to(Page::Own(m, w.into())); self.note.clear(); return }
                 // it has refused to open and says why itself
                 Ok(None) => { self.note = self.i.messages.borrow_mut().drain(..).collect::<Vec<_>>().join("\n"); self.i.marks.borrow_mut().clear(); return }
@@ -250,10 +257,10 @@ impl Work {
             if a.is_empty() { break }
             for a in a {
                 match a {
-                    Ask::Open(f) => match self.over.iter().position(|w| Rc::ptr_eq(&w.f, &f)) { Some(k) => { let w = self.over.remove(k); self.over.push(w) } None => if !self.elsewhere(&f) { if self.over.is_empty() { self.step_aside() } self.i.used_form(&f, true); self.over.push(Managed::new(f)) } },
+                    Ask::Open(f) => match self.over.iter().position(|w| Rc::ptr_eq(&w.f, &f)) { Some(k) => { let w = self.over.remove(k); self.over.push(w) } None => if !self.elsewhere(&f) && !self.in_window(&f) { if self.over.is_empty() { self.step_aside() } self.i.used_form(&f, true); self.over.push(Managed::new(f)); if self.here() == usize::MAX { self.place() } } },
                     // an open form that asks to close has changes nobody wrote
                     Ask::Close(f) if inside(&f).open.get() => self.leave = Some(Leave::Top),
-                    Ask::Close(f) => { self.i.used_form(&f, false); self.over.retain(|w| !Rc::ptr_eq(&w.f, &f)); if let Page::Home(h) = &mut self.page { h.closed(&f) } self.closed_elsewhere(&f) }
+                    Ask::Close(f) => { self.i.used_form(&f, false); self.over.retain(|w| !Rc::ptr_eq(&w.f, &f)); if let Page::Home(h) = &mut self.page { h.closed(&f) } self.closed_elsewhere(&f); self.close_in_windows(&f) }
                     Ask::Object(m, id) => self.beside(m, Form::open(&self.i, m, id)),
                     Ask::New(m, params) => self.beside(m, Form::begun(&self.i, m, &params)),
                     Ask::Section(m) => if self.over.is_empty() { self.go(m); self.place() } else { self.note = t!("У «{name}» нет своей формы", name = title(&self.i, m)) },
@@ -405,7 +412,7 @@ impl Work {
                 _ => {}
             }
         }
-        match a { list::Act::No | list::Act::Back => {} list::Act::Copy(id) => { if let Err(x) = self.i.copy_of(m, id) { self.note = x.to_string() } self.asks() } list::Act::Open(id) => self.open_object(m, Some(id)), list::Act::Edit(id) => self.open_object(m, Some(id)), list::Act::Folder => self.create(m, folder, true), list::Act::Print(s) => self.preview = Preview::of(s, &title(&self.i, m)), list::Act::Make(to, id) => self.make(to, (m, id)), list::Act::Own(k, ids) => { let v: Vec<Value> = ids.into_iter().map(|id| Value::Ref(m, id)).collect(); self.order(k, &v) } list::Act::Beside(id) => self.aside((m, id)), list::Act::Map(id) => self.to_map((m, id)), list::Act::Refresh => self.go(m), list::Act::Create => { self.count(home::Often::New(m)); self.create(m, folder, false) } }
+        match a { list::Act::No | list::Act::Back => {} list::Act::Copy(id) => { if let Err(x) = self.i.copy_of(m, id) { self.note = x.to_string() } self.asks() } list::Act::Open(id) | list::Act::Edit(id) => self.show_object(m, id), list::Act::Folder => self.create(m, folder, true), list::Act::Print(s) => self.preview = Preview::of(s, &title(&self.i, m)), list::Act::Make(to, id) => self.make(to, (m, id)), list::Act::Own(k, ids) => { let v: Vec<Value> = ids.into_iter().map(|id| Value::Ref(m, id)).collect(); self.order(k, &v) } list::Act::Beside(id) => self.aside((m, id)), list::Act::Map(id) => self.to_map((m, id)), list::Act::Refresh => self.go(m), list::Act::Create => { self.count(home::Often::New(m)); self.create(m, folder, false) } }
     }
     // ---- a page for the sake of a field
     /// This page waits, with what is typed on it.
@@ -571,7 +578,9 @@ impl Work {
         let ctx = ui.ctx().clone();
         crate::held::swallow(&ctx);
         if let (true, Some(t)) = (self.taste.auto, ctx.system_theme()) { self.dark = t == egui::Theme::Dark }
-        let zoom = self.taste.zoom * self.view.scale();
+        let is_phone = self.is_phone(&ctx);
+        if !is_phone { self.view.sheet = None }
+        let zoom = self.taste.zoom * if is_phone { crate::phone::SCALE } else { self.view.scale() };
         if !cfg!(test) && (ctx.zoom_factor() - zoom).abs() > 0.001 { ctx.set_zoom_factor(zoom) }
         if !look::ready(&ctx, self.dark) { return }
         let l = look::of(self.dark);
@@ -590,6 +599,7 @@ impl Work {
         self.captioned(&ctx);
         if self.i.act(ctx.input(|i| !i.events.is_empty())) && self.ended.is_none() { self.ended = Some(Instant::now()) }
         if let Some(t) = self.ended { return self.farewell(l, &ctx, ui, t) }
+        self.begin_with_new_texts(&ctx);
         if self.reach { fields::forget(&ctx) }
         self.climb();
         // a scanner: the active form gets `ВнешнееСобытие`, but not under a question
@@ -609,7 +619,7 @@ impl Work {
         // `ПодключитьОбработчикОжидания`: not while a question is open
         if self.asked.is_empty() && self.i.idle_at().is_some() {
             for (f, r) in self.i.idle(std::time::Instant::now()) {
-                match self.over.iter_mut().find(|w| Rc::ptr_eq(&w.f, &f)).or_else(|| self.page.form_of(&f)) { Some(w) => { w.say(&self.i, r); } None => if let Err(x) = r { self.note = x.to_string() } }
+                match self.over.iter_mut().find(|w| Rc::ptr_eq(&w.f, &f)).or_else(|| self.page.form_of(&f)).or_else(|| self.apart.iter_mut().find_map(|own| own.form_of(&f))) { Some(w) => { w.say(&self.i, r); } None => if let Err(x) = r { self.note = x.to_string() } }
             }
             for x in self.i.app_idle(std::time::Instant::now()) { self.heard(x) }
             self.asks();
@@ -629,6 +639,9 @@ impl Work {
             // there are no tabs to scroll to
             self.reach = false;
             if self.view.kiosk.is_none() || self.at > 0 { Panel::top("top").exact_size(crate::chrome::HEIGHT).show_separator_line(false).frame(plain).show(ui, |ui| self.bare_bar(l, ui)); }
+        } else if is_phone {
+            self.reach = false;
+            self.places(l, ui);
         } else {
             Panel::top("top").exact_size(crate::chrome::HEIGHT).show_separator_line(false).frame(plain).show(ui, |ui| self.bar(l, ui));
             Panel::left("rail").exact_size(if self.taste.names { 200.0 } else { 48.0 }).resizable(false).show_separator_line(false).frame(plain.inner_margin(Margin::symmetric(8, 4))).show(ui, |ui| { if held { ui.disable() } self.rail(l, ui) });
@@ -638,46 +651,55 @@ impl Work {
         if !alone || bare { self.peek = false }
         if !bare { self.aid(l, ui, held) }
         let tight = self.helper.open && ctx.content_rect().width() < 1000.0;
-        if (self.side && !alone || self.peek) && !tight && !bare { Panel::left("sections").resizable(true).default_size(220.0).size_range(160.0..=400.0).show_separator_line(false).frame(plain.inner_margin(Margin { left: 8, right: 8, top: 0, bottom: 8 })).show(ui, |ui| { if held { ui.disable() } self.sections(l, ui) }); }
-        egui::CentralPanel::default().frame(Frame::NONE.fill(l.bg).stroke(Stroke::new(if self.view.mode.is_whole_screen() { 0.0 } else { 1.0 }, l.line)).corner_radius(egui::CornerRadius { nw: if bare { 0 } else { 8 }, ..egui::CornerRadius::ZERO })).show(ui, |ui| {
-            if let Some(p) = &mut self.preview { if p.draw(ui, l) { self.preview = None } return }
-            if let Some(view) = &mut self.pdf { if view.draw(ui, l) == Asked::Back { self.pdf = None } return }
-            if self.uses.is_some() { Frame::NONE.inner_margin(EDGE).show(ui, |ui| self.used(l, ui)); return }
-            if self.paper.is_none() && self.over.is_empty() { if let Page::Access(a) = &mut self.page { let s = a.draw(ui, l, &self.i, &mut self.find); if let Some(x) = a.helped.take() { self.helper.setup = x } self.said(s); return } }
-            if self.paper.is_none() && self.over.is_empty() { if let Page::Report(w) = &mut self.page { w.tick(&ctx, &self.i, &mut self.cook); let a = w.draw(ui, l, &self.i, &mut self.cook); self.report_asks(a); return } }
-            if self.paper.is_none() && self.over.is_empty() && matches!(self.page, Page::Home(_)) { return self.home(l, ui) }
-            if self.paper.is_none() && self.over.is_empty() { if let Page::Log(x) = &mut self.page { x.draw(ui, l, &self.i); let go = x.go.take(); if let Some(t) = x.note.take() { self.note = t } if let Some(x) = go { self.aside(x) } return } }
-            if self.paper.is_none() && self.over.is_empty() { if let Page::Contact(c) = &mut self.page { return c.draw(ui, l) } }
-            if self.paper.is_none() && self.over.is_empty() { if let Page::Devices(panel) = &mut self.page { return panel.draw(ui, l) } }
-            if self.paper.is_none() && self.over.is_empty() && matches!(self.page, Page::Running(_)) { return self.running(l, ui) }
-            if self.paper.is_none() && self.over.is_empty() && matches!(self.page, Page::Start) { return self.start(l, ui) }
-            Frame::NONE.inner_margin(EDGE).show(ui, |ui| if self.paper.is_some() { self.paper(l, ui) } else if !self.over.is_empty() || matches!(self.page, Page::Own(..)) { self.managed(l, ui) } else if matches!(self.page, Page::Form(_)) { self.form(l, ui) } else { self.table(l, ui) });
-        });
+        if (self.side && !alone || self.peek) && !tight && !bare && !is_phone { Panel::left("sections").resizable(true).default_size(220.0).size_range(160.0..=400.0).show_separator_line(false).frame(plain.inner_margin(Margin { left: 8, right: 8, top: 0, bottom: 8 })).show(ui, |ui| { if held { ui.disable() } self.sections(l, ui) }); }
+        egui::CentralPanel::default().frame(Frame::NONE.fill(l.bg).stroke(Stroke::new(if self.view.mode.is_whole_screen() { 0.0 } else { 1.0 }, l.line)).corner_radius(egui::CornerRadius { nw: if bare || is_phone { 0 } else { 8 }, ..egui::CornerRadius::ZERO })).show(ui, |ui| self.body(l, ui));
+        self.draw_apart(l, &ctx);
         self.devices(&ctx, l);
         self.toast(l, &ctx);
         self.state(l, &ctx);
         if self.watch_kiosk(l, &ctx) { return }
         if self.help { return self.keys_window(l, &ctx) }
         if let Some(x) = &mut self.extends { if x.draw(l, &ctx, &self.i) { self.extends = None } return }
-        if self.jumping(l, &ctx) { return }
+        if self.questions(l, &ctx) { return }
+        if self.helper.asking() { let v = self.helper.questions(&ctx, l); self.aided(v); return }
+        if let Some(f) = self.focus.take() { ctx.memory_mut(|m| m.request_focus(f)); ctx.request_repaint() }
+    }
+    /// What is open in this window.
+    fn body(&mut self, l: &Look, ui: &mut Ui) {
+        if self.sheet(l, ui) { return }
+        if let Some(p) = &mut self.preview { if p.draw(ui, l) { self.preview = None } return }
+        if let Some(view) = &mut self.pdf { if view.draw(ui, l) == Asked::Back { self.pdf = None } return }
+        if self.uses.is_some() { Frame::NONE.inner_margin(EDGE).show(ui, |ui| self.used(l, ui)); return }
+        if self.paper.is_none() && self.over.is_empty() { if let Page::Access(a) = &mut self.page { let s = a.draw(ui, l, &self.i, &mut self.find); if let Some(x) = a.helped.take() { self.helper.setup = x } self.said(s); return } }
+        if self.paper.is_none() && self.over.is_empty() { if let Page::Report(w) = &mut self.page { w.tick(ui.ctx(), &self.i, &mut self.cook); let a = w.draw(ui, l, &self.i, &mut self.cook); self.report_asks(a); return } }
+        if self.paper.is_none() && self.over.is_empty() && matches!(self.page, Page::Home(_)) { return self.home(l, ui) }
+        if self.paper.is_none() && self.over.is_empty() { if let Page::Log(x) = &mut self.page { x.draw(ui, l, &self.i); let go = x.go.take(); if let Some(t) = x.note.take() { self.note = t } if let Some(x) = go { self.aside(x) } return } }
+        if self.paper.is_none() && self.over.is_empty() { if let Page::Contact(c) = &mut self.page { return c.draw(ui, l) } }
+        if self.paper.is_none() && self.over.is_empty() { if let Page::Devices(panel) = &mut self.page { return panel.draw(ui, l) } }
+        if self.paper.is_none() && self.over.is_empty() && matches!(self.page, Page::Running(_)) { return self.running(l, ui) }
+        if self.paper.is_none() && self.over.is_empty() && matches!(self.page, Page::Start) { return self.start(l, ui) }
+        Frame::NONE.inner_margin(EDGE).show(ui, |ui| if self.paper.is_some() { self.paper(l, ui) } else if !self.over.is_empty() || matches!(self.page, Page::Own(..)) { self.managed(l, ui) } else if matches!(self.page, Page::Form(_)) { self.form(l, ui) } else { self.table(l, ui) });
+    }
+    /// What this window asks before anything else is done in it; true: something is asked.
+    fn questions(&mut self, l: &Look, ctx: &Context) -> bool {
+        if self.jumping(l, ctx) { return true }
         if let Some((t, m, b, _, x)) = self.asked.first_mut() {
-            if let Some(v) = match x { Some(x) => x.draw(&ctx, l, &self.i), None => forms::dialog(&ctx, l, t, m, b) } {
+            if let Some(v) = match x { Some(x) => x.draw(ctx, l, &self.i), None => forms::dialog(ctx, l, t, m, b) } {
                 let n = self.asked.remove(0).3;
                 let r = self.i.notify(&n, v);
                 self.heard(r);
                 self.asks();
                 ctx.request_repaint();
             }
-            return
+            return true
         }
         if let Some((m, again)) = &mut self.clash {
             let again = *again;
-            if let Some(a) = m.draw(&ctx, l) { if let Some((m, _)) = self.clash.take() { if a == Answer::Write { self.merge(m, again) } } ctx.request_repaint() }
-            return
+            if let Some(a) = m.draw(ctx, l) { if let Some((m, _)) = self.clash.take() { if a == Answer::Write { self.merge(m, again) } } ctx.request_repaint() }
+            return true
         }
-        if self.leave.is_some() { self.question(l, &ctx); if self.leave.is_none() { ctx.request_repaint() } return }
-        if self.helper.asking() { let v = self.helper.questions(&ctx, l); self.aided(v); return }
-        if let Some(f) = self.focus.take() { ctx.memory_mut(|m| m.request_focus(f)); ctx.request_repaint() }
+        if self.leave.is_some() { self.question(l, ctx); if self.leave.is_none() { ctx.request_repaint() } return true }
+        false
     }
     /// An administrator has ended the session: there is nothing more to do here.
     fn farewell(&mut self, l: &Look, ctx: &Context, ui: &mut Ui, since: Instant) {
@@ -759,7 +781,8 @@ impl Work {
         if out.is_some_and(|x| x.inner) { self.try_go(Leave::Out) }
     }
     /// The section stays while it has the thing, else the first one that has it.
-    fn place(&mut self) { let m = self.here(); if !self.parts.get(self.section).is_some_and(|s| s.has(m)) { if let Some(n) = self.parts.iter().position(|s| s.has(m)) { self.section = n } } }
+    /// Shows the section of what is open; a form that a module has opened lies over an empty page.
+    fn place(&mut self) { let m = Some(self.here()).filter(|m| *m != usize::MAX).or_else(|| self.over.first().and_then(|w| inside(&w.f).def.meta)).unwrap_or(usize::MAX); if !self.parts.get(self.section).is_some_and(|s| s.has(m)) { if let Some(n) = self.parts.iter().position(|s| s.has(m)) { self.section = n } } }
     fn rail(&mut self, l: &Look, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 4.0;
         let mut to = None;
@@ -800,7 +823,9 @@ impl Work {
         // commands go under the same title as the things: reports, for one
         let alone = s.groups.len() == 1 && s.groups[0].0 == s.title;
         let rest = s.actions.iter().filter(|a| s.groups.iter().all(|g| g.0 != a.0)).map(|a| a.0.as_str());
-        for t in s.groups.iter().map(|g| g.0.as_str()).chain(rest) {
+        // «Важное» stands above everything else, as in 1C
+        let (first, rest): (Vec<&str>, Vec<&str>) = rest.partition(|title| *title == t!("Важное"));
+        for t in first.into_iter().chain(s.groups.iter().map(|g| g.0.as_str())).chain(rest) {
             if !alone { rows.push(Row::Title(t)) }
             if !alone && folded(t) { continue }
             rows.extend(s.groups.iter().filter(|g| g.0 == t).flat_map(|g| &g.1).map(|m| Row::Thing(home::Often::Open(*m))));
@@ -891,13 +916,15 @@ impl Work {
         let (made, mut make) = (if f.saved && kind.stored() { self.i.makes(m) } else { vec![] }, None);
         let (map, mut chart) = (if f.saved { if let Ok(Value::Ref(_, id)) = self.i.get(f.object(), "ссылка") { crate::running::way(ui, &self.i, (m, id)) } else { None } } else { None }, None);
         let (own, mut act) = (if f.saved && kind.stored() { self.i.actions(m) } else { Default::default() }, None);
+        let is_phone = self.view.is_phone(ui);
+        if is_phone { crate::phone::foot(ui, "form", |ui| if crate::phone::wide_button(ui, l, icons::CHECK, if posts { t!("Провести и закрыть") } else { t!("Записать и закрыть") }).clicked() { write = Some(kind != Kind::Constant) }) }
         ui.horizontal(|ui| {
             if kind != Kind::Constant { back = icon_button(ui, l, icons::ARROW_LEFT, t!("К списку Esc"), false).clicked() }
             // the arrow leads to the only step of the way as well
             if way.names.len() > 1 || ui.available_width() > 1000.0 { look::trail(ui, l, &mut way) }
             let (last, second) = (if posts { t!("Провести и закрыть") } else { t!("Записать и закрыть") }, if f.posted { t!("Отменить проведение") } else { t!("Провести") });
             // the second button and the words of the state give way in a narrow window
-            let tools = if kind == Kind::Constant { 130.0 } else { look::button_width(ui, last) + 80.0 + if f.saved { 40.0 } else { 0.0 } + if f.changed { 64.0 } else { 0.0 } };
+            let tools = if is_phone { 88.0 } else if kind == Kind::Constant { 130.0 } else { look::button_width(ui, last) + 80.0 + if f.saved { 40.0 } else { 0.0 } + if f.changed { 64.0 } else { 0.0 } };
             let name = tabs::form_name(&self.i, f);
             let need = ui.painter().layout_no_wrap(name.clone(), bold(20.0), l.text).size().x.min(320.0) + 8.0;
             let more = if posts { look::button_width(ui, second) + 8.0 } else { 0.0 } + if map.is_some() { look::button_width(ui, t!("Карта")) + 30.0 } else { 0.0 };
@@ -907,8 +934,9 @@ impl Work {
             if state > 0.0 { look::posted(ui, l, f.posted, wide) }
             if f.changed { caption(ui, l, t!("изменён")) }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if is_phone && kind == Kind::Constant { return }
                 if kind == Kind::Constant { if main_button(ui, l, icons::CHECK, t!("Записать"), "Ctrl+S").clicked() { write = Some(false) } return }
-                if main_button(ui, l, icons::CHECK, last, "Ctrl+Enter").clicked() { write = Some(true) }
+                if !is_phone && main_button(ui, l, icons::CHECK, last, "Ctrl+Enter").clicked() { write = Some(true) }
                 if posts && wide { post = plain_button(ui, l, "", second, "").clicked() }
                 if icon_button(ui, l, icons::SAVE, t!("Записать Ctrl+S"), false).clicked() { write = Some(false) }
                 if !f.saved { return }
@@ -931,8 +959,9 @@ impl Work {
             let mut grid = |ui: &mut Ui, f: &mut Form, rows: &mut rows::Rows, v: &[usize]| {
                 // flags are together under the fields
                 let (flags, v): (Vec<usize>, Vec<usize>) = v.iter().partition(|k| matches!(f.cells[**k].edit, Edit::Flag(_)));
-                let alone = v.len() == 1 && Some(v[0]) == last;
-                for three in v.chunks(3).chain(flags.chunks(3)) {
+                let alone = is_phone || v.len() == 1 && Some(v[0]) == last;
+                let abreast = if is_phone { 1 } else { 3 };
+                for three in v.chunks(abreast).chain(flags.chunks(abreast)) {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 ui.columns(if alone { 1 } else { 3 }, |c| for (ui, k) in c.iter_mut().zip(three) {
                     let x = f.fields[*k].clone();
@@ -962,8 +991,9 @@ impl Work {
                 text(ui, pos2(r.left() + 26.0, r.center().y), &name, bold(TEXT), l.text, r.width() - 30.0);
                 let fields = f.tabs[n].fields.clone();
                 let w = (ui.available_width() - rows::LEFT - 32.0) / fields.len().max(1) as f32;
-                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
-                for (k, x) in fields.iter().enumerate() {
+                // cards say it in each row
+                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), if is_phone { 0.0 } else { ROW }), Sense::hover());
+                for (k, x) in fields.iter().enumerate().filter(|_| !is_phone) {
                     let at = r.left() + rows::LEFT + w * k as f32;
                     let wide = ui.painter().layout_no_wrap(x.label(), sans(SMALL), l.muted).size().x;
                     let sign = if wide + 36.0 < w { 20.0 } else { 0.0 };
@@ -1022,7 +1052,7 @@ fn plain_id(at: registr::ui::At, k: usize) -> Id { match at { None => Id::unique
 #[allow(clippy::too_many_arguments)]
 fn plain_field(ui: &mut Ui, l: &Look, i: &Interp, f: &mut Form, at: registr::ui::At, k: usize, x: &Field, hint: &str) -> Did {
     let Some(mut c) = f.cell_mut(at, k).cloned() else { return Did::No };
-    let around = Around { hint, note: f.notes.get(&(at, k)).map(String::as_str), wish: &|| f.wish(i, at, x), first: &|w| f.first(i, w), far: true, stand: if at.is_some() { fields::Stand::Cell } else { fields::Stand::Card }, icon: if at.is_some() { "" } else { crate::signs::of(i, &x.name, &x.title, &x.ty) } };
+    let around = Around { hint, note: f.notes.get(&(at, k)).map(String::as_str), wish: &|| f.wish(i, at, x), first: &|w| f.first(i, w), far: true, stand: if at.is_some() { fields::Stand::Cell } else { fields::Stand::Card }, icon: if at.is_some() { "" } else { crate::signs::of(i, &x.name, &x.title, &x.ty) }, looks: "" };
     let did = fields::editor(ui, l, i, plain_id(at, k), x, &mut c, &around);
     if let Some(y) = f.cell_mut(at, k) { *y = c }
     if did == Did::Changed { f.changed = true; f.relink(i, at, k) }
@@ -1052,6 +1082,9 @@ mod hands;
 #[path = "homes.rs"]
 mod homes;
 #[cfg(test)]
+#[path = "aparts.rs"]
+mod aparts;
+#[cfg(test)]
 #[path = "pages.rs"]
 mod pages;
 #[cfg(test)]
@@ -1067,8 +1100,87 @@ mod setups;
 mod tests {
     use super::*;
     use eframe::egui::{Event as In, RawInput, Rect};
+    /// The example whose goods have no form of their own.
+    struct Plain(std::path::PathBuf);
+    impl Drop for Plain { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+    fn plain_shop(name: &str) -> Plain {
+        fn copy(from: &Path, into: &Path) {
+            std::fs::create_dir_all(into).unwrap();
+            for entry in std::fs::read_dir(from).unwrap().flatten() {
+                let (path, target) = (entry.path(), into.join(entry.file_name()));
+                if path.is_dir() { copy(&path, &target) } else { std::fs::copy(&path, &target).unwrap(); }
+            }
+        }
+        let shop = Plain(std::env::temp_dir().join(format!("registr-plain-{name}-{}", std::process::id())));
+        copy(Path::new("../examples/savdo"), &shop.0);
+        let goods = shop.0.join("Catalogs/Товары.xml");
+        let text = std::fs::read_to_string(&goods).unwrap();
+        std::fs::write(&goods, text.replace("<DefaultObjectForm>Catalog.Товары.Form.ФормаЭлемента</DefaultObjectForm>", "")).unwrap();
+        shop
+    }
     fn frame(w: &mut Work, ctx: &Context, events: Vec<In>) { ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 760.0))), events, focused: true, ..Default::default() }, |ui| w.draw(ui)).textures_delta.clear() }
     fn key(w: &mut Work, ctx: &Context, modifiers: Modifiers, key: Key) { frame(w, ctx, vec![In::ModifiersChanged(modifiers), In::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]); for _ in 0..3 { frame(w, ctx, vec![In::ModifiersChanged(Modifiers::NONE)]) } }
+    /// Our company with its first data and the module that tests it.
+    fn company(name: &str) -> (Plain, Work) {
+        fn copy(from: &Path, into: &Path) {
+            std::fs::create_dir_all(into).unwrap();
+            for entry in std::fs::read_dir(from).unwrap().flatten() {
+                let (path, target) = (entry.path(), into.join(entry.file_name()));
+                if path.is_dir() { copy(&path, &target) } else { std::fs::copy(&path, &target).unwrap(); }
+            }
+        }
+        let company = Plain(std::env::temp_dir().join(format!("registr-{name}-{}", std::process::id())));
+        copy(Path::new("../examples/biznes"), &company.0);
+        copy(Path::new("../tests/biznes"), &company.0.join("CommonModules/Проверка/Ext"));
+        let module = std::fs::read_to_string(company.0.join("CommonModules/Запасы.xml")).unwrap();
+        std::fs::write(company.0.join("CommonModules/Проверка.xml"), module.replace("<Name>Запасы<", "<Name>Проверка<")).unwrap();
+        let w = Work::open(&company.0, ":memory:", "Проба", false, Login::Env).unwrap();
+        w.i.call_export("ПервыйЗапуск.ЗаполнитьПустуюБазу", vec![]).unwrap();
+        (company, w)
+    }
+    fn press(w: &mut Work, ctx: &Context, at: egui::Pos2) {
+        frame(w, ctx, vec![In::PointerMoved(at), In::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }]);
+        frame(w, ctx, vec![In::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }]);
+    }
+    #[test]
+    fn a_discount_is_switched_off_in_its_list() {
+        let (_company, mut w) = company("switch");
+        w.i.call_export("Проверка.ДваПравила", vec![]).unwrap();
+        w.open_form("Справочник.Скидки.ФормаСписка");
+        let ctx = Context::default();
+        for _ in 0..3 { frame(&mut w, &ctx, vec![]) }
+        let in_use = |w: &mut Work| w.i.call_export("Проверка.ВключенныеПравила", vec![]).unwrap();
+        assert!(matches!(in_use(&mut w), Value::Str(names) if &*names == "Вторая, Первая"), "both work at first");
+        for down in 0..12 {
+            press(&mut w, &ctx, pos2(1232.0, 90.0 + 15.0 * down as f32));
+            let Value::Str(left) = in_use(&mut w) else { panic!("{}", w.note) };
+            if &*left != "Вторая, Первая" { return assert!(matches!(&*left, "Вторая" | "Первая"), "only the pressed one is off: {left}") }
+        }
+        panic!("no switch was found: {}", w.note);
+    }
+    #[test]
+    fn a_card_of_a_board_is_chosen_by_a_press() {
+        let (_company, mut w) = company("board");
+        // it leaves one deal on the board, in the column of orders
+        w.i.call_export("Проверка.ОтЗвонкаДоЗаказа", vec![]).unwrap();
+        w.open_form("ОбщаяФорма.ДоскаСделок");
+        let ctx = Context::default();
+        for _ in 0..3 { frame(&mut w, &ctx, vec![]) }
+        let stands = |w: &Work| { let Some(page) = w.over.last().or(w.page.own()) else { panic!("{}", w.note) }; w.i.stands_on(&page.f).map(|item| registr::form::form(&page.f).items.borrow()[item].name.to_string()) };
+        assert_eq!(stands(&w).as_deref(), Some("Сотрудник"), "nothing is chosen yet");
+        // the last of four columns
+        for down in 0..12 {
+            let at = pos2(1180.0, 150.0 + 20.0 * down as f32);
+            press(&mut w, &ctx, at);
+            if stands(&w).as_deref() != Some("Стадия4") { continue }
+            // a form that is opened by its name shows the section of its object
+            w.new_tab();
+            w.open_form("Документ.ПоступлениеДенег.ФормаОбъекта");
+            assert_eq!((w.over.len(), w.parts[w.section].name.as_str()), (1, "Деньги"), "{}", w.note);
+            return;
+        }
+        panic!("the card was not chosen: {:?}", stands(&w));
+    }
     #[test]
     fn a_sale_is_written_by_the_keyboard() {
         let mut w = Work::open(Path::new("../tests/cfg"), ":memory:", "Проба", false, Login::Env).unwrap();
@@ -1125,7 +1237,8 @@ mod tests {
     }
     #[test]
     fn a_list_has_folders_filters_and_many_rows() {
-        let mut w = Work::open(Path::new("../examples/savdo"), ":memory:", "Проба", false, Login::Env).unwrap();
+        let shop = plain_shop("list");
+        let mut w = Work::open(&shop.0, ":memory:", "Проба", false, Login::Env).unwrap();
         let ctx = Context::default();
         let goods = w.i.cfg.objects.iter().position(|o| o.name == "Товары" && o.kind == Kind::Catalog).unwrap();
         w.visit(goods, false);
@@ -1338,7 +1451,8 @@ mod tests {
     }
     #[test]
     fn enter_goes_from_field_to_field() {
-        let mut w = Work::open(Path::new("../examples/savdo"), ":memory:", "Проба", false, Login::Env).unwrap();
+        let shop = plain_shop("enter");
+        let mut w = Work::open(&shop.0, ":memory:", "Проба", false, Login::Env).unwrap();
         let ctx = Context::default();
         let at = |w: &Work, n: &str| w.i.cfg.objects.iter().position(|o| o.name == n).unwrap();
         let m = at(&w, "Единицы");

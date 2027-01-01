@@ -298,7 +298,7 @@ fn a_small_model_chooses_and_the_query_is_made_here() {
     assert_eq!((rows(&a).as_str(), a.text.as_str()), ("Стол 30,00", "Eng köp sotilgan"), "{}", a.query);
     // the schema names the columns of each table, and the condition that a document is posted is put by itself
     let body = m.sent()[0].1.clone();
-    assert!(body.contains("anyOf") && body.contains("СУММА(Количество)") && body.contains("РегистрНакопления.Остатки.Остатки") && a.query.contains("Т.Ссылка.Проведен"), "{}\n{body}", a.query);
+    assert!(body.contains("anyOf") && body.contains("СУММА(Количество)") && body.contains("РегистрНакопления.Остатки.Остатки") && a.query.contains("НакладнаяСтроки.Ссылка.Проведен"), "{}\n{body}", a.query);
     m.clean();
     // a name in the other alphabet is found; one that is not there is asked again with the names that are
     let price = |v: &str| Ok(format!(r#"{{"text":"Narx","table":"Справочник.Товары","show":["Ссылка"],"totals":[],"where":[{{"column":"Ссылка","is":"=","value":"{v}"}}],"from":"","to":"","order":"","rows":0}}"#));

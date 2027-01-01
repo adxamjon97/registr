@@ -128,7 +128,7 @@ impl Extends {
         self.busy = true;
         self.note = None;
         self.thread(ctx, move || {
-            let d = rfd::FileDialog::new();
+            let d = crate::saving::opening();
             let from = if folder { d.pick_folder() } else { d.add_filter(t!("Расширение"), &["cfe", "zip"]).pick_file() };
             from.map_or(Got::Nothing, |f| Got::Parcel(Parcel::read(&f)))
         })

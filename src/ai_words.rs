@@ -22,7 +22,7 @@ Answer with one JSON object: {{\"do\":…,\"text\":…,\"query\":…,\"from\":�
 Write \"text\" and the names of columns in the language of the last question (Uzbek, Russian or English). Uzbek is written in Latin letters with ş, ç, ö, ğ.
 
 The query is in the 1C query language, not SQL:
-- ВЫБРАТЬ ПЕРВЫЕ 10 Т.Товар КАК Товар, СУММА(Т.Количество) КАК Количество ИЗ Документ.Продажа.Товары КАК Т ГДЕ … СГРУППИРОВАТЬ ПО Т.Товар ИМЕЮЩИЕ … УПОРЯДОЧИТЬ ПО Количество УБЫВ
+- ВЫБРАТЬ ПЕРВЫЕ 10 Продажи.Товар КАК Товар, СУММА(Продажи.Количество) КАК Количество ИЗ Документ.Продажа.Товары КАК Продажи ГДЕ … СГРУППИРОВАТЬ ПО Продажи.Товар ИМЕЮЩИЕ … УПОРЯДОЧИТЬ ПО Количество УБЫВ
 - There is no LIMIT, no semicolon and no full stop after the query.
 - Tables: only the objects given here, by their exact full names; a table part is Документ.X.Part and has the field Ссылка to its document. Fields of a reference go through a dot: Т.Ссылка.Дата, Т.Товар.Наименование. Choose references themselves, they are shown as texts.
 - Virtual tables of registers take their period in brackets: РегистрНакопления.X.Обороты(&Начало, &Конец, , ) has fields РесурсОборот, РесурсПриход, РесурсРасход; .Остатки(&Конец, ) has РесурсОстаток.

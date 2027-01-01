@@ -27,6 +27,7 @@ mod flow;
 mod folds;
 mod forms;
 mod git;
+mod graph_view;
 mod held;
 mod helper;
 mod icons;
@@ -37,15 +38,22 @@ mod kiosk;
 mod launch;
 mod list;
 mod login;
+mod layout_edit;
+mod layout_side;
+mod layouts;
 mod look;
 mod manner;
 mod map;
 mod menu;
 mod modules;
+mod module_head;
+mod code_map;
 mod object;
 mod opening;
 mod order;
 mod page;
+mod phone;
+mod pocket;
 mod picker;
 mod places;
 mod plan;
@@ -56,6 +64,7 @@ mod project;
 mod publication;
 mod endpoints;
 mod reference;
+mod remote;
 mod renewal;
 mod report;
 mod rich;
@@ -69,10 +78,13 @@ mod form_edit;
 mod form_edit_side;
 mod form_edit_tree;
 mod shape;
+mod serve;
 mod sheets;
+mod sides;
 mod sight;
 mod signs;
 mod stops;
+mod structure;
 mod tempo;
 mod text;
 mod tongue_ask;
@@ -81,6 +93,9 @@ mod typeface;
 mod typefaces;
 mod view;
 mod vars;
+mod windows_page;
+mod plugins;
+mod plugins_page;
 mod work;
 
 use eframe::egui::{Context, Ui, ViewportCommand};
@@ -94,16 +109,33 @@ use std::time::Duration;
 const HELP: &str = "registr-studio                                        список баз
 registr-studio [--configurator] <конфигурация> [<база>] [--run <программа>]
 registr-studio --enterprise     <конфигурация> [<база>] [--mode <режим>]
+registr-studio --serve          <конфигурация> [<база>] [<адрес>]
   <конфигурация>  папка XML, проект EDT или файл .cf
   <база>          файл SQLite или postgres://…; по умолчанию файл .db рядом с конфигурацией.
                   Адрес с паролем лучше дать в переменной REGISTR_BASE
   --mode          окно: normal, workplace, fullscreenworkplace или kiosk
+  --serve         окно пользователя в браузере: компьютер, Android, iPhone. Адрес по умолчанию 127.0.0.1:8088,
+                  HTTPS: REGISTR_HTTP_CERT и REGISTR_HTTP_KEY, файлы PEM
   --run           что запускать по F5; по умолчанию это же окно с --enterprise";
 
 enum Screen { First(first::First), Launch(Launch), Door(Box<login::Door>), Studio(Box<app::App>), Work(Box<work::Work>) }
 struct Main { renewal: renewal::Renewal, screen: Screen, /** The keyboard on the screen. */ keyboard: keyboard::Keyboard, /** How the open base stands on this computer. */ manner: manner::Manner, run: Option<PathBuf>, /** The window has the size for work already, or the one the person gave it. */ big: bool, /** The base at work: configuration, data, name. */ again: Option<(PathBuf, String, String)>, /** About the fall before this start: the first window says it. */ fell: Option<String> }
 
 impl Main {
+    /// A window that is seen in a browser; what it shows comes with `enter`.
+    fn remote(ctx: &Context) -> Main {
+        let bases = bases::Bases::load();
+        bases::speak(bases.taste.lang, "");
+        ctx.set_zoom_factor(bases.taste.zoom);
+        Main { renewal: renewal::Renewal::none(), keyboard: Default::default(), manner: Default::default(), screen: Screen::Launch(Launch::new(bases)), run: None, big: true, again: None, fell: None }
+    }
+    fn enter(&mut self, ctx: &Context, source: Source, base: String) { self.open(ctx, Mode::Work, source, base, None) }
+    /// The button of a phone that goes back; `true`: what is open closes by Esc.
+    fn goes_back(&mut self) -> bool { if let Screen::Work(work) = &mut self.screen { work.goes_back() } else { true } }
+    /// There is nothing to go back to.
+    fn is_first_page(&self, ctx: &Context) -> bool { if let Screen::Work(work) = &self.screen { work.is_first_page(ctx) } else { true } }
+    /// The person has gone back to the list of bases.
+    fn has_left(&self) -> bool { matches!(self.screen, Screen::Launch(_)) }
     fn open(&mut self, ctx: &Context, mode: Mode, s: Source, base: String, called: Option<String>) {
         let name = s.path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let kept = bases::Bases::load();
@@ -115,12 +147,14 @@ impl Main {
             Mode::Studio => {
                 launch::to_work(ctx, &t!("{name}: конфигуратор", name));
                 let mut a = app::App::new(ctx.clone(), self.run.clone());
-                (a.dark, a.lang, a.unstyled, a.sight) = (dark, kept.taste.lang, kept.taste.unstyled, kept.taste.sight);
+                a.plugins.store = plugins::Store::home();
+                if let Err(why) = a.plugins.store.dress() { a.status = why }
+                (a.dark, a.lang, a.unstyled, a.sight, a.fresh) = (dark, kept.taste.lang, kept.taste.unstyled, kept.taste.sight, !kept.taste.stale);
                 a.open(&s.path.to_string_lossy(), &base);
                 if let Some(t) = self.fell.take() { a.tell(t) }
                 self.screen = Screen::Studio(Box::new(a));
             }
-            Mode::Work => { self.manner = bases::manner(&base); self.door(ctx, login::Door::new(ctx, s.xml, &base, &called.unwrap_or(name), dark, true)) }
+            Mode::Work => { self.manner = bases::manner(&base); let mut door = login::Door::new(ctx, s.xml, &base, &called.unwrap_or(name), dark, true); door.is_auto = kept.taste.auto; self.door(ctx, door) }
         }
     }
     /// A base without users opens at once, there is no window to see.
@@ -159,6 +193,12 @@ impl Main {
 impl eframe::App for Main {
     /// Seen in the round corners of the work place.
     fn clear_color(&self, v: &eframe::egui::Visuals) -> [f32; 4] { v.panel_fill.to_normalized_gamma_f32() }
+    /// Called for a window behind others, too: the program there begins anew without being looked at.
+    fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        let Screen::Work(work) = &mut self.screen else { return };
+        work.begin_with_new_texts(ctx);
+        if work.quit { ctx.send_viewport_cmd(ViewportCommand::Close) }
+    }
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let closing = ctx.input(|i| i.viewport().close_requested());
@@ -172,9 +212,10 @@ impl eframe::App for Main {
         let dark = match &self.screen { Screen::First(f) => f.dark, Screen::Launch(l) => l.bases.dark(&ctx), Screen::Door(d) => d.dark, Screen::Studio(a) => a.dark, Screen::Work(w) => w.dark };
         let is_ready = look::ready(&ctx, dark);
         if is_ready { self.renewal.confirm() }
-        let has_keyboard = is_ready && matches!(self.screen, Screen::Door(_) | Screen::Work(_));
+        // a phone has a keyboard of its own
+        let has_keyboard = is_ready && !remote::here() && matches!(self.screen, Screen::Door(_) | Screen::Work(_));
         self.keyboard.allowed = has_keyboard && self.manner.keyboard && self.manner.is_for_finger(self.keyboard.touched);
-        if let Screen::Work(work) = &mut self.screen { work.watch_screens(frame) }
+        match &mut self.screen { Screen::Work(work) => work.watch_screens(frame), Screen::Studio(app) => app.watch_monitors(frame), _ => {} }
         let rest = self.keyboard.reserve(&ctx, ui.max_rect());
         ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(rest), |ui| self.screen(ui, &ctx, closing));
         self.keyboard.draw(ui, look::of(dark));
@@ -224,9 +265,14 @@ impl Main {
 
 fn main() {
     let arguments: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    // the program of one plugin: it has no window and knows nothing of this person
+    if arguments.first().is_some_and(|word| word == "--plugin") {
+        if registr::plugin::answer(std::io::stdin().lock(), std::io::stdout().lock()).is_err() { std::process::exit(1) }
+        return
+    }
     let is_checked_only = arguments.first().is_some_and(|word| word == "--health");
     if !is_checked_only && registr::upgrade::hand_over(&registr::release::versions(), env!("CARGO_PKG_VERSION"), &arguments) { return }
-    let (mut free, mut run, mut mode, mut asked, mut is_checked) = (vec![], None, Mode::Studio, false, false);
+    let (mut free, mut run, mut mode, mut asked, mut is_checked, mut is_window, mut is_served) = (vec![], None, Mode::Studio, false, false, false, false);
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
         match x.as_str() {
@@ -235,9 +281,19 @@ fn main() {
             "--enterprise" => (mode, asked) = (Mode::Work, true),
             "--configurator" => (mode, asked) = (Mode::Studio, true),
             "--health" => is_checked = true,
+            "--window" => is_window = true,
+            "--serve" => is_served = true,
             "-h" | "--help" => { println!("{HELP}"); return }
             _ => free.push(x),
         }
+    }
+    if is_window || is_served {
+        let mut free = free.into_iter();
+        let Some(configuration) = free.next() else { eprintln!("{HELP}"); std::process::exit(1) };
+        let base = free.next().or_else(|| std::env::var(app::BASE).ok()).unwrap_or_default();
+        let done = if is_window { remote::run(&configuration, base) } else { serve::run(&configuration, base, free.next()) };
+        if let Err(why) = done { eprintln!("registr-studio: {why}"); std::process::exit(1) }
+        return
     }
     bases::speak(bases::Bases::load().taste.lang, "");
     crash::watch(bases::crash());

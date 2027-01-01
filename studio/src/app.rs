@@ -25,14 +25,14 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-pub struct Doc { pub text: Text, disk: Disk, /** The file is shown in another language. */ pub seen: Option<Box<crate::tongues::Seen>>, pub dirty: bool, lines: usize, /** The edit that was checked last. */ checked: u64, pub touched: Instant }
+pub struct Doc { pub text: Text, /** Rows on the screen, for the map. */ pub rows: crate::code_map::Seen, disk: Disk, /** The file is shown in another language. */ pub seen: Option<Box<crate::tongues::Seen>>, pub dirty: bool, lines: usize, /** The edit that was checked last. */ checked: u64, /** How hard its methods are to follow. */ pub burdens: Vec<registr::burden::Burden>, /** The method whose reasons are shown. */ pub explained: Option<String>, pub touched: Instant }
 impl Doc {
-    pub fn plain(disk: Disk) -> Doc { Doc { text: Text::new(&disk.text), lines: disk.text.matches('\n').count(), disk, seen: None, dirty: false, checked: 0, touched: Instant::now() } }
+    pub fn plain(disk: Disk) -> Doc { Doc { text: Text::new(&disk.text), lines: disk.text.matches('\n').count(), disk, rows: Default::default(), seen: None, dirty: false, checked: 0, burdens: vec![], explained: None, touched: Instant::now() } }
     pub fn disk(&self) -> &Disk { &self.disk }
     /// Another text in the editor, without a history.
     pub fn show(&mut self, text: &str) { (self.text, self.lines, self.checked, self.dirty) = (Text::new(text), text.matches('\n').count(), 0, false) }
 }
-pub enum Page { Module(usize, Box<Doc>), /** `None`: it can only be looked at. */ Object(usize, Option<Box<Sheet>>), /** The map of a business process. */ Scheme(usize, Box<Scheme>), /** The editor of a form, by its module. */ Form(usize, Box<FormEdit>), /** The rights of a role. */ Role(Box<crate::role::RolePage>), /** How fast the code runs. */ Tempo, /** Another configuration beside this one. */ Compare, /** How others reach the base. */ Publish, /** The table of HTTP services. */ Endpoints, /** The builder of a query, with the module it goes to. */ Query(usize, Box<crate::builder::Builder>) }
+pub enum Page { /** What is installed into the editor. */ Plugins(Box<crate::plugins_page::PluginsPage>), /** The editor of a template. */ Layout(Box<crate::layout_edit::LayoutPage>), /** Windows and monitors. */ Windows, /** How things hold together. */ Graph, Module(usize, Box<Doc>), /** `None`: it can only be looked at. */ Object(usize, Option<Box<Sheet>>), /** The map of a business process. */ Scheme(usize, Box<Scheme>), /** The editor of a form, by its module. */ Form(usize, Box<FormEdit>), /** The rights of a role. */ Role(Box<crate::role::RolePage>), /** How fast the code runs. */ Tempo, /** Another configuration beside this one. */ Compare, /** How others reach the base. */ Publish, /** The program of a phone. */ Pocket, /** The table of HTTP services. */ Endpoints, /** The builder of a query, with the module it goes to. */ Query(usize, Box<crate::builder::Builder>) }
 
 enum News {
     /// The dump of the configuration is ready, with a note about what was left out.
@@ -68,9 +68,10 @@ pub enum Ask { No, Close(usize), Quit, Overwrite(usize), /** Texts of a program 
 pub enum Cmd {
     Save, SaveAll, CloseTab, Reload, Undo, Redo, Comment, Tidy, Query, Style, FindHere, FindAll, Line, Definition, Usages, Palette, Commands, Complete,
     Helper, HelperSettings, Reference, Hint, Tree, Panel, Outline, Theme, Run, Over, Into, Out, Pause, Stop, Point, When, Until, Faults, Quit,
-    Blanks, Levels, Brackets, Ruler, Wide, Fold, Unfold, FoldAll, UnfoldAll, Back, Ahead, Author, Authors, Past,
+    Regions, Map, Blanks, Levels, Brackets, Ruler, Burden, Wide, Fold, Unfold, FoldAll, UnfoldAll, Back, Ahead, Author, Authors, Past,
     Measure, OpenMeasured, Numbers,
-    Extensions, Compare, Publish, Endpoints, Export,
+    Windows, NewWindow, Split, NewLayout, Plugins,
+    Graph, Extensions, Compare, Publish, Pocket, Endpoints, Export,
 }
 type Row = (Cmd, &'static str, &'static str, Option<(Modifiers, Key)>);
 const CTRL: Modifiers = Modifiers::COMMAND;
@@ -94,14 +95,18 @@ pub const COMMANDS: &[Row] = words!(&[
     (Cmd::Until, icons::ARROW_RIGHT_TO_LINE, "Выполнить до курсора", Some((CTRL, Key::F10))), (Cmd::Faults, icons::CIRCLE_ALERT, "Останавливаться при ошибке", Some((CTRL_SHIFT, Key::E))),
     (Cmd::Over, icons::REDO_DOT, "Шаг через", Some((Modifiers::NONE, Key::F10))), (Cmd::Out, icons::ARROW_UP_FROM_DOT, "Выйти из метода", Some((Modifiers::SHIFT, Key::F11))), (Cmd::Into, icons::ARROW_DOWN_TO_DOT, "Шаг внутрь", Some((Modifiers::NONE, Key::F11))), (Cmd::Pause, icons::PAUSE, "Пауза", None),
     (Cmd::Helper, icons::SPARKLES, "Помощник", Some((CTRL, Key::I))), (Cmd::HelperSettings, icons::SETTINGS, "Настройки помощника", None),
-    (Cmd::Blanks, icons::EYE, "Пробелы и табуляции", None), (Cmd::Levels, icons::LAYERS, "Цвета уровней отступа", None), (Cmd::Brackets, icons::BRACES, "Цвета парных скобок", None), (Cmd::Ruler, icons::RULER, "Граница строки", None), (Cmd::Wide, icons::RULER, "Граница строки: на каком знаке…", None),
+    (Cmd::Regions, icons::HASH, "Разложить методы по областям", None), (Cmd::Map, icons::MAP, "Карта кода", None),
+    (Cmd::Blanks, icons::EYE, "Пробелы и табуляции", None), (Cmd::Levels, icons::LAYERS, "Цвета уровней отступа", None), (Cmd::Brackets, icons::BRACES, "Цвета парных скобок", None), (Cmd::Ruler, icons::RULER, "Граница строки", None), (Cmd::Burden, icons::GAUGE, "Сложность методов", None), (Cmd::Wide, icons::RULER, "Граница строки: на каком знаке…", None),
     (Cmd::Fold, icons::CHEVRON_RIGHT, "Свернуть блок", Some((CTRL_SHIFT, Key::OpenBracket))), (Cmd::Unfold, icons::CHEVRON_DOWN, "Развернуть блок", Some((CTRL_SHIFT, Key::CloseBracket))), (Cmd::FoldAll, icons::CHEVRON_RIGHT, "Свернуть все блоки", None), (Cmd::UnfoldAll, icons::CHEVRON_DOWN, "Развернуть все блоки", None),
     (Cmd::Back, icons::ARROW_LEFT, "Назад по коду", Some(BACK)), (Cmd::Ahead, icons::CHEVRON_RIGHT, "Вперёд по коду", Some(AHEAD)),
     (Cmd::Author, icons::USER, "Автор текущей строки", None), (Cmd::Authors, icons::USERS, "Авторы всех строк", Some((CTRL_SHIFT, Key::A))), (Cmd::Past, icons::GIT_COMMIT_HORIZONTAL, "История строки", Some((CTRL_SHIFT, Key::H))),
     (Cmd::Measure, icons::GAUGE, "Замер производительности: начать или закончить", None), (Cmd::OpenMeasured, icons::FOLDER_OPEN, "Открыть замер из файла…", None), (Cmd::Numbers, icons::GAUGE, "Числа замера у строк", None),
+    (Cmd::Graph, icons::WAYPOINTS, "Граф", None), (Cmd::Windows, icons::MONITOR, "Окна", None), (Cmd::Plugins, icons::BLOCKS, "Плагины", None), (Cmd::NewLayout, icons::LAYOUT_TEMPLATE, "Новый общий макет", None),
+    (Cmd::NewWindow, icons::APP_WINDOW, "В новое окно", Some((CTRL_SHIFT, Key::N))), (Cmd::Split, icons::COLUMNS_2, "Разделить пополам", Some((CTRL, Key::Backslash))),
     (Cmd::Extensions, icons::PUZZLE, "Расширения", None),
     (Cmd::Compare, icons::GIT_COMPARE, "Сравнение и объединение", None),
     (Cmd::Publish, icons::GLOBE, "Публикация на веб-сервере", None),
+    (Cmd::Pocket, icons::SMARTPHONE, "Сборка для телефона", None),
     (Cmd::Endpoints, icons::LINK, "HTTP-сервисы", None),
     (Cmd::Export, icons::UPLOAD, "Выгрузка для 1С", None),
     (Cmd::Quit, icons::LOG_OUT, "Выход", None),
@@ -116,7 +121,7 @@ pub fn keys(r: &Row) -> String {
 
 /// What a row of the palette does.
 #[derive(Clone, Copy, Debug)]
-pub enum Pick { Go(usize, usize), Object(usize), Role(usize), Do(Cmd), Wide(usize) }
+pub enum Pick { Go(usize, usize), Object(usize), Role(usize), Do(Cmd), Wide(usize), Plugin(usize) }
 pub struct Choice { pub icon: &'static str, pub label: String, pub note: String, pub pick: Pick }
 #[derive(Default)]
 pub struct Palette { pub open: bool, pub text: String, pub at: usize, pub rows: Vec<Choice> }
@@ -124,7 +129,7 @@ pub struct Palette { pub open: bool, pub text: String, pub at: usize, pub rows: 
 pub struct Complete { pub rows: Vec<(String, String)>, pub at: usize, back: usize }
 
 pub struct App {
-    pub ctx: Context, /** The window of extensions of the base. */ pub extends: exts::Exts, /** Questions about the language of code. */ pub tongue_ask: crate::tongue_ask::TongueAsk, /** The page of the comparison. */ pub compare: Option<crate::compare::Panel>, /** The page «Публикация»; its server lives as long as it. */ pub publication: Option<crate::publication::Panel>, /** The table of HTTP services. */ pub endpoints: Option<crate::endpoints::Panel>,
+    pub ctx: Context, /** The window of extensions of the base. */ pub extends: exts::Exts, /** Questions about the language of code. */ pub tongue_ask: crate::tongue_ask::TongueAsk, /** The page of the comparison. */ pub compare: Option<crate::compare::Panel>, /** The page «Публикация»; its server lives as long as it. */ pub publication: Option<crate::publication::Panel>, /** The page «Сборка для телефона»; its server lives as long as it. */ pub pocket: Option<crate::pocket::Panel>, /** The table of HTTP services. */ pub endpoints: Option<crate::endpoints::Panel>,
     pub dark: bool, /** Nothing is told of the style of code. */ pub unstyled: bool, /** What the editor of code shows. */ pub sight: crate::sight::Sight, /** Ctrl+K was pressed: one more key makes a command. */ chord: bool, places: crate::places::Places, /** The language that was chosen for the window. */ pub lang: &'static str,
     run: Option<PathBuf>,
     pub cfg_path: String, pub base: String, pub failure: String,
@@ -160,6 +165,7 @@ pub struct App {
     drafts: Drafts,
     /// Unsaved texts of this configuration from a program that fell, with their files.
     left: Vec<(PathBuf, Draft)>,
+    /** A template that is asked for. */ pub new_layout: Option<layouts::NewLayout>, pub plugins: plugins::Plugins, /** The lower list holds remarks of a plugin, not places of a name. */ pub are_remarks: bool, /** The program ends to begin anew: its user and what was open. */ anew: Option<Vec<String>>, /** The lists over the open module: whose events and which. */ pub handlers: handlers::Handlers, /** Windows of their own and two halves. */ pub windows: windows::Windows, /** The program starts anew when a module is saved. */ pub fresh: bool, /** Extensions beside the configuration. */ pub sides: sides::Sides, /** The page «Граф». */ pub graph: crate::graph_view::Panel,
     pub helper: crate::helper::Panel, /** Its settings, while they are seen. */ pub setting: Option<crate::helper::Page>, pub setting_seen: bool,
     /** The module of the last question and its text at that moment. */ asked_of: (String, String), /** The change that was brought into sight. */ shown_change: Option<usize>,
     /** The reference of the language and the hint of a call. */ pub book: book::Book, /** Who changed the lines of modules. */ pub past: past::Past,
@@ -181,17 +187,18 @@ pub fn hide_password(a: &str) -> String {
     match a.split_once("://").and_then(|(s, r)| Some((s, r.rsplit_once('@')?))) { Some((s, (who, at))) => format!("{s}://{}@{at}", who.split(':').next().unwrap_or("")), None => a.into() }
 }
 
-impl Page { pub fn dirty(&self) -> bool { match self { Page::Module(_, d) => d.dirty, Page::Object(_, s) => s.as_ref().is_some_and(|s| s.dirty()), Page::Scheme(_, s) => s.dirty(), Page::Form(_, s) => s.dirty(), Page::Role(r) => r.dirty(), Page::Tempo | Page::Compare | Page::Publish | Page::Endpoints => false, Page::Query(_, b) => b.dirty() } } }
+impl Page { pub fn dirty(&self) -> bool { match self { Page::Module(_, d) => d.dirty, Page::Object(_, s) => s.as_ref().is_some_and(|s| s.dirty()), Page::Scheme(_, s) => s.dirty(), Page::Form(_, s) => s.dirty(), Page::Layout(page) => page.dirty(), Page::Plugins(page) => page.dirty(), Page::Role(r) => r.dirty(), Page::Tempo | Page::Compare | Page::Publish | Page::Pocket | Page::Endpoints | Page::Graph | Page::Windows => false, Page::Query(_, b) => b.dirty() } } }
 impl App {
     pub fn new(ctx: Context, run: Option<PathBuf>) -> App {
         App {
             ctx, tongue_ask: Default::default(), dark: true, unstyled: false, sight: Default::default(), chord: false, places: Default::default(), lang: "", run, cfg_path: String::new(), base: String::new(), failure: String::new(), project: None, tree: vec![], unfolded: HashSet::from(["Документы".to_string()]), pages: vec![], cur: 0,
             methods: vec![], problems: vec![], exports: Exports::new(), points: BTreeMap::new(), marking: None, faults: false, fault_text: String::new(), fault: None, until: None, query: String::new(), found: vec![], usages: vec![], usages_of: String::new(), asked: 0, indexed: 0, side: Some(Side::Tree), bottom: None,
             palette: Palette::default(), complete: Complete::default(), ask: Ask::No, git: None, message: String::new(), session: None, vars: Default::default(), output: vec![], eval: String::new(), status: String::new(), news: channel(), focus: None, reveal: false, leave: false, object: None, later: None, reads: 0, reading: false, checking: false, said: String::new(), moved: None, renamed: None, starts: false, drafts: Drafts::new(crate::bases::drafts()), left: vec![],
-            helper: crate::helper::Panel::new(crate::helper::About::Code, "configurator".into()), setting: None, setting_seen: false, asked_of: Default::default(), shown_change: None, book: Default::default(), past: Default::default(), tempo: Default::default(), beside: None, ended_at: None, extends: Default::default(), compare: None, publication: None, endpoints: None,
+            handlers: Default::default(), graph: Default::default(), sides: Default::default(), new_layout: None, plugins: Default::default(), are_remarks: false, anew: None, windows: Default::default(), fresh: true,
+            helper: crate::helper::Panel::new(crate::helper::About::Code, "configurator".into()), setting: None, setting_seen: false, asked_of: Default::default(), shown_change: None, book: Default::default(), past: Default::default(), tempo: Default::default(), beside: None, ended_at: None, extends: Default::default(), compare: None, publication: None, pocket: None, endpoints: None,
         }
     }
-    pub fn open(&mut self, cfg: &str, base: &str) { (self.cfg_path, self.base) = (cfg.into(), base.into()); self.load() }
+    pub fn open(&mut self, cfg: &str, base: &str) { self.forget_checks(); (self.cfg_path, self.base) = (cfg.into(), base.into()); self.load() }
     pub fn load(&mut self) {
         self.failure.clear();
         let s = match Source::find(Path::new(self.cfg_path.trim())) { Ok(s) => s, Err(x) => return self.fail(x) };
@@ -238,9 +245,14 @@ impl App {
             self.pages = pages.into_iter().filter_map(|x| Some(match x {
                 Page::Tempo => Page::Tempo,
                 Page::Role(r) => Page::Role(Box::new(r.after(&p.source.xml, p.cfg.clone())?)),
+                Page::Layout(page) => if page.dirty() { Page::Layout(page) } else { let about = p.layouts.iter().find(|layout| layout.name == page.name)?; Page::Layout(Box::new(page.after(crate::layout_edit::LayoutPage::open(&p, about).ok()?))) },
                 Page::Compare => Page::Compare,
                 Page::Publish => Page::Publish,
+                Page::Pocket => Page::Pocket,
                 Page::Endpoints => Page::Endpoints,
+                Page::Graph => Page::Graph,
+                Page::Windows => Page::Windows,
+                Page::Plugins(page) => Page::Plugins(page),
                 Page::Module(f, d) => Page::Module(p.file(&module(&old.files[f].name))?, d),
                 Page::Query(f, mut b) => { b.renew(p.cfg.clone()); Page::Query(p.file(&module(&old.files[f].name))?, b) }
                 Page::Scheme(o, s) => { let m = &old.cfg.objects[o]; let o = p.cfg.find(m.kind, &name(m.kind, &m.name))?; Page::Scheme(o, if s.dirty() { s } else { Box::new(s.after(Scheme::open(&p, o).ok()?)) }) }
@@ -255,6 +267,7 @@ impl App {
         self.show_tree();
         self.index();
         self.look_at_git(None);
+        self.sides_placed();
     }
     fn wake(&self) -> impl Fn() + Send + Clone + 'static { let c = self.ctx.clone(); move || c.request_repaint() }
     /// Reads all modules in another thread: names of methods, then errors.
@@ -358,6 +371,7 @@ impl App {
             self.status = t!("Внутренняя ошибка в фоновой работе: {x}", x);
             self.print(self.status.clone());
         }
+        self.hear_plugins();
         while let Ok(n) = self.news.1.try_recv() {
             match n {
                 News::Ready(s, r) => match r { Ok(note) => { self.loaded(s); if let Some(n) = note { self.print(format!("edtconv: {n}")) } } Err(x) => self.fail(x) },
@@ -395,6 +409,8 @@ impl App {
                     // a check of what was there before the reading must not take the message
                     if !self.reading && !self.said.is_empty() { self.status = std::mem::take(&mut self.said) }
                     for i in 0..self.pages.len() { self.check(i) }
+                    self.show_tree();
+                    self.plugins_after_check();
                 }
                 News::Found { of, hits, usages } if of == self.asked => {
                     self.status = if hits.len() == LIMIT { t!("Показаны первые {n} {n|строка|строки|строк}", n = LIMIT) } else { t!("Найдено строк: {n}", n = hits.len()) };
@@ -434,9 +450,15 @@ impl App {
         b.taste.lang = lang;
         if let Err(x) = b.save() { self.status = x }
     }
-    fn show_tree(&mut self) { if let Some(p) = &self.project { self.tree = p.tree(&self.unfolded) } }
+    fn show_tree(&mut self) {
+        let Some(project) = self.project.clone() else { return };
+        // a module that is closed only needs to know that there is something under it
+        let spots = |file: usize, is_open: bool| self.methods.get(file).filter(|methods| !methods.is_empty()).map(|_| if is_open { self.module_code(file).map(|code| registr::regions::structure(&code)).unwrap_or_default() } else { vec![] });
+        let whole = crate::sides::grow(&project.name, project.tree(&self.unfolded), &project.sides, &project.files, &self.unfolded);
+        self.tree = crate::structure::grow(whole, &self.unfolded, spots);
+    }
     pub fn unfold(&mut self, id: &str) { if !self.unfolded.remove(id) { self.unfolded.insert(id.into()); } self.show_tree() }
-    pub fn click(&mut self, n: &Node) { match n.what { What::Folder => self.unfold(&n.id), What::Object(o) => self.go_object(o), What::Module(f) => self.go(f, 0, 0), What::Scheme(o) => self.go_scheme(o), What::Form(f) => self.go_form(f), What::Role(r) => self.go_role(r) } }
+    pub fn click(&mut self, n: &Node) { match n.what { What::Head(None) => {} What::Layout(layout) => self.go_layout(layout), What::Folder | What::Head(Some(_)) => self.unfold(&n.id), What::Object(o) => self.go_object(o), What::Module(f) => self.go(f, 0, 0), What::Scheme(o) => self.go_scheme(o), What::Form(f) => self.go_form(f), What::Spot { file, line, .. } => self.go(file, line, 1), What::Role(r) => self.go_role(r) } }
     pub fn select(&mut self, i: usize) { self.cur = i; self.setting_seen = false; self.complete.rows.clear(); if matches!(self.pages.get(i), Some(Page::Module(..))) { self.focus = Some("code") } }
     pub fn go_object(&mut self, o: usize) {
         let from = self.place();
@@ -525,6 +547,7 @@ impl App {
             Out::Go(What::Module(f)) => self.go(f, 0, 0),
             Out::Go(What::Scheme(o)) => self.go_scheme(o),
             Out::Go(What::Form(f)) => self.go_form(f),
+            Out::Go(What::Layout(layout)) => self.go_layout(layout),
             Out::Go(What::Role(r)) => self.go_role(r),
             Out::Go(What::Folder) => {}
             Out::Save => { self.save(self.cur, false); }
@@ -671,7 +694,12 @@ impl App {
             (Some(p), Some(Page::Scheme(o, s))) => (icons::WORKFLOW, t!("{name}: карта маршрута", name = p.cfg.objects[*o].name), s.dirty()),
             (Some(p), Some(Page::Form(f, s))) => (icons::APP_WINDOW, form_edit::title(p, *f), s.dirty()),
             (_, Some(Page::Role(r))) => (icons::KEY, r.name.clone(), r.dirty()),
+            (_, Some(Page::Layout(page))) => (icons::LAYOUT_TEMPLATE, page.title.clone(), page.dirty()),
+            (_, Some(Page::Pocket)) => (icons::SMARTPHONE, t!("Сборка для телефона").into(), false),
             (_, Some(Page::Publish)) => (icons::GLOBE, t!("Публикация").into(), false),
+            (_, Some(Page::Plugins(page))) => (icons::BLOCKS, t!("Плагины").into(), page.dirty()),
+            (_, Some(Page::Windows)) => (icons::MONITOR, t!("Окна").into(), false),
+            (_, Some(Page::Graph)) => (icons::WAYPOINTS, t!("Граф").into(), false),
             (_, Some(Page::Endpoints)) => (icons::LINK, t!("HTTP-сервисы").into(), false),
             (_, Some(Page::Compare)) => (icons::GIT_COMPARE, t!("Сравнение").into(), false),
             (_, Some(Page::Tempo)) => (icons::GAUGE, t!("Замер производительности").into(), false),
@@ -684,6 +712,7 @@ impl App {
         let dirty = p.dirty();
         if dirty && !sure { self.ask = Ask::Close(i); return }
         match self.pages.remove(i) { Page::Query(_, b) => self.side = self.side.or(b.side), Page::Form(_, s) => self.side = self.side.or(s.gave), _ => {} }
+        self.page_closed(i);
         if i < self.cur || self.cur == self.pages.len() { self.cur = self.cur.saturating_sub(1) }
         self.select(self.cur);
         // what was not saved is not checked any more
@@ -768,6 +797,8 @@ impl App {
             return true;
         }
         if let Some(r) = self.save_form(i, sure) { return r }
+        if let Some(is_saved) = self.save_layout(i) { return is_saved }
+        if let Some(is_saved) = self.save_plugin(i) { return is_saved }
         if let Some(Page::Role(r)) = self.pages.get_mut(i) {
             if !r.dirty() { return true }
             if let Err(x) = r.save() { self.status = t!("Не сохранено: {x}", x); return false }
@@ -786,11 +817,19 @@ impl App {
         d.saved();
         self.check(i);
         self.status = t!("Сохранено: {title}", title = f.shown());
+        // the program lets go by itself, when nothing in it waits for a person
+        if let Some(session) = self.session.as_ref().filter(|_| self.fresh) { session.link.renew() }
         // other modules call the methods of a common one
         if f.common() { self.index() }
         if new { self.show_tree() }
         self.look_at_git(None);
         true
+    }
+    /// The page on the screen; a module goes with its form, which names the procedures.
+    fn save_shown(&mut self) {
+        if !self.save(self.cur, false) { return }
+        let Some((file, _)) = self.doc() else { return };
+        if let Some(form) = self.pages.iter().position(|page| matches!(page, Page::Form(own, form) if *own == file && form.dirty())) { self.save(form, false); }
     }
     pub fn save_all(&mut self) -> bool { (0..self.pages.len()).all(|i| self.save(i, false)) }
 
@@ -824,8 +863,17 @@ impl App {
         let (Some(p), Some(Page::Module(f, d))) = (self.project.clone(), self.pages.get_mut(i)) else { return };
         d.checked = d.text.edits;
         let (f, t) = (*f, d.text.text());
-        self.methods[f] = bsl::methods(&t);
-        if p.files[f].common() { self.exports.insert(p.files[f].title.to_lowercase(), self.methods[f].iter().filter(|m| m.export).map(|m| m.name.to_lowercase()).collect()); }
+        d.burdens = registr::burden::of(&t);
+        let had = std::mem::replace(&mut self.methods[f], bsl::methods(&t));
+        // the tree shows the methods of an open module
+        if self.methods[f] != had && (had.is_empty() != self.methods[f].is_empty() || self.unfolded.contains(&p.files[f].name)) { self.show_tree() }
+        if p.files[f].common() {
+            let own = self.methods[f].iter().filter(|m| m.export).map(|m| m.name.to_lowercase());
+            let all = self.exports.entry(p.files[f].title.to_lowercase()).or_default();
+            // a module that an extension has too keeps the methods of both
+            if p.sides.is_empty() { all.clear() }
+            all.extend(own);
+        }
         self.problems[f] = bsl::check(&t, &p.context(f), &self.exports);
         // the style is spoken of only in modules that are open and have no errors
         if !self.unstyled && self.problems[f].is_empty() {
@@ -873,8 +921,8 @@ impl App {
 
     pub fn can(&self, c: Cmd) -> bool {
         match c {
-            Cmd::Undo | Cmd::Redo => self.doc().is_some() || matches!(self.pages.get(self.cur), Some(Page::Object(_, Some(_)) | Page::Scheme(..) | Page::Form(..) | Page::Query(..) | Page::Role(..))),
-            Cmd::Fold | Cmd::Unfold | Cmd::FoldAll | Cmd::UnfoldAll | Cmd::Comment | Cmd::Tidy | Cmd::Query | Cmd::FindHere | Cmd::Line | Cmd::Definition | Cmd::Usages | Cmd::Complete | Cmd::Hint | Cmd::Point | Cmd::When | Cmd::Until | Cmd::Outline => self.doc().is_some(),
+            Cmd::Undo | Cmd::Redo => self.doc().is_some() || matches!(self.pages.get(self.cur), Some(Page::Object(_, Some(_)) | Page::Scheme(..) | Page::Form(..) | Page::Layout(_) | Page::Query(..) | Page::Role(..))),
+            Cmd::Fold | Cmd::Unfold | Cmd::FoldAll | Cmd::UnfoldAll | Cmd::Comment | Cmd::Tidy | Cmd::Regions | Cmd::Query | Cmd::FindHere | Cmd::Line | Cmd::Definition | Cmd::Usages | Cmd::Complete | Cmd::Hint | Cmd::Point | Cmd::When | Cmd::Until | Cmd::Outline => self.doc().is_some(),
             Cmd::Save | Cmd::CloseTab => !self.pages.is_empty(),
             Cmd::Over | Cmd::Into | Cmd::Out => self.stopped(),
             Cmd::Back => self.places.any(Way::Back),
@@ -893,6 +941,7 @@ impl App {
         if let (Cmd::Undo | Cmd::Redo, true) = (c, self.sheet().is_some()) { return self.done(if c == Cmd::Undo { Out::Undo } else { Out::Redo }) }
         if let (Cmd::Undo | Cmd::Redo, Some(s)) = (c, self.scheme()) { if !s.back(c == Cmd::Redo) { self.status = t!("Больше нечего").into() } return self.same_code() }
         if let (Cmd::Undo | Cmd::Redo, Some(s)) = (c, self.form_page()) { if !s.back(c == Cmd::Redo) { self.status = t!("Больше нечего").into() } return }
+        if let (Cmd::Undo | Cmd::Redo, Some(page)) = (c, self.layout_page()) { if !page.back(c == Cmd::Redo) { self.status = t!("Больше нечего").into() } return }
         if let (Cmd::Undo | Cmd::Redo, Some(r)) = (c, self.role()) { if !r.back(c == Cmd::Redo) { self.status = t!("Больше нечего").into() } return }
         if let (Cmd::Undo | Cmd::Redo, Some((_, b))) = (c, self.builder()) { if !b.back(c == Cmd::Redo) { self.status = t!("Больше нечего").into() } return }
         let mut act = |d| if let Some(x) = self.doc_mut() { if x.text.act(d, false) { self.edited(); self.complete.rows.clear() } self.reveal = true; self.focus = Some("code") };
@@ -907,7 +956,7 @@ impl App {
             Cmd::Tidy => self.tidy(),
             Cmd::Query => self.build_query(),
             Cmd::Style => self.style(),
-            Cmd::Save => { self.save(self.cur, false); }
+            Cmd::Save => self.save_shown(),
             Cmd::SaveAll => { self.save_all(); }
             Cmd::CloseTab => self.close(self.cur, false),
             Cmd::Reload => self.load(),
@@ -923,7 +972,14 @@ impl App {
             Cmd::Complete => self.offer(true),
             Cmd::Tree => self.side = if self.side.is_some() { None } else { Some(Side::Tree) },
             Cmd::Panel => self.bottom = if self.bottom.is_some() { None } else { Some(if self.session.is_some() { Bottom::Debug } else { Bottom::Problems }) },
-            Cmd::Blanks | Cmd::Levels | Cmd::Brackets | Cmd::Ruler | Cmd::Author | Cmd::Authors => self.look_other(c),
+            Cmd::Regions => self.lay_regions(),
+            Cmd::Graph => self.go_graph(),
+            Cmd::Windows => self.go_windows(),
+            Cmd::Plugins => self.go_plugins(),
+            Cmd::NewLayout => if self.own() { self.ask_layout(None) },
+            Cmd::NewWindow => self.put_out(),
+            Cmd::Split => self.split(),
+            Cmd::Blanks | Cmd::Map | Cmd::Levels | Cmd::Brackets | Cmd::Ruler | Cmd::Burden | Cmd::Author | Cmd::Authors => self.look_other(c),
             Cmd::Past => self.ask_past(),
             Cmd::Wide => self.show_palette("|".into()),
             Cmd::Fold | Cmd::Unfold | Cmd::FoldAll | Cmd::UnfoldAll => self.fold(c),
@@ -942,6 +998,7 @@ impl App {
             Cmd::Extensions => self.ask_extensions(),
             Cmd::Compare => self.ask_compare_page(),
             Cmd::Publish => self.ask_publish_page(),
+            Cmd::Pocket => self.ask_pocket_page(),
             Cmd::Endpoints => self.ask_endpoints_page(),
             Cmd::Export => self.ask_export(),
             Cmd::Measure => self.measure(),
@@ -966,7 +1023,9 @@ impl App {
         let q: Vec<String> = t.trim_start_matches(['>', '@']).to_lowercase().split_whitespace().map(String::from).collect();
         let fits = |s: &str| { let s = s.to_lowercase(); q.iter().all(|w| s.contains(w)) };
         let commands = |add: &mut dyn FnMut(&'static str, &str, &str, Pick)| for c in COMMANDS.iter().filter(|c| fits(tr(c.2)) && self.can(c.0)) { add(c.1, tr(c.2), &keys(c), Pick::Do(c.0)) };
-        if t.starts_with('>') { commands(&mut add) }
+        let plugins = self.plugin_commands();
+        let plugins = |add: &mut dyn FnMut(&'static str, &str, &str, Pick)| for own in plugins.iter().filter(|own| fits(&own.2)) { add(own.1, &own.2, &own.3, Pick::Plugin(own.0)) };
+        if t.starts_with('>') { commands(&mut add); plugins(&mut add) }
         else if let (Some(q), Some(f)) = (t.strip_prefix(':'), cur) { if let Ok(n) = q.trim().parse::<usize>() { add(icons::ARROW_RIGHT_TO_LINE, &t!("Перейти к строке {n}", n), "", Pick::Go(f, n.max(1))) } }
         else if let Some(q) = t.strip_prefix('|') { for n in App::widths(q) { add(icons::RULER, &t!("Граница строки: {n} знаков", n), "", Pick::Wide(n)) } }
         else if let (true, Some(f)) = (t.starts_with('@'), cur) { for m in self.methods[f].iter().filter(|m| fits(&m.name)) { add(icons::BRACES, &m.name, &format!("{}{}", if m.export { t!("экспорт, ") } else { "" }, m.line), Pick::Go(f, m.line)) } }
@@ -983,6 +1042,7 @@ impl App {
             if !q.is_empty() {
                 for (i, m) in self.methods.iter().enumerate() { for m in m.iter().filter(|m| fits(&format!("{} {}", p.files[i].title, m.name))).take(50) { add(icons::BRACES, &m.name, short(&p.files[i].title), Pick::Go(i, m.line)) } }
                 commands(&mut add);
+                plugins(&mut add);
             }
             rows.sort_by_cached_key(|r| (!starts(&r.label), r.label.chars().count()));
         }
@@ -993,7 +1053,7 @@ impl App {
     pub fn choose(&mut self, i: usize) {
         self.palette.open = false;
         self.focus = Some("code");
-        match self.palette.rows.get(i).map(|c| c.pick) { Some(Pick::Go(f, l)) => self.go(f, l, 1), Some(Pick::Object(o)) => self.go_object(o), Some(Pick::Role(r)) => self.go_role(r), Some(Pick::Do(c)) => self.command(c), Some(Pick::Wide(n)) => self.set_wide(n), None => {} }
+        match self.palette.rows.get(i).map(|c| c.pick) { Some(Pick::Go(f, l)) => self.go(f, l, 1), Some(Pick::Object(o)) => self.go_object(o), Some(Pick::Role(r)) => self.go_role(r), Some(Pick::Do(c)) => self.command(c), Some(Pick::Wide(n)) => self.set_wide(n), Some(Pick::Plugin(n)) => self.press_plugin(n), None => {} }
     }
     pub fn search(&mut self) { let q = self.query.clone(); self.look_for(q, None) }
     /// `usages`: places of a name, maybe of a method of a common module.
@@ -1030,7 +1090,7 @@ impl App {
         // an exported method of a common module is called through its name
         let own = here.filter(|f| self.project.as_ref().is_some_and(|p| p.files[*f].common()) && self.methods[*f].iter().any(|m| m.name.to_lowercase() == w.to_lowercase()));
         let module = owner.and_then(|o| self.common(&o)).or(own);
-        self.usages_of = w.clone();
+        (self.usages_of, self.are_remarks) = (w.clone(), false);
         self.look_for(w, Some(module));
     }
 
@@ -1152,14 +1212,23 @@ impl App {
         });
     }
     fn launch(&mut self) -> Result<(), String> {
-        let Some(p) = self.project.clone() else { return Ok(()) };
         if !self.save_all() { return Err(t!("Не запущено. {status}", status = self.status)) }
+        self.start(&[])
+    }
+    /// `open`: the user and what was open, when the program begins anew.
+    fn start(&mut self, open: &[String]) -> Result<(), String> {
+        let Some(p) = self.project.clone() else { return Ok(()) };
         let mut c = self.program()?;
         let link = Debugger::listen(self.stops(), self.wake())?;
         let exe = c.get_program().to_string_lossy().into_owned();
         c.arg(&p.source.xml);
         // the password of an address must not be seen in the list of processes
         if self.base.contains("://") { c.env(BASE, &self.base); } else { c.arg(&self.base); }
+        if let Some(asked) = self.asked_sides() { c.env(registr::ext_own::ASKED, asked); }
+        if let [user, links @ ..] = open {
+            if !user.is_empty() { c.env("REGISTR_USER", user); }
+            c.env(crate::work::anew::RETURN, links.join("\n"));
+        }
         let mut child = c.env(VAR, link.address()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|x| format!("{exe}: {x}"))?;
         let id = child.id();
         let pipes: [Option<Box<dyn std::io::Read + Send>>; 2] = [child.stdout.take().map(|x| Box::new(x) as _), child.stderr.take().map(|x| Box::new(x) as _)];
@@ -1211,6 +1280,7 @@ impl App {
             Event::Value(n, r) => { s.asked.remove(&n); self.print(r.unwrap_or_else(|x| t!("Ошибка: {x}", x))) }
             Event::Message(t) => self.print(t),
             Event::Measured(r) => self.measured(r),
+            Event::Renewed(open) => self.anew = Some(open),
             Event::Closed => {
                 let code = s.child.wait().ok().and_then(|c| c.code());
                 self.session = None;
@@ -1220,6 +1290,7 @@ impl App {
                 self.bottom = match (self.bottom, code) { (_, Some(c)) if c != 0 => Some(Bottom::Output), (Some(Bottom::Debug), _) => None, (b, _) => b };
                 self.status = match code { Some(0) => t!("Программа завершена").into(), Some(c) => t!("Программа завершена с кодом {c}", c), None => t!("Программа остановлена").into() };
                 self.measured_none();
+                if let Some(open) = self.anew.take() { if let Err(why) = self.start(&open) { self.status = why } else { self.status = t!("Программа открыта заново с новым кодом").into() } }
             }
         }
     }
@@ -1287,7 +1358,14 @@ mod compare;
 mod endpoints;
 mod exts;
 mod forms;
+pub mod layouts;
+pub mod handlers;
+mod graph;
 mod past;
+pub mod plugins;
+pub mod sides;
+pub mod windows;
+mod pocket;
 mod publish;
 pub use past::said;
 mod query;
@@ -1514,6 +1592,32 @@ pub(crate) mod tests {
         assert_eq!((hidden(&mut s), s.app.bottom), (0, below));
         s.key(CTRL, Key::J);
         assert_ne!(s.app.bottom, below);
+    }
+    #[test]
+    fn a_number_beside_a_method_says_where_it_comes_from() {
+        type Numbers = Vec<(String, Rect)>;
+        let mut s = stand("burden");
+        s.open("продажа объект");
+        s.key(CTRL, Key::Home);
+        s.app.doc_mut().unwrap().text.insert("Функция Проба(Число)\n  Если Число > 1 Тогда\n    Возврат 1;\n  КонецЕсли;\nКонецФункции\n");
+        s.app.edited();
+        s.until(|a| a.doc().unwrap().1.checked == a.doc().unwrap().1.text.edits);
+        s.turn();
+        let numbers = |s: &Stand| s.ctx.data(|data| data.get_temp::<Numbers>(crate::edit::id().with("burdens"))).unwrap_or_default();
+        let place = numbers(&s).into_iter().find(|(name, _)| name == "Проба").expect("the number is drawn").1.center();
+        let press = |s: &mut Stand| for pressed in [true, false] {
+            s.frame(vec![In::PointerMoved(place), In::PointerButton { pos: place, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
+            s.turn();
+        };
+        let line = s.line();
+        press(&mut s);
+        assert_eq!(s.app.doc().unwrap().1.explained.as_deref(), Some("Проба"));
+        assert_eq!(s.line(), line, "the caret stays");
+        press(&mut s);
+        assert_eq!(s.app.doc().unwrap().1.explained, None, "the second press hides the reasons");
+        s.app.command(Cmd::Burden);
+        s.turn();
+        assert_eq!(numbers(&s), []);
     }
     #[test]
     fn long_lines_are_told_of_with_the_ruler() {
@@ -2057,7 +2161,7 @@ pub(crate) mod tests {
         s.until(|a| a.object.is_none() && a.status.starts_with("Заменено мест"));
         assert!(std::fs::read_to_string(cfg.join("Documents/Реализация/Forms/ФормаДокумента/Ext/Form.xml")).unwrap().contains("Объект.Товары.Штук<"));
         let Some(Page::Module(_, d)) = s.app.pages.first() else { panic!() };
-        assert!(d.text.text().contains("СУММА(Т.Штук) КАК Количество") && !d.dirty);
+        assert!(d.text.text().contains("СУММА(РеализацияТовары.Штук) КАК Количество") && !d.dirty);
         assert!(!s.app.problems.iter().flatten().any(|x| x.text.contains("Штук")), "{:?}", s.app.problems);
         // left as it is
         rename(&mut s, "Штук", "Сколько");

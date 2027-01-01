@@ -569,6 +569,14 @@ Formalar ham ekransiz sinaladi (`src/form_steps.rs`, namuna `tests/forms/CommonM
 Örnatiş, konteyner, nginx va nusxa oliş: [ornatish.md](../ornatish.md). Özgaruvçilar: `REGISTR_HTTP_PROXY` (işonçli proksilar), `REGISTR_HTTP_STOP` (töxtaşda kutiş, soniya),
 `REGISTR_PASSWORD_FILE`, `REGISTR_NEW_PASSWORD_FILE`, `REGISTR_PG_PASSWORD` va `_FILE`. Tekşiruv: `registr health [manzil]`, `/healthz`.
 
+## Brauzer va telefon
+
+- Server: `registr-studio --serve <konfiguratsiya> <baza> [manzil]` (`studio/src/serve.rs`, tarmoq qismi `src/relay.rs`). Har oynaga alohida jarayon (`studio/src/remote.rs`): u egui oynasini ekransiz çizadi, faqat özgargan qismini yuboradi. Sahifa `studio/web/` da, kutubxonasiz.
+- `REGISTR_SETTINGS=<papka>`: sozlamalar papkasi, har qurilma uçun alohida. `REGISTR_FAR=1`: foydalanuvçi boşqa kompyuterda, foydalanuvçisiz baza oçilmaydi. Ikkalasini server özi qöyadi.
+- Telefon körinişi 600 nuqtadan tor oynada yoqiladi: `studio/src/phone.rs`, `studio/src/work/phone.rs`.
+- Android ilovasi: `android/build.sh <versiya> <papka>`, Gradle va Google SDK kerak emas. Öz nomidagi APK şu tayyor fayldan yasaladi (`src/apk.rs`): manifest, belgi va manzil almaşadi, keyin v2 imzo qöyiladi. Tayyor fayl dastur yonida turadi yoki `REGISTR_ANDROID` da körsatiladi.
+- Tekşiruv: `REGISTR_ANDROID=<apk> REGISTR_ANDROID_TO=<fayl> cargo test --release apk -- --ignored`, keyin `apksigner verify`.
+
 ## Token bilan kiriş
 
 1. Foydalanuvçida «Аутентификация токеном доступа» yoqilgan bölsin.
@@ -689,6 +697,13 @@ Farqlar: `ПолучитьДанные()` `.cfe` emas, XML li ZIP beradi (`За�
 - **Tezlik ölçovi.** Töxtatuvçi qatoridagi soat tugmasi ölçovni boşlaydi va tugatadi: usullar, qatorlar, sörovlar, takrorlangan sörovlarga maslahat, eski ölçov bilan soliştiriş. Vaqtlar kod yonida ham turadi, Esc olib taşlaydi. Alohida `registr http` jarayoni ölçanmaydi.
 - **Qator tarixi: Ctrl+Shift+H.** Joriy qatorni kim va qaçon özgartirgani, eski köriniş va u bilan soliştiriş. Ctrl+Shift+A hamma qatorning muallifini körsatadi. Kompyuterda git bölişi va papka git omborida turişi kerak.
 - **Töxtaş nuqtasi.** Raqam yonida öng tugma yoki Shift+F9: şart, neçançi ötişda, xabar. Ctrl+Shift+E xatoda töxtaydi, Ctrl+F10 kursorgaça boradi.
+- **Hodisalar va sohalar.** Modul tepasidagi röyxatdan hodisa tanlansa, protsedurasi yaratiladi va kursor içiga tuşadi. Yonidagi tugma metodlarni `#Область` larga joylaydi.
+- **Kod xaritasi va graf.** Öngda kodning kiçik körinişi turadi. «Graf» sahifasi obyektlar bir-biriga qanday boğlanganini körsatadi.
+- **Kengaytmalar.** Daraxtda konfiguratsiya yonida turadi: yoqiladi, öçiriladi, metod tugma bilan kengaytmaga olinadi, ikki matn yonma-yon körinadi.
+- **Bir neçta oyna.** «Yangi oynaga» sahifani alohida oynaga çiqaradi, «Ikkiga böliş» ikki sahifani yonma-yon qöyadi. «Oynalar» sahifasida joylaşuv nom bilan saqlanadi. Mijozda tab ustida öng tugma, «Alohida oynaga»; sozlamada «Alohida oynada oçiş» yoqilsa, röyxatdan oçilgan narsa darhol öz oynasida oçiladi.
+- **Dastur özi yangilanadi.** Modul saqlansa, F5 bilan oçilgan dastur oçiq sahifalari bilan qayta oçiladi. Unda saqlanmagan narsa bölsa, avval şuni kutadi. Paroli bor foydalanuvçi parolni qayta kiritadi.
+- **Maketlar.** Daraxtdagi maket bosilsa, muharriri oçiladi: kataklar, sohalar, parametrlar, ramka, rang, rasm va namuna bilan köriş.
+- **Plaginlar.** BSL da yoziladi, faqat siz ruxsat bergan işni qiladi. Batafsil: dasturçi qöllanmasidagi «Muharrir plaginlari» bölimi.
 
 ## Forma muharriri, rol huquqlari, soliştiriş
 

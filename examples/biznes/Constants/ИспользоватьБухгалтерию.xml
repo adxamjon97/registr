@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="dc86c2c6-9ce4-5a6d-9fb2-26f40003cc82">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ИспользоватьБухгалтерию" category="Manager">
+				<xr:TypeId>eb74f2a4-e48d-5c03-b9b8-8fa4ef564019</xr:TypeId>
+				<xr:ValueId>5048a9c6-6937-5333-a92b-841645efe585</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ИспользоватьБухгалтерию" category="ValueManager">
+				<xr:TypeId>7970e707-b258-509a-ad85-0d48f6383503</xr:TypeId>
+				<xr:ValueId>d3147505-ab5d-5002-938a-6deeb8d5d4c8</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ИспользоватьБухгалтерию" category="ValueKey">
+				<xr:TypeId>4f79ffc5-a149-57d0-b235-77a664a49ebd</xr:TypeId>
+				<xr:ValueId>e012e02d-f226-59d2-aa32-3c99d9dc65cd</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИспользоватьБухгалтерию</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать бухгалтерию</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Buxgalteriya işlatilsin</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use accounting</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="6550071a-2d2f-5a35-ab5d-726f1af057d5">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыСтавокНДС" category="Ref">
+				<xr:TypeId>d121ed9c-9ae7-5cf0-9c5a-73121fcfc80e</xr:TypeId>
+				<xr:ValueId>06c0e4af-e275-5192-b0cf-5fddb41af567</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыСтавокНДС" category="Manager">
+				<xr:TypeId>06a8505e-4e33-56ab-a689-141dd8833016</xr:TypeId>
+				<xr:ValueId>cc1ff7ba-b367-58f6-9213-0670eb73f1b8</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыСтавокНДС" category="List">
+				<xr:TypeId>406f4a9f-2226-51f7-904b-0232f2344277</xr:TypeId>
+				<xr:ValueId>aade49fb-33eb-5f98-978e-e5ae3e065e5f</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыСтавокНДС</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды ставок НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QQS stavkasi turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of VAT rates</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="0920ed47-0714-5be7-8763-f6162a67b2db"><Properties><Name>Основная</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Основная ставка</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Asosiy stavka</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Main rate</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="7413d791-caa6-527f-9d8b-235e25713fb8"><Properties><Name>Нулевая</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>0 %</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>0 %</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>0 %</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="5deedd73-0ac4-5971-bfe9-773e12cce17f"><Properties><Name>БезНДС</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Без НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QQSsiz</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>No VAT</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>
