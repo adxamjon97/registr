@@ -19,7 +19,7 @@ x11rb = "0.13"
 # Direct3D 12 for computers without OpenGL 2: a virtual machine, a video card without its driver
 [target.'cfg(windows)'.dependencies]
 eframe = { version = "=0.38.1", default-features = false, features = ["wgpu_no_default_features"] }
-wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl", "dx12"] }
+wgpu = { version = "=31.0.1", default-features = false, features = ["std", "wgsl", "dx12"] }
 
 [profile.release]
 strip = true
