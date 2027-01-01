@@ -42,7 +42,7 @@ libc = "0.2.192"
 
 # musl gives memory slowly when several threads ask: requests to `registr http` took 1.8 times the processor time
 [target.'cfg(target_env = "musl")'.dependencies]
-mimalloc = { version = "0.1.52", default-features = false }
+mimalloc = { version = "3.7.3", default-features = false }
 
 # macros of the tests: a module of BSL is written there as it looks in 1C (third_party/andoza.sh refreshes the copy)
 [dev-dependencies]
