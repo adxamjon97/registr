@@ -11,7 +11,7 @@ Registr runs a 1C configuration without the 1C platform. This page tells what wo
 
 ## Not there yet
 
-- An application server: the program with a window opens the base itself; the server is only for HTTP services.
+- An application server: the program with a window opens the base itself; the server is for HTTP services and windows in a browser, and there is no cluster of servers.
 - Distributed bases.
 - Reading of mail (POP3, IMAP).
 - What is not supported is not passed over in silence: you get an error.

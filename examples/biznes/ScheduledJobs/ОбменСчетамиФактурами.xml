@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<ScheduledJob uuid="853dcc2b-f427-57d2-ade1-fd42e3d2827e">
+		<Properties><Name>ОбменСчетамиФактурами</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Обмен счетами-фактурами</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob-faktura almaşinuvi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Exchange of invoices</v8:content></v8:item></Synonym><MethodName>CommonModule.ОбменСчетамиФактурами.ПоРасписанию</MethodName><Description/><Key/><Use>true</Use><Predefined>true</Predefined><RestartCountOnFailure>0</RestartCountOnFailure><RestartIntervalOnFailure>0</RestartIntervalOnFailure></Properties>
+	</ScheduledJob>
+</MetaDataObject>

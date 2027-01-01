@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Catalog uuid="c89c5cfd-5e0f-5784-ae31-218e26dc5296">
+		<InternalInfo>
+			<xr:GeneratedType name="CatalogObject.ШаблоныПечати" category="Object">
+				<xr:TypeId>747e61b6-803e-5be2-8824-1021fa107adf</xr:TypeId>
+				<xr:ValueId>c1452ec0-515b-5cd6-8f68-233462229bd7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogRef.ШаблоныПечати" category="Ref">
+				<xr:TypeId>04987a03-1bd8-5450-89ac-947d7dc81eb5</xr:TypeId>
+				<xr:ValueId>8b131571-6700-5147-8b40-23a4d61444cd</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogSelection.ШаблоныПечати" category="Selection">
+				<xr:TypeId>ed9d061c-bd63-510b-83d1-faa6a8f6ee50</xr:TypeId>
+				<xr:ValueId>0ed905f8-85ab-5b2d-aa03-6dd3552c6e0f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogList.ШаблоныПечати" category="List">
+				<xr:TypeId>e7a8a824-fe9c-5896-b9f4-c04101f4691a</xr:TypeId>
+				<xr:ValueId>c877582c-f277-55ba-86e0-df144347f30a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="CatalogManager.ШаблоныПечати" category="Manager">
+				<xr:TypeId>da3ce5cb-6abc-5be3-b62a-807563086be9</xr:TypeId>
+				<xr:ValueId>9fd8120e-8a62-5cf9-9ba1-45ffe758f9fc</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ШаблоныПечати</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Шаблоны печати</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çop etiş maketlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Printing templates</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>100</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
+		<ChildObjects>
+			<Attribute uuid="734921c0-b95a-55d2-8899-18cff2f35e65"><Properties><Name>Назначение</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Что печатается</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Nima bosiladi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>What is printed</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.НазначенияПечати</v8:Type></Type><FillChecking>ShowError</FillChecking><Indexing>Index</Indexing></Properties></Attribute>
+			<Attribute uuid="9193238d-81af-5c6d-bcb9-9c18c05996bb"><Properties><Name>Действует</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Действует</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Işlaydi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>In use</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="b80e71aa-cbe9-585f-8235-f7c91cfc9306"><Properties><Name>Бумага</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Бумага</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qoğoz</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Paper</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ВидыБумаги</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Attribute>
+			<Attribute uuid="35b22684-5cf9-59de-9ab5-3ac8ec437391"><Properties><Name>ШиринаЭтикетки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ширина этикетки, мм</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yorliq eni, mm</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Width of a label, mm</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>3</v8:Digits><v8:FractionDigits>0</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="364ec35e-8b33-5016-ac2d-ce926ee59a1f"><Properties><Name>ВысотаЭтикетки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Высота этикетки, мм</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yorliq böyi, mm</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Height of a label, mm</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>3</v8:Digits><v8:FractionDigits>0</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+			<Attribute uuid="aa24fec4-859c-5ed6-8597-a8b65080f3d8"><Properties><Name>Макет</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Макет</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Maket</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Template</v8:content></v8:item></Synonym><Type><v8:Type>v8:ValueStorage</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="a021abd3-f963-58d1-8d19-944dee7a31ee"><Properties><Name>Логотип</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Логотип</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Logotip</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Logo</v8:content></v8:item></Synonym><Type><v8:Type>v8:ValueStorage</v8:Type></Type></Properties></Attribute>
+		</ChildObjects>
+	</Catalog>
+</MetaDataObject>

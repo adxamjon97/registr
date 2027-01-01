@@ -26,14 +26,15 @@ fn set_up_devices_need_no_address_in_code() {
     // SAFETY: this is the only test of the process
     unsafe { std::env::set_var("REGISTR_AGENT_HOME", &folder) };
     let interp = Interp::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/kinds"), ":memory:").unwrap();
-    for text in ["Чек = Новый ПринтерЧеков();", "Этикетка = Новый ПринтерЭтикеток();", "Р = ПолучитьВесСВесов();"] {
+    for text in ["Чек = Новый ПринтерЧеков();", "Чек = Новый ПринтерЧеков(\"Кухня\");", "Чек = Новый ПринтерЧеков(\"Бар\");", "Этикетка = Новый ПринтерЭтикеток();", "Р = ПолучитьВесСВесов();"] {
         assert!(run(&interp, text).is_err_and(|error| error.contains("«Устройства»")), "{text}: the message says where to set it up");
     }
 
-    let ((receipt_place, receipt), (label_place, label), scales) = (printer(), printer(), TcpListener::bind("127.0.0.1:0").unwrap());
+    let ((receipt_place, receipt), (kitchen_place, kitchen), (label_place, label), scales) = (printer(), printer(), printer(), TcpListener::bind("127.0.0.1:0").unwrap());
     let scales_place = Place { link: Link::Net, address: scales.local_addr().unwrap().to_string(), speed: 9600 };
     Devices {
         receipt: Some(ReceiptPrinter { place: receipt_place, paper: 58, is_cut: false, ..ReceiptPrinter::default() }),
+        kitchen: Some(ReceiptPrinter { place: kitchen_place, letters: registr::devices::Letters::Dos, ..ReceiptPrinter::default() }),
         label: Some(LabelPrinter { place: label_place, language: Language::Zpl, ..LabelPrinter::default() }),
         scales: Some(Scales { place: scales_place, prefix: 22, ..Scales::default() }),
         ..Devices::default()
@@ -43,6 +44,9 @@ fn set_up_devices_need_no_address_in_code() {
     let sent = receipt.join().unwrap();
     assert!(sent.starts_with(&[0x1B, b'@']) && sent.ends_with(&[0x1B, b'p', 0, 25, 250]), "the drawer opens");
     assert!(!sent.windows(3).any(|bytes| bytes == [0x1D, b'V', 66]), "this printer has no knife");
+
+    run(&interp, r#"Заказ = Новый ПринтерЧеков("Кухня"); Заказ.ДобавитьСтроку("Soup"); Заказ.Отправить();"#).unwrap();
+    assert!(kitchen.join().unwrap().windows(4).any(|bytes| bytes == b"Soup"), "an order goes to the printer of the kitchen");
 
     run(&interp, r#"Этикетка = Новый LabelPrinter(); Этикетка.ДобавитьСтроку("Чай", Истина, 2); Этикетка.ДобавитьШтрихкод("QR", "чай"); Этикетка.Отправить(2);"#).unwrap();
     let sent = String::from_utf8(label.join().unwrap()).unwrap();

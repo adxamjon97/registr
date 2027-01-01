@@ -166,6 +166,12 @@ impl Interp {
             let set = crate::devices::Devices::here().receipt.ok_or_else(|| t!("Принтер чеков не настроен: откройте «Настройки», «Устройства»").to_string())?;
             return Ok(Obj::Receipt(RefCell::new(Receipt::of(&set))))
         }
+        if let (1, Some(Value::Str(name))) = (a.len(), some(0)) {
+            if let Some(printer) = crate::devices::Devices::here().orders(name) {
+                let set = printer.ok_or_else(|| t!("Принтер заказов «{name}» не настроен: откройте «Настройки», «Устройства»", name))?;
+                return Ok(Obj::Receipt(RefCell::new(Receipt::of(set))))
+            }
+        }
         let dots = match some(1).map_or(Ok(80), idx)? { 58 => 384, 80 => 576, n => return Err(format!("Ширина ленты {n}: нужно 58 или 80 мм").into()) };
         let name = some(2).map_or(Ok("cp866".into()), |v| if matches!(v, Value::Str(_)) { self.text(v) } else { Ok(String::new()) })?;
         let code = if matches!(name.trim().to_lowercase().as_str(), "растр" | "raster") { None } else {

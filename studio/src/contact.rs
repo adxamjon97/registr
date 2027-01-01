@@ -50,7 +50,7 @@ impl Contact {
             self.centre(ui, l);
             let (region, to) = (self.s.region.clone(), if agent::makers().is_none() { t!(" Адреса у разработчиков пока нет: счёт только показывается.") } else { "" });
             let mut new = None;
-            if option(ui, l, self.s.develop, t!("Помогать развитию Registr"), &format!("{}{to}", t!("Безымянный счёт для тех, кто делает платформу: версия, вид системы, тексты ошибок, сколько раз открывались окна каждого вида.")), |ui| {
+            if option(ui, l, self.s.develop, t!("Помогать развитию Registr"), &format!("{}{to}", t!("Безымянный счёт для тех, кто делает платформу: версии программы и готовых конфигураций Registr, вид системы, область, тексты ошибок, сколько раз открывались окна каждого вида.")), |ui| {
                 ui.horizontal(|ui| {
                     caption(ui, l, t!("Регион"));
                     let now = REGIONS.iter().find(|r| r.0 == region).map_or(t!("Не указан"), |r| if r.0 == "XX" { t!("Другой") } else { r.1 });

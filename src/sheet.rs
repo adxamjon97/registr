@@ -100,11 +100,35 @@ pub fn pictures_of_rows(d: &Data, rows: &[usize]) -> Vec<Picture> {
     }).collect()
 }
 impl Data {
+    /// Makes room for rows before row `at`, each with its height and columns. An area grows when the rows come inside it, also right before its first row.
+    fn push_down(&mut self, at: usize, rows: Vec<(Option<f32>, Rc<Vec<f32>>)>) {
+        let (count, at) = (rows.len(), at.min(self.rows.len()));
+        self.rows.splice(at..at, rows.into_iter().map(|(height, cols)| Row { height, cols, ..Default::default() }));
+        for (_, area) in &mut self.names { if let Some(own) = &mut area.rows { if own.0 > at { own.0 += count } if own.1 >= at { own.1 += count } } }
+        for picture in &mut self.pictures { if picture.rows.0 >= at { picture.rows.0 += count } if picture.rows.1 > at { picture.rows.1 += count } }
+    }
     /// `УдалитьОбласть`: whole rows and whole columns go away; the cells of a part of them leave their place to those on the right or below, when it is asked for.
     fn remove(&mut self, a: Area, shift: &str) {
         let [t, l, b, r] = self.bounds(a);
         let (n, wide) = (self.rows.len(), r + 1 - l);
-        if a.cols.is_none() { self.rows.drain(t.min(n)..(b + 1).min(n)); return }
+        if a.cols.is_none() {
+            let (from, till) = (t.min(n), (b + 1).min(n));
+            self.rows.drain(from..till);
+            let gone = till - from;
+            // an area loses the rows that went away, one that lay among them goes, too
+            self.names.retain_mut(|(_, area)| match &mut area.rows {
+                Some(rows) if rows.0 >= from && rows.1 < till => false,
+                Some(rows) => { let first = if rows.0 >= till { rows.0 - gone } else { rows.0.min(from) }; let after = if rows.1 + 1 >= till { rows.1 + 1 - gone } else { (rows.1 + 1).min(from) }; *rows = (first, after - 1); true }
+                None => true,
+            });
+            self.pictures.retain_mut(|picture| {
+                if (from..till).contains(&picture.rows.0) { return false }
+                if picture.rows.0 >= till { picture.rows.0 -= gone }
+                picture.rows.1 = if picture.rows.1 >= till { picture.rows.1 - gone } else { picture.rows.1.min(from) };
+                true
+            });
+            return
+        }
         let whole = a.rows.is_none() || shift == "ПоГоризонтали" && t == 0 && b + 1 >= n;
         for x in self.rows.iter_mut().skip(t).take(b + 1 - t) {
             let cells = std::mem::take(&mut x.cells);
@@ -148,6 +172,9 @@ impl Data {
         Data { rows, names, width: self.width, pictures, breaks: self.breaks.iter().filter(|c| (l..r).contains(c)).map(|c| c - l).collect(), setup: vec![], from: self.from.clone() }
     }
     /// `R1C1`, `R1C1:R3C5`, `R2`, `C2:C4`, a name, or two names: `Строка|Колонка`.
+    /// The template itself says that its page lies on its side.
+    #[must_use]
+    pub fn is_landscape(&self) -> bool { self.setup.iter().any(|(name, value)| *name == "ориентациястраницы" && matches!(value, Value::Sys(_, way) if &**way == "Ландшафт")) }
     pub(crate) fn find(&self, t: &str) -> Option<Area> {
         if let Some((a, b)) = t.split_once('|') {
             let (a, b) = (self.find(a)?, self.find(b)?);
@@ -188,7 +215,7 @@ pub fn color(cfg: &Config, t: &str) -> Option<[u8; 3]> {
     let (k, n) = t.split_once(':').unwrap_or(("", t));
     match k {
         // what every configuration has without an element of style of its own
-        "style" => style_item(cfg, n, "Color").and_then(|v| color(cfg, &v.1)).or(match n { "NegativeTextColor" => Some([0xC6, 0x28, 0x28]), _ => None }),
+        "style" => style_item(cfg, n, "Color").and_then(|v| color(cfg, &v.1)).or(match n.to_lowercase().as_str() { "negativetextcolor" | "цветотрицательногочисла" => Some([0xC6, 0x28, 0x28]), _ => None }),
         "web" | "d3p1" | "" => web(&n.to_lowercase()).map(|c| c.2),
         _ => None,
     }
@@ -390,6 +417,13 @@ impl Sheet {
 }
 /// `Рисунки` of a document: its pictures, then the charts a report has put into its rows.
 fn drawn(d: &Data) -> usize { d.pictures.len() + d.rows.iter().filter(|r| r.chart.is_some()).count() }
+/// Named areas of a document and its charts, which 1C counts among them.
+pub(crate) fn areas(o: &Rc<Obj>) -> Vec<(String, Value)> {
+    let Some(s) = sheet(o) else { return vec![] };
+    let data = s.data.borrow();
+    let charts = data.pictures.iter().enumerate().filter(|(_, picture)| picture.gantt.is_some()).map(|(at, picture)| (picture.name.clone(), Value::obj(Obj::Drawing(o.clone(), at))));
+    data.names.iter().map(|(name, area)| (name.clone(), Value::obj(Obj::Area(o.clone(), *area)))).chain(charts).collect()
+}
 /// The row of the chart with this number among the drawings.
 fn chart_row(d: &Data, k: usize) -> Option<usize> { let n = k.checked_sub(d.pictures.len())?; d.rows.iter().enumerate().filter(|r| r.1.chart.is_some()).nth(n).map(|r| r.0) }
 /// `sizes`: endings of names in a set of pictures, the best one first: `200.png` is made for a screen of double density.
@@ -472,7 +506,7 @@ impl Interp {
             "параметры" | "parameters" => Value::obj(Obj::Params(s.params.clone())),
             "высотатаблицы" | "tableheight" => Value::int(s.data.borrow().size().0 as i64),
             "ширинатаблицы" | "tablewidth" => Value::int(s.data.borrow().size().1 as i64),
-            "области" | "areas" => { let v = RefCell::new(vec![]); for (n, a) in &s.data.borrow().names { struct_put(&v, n, Value::obj(Obj::Area(o.clone(), *a)))? } for (k, p) in s.data.borrow().pictures.iter().enumerate().filter(|p| p.1.gantt.is_some()) { struct_put(&v, &p.name, Value::obj(Obj::Drawing(o.clone(), k)))? } Value::obj(Obj::Struct(v)) }
+            "области" | "areas" => Value::obj(Obj::Areas(o.clone())),
             "рисунки" | "drawings" => Value::obj(Obj::Drawings(o.clone())),
             "текущаяобласть" | "currentarea" => { let c = s.chosen.borrow(); let [t, l, b, r] = c.last().copied().unwrap_or_default(); Value::obj(Obj::Area(o.clone(), Area { rows: Some((t, b)), cols: Some((l, r)) })) }
             "выделенныеобласти" | "selectedareas" => self.selected(o),
@@ -557,6 +591,7 @@ impl Interp {
                 let x = sheet(f).map(|s| s.data.borrow().cut(*fa)).unwrap_or_default();
                 let mut d = s.data.borrow_mut();
                 let [top, left, ..] = d.bounds(*ta);
+                if matches!(a.get(2), Some(Value::Sys(_, shift)) if &**shift == "ПоВертикали") { d.push_down(top, x.rows.iter().map(|row| (row.height, row.cols.clone())).collect()) }
                 for (k, r) in x.rows.into_iter().enumerate() { d.row(top + k).cells.extend(r.cells.into_iter().map(|(c, x)| (c + left, x))) }
                 Value::Undefined
             }
@@ -735,6 +770,16 @@ impl Interp {
             _ => return Ok(None),
         }
         Ok(Some(Value::Undefined))
+    }
+    pub(crate) fn areas_call(&self, o: &Rc<Obj>, low: &str, a: &[Value]) -> Res<Option<Value>> {
+        let mut all = areas(o);
+        let need = || a.first().ok_or("Недостаточно фактических параметров");
+        Ok(Some(match low {
+            "количество" | "count" => Value::int(all.len() as i64),
+            "найти" | "find" => { let name = self.text(need()?)?.to_lowercase(); all.into_iter().find(|one| one.0.to_lowercase() == name).map_or(Value::Undefined, |one| one.1) }
+            "получить" | "get" => { let at = crate::interp::idx(need()?)?; if at >= all.len() { return Err("Индекс за границами".into()) } all.swap_remove(at).1 }
+            _ => return Ok(None),
+        }))
     }
     // ---- drawings: pictures on a document
     /// `Рисунки.Имя`, `Рисунки[0]`.

@@ -4,6 +4,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com), versions foll
 
 ## Unreleased
 
+## 0.5.0 (2027-01-02)
+
+- **Ready configurations in the launcher**: «New base» shows Registr Business, Trade, Customers and Accounting with their versions, changes and details. A version is downloaded, its signature and checksum are checked, and a base is made of it. What is downloaded works without the net. Each configuration has a version of its own.
+- **Receipts in Registr Business**: a draft stands beside the sale, the real one comes after the payment, with a place for the QR code of the tax office. Receipts for 80 and 58 mm.
+- **The look of receipts, labels and documents** is set by the administrator in a window with ready fields, the template and the live result; no code is needed and the tax part is locked. A right of its own says who may do it.
+- **Fiscal module**: a till registers its receipts in the program of the module on its computer, opens and closes the day with the shift and keeps the receipts that were not registered. It is checked with a stand-in server made by the public description only, not with a real module yet.
+- **Electronic invoices in Registr Business**: a posted sale makes its invoice, the program checks it and links each error to the place where it is mended, many are signed with one password of E-IMZO. Answers come back by themselves, an invoice of a supplier becomes a purchase by one press. Marked goods, tax codes of goods and the simplified VAT of 6 % are there, too. The first operator is Didox; it is checked with a stand-in server made by public sources only, not with the real one yet.
+- `ПолучитьКлючиЭИмзо` and `ПодписатьЭИмзо`: signatures of E-IMZO from the language. The password is asked by E-IMZO, Registr never sees it.
+- **Labels and price tags**: on a printer of labels or on A4 sheets, upright or on the side, for goods chosen in a list or received by a document. The window tells when a code is too small for a scanner.
+- Several chosen documents are opened and printed together.
+- Printers for the kitchen and the bar: an order goes to its place after the payment.
+- The template editor of the configurator shows the code, the template and the result side by side, and the edge of the page. Templates are found by Ctrl+P.
+- A command of a list gets all chosen rows, not only the current one.
+- A till at a narrow window gives its goods all of the height.
+- The anonymous report, off until a person agrees, now names the version of our ready configurations, never a foreign one. It counts more than before, so the question is asked again.
+- tokio 1.55.1, mimalloc 3.7.3: the server image takes about half of the memory under load, at the same speed.
+
 ## 0.4.0 (2027-01-01)
 
 - **Registr Business** in `examples/biznes`: a configuration of our own for a company, in Russian, Uzbek and English. Its first stage is trade and warehouse: customer and purchase orders, reserves, receipts, sales, returns, transfers, stock-taking, money, debts, average cost and profit. An order shows what it waits for and opens the next document filled in. VAT and turnover tax are kept with dates. Five roles, eleven variants of reports, a first page with the figures of the day.

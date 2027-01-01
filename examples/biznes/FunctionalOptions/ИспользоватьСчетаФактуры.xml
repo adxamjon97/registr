@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<FunctionalOption uuid="fd770c80-a74b-5244-89e6-84b5210d4a75">
+		<Properties><Name>ИспользоватьСчетаФактуры</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать счета-фактуры</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob-fakturalar işlatilsin</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use electronic invoices</v8:content></v8:item></Synonym><Location>Constant.ИспользоватьСчетаФактуры</Location><PrivilegedGetMode>true</PrivilegedGetMode><Content><xr:Object>Document.СчетФактура</xr:Object><xr:Object>CommonCommand.КодыТоваров</xr:Object><xr:Object>CommonCommand.НастройкиНалогов</xr:Object></Content></Properties>
+	</FunctionalOption>
+</MetaDataObject>

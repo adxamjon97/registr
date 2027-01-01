@@ -6,6 +6,21 @@ tags: user Администратор | clock 15 daqiqa
 
 Boş baza birinçi oçilganda kerakli yozuvlarni özi yaratadi: asosiy kompaniya, ombor, kassa, bank hisobi, narx turi va xarajat moddalari. Sizga ularni özingizga moslaş qoladi.
 
+## Bazani yaratiş
+
+1. Registr oynasida **«Yangi baza»** tugmasini bosing.
+2. Röyxatdan konfiguratsiyani oçing va versiyasini tanlang. Öngda şu versiyadagi özgarişlar va kerakli platforma versiyasi körinadi.
+3. **«Yuklab oliş»**, keyin **«Baza yaratiş»**ni bosing. Registr faylning imzosi va yiğindisini tekşiradi, şuning uçun almaştirilgan fayl oçilmaydi.
+
+| Konfiguratsiya | Kimga |
+|---|---|
+| Registr Biznes | Hamma bölim: savdo, ombor, dökon, CRM, işlab çiqariş, maoş, buxgalteriya |
+| Registr Savdo | Dökon va ombor |
+| Registr Mijozlar | Bitim, qönğiroq va vazifalar |
+| Registr Buxgalteriya | Provodkalar, oy yopiş, hisobotlar |
+
+Yuklangan versiya internet bölmasa ham işlaydi.
+
 ## Qadamlar
 
 1. **[Kompaniya](obj:Организации) nomini yozing** va soliq turini tanlang: QQS tölaydi yoki aylanmadan soliq. Hujjatlarda QQS şunga qarab çiqadi.

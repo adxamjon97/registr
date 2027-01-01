@@ -433,7 +433,7 @@ impl Interp {
         Ok(Flow::Next)
     }
     /// `Выполнить`: the text sees the variables of the method; those it makes itself end with it.
-    fn execute(&self, f: &mut Frame, text: &str, line: u32) -> Res<()> {
+    pub(crate) fn execute(&self, f: &mut Frame, text: &str, line: u32) -> Res<()> {
         let (body, mut names) = parse_code(text, f.names(), &f.module).map_err(|x| format!("Выполнить: {x}"))?;
         let (had, more, code) = (f.locals.len(), f.more.len(), f.code);
         f.locals.resize(names.len(), Value::Undefined);
@@ -668,6 +668,7 @@ impl Interp {
         if let Some(r) = self.wire_function(&n.low, a) { return r.map_err(|x| named(x, &n.name)) }
         if let Some(r) = self.port_function(&n.low) { return r }
         if let Some(r) = self.device_function(&n.low, a) { return r.map_err(|x| named(x, &n.name)) }
+        if let Some(r) = self.signing_function(&n.low, a) { return r.map_err(|x| named(x, &n.name)) }
         if let Some(r) = self.barcode_function(&n.low, a) { return r.map_err(|x| named(x, &n.name)) }
         for (i, _) in self.cfg.modules.iter().enumerate().filter(|m| m.1.2) {
             let m = self.module(i)?;
@@ -1073,6 +1074,7 @@ impl Interp {
             Obj::Params(p) => self.get(&Value::Obj(p.clone()), low),
             Obj::Band(p) => self.get(&Value::Obj(p.clone()), crate::sheet::band_ru(low).ok_or_else(miss)?),
             Obj::Area(s, a) => self.area_get(s, *a, low)?.ok_or_else(miss),
+            Obj::Areas(s) => crate::sheet::areas(s).into_iter().find(|one| one.0.to_lowercase() == low).map(|one| one.1).ok_or_else(miss),
             Obj::Drawings(s) => self.drawings_get(s, low).ok_or_else(miss),
             Obj::Drawing(s, k) => self.drawing_get(s, *k, low)?.ok_or_else(miss),
             Obj::SysEnum(t) if crate::builtins::enum_free(t) => crate::sheet::look_value(&self.cfg, t, low).ok_or_else(miss),
@@ -1197,6 +1199,7 @@ impl Interp {
             Obj::SysEnum(t) if crate::builtins::enum_nth(t, 0).is_some() => crate::builtins::enum_nth(t, i).map(|v| Value::Sys(t.clone(), v.into())),
             // the sets of records of a document, a set for each of its registers
             Obj::Movements(d) => { let Obj::Data(d) = &**d else { return Ok(None) }; self.meta(d.meta).registers.get(i).map(|r| Value::Obj(self.record_set(d, *r))) }
+            Obj::Areas(s) => crate::sheet::areas(s).into_iter().nth(i).map(|one| one.1),
             Obj::Drawings(s) => self.drawings_nth(s, i),
             Obj::Wire(t) => return self.wire_nth(t, i),
             Obj::Branch(b) => b.rows.rows.borrow().get(i).cloned().map(Value::Obj),
@@ -1278,6 +1281,7 @@ match o {
             (Obj::Sheet(_), low) => return self.sheet_call(o, low, a)?.ok_or_else(miss),
             (Obj::Params(p), low) => return self.params_method(p, low, a)?.ok_or_else(miss),
             (Obj::Area(s, r), low) => return self.area_call(s, *r, low, a)?.ok_or_else(miss),
+            (Obj::Areas(s), low) => return self.areas_call(s, low, a)?.ok_or_else(miss),
             (Obj::Drawings(s), low) => return self.drawings_call(s, low, a)?.ok_or_else(miss),
             (Obj::Drawing(s, k), low) => return self.drawing_call(s, *k, low, a)?.ok_or_else(miss),
             (Obj::Picture(p), low) => return self.picture_call(p, low, a)?.ok_or_else(miss),

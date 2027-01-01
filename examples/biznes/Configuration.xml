@@ -10,7 +10,7 @@
 			<xr:ContainedObject><xr:ClassId>e68182ea-4237-4383-967f-90c1e3370bc7</xr:ClassId><xr:ObjectId>59834730-35d8-52b9-86da-46d77fd2707f</xr:ObjectId></xr:ContainedObject>
 			<xr:ContainedObject><xr:ClassId>fb282519-d103-4dd3-bc12-cb271d631dfc</xr:ClassId><xr:ObjectId>daac5826-57f4-5d2c-8de1-bde0c73d5a5f</xr:ObjectId></xr:ContainedObject>
 		</InternalInfo>
-		<Properties><Name>РегистрБизнес</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Регистр Бизнес</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Registr Biznes</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Registr Business</v8:content></v8:item></Synonym><ConfigurationExtensionCompatibilityMode>Version8_3_24</ConfigurationExtensionCompatibilityMode><DefaultRunMode>ManagedApplication</DefaultRunMode><ScriptVariant>Russian</ScriptVariant><DefaultRoles><xr:Item xsi:type="xr:MDObjectRef">Role.Администратор</xr:Item></DefaultRoles><Vendor>Registr</Vendor><Version>0.1</Version><DefaultLanguage>Language.Русский</DefaultLanguage><DataLockControlMode>Managed</DataLockControlMode><ObjectAutonumerationMode>NotAutoFree</ObjectAutonumerationMode><ModalityUseMode>DontUse</ModalityUseMode><InterfaceCompatibilityMode>Taxi</InterfaceCompatibilityMode><CompatibilityMode>Version8_3_24</CompatibilityMode></Properties>
+		<Properties><Name>РегистрБизнес</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Регистр Бизнес</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Registr Biznes</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Registr Business</v8:content></v8:item></Synonym><ConfigurationExtensionCompatibilityMode>Version8_3_24</ConfigurationExtensionCompatibilityMode><DefaultRunMode>ManagedApplication</DefaultRunMode><ScriptVariant>Russian</ScriptVariant><DefaultRoles><xr:Item xsi:type="xr:MDObjectRef">Role.Администратор</xr:Item></DefaultRoles><Vendor>Registr</Vendor><Version>0.5.0</Version><DefaultLanguage>Language.Русский</DefaultLanguage><DataLockControlMode>Managed</DataLockControlMode><ObjectAutonumerationMode>NotAutoFree</ObjectAutonumerationMode><ModalityUseMode>DontUse</ModalityUseMode><InterfaceCompatibilityMode>Taxi</InterfaceCompatibilityMode><CompatibilityMode>Version8_3_24</CompatibilityMode></Properties>
 		<ChildObjects>
 			<Language>Русский</Language>
 			<Language>Узбекский</Language>
@@ -24,6 +24,7 @@
 			<Subsystem>Планирование</Subsystem>
 			<Subsystem>Деньги</Subsystem>
 			<Subsystem>Бухгалтерия</Subsystem>
+			<Subsystem>Налоги</Subsystem>
 			<Subsystem>Настройки</Subsystem>
 			<Role>Администратор</Role>
 			<Role>Руководитель</Role>
@@ -32,7 +33,10 @@
 			<Role>Кладовщик</Role>
 			<Role>Мастер</Role>
 			<Role>Бухгалтер</Role>
+			<Role>ОформительПечати</Role>
 			<CommonTemplate>ПечатныйДокумент</CommonTemplate>
+			<CommonTemplate>ШаблонЧека</CommonTemplate>
+			<CommonTemplate>ШаблонЭтикетки</CommonTemplate>
 			<CommonModule>РасчетСумм</CommonModule>
 			<CommonModule>ЗначенияПоУмолчанию</CommonModule>
 			<CommonModule>Цены</CommonModule>
@@ -48,19 +52,38 @@
 			<CommonModule>СкидкиИБонусы</CommonModule>
 			<CommonModule>ПроводкиДокументов</CommonModule>
 			<CommonModule>ПечатьДокументов</CommonModule>
+			<CommonModule>ПечатьПоШаблону</CommonModule>
+			<CommonModule>ШаблоныПечатиСервер</CommonModule>
+			<CommonModule>ПечатьВместе</CommonModule>
+			<CommonModule>ПечатьНаПринтере</CommonModule>
+			<CommonModule>ФискальныеЧеки</CommonModule>
+			<CommonModule>ФискальныйМодуль</CommonModule>
 			<CommonModule>ПервыйЗапуск</CommonModule>
+			<CommonModule>СчетаФактуры</CommonModule>
+			<CommonModule>ОбменСчетамиФактурами</CommonModule>
+			<CommonModule>ОператорСчетовDidox</CommonModule>
+			<CommonModule>ПодписьСчетов</CommonModule>
 			<EventSubscription>ФормированиеПроводок</EventSubscription>
 			<EventSubscription>ОтменаПроводок</EventSubscription>
+			<EventSubscription>СозданиеСчетаФактуры</EventSubscription>
+			<EventSubscription>ОтменаСчетаФактуры</EventSubscription>
+			<ScheduledJob>ОбменСчетамиФактурами</ScheduledJob>
 			<FunctionalOption>ИспользоватьCRM</FunctionalOption>
 			<FunctionalOption>ИспользоватьПроизводство</FunctionalOption>
 			<FunctionalOption>ИспользоватьМагазин</FunctionalOption>
 			<FunctionalOption>ИспользоватьПланирование</FunctionalOption>
 			<FunctionalOption>ИспользоватьБухгалтерию</FunctionalOption>
+			<FunctionalOption>ИспользоватьСчетаФактуры</FunctionalOption>
 			<CommonCommand>ПроводкиДокумента</CommonCommand>
 			<CommonCommand>ДоскаСделок</CommonCommand>
 			<CommonCommand>Модули</CommonCommand>
 			<CommonCommand>РабочееМестоКассира</CommonCommand>
 			<CommonCommand>БонусыПокупателя</CommonCommand>
+			<CommonCommand>РедакторШаблонов</CommonCommand>
+			<CommonCommand>ПечатьЭтикеток</CommonCommand>
+			<CommonCommand>ПечатьСписком</CommonCommand>
+			<CommonCommand>КодыТоваров</CommonCommand>
+			<CommonCommand>НастройкиНалогов</CommonCommand>
 			<Constant>ОсновнаяОрганизация</Constant>
 			<Constant>ОсновнойСклад</Constant>
 			<Constant>ОсновнойСчет</Constant>
@@ -77,10 +100,22 @@
 			<Constant>ОкруглениеЦен</Constant>
 			<Constant>ПроцентБонусов</Constant>
 			<Constant>ДоляОплатыБонусами</Constant>
+			<Constant>ИспользоватьСчетаФактуры</Constant>
+			<Constant>ОператорЭДО</Constant>
+			<Constant>АдресОператора</Constant>
+			<Constant>КлючПартнераЭДО</Constant>
+			<Constant>КлючиДоступаЭИмзо</Constant>
 			<CommonForm>ДоскаСделок</CommonForm>
 			<CommonForm>БонусыПокупателя</CommonForm>
 			<CommonForm>РабочееМестоКассира</CommonForm>
+			<CommonForm>РедакторШаблонов</CommonForm>
 			<CommonForm>Модули</CommonForm>
+			<CommonForm>ПечатьЭтикеток</CommonForm>
+			<CommonForm>ПечатьСписком</CommonForm>
+			<CommonForm>ВыборКлючаПодписи</CommonForm>
+			<CommonForm>КодыТоваров</CommonForm>
+			<CommonForm>ПоискИКПУ</CommonForm>
+			<CommonForm>НастройкиНалогов</CommonForm>
 			<CommonForm>ГлавнаяСтраница</CommonForm>
 			<Catalog>Организации</Catalog>
 			<Catalog>Контрагенты</Catalog>
@@ -96,6 +131,7 @@
 			<Catalog>КассовыеМеста</Catalog>
 			<Catalog>ГруппыПокупателей</Catalog>
 			<Catalog>Скидки</Catalog>
+			<Catalog>ШаблоныПечати</Catalog>
 			<Document>ЗаказПокупателя</Document>
 			<Document>РеализацияТоваров</Document>
 			<Document>ВозвратОтПокупателя</Document>
@@ -117,6 +153,7 @@
 			<Document>УстановкаЦен</Document>
 			<Document>ПланПродаж</Document>
 			<Document>Бюджет</Document>
+			<Document>СчетФактура</Document>
 			<Document>Сделка</Document>
 			<Document>Событие</Document>
 			<Enum>РежимыНалогообложения</Enum>
@@ -135,6 +172,12 @@
 			<Enum>ВидыСобытий</Enum>
 			<Enum>ВидыЧеков</Enum>
 			<Enum>СпособыОплаты</Enum>
+			<Enum>НазначенияПечати</Enum>
+			<Enum>МестаПриготовления</Enum>
+			<Enum>ВидыБумаги</Enum>
+			<Enum>НаправленияСчетов</Enum>
+			<Enum>СостоянияСчетов</Enum>
+			<Enum>ОператорыЭДО</Enum>
 			<Report>ОстаткиТоваров</Report>
 			<Report>ПродажиИПрибыль</Report>
 			<Report>ПрибыльКомпании</Report>
@@ -157,6 +200,8 @@
 			<InformationRegister>СтавкиНалогов</InformationRegister>
 			<InformationRegister>ОкладыСотрудников</InformationRegister>
 			<InformationRegister>СчетаПроводок</InformationRegister>
+			<InformationRegister>ФискальныеЧеки</InformationRegister>
+			<InformationRegister>СеансыОператора</InformationRegister>
 			<AccumulationRegister>ТоварыНаСкладах</AccumulationRegister>
 			<AccumulationRegister>РезервыТоваров</AccumulationRegister>
 			<AccumulationRegister>ЗаказыПокупателей</AccumulationRegister>

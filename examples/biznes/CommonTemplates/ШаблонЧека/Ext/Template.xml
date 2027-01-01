@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document xmlns="http://v8.1c.ru/8.2/data/spreadsheet" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<columns><size>2</size><columnsItem><index>0</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>1</index><column><formatIndex>2</formatIndex></column></columnsItem></columns>
+<rowsItem><index>0</index><row><formatIndex>11</formatIndex><c><i>0</i><c><f>5</f></c></c></row></rowsItem>
+<rowsItem><index>1</index><row><c><i>0</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>[Продавец]</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>[Продавец]</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>[Продавец]</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>2</index><row><c><i>0</i><c><f>5</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>ИНН [ИНН]</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>STIR [ИНН]</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>TIN [ИНН]</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>3</index><row><c><i>0</i><c><f>5</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>[Адрес]</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>[Адрес]</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>[Адрес]</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>4</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>[ВидЧека] № [Номер]</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>[ВидЧека] № [Номер]</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>[ВидЧека] № [Номер]</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>Дата</parameter></c></c></row></rowsItem>
+<rowsItem><index>5</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Кассир</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kassir</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cashier</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>Кассир</parameter></c></c></row></rowsItem>
+<rowsItem><index>6</index><row><formatIndex>10</formatIndex><c><i>0</i><c><f>10</f></c></c><c><i>1</i><c><f>10</f></c></c></row></rowsItem>
+<rowsItem><index>7</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>[Товар]</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>[Товар]</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>[Товар]</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>8</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>[Количество] × [Цена]</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>[Количество] × [Цена]</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>[Количество] × [Цена]</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>Сумма</parameter></c></c></row></rowsItem>
+<rowsItem><index>9</index><row><formatIndex>10</formatIndex><c><i>0</i><c><f>10</f></c></c><c><i>1</i><c><f>10</f></c></c></row></rowsItem>
+<rowsItem><index>10</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Скидка</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çegirma</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Discount</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>Скидка</parameter></c></c></row></rowsItem>
+<rowsItem><index>11</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Бонусами</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bonus bilan</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>With bonuses</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>Бонусы</parameter></c></c></row></rowsItem>
+<rowsItem><index>12</index><row><c><i>0</i><c><f>8</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>ИТОГО</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>JAMI</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>TOTAL</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>9</f><parameter>Итого</parameter></c></c></row></rowsItem>
+<rowsItem><index>13</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QQS</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>VAT</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>НДС</parameter></c></c></row></rowsItem>
+<rowsItem><index>14</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>[Оплата]</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>[Оплата]</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>[Оплата]</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>Получено</parameter></c></c></row></rowsItem>
+<rowsItem><index>15</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Сдача</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qaytim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Change</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>Сдача</parameter></c></c></row></rowsItem>
+<rowsItem><index>16</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Начислено бонусов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yiğilgan bonus</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Bonuses earned</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>Начислено</parameter></c></c></row></rowsItem>
+<rowsItem><index>17</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Остаток бонусов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bonus qoldiği</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Bonuses left</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>ОстатокБонусов</parameter></c></c></row></rowsItem>
+<rowsItem><index>18</index><row><c><i>0</i><c><f>5</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Спасибо за покупку!</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xaridingiz uçun rahmat!</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Thank you!</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>19</index><row><formatIndex>10</formatIndex><c><i>0</i><c><f>10</f></c></c><c><i>1</i><c><f>10</f></c></c></row></rowsItem>
+<rowsItem><index>20</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Модуль</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modul</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Module</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>НомерМодуля</parameter></c></c></row></rowsItem>
+<rowsItem><index>21</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Номер в ФМ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>FM raqami</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>FM number</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>НомерВМодуле</parameter></c></c></row></rowsItem>
+<rowsItem><index>22</index><row><c><i>0</i><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Признак</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Belgi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sign</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>4</f><parameter>ФискальныйПризнак</parameter></c></c></row></rowsItem>
+<rowsItem><index>23</index><row><formatIndex>12</formatIndex><c><i>0</i><c><f>5</f></c></c></row></rowsItem>
+<rowsItem><index>24</index><row><c><i>0</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>ЧЕРНОВИК</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QORALAMA</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>DRAFT</v8:content></v8:item></tl></c></c></row></rowsItem>
+<drawing><drawingType>Picture</drawingType><id>1</id><formatIndex>0</formatIndex><beginRow>0</beginRow><beginRowOffset>0</beginRowOffset><endRow>1</endRow><endRowOffset>0</endRowOffset><beginColumn>0</beginColumn><beginColumnOffset>0</beginColumnOffset><endColumn>2</endColumn><endColumnOffset>0</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>1</zOrder></drawing>
+<drawing><drawingType>Picture</drawingType><id>2</id><formatIndex>0</formatIndex><beginRow>23</beginRow><beginRowOffset>0</beginRowOffset><endRow>24</endRow><endRowOffset>0</endRowOffset><beginColumn>0</beginColumn><beginColumnOffset>0</beginColumnOffset><endColumn>2</endColumn><endColumnOffset>0</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>2</zOrder></drawing>
+<height>25</height>
+<merge><r>0</r><c>0</c><w>1</w></merge>
+<merge><r>1</r><c>0</c><w>1</w></merge>
+<merge><r>2</r><c>0</c><w>1</w></merge>
+<merge><r>3</r><c>0</c><w>1</w></merge>
+<merge><r>7</r><c>0</c><w>1</w></merge>
+<merge><r>18</r><c>0</c><w>1</w></merge>
+<merge><r>23</r><c>0</c><w>1</w></merge>
+<merge><r>24</r><c>0</c><w>1</w></merge>
+<namedItem xsi:type="NamedItemCells"><name>Логотип</name><area><type>Rows</type><beginRow>0</beginRow><endRow>0</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Шапка</name><area><type>Rows</type><beginRow>1</beginRow><endRow>6</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Строка</name><area><type>Rows</type><beginRow>7</beginRow><endRow>8</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Подвал</name><area><type>Rows</type><beginRow>9</beginRow><endRow>18</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Налоги</name><area><type>Rows</type><beginRow>19</beginRow><endRow>23</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemCells"><name>Черновик</name><area><type>Rows</type><beginRow>24</beginRow><endRow>24</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemDrawing"><name>Логотип</name><drawingID>1</drawingID></namedItem>
+<namedItem xsi:type="NamedItemDrawing"><name>QRКод</name><drawingID>2</drawingID></namedItem>
+<line width="1" gap="false"><v8ui:style xsi:type="v8ui:SpreadsheetDocumentCellLineType">Solid</v8ui:style></line>
+<line width="1" gap="false"><v8ui:style xsi:type="v8ui:SpreadsheetDocumentCellLineType">Dotted</v8ui:style></line>
+<font faceName="Arial" height="9" bold="false" italic="false" underline="false" strikeout="false" kind="Absolute" scale="100"/>
+<font faceName="Arial" height="9" bold="true" italic="false" underline="false" strikeout="false" kind="Absolute" scale="100"/>
+<font faceName="Arial" height="12" bold="true" italic="false" underline="false" strikeout="false" kind="Absolute" scale="100"/>
+<format><width>109</width></format>
+<format><width>163</width></format>
+<format><font>0</font><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>0</font><horizontalAlignment>Right</horizontalAlignment><fillType>Parameter</fillType><format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></format></format>
+<format><font>0</font><horizontalAlignment>Center</horizontalAlignment><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>1</font><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>1</font><horizontalAlignment>Center</horizontalAlignment><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>2</font><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>2</font><horizontalAlignment>Right</horizontalAlignment><fillType>Parameter</fillType><format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></format></format>
+<format><topBorder>1</topBorder><height>6</height></format>
+<format><height>150</height></format>
+<format><height>430</height></format>
+</document>

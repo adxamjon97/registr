@@ -4,6 +4,8 @@ updates:
     directories: ["/", "/studio"]
     schedule: { interval: weekly }
     groups: { rust: { patterns: ["*"], update-types: [minor, patch] } }
+    # the window library fixes their versions: they move together with egui and winit
+    ignore: [{ dependency-name: wgpu }, { dependency-name: x11rb }]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

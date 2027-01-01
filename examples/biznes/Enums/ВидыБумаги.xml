@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="2ba155f1-ab37-5ce9-b2fa-0da09cbdbd89">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ВидыБумаги" category="Ref">
+				<xr:TypeId>96d2d12d-7892-5b5f-ba0d-dbb0506cd18d</xr:TypeId>
+				<xr:ValueId>d736c9ec-60f3-5476-9f28-85b0467bb449</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ВидыБумаги" category="Manager">
+				<xr:TypeId>873d2acd-782f-5d24-8dd0-988ba0745c65</xr:TypeId>
+				<xr:ValueId>e943fab8-94a4-5e95-854c-ebf16dc671e2</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ВидыБумаги" category="List">
+				<xr:TypeId>cb595966-ecc6-5abe-8ff5-8ee3255dc720</xr:TypeId>
+				<xr:ValueId>641c959b-dc58-5a75-aa19-48f00e0257dc</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ВидыБумаги</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Виды бумаги</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qoğoz turlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kinds of paper</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="d9cdff5c-28c4-5644-a86b-92e5f20ee06f"><Properties><Name>Лента80</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Лента 80 мм</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Lenta 80 mm</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Strip 80 mm</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="7e78fa66-0a52-54ac-8938-bb4667fb4b50"><Properties><Name>Лента58</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Лента 58 мм</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Lenta 58 mm</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Strip 58 mm</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="cae63e7c-6e53-52f6-99a0-495b2e6070f3"><Properties><Name>Этикетка</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Этикетка</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yorliq</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Label</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="e393d1e8-9529-54b8-a90a-02d17a32cacf"><Properties><Name>Лист</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Лист A4, книжный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>A4 varaq, tik</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>A4, portrait</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="28ff972c-b552-5d24-b65d-90796f546c4c"><Properties><Name>ЛистАльбомный</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Лист A4, альбомный</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>A4 varaq, yotiq</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>A4, landscape</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

@@ -489,6 +489,7 @@ Ctrl+Z вернёт как было	Ctrl+Z oldingi holatga qaytaradi	Ctrl+Z brin
 Сохраняю «{name}» в .cf	«{name}» .cf ga saqlanmoqda	Saving “{name}” as .cf
 Сохранено: {file}	Saqlandi: {file}	Saved: {file}
 Баз пока нет	Hali baza yöq	No bases yet
+Возьмите готовую конфигурацию или добавьте свою	Tayyor konfiguratsiyani oling yoki özingiznikini qöşing	Take a ready configuration or add your own
 Добавьте папку XML, проект EDT или файл .cf	XML papka, EDT loyihasi yoki .cf fayl qöşing	Add an XML folder, an EDT project or a .cf file
 Добавить базу	Baza qöşiş	Add base
 Добавить базу Ins	Baza qöşiş Ins	Add base Ins
@@ -1296,7 +1297,7 @@ Shift+щелчок	Shift+bosiş	Shift+click
 Ставить обновления ночью без вопроса	Yangilaşlar keçasi söramasdan örnatilsin	Install updates at night without asking
 Обновления не ставятся, пока администратор не назвал открытый ключ.	Administrator oçiq kalitni aytmaguniça yangilaşlar örnatilmaydi.	Updates are not installed until the administrator has named a public key.
 Помогать развитию Registr	Registr rivojiga yordam beriş	Help Registr to grow
-Безымянный счёт для тех, кто делает платформу: версия, вид системы, тексты ошибок, сколько раз открывались окна каждого вида.	Platformani yasovçilarga nomsiz hisob: versiya, tizim turi, xato matni, qaysi turdagi oyna neça marta oçilgani.	An anonymous count for those who make the platform: version, kind of system, texts of errors, how many times windows of each kind were opened.
+Безымянный счёт для тех, кто делает платформу: версии программы и готовых конфигураций Registr, вид системы, область, тексты ошибок, сколько раз открывались окна каждого вида.	Platformani yasovçilarga nomsiz hisob: dastur va Registrning tayyor konfiguratsiyalari versiyasi, tizim turi, hudud, xato matni, qaysi turdagi oyna neça marta oçilgani.	An anonymous count for those who make the platform: versions of the program and of ready configurations of Registr, kind of system, region, texts of errors, how many times windows of each kind were opened.
  Адреса у разработчиков пока нет: счёт только показывается.	 Yasovçilarda hali manzil yöq: hisob faqat körsatiladi.	 The makers have no address yet: the count is only shown.
 Регион	Hudud	Region
 Не указан	Körsatilmagan	Not said
@@ -1558,7 +1559,7 @@ Ollama, llama.cpp или другая местная модель. Наружу 
 Поможете сделать Registr лучше?	Registr'ni yaxşilaşga yordam berasizmi?	Will you help improve Registr?
 Отправляется только с вашего согласия. Потом это можно изменить в настройках.	Faqat rozi bölsangiz yuboriladi. Keyin sozlamalarda özgartirsa böladi.	Sent only if you agree. You can change this later in the settings.
 Сообщать об ошибках	Xatolar haqida xabar yuborilsin	Send reports about faults
-Версия программы, вид системы, тексты ошибок и сколько раз открывались окна каждого вида	Dastur versiyasi, tizim turi, xato matnlari va har turdagi oynalar neça marta oçilgani	The version of the program, the kind of system, texts of faults and how many times windows of each kind were opened
+Версия программы и готовых конфигураций Registr, вид системы, область, тексты ошибок и сколько раз открывались окна каждого вида	Dastur va Registrning tayyor konfiguratsiyalari versiyasi, tizim turi, hudud, xato matnlari va har turdagi oynalar neça marta oçilgani	Versions of the program and of ready configurations of Registr, the kind of system, the region, texts of faults and how many times windows of each kind were opened
 Документы, суммы, имена и пароли не отправляются. Всё, что уходит, видно заранее в «Обратная связь и центр».	Hujjatlar, summalar, ismlar va parollar yuborilmaydi. Yuboriladigan hamma narsani «Teskari aloqa va markaz» sahifasida oldindan körsa böladi.	Documents, sums, names and passwords are not sent. Everything that goes out can be seen beforehand in “Feedback and centre”.
 Адреса у разработчиков пока нет, поэтому сейчас никуда ничего не уходит.	Işlab çiquvçilarning manzili hali yöq, şuning uçun hozirça heç narsa heç qayerga ketmaydi.	The makers have no address yet, so nothing goes anywhere for now.
 Войдите в открывшемся браузере	Oçilgan brauzerda kiring	Sign in in the browser that has opened
@@ -2700,6 +2701,15 @@ Registr работает. Положите файл в веб-сервер и п
 Весы не выбраны	Tarozi tanlanmagan	No scales are chosen
 Груз на весах не успокоился	Tarozidagi yuk tinçimadi	The load on the scales did not settle
 Весы не отвечают: проверьте порт, скорость и обмен	Tarozi javob bermayapti: port, tezlik va almaşuvni tekşiring	The scales do not answer: check the port, the speed and the exchange
+неверный адрес	manzil notöğri	a wrong address
+E-IMZO спрашивают только на этом компьютере	E-IMZO faqat şu kompyuterda söraladi	E-IMZO is asked on this computer only
+Программа E-IMZO не запущена. Запустите её и повторите	E-IMZO dasturi işlamayapti. Uni oçib, qayta urining	E-IMZO is not running. Start it and try again
+E-IMZO не отвечает	E-IMZO javob bermayapti	E-IMZO does not answer
+E-IMZO долго не отвечает. Закройте его окно и повторите	E-IMZO uzoq javob bermayapti. Oynasini yopib, qayta urining	E-IMZO has been silent for long. Close its window and try again
+E-IMZO отказала без причины	E-IMZO sababsiz rad etdi	E-IMZO has refused without a reason
+E-IMZO не открыла ключ	E-IMZO kalitni oçmadi	E-IMZO has not opened the key
+E-IMZO не отдала подпись	E-IMZO imzoni bermadi	E-IMZO has given no signature
+Ключ берут из списка ключей E-IMZO	Kalit E-IMZO kalitlari röyxatidan olinadi	A key is taken from the list of keys of E-IMZO
 Весы не настроены: откройте «Настройки», «Устройства»	Tarozi sozlanmagan: «Sozlamalar», «Qurilmalar» ni oçing	The scales are not set up: open Settings, Devices
 Чай чёрный, 2 шт	Qora çoy, 2 dona	Black tea, 2 pcs
 Сахар, 1 кг	Şakar, 1 kg	Sugar, 1 kg
@@ -3186,3 +3196,53 @@ QR-код адреса	Manzilning QR kodi	QR code of the address
 Не удалось подписать приложение	Ilovaga imzo qöyib bölmadi	The app could not be signed
 Ключ подписи поврежден	Imzo kaliti buzilgan	The signing key is damaged
 {at} занят другой программой. Измените порт в адресе	{at} boşqa dastur bilan band. Manzildagi portni özgartiring	{at} is taken by another program. Change the port in the address
+# src/chart.rs, units of an axis
+млрд	mlrd	bn
+млн	mln	m
+тыс.	ming	k
+# src/receipt.rs, printers of orders
+Принтер заказов «{name}» не настроен: откройте «Настройки», «Устройства»	«{name}» buyurtma printeri sozlanmagan: «Sozlamalar», «Qurilmalar» ni oçing	The printer of orders “{name}” is not set up: open “Settings”, “Devices”
+# studio/src/devices.rs, printers of orders
+Принтер кухни	Oşxona printeri	Kitchen printer
+Принтер бара	Bar printeri	Bar printer
+# studio/src/layout_live.rs, studio/src/layout_side.rs
+Код и результат	Kod va natija	Code and result
+Запрос или код	Sörov yoki kod	Query or code
+Скопировать код для модуля	Kodni modul uçun nusxalaş	Copy the code for a module
+Код по областям макета	Maket bölaklari böyiça kod	Code by sections of the template
+Код видит {layout}, {paper} и {printed}. База только читается	Kod {layout}, {paper} va {printed} ni köradi. Baza faqat öqiladi	The code sees {layout}, {paper} and {printed}. The base is only read
+Колонки справа от пунктира не войдут на страницу	Punktirdan öngdagi ustunlar sahifaga siğmaydi	Columns to the right of the dashed line will not fit the page
+Пунктир показывает край бумаги	Punktir qoğoz çetini körsatadi	The dashed line shows the edge of the paper
+Образец	Namuna	Sample
+Подпись каталога неверна: ему не верим	Katalog imzosi notöğri: unga işonmaymiz	The signature of the catalogue is wrong: it is not trusted
+Каталог другого формата: нужна более новая версия Registr	Katalog boşqa formatda: Registrning yangiroq versiyasi kerak	The catalogue has another format: a newer version of Registr is needed
+Нужен Registr {version} или новее: обновите программу	Registr {version} yoki yangiroği kerak: dasturni yangilang	Registr {version} or newer is needed: update the program
+Файл повреждён или подменён: его сумма не сходится с каталогом	Fayl buzilgan yoki almaştirilgan: uning yiğindisi katalogga mos emas	The file is damaged or replaced: its sum differs from the catalogue
+В пакете другая конфигурация	Paketda boşqa konfiguratsiya	The package holds another configuration
+Папка {folder} не пуста	{folder} papkasi böş emas	The folder {folder} is not empty
+Конфигурация изменена, файлов: {count}. Обновите её через сравнение	Konfiguratsiya özgartirilgan, fayllar: {count} ta. Uni soliştiriş orqali yangilang	The configuration was changed, files: {count}. Update it by comparing
+Обновление базы	Bazani yangilaş	Updating a base
+Своя конфигурация	Öz konfiguratsiyam	My own configuration
+Папка XML, проект EDT или файл .cf	XML papkasi, EDT loyihasi yoki .cf fayl	A folder of XML, a project of EDT or a .cf file
+Читаю каталог конфигураций…	Konfiguratsiyalar katalogi öqilyapti…	Reading the catalogue of configurations…
+Каталог конфигураций не открылся	Konfiguratsiyalar katalogi oçilmadi	The catalogue of configurations did not open
+Связи нет: показан список прошлого раза	Aloqa yöq: oldingi röyxat körsatildi	No connection: the list of the last time is shown
+{version}, последняя	{version}, oxirgisi	{version}, the latest
+Версий пока нет	Hozirça versiya yöq	No versions yet
+Дата выпуска	Çiqqan sana	Released
+{size} МБ	{size} MB	{size} MB
+Нужна платформа	Kerakli platforma	Platform needed
+Registr {version} и новее	Registr {version} va yangi	Registr {version} and newer
+В этой версии	Bu versiyada	In this version
+Сначала закройте базу. Перед обновлением с неё снимается копия, прежняя конфигурация остаётся рядом	Avval bazani yoping. Yangilaşdan oldin undan nusxa olinadi, oldingi konfiguratsiya yonida qoladi	Close the base first. A copy of it is made before the update, and the configuration before stays beside
+Создать базу	Baza yaratiş	Create a base
+Скачать	Yuklab oliş	Download
+Скачивается, {part} %	Yuklanyapti, {part} %	Downloading, {part} %
+Обновляю…	Yangilanyapti…	Updating…
+Скачана, подпись верна	Yuklangan, imzosi töğri	Downloaded, the signature is right
+Сохранено: «{name}» обновлена до {version}	Saqlandi: «{name}» {version} versiyaga yangilandi	Saved: “{name}” is updated to {version}
+Сохранено: база «{name}» создана в {folder}	Saqlandi: «{name}» bazasi {folder} papkasida yaratildi	Saved: the base “{name}” is created in {folder}
+Обновить конфигурацию до {version}	Konfiguratsiyani {version} versiyaga yangilaş	Update the configuration to {version}
+Размер файла	Hajmi	File size
+Попробовать снова	Qaytadan urinib köriş	Try again
+Обновить базу	Bazani yangilaş	Update the base

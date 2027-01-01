@@ -849,6 +849,11 @@ impl Interp {
     // ---- on the basis of something
     /// What the user may make from things of this kind.
     pub fn makes(&self, m: usize) -> Vec<usize> { self.meta(m).makes.iter().copied().filter(|x| self.can("insert", *x) && self.can("view", *x)).collect() }
+    /// A person may begin a thing of this kind: the rights allow it, and its own list offers it.
+    pub fn begins(&self, m: usize) -> bool {
+        let list = || match self.find_form(&format!("{}.{}.ФормаСписка", self.meta(m).word(), self.meta(m).name)) { Ok(Found::Form(dir, ..)) => crate::meta::read(&dir.join("Ext/Form.xml")).unwrap_or_default(), _ => String::new() };
+        self.can("insert", m) && self.can("interactiveinsert", m) && !list().contains("<ExcludedCommand>Create</ExcludedCommand>")
+    }
     /// A new thing filled from this one is opened: `ОбработкаЗаполнения` gets its reference.
     pub fn make(&self, to: usize, from: &Value) -> Res<()> {
         self.need("insert", to)?;

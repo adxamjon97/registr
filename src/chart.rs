@@ -71,9 +71,9 @@ fn cut(t: &str, room: f32) -> String {
 fn full(v: f64) -> String { Decimal::from_f64_retain(v).map_or(String::new(), |d| exact(d.round_dp(2))) }
 /// A number as people read it: groups of three, not more than two digits after the comma.
 pub fn exact(v: Decimal) -> String { num_text(v.round_dp(2).normalize(), None, "\u{a0}", ",") }
-fn unit(max: f64) -> (f64, &'static str) { if max >= 1e9 { (1e9, "\u{a0}млрд") } else if max >= 1e6 { (1e6, "\u{a0}млн") } else if max >= 1e4 { (1e3, "\u{a0}тыс.") } else { (1.0, "") } }
+fn unit(max: f64) -> (f64, &'static str) { if max >= 1e9 { (1e9, t!("млрд")) } else if max >= 1e6 { (1e6, t!("млн")) } else if max >= 1e4 { (1e3, t!("тыс.")) } else { (1.0, "") } }
 /// A number for an axis or a column: a few digits and the word for thousands, millions.
-fn short_in(v: f64, (by, word): (f64, &str)) -> String { let x = v / by; full(if x.abs() >= 100.0 { x.round() } else { (x * 10.0).round() / 10.0 }) + if v == 0.0 { "" } else { word } }
+fn short_in(v: f64, (by, word): (f64, &str)) -> String { let x = v / by; full(if x.abs() >= 100.0 { x.round() } else { (x * 10.0).round() / 10.0 }) + &if v == 0.0 || word.is_empty() { String::new() } else { format!("\u{a0}{word}") } }
 pub fn short(v: f64) -> String { if v.abs() < 10.0 { full(v) } else { short_in(v, unit(v.abs())) } }
 pub fn percent(part: f64) -> String { full((part * 1000.0).round() / 10.0) + "\u{a0}%" }
 /// Round numbers from the least value to the greatest one, with 0 among them, about `n` of them.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<CommonModule uuid="a7ed240c-3b62-5e77-aea1-c0d322a75ee7">
+		<Properties><Name>ФискальныеЧеки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Фискальные чеки</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Fiskal çeklar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Fiscal receipts</v8:content></v8:item></Synonym><Server>true</Server><ServerCall>true</ServerCall></Properties>
+	</CommonModule>
+</MetaDataObject>

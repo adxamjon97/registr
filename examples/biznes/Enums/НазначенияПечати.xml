@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="15447a44-6195-580b-8e70-c78657ceb329">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.НазначенияПечати" category="Ref">
+				<xr:TypeId>2b384e47-8978-5e0d-b7b1-8126de536e60</xr:TypeId>
+				<xr:ValueId>ecb3ca9e-25b6-5519-9515-6edb2b35941b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.НазначенияПечати" category="Manager">
+				<xr:TypeId>4ef01abe-b220-52ad-9e1a-a0058b31fa6d</xr:TypeId>
+				<xr:ValueId>e2f59c6c-a8cb-5847-9b56-123bec1ffa7b</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.НазначенияПечати" category="List">
+				<xr:TypeId>9e965dae-b882-53cd-bd04-e65f2955bdc0</xr:TypeId>
+				<xr:ValueId>843afa3b-bea8-5a1a-929c-4657f7d4b779</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>НазначенияПечати</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Назначения печати</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Nima bosiladi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>What is printed</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="8acdd0f9-d634-5d82-bcda-fb2b8262d318"><Properties><Name>ЧекМагазина</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Чек</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çek</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Receipt</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="9b482615-2efc-593a-a54a-80584a349169"><Properties><Name>ЭтикеткаТовара</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Этикетка товара</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tovar yorliği</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Label of goods</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="da1bab4d-46ff-5920-bda5-3429cc03b4b2"><Properties><Name>СчетНаОплату</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Счёт на оплату</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tölov hisobi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Invoice</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="9a9eb40c-36ef-55c9-88a8-b21873f3706b"><Properties><Name>РасходнаяНакладная</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Накладная</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yuk xati</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Delivery note</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

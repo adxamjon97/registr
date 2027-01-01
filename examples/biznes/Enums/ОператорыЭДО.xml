@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="c1503a22-28b5-5810-8602-73cc0f51cf2b">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.ОператорыЭДО" category="Ref">
+				<xr:TypeId>c30f648f-881e-5fbf-a09f-10324b2cf0b7</xr:TypeId>
+				<xr:ValueId>ee4c7344-9932-593f-9ccb-61e1285707a3</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.ОператорыЭДО" category="Manager">
+				<xr:TypeId>5db9ec1d-1be6-57db-9be4-c2bedf3f10a3</xr:TypeId>
+				<xr:ValueId>8b395e7d-87b0-5914-8602-9df1831d9abc</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.ОператорыЭДО" category="List">
+				<xr:TypeId>6be0f97c-501c-54ef-bf74-d22ccaa73238</xr:TypeId>
+				<xr:ValueId>26192b94-85de-5d51-817a-7534f6cd2298</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОператорыЭДО</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Операторы электронных документов</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Elektron hujjat operatorlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Operators of electronic documents</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="398382c1-cf34-5323-86c7-02714f543620"><Properties><Name>Didox</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Didox</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Didox</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Didox</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

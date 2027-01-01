@@ -109,6 +109,27 @@ fn shift_sign(title: &str) -> &'static str {
     match title.to_lowercase().as_str() {
         "открыть смену" | "новая смена" | "smenani oçiş" | "yangi smena" | "open the shift" | "new shift" => icons::LOCK_OPEN,
         "закрыть смену" | "smenani yopiş" | "close the shift" => icons::LOCK,
+        words => sheet_sign(words),
+    }
+}
+
+/// Tools over a printed sheet that a module changes.
+fn sheet_sign(words: &str) -> &'static str {
+    match words {
+        "жирный" | "полужирный" | "qalin" | "bold" => icons::BOLD,
+        "крупнее" | "katta" | "bigger" => icons::TYPE,
+        "влево" | "çapga" | "left" => icons::TEXT_ALIGN_START,
+        "по центру" | "örtaga" | "centre" => icons::TEXT_ALIGN_CENTER,
+        "вправо" | "öngga" | "right" => icons::TEXT_ALIGN_END,
+        "линия снизу" | "pastki çiziq" | "line below" => icons::UNDERLINE,
+        "на всю ширину" | "butun eniga" | "whole width" => icons::TABLE_CELLS_MERGE,
+        "добавить строку" | "qator qöşiş" | "add a row" => icons::PLUS,
+        "удалить строку" | "qatorni öçiriş" | "delete the row" => icons::TRASH_2,
+        "штрихкод" | "ştrix-kod" | "barcode" => icons::BARCODE,
+        "qr-код" | "qr kod" | "qr code" => icons::QR_CODE,
+        "логотип" | "logotip" | "logo" => icons::IMAGE,
+        "отменить изменение" | "ortga qaytariş" | "undo" => icons::UNDO_2,
+        "пробная печать" | "sinov bosişi" | "trial print" => icons::PRINTER,
         _ => "",
     }
 }

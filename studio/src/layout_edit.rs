@@ -1,6 +1,7 @@
 //! The editor of a template: the paper with its cells in the middle, names of sections at the left, the chosen cell at the right. The mockup is `docs/yangi-oynalar.html`.
 //! The template is changed as a text, see `sheet_draft.rs` of the core.
 use crate::icons;
+use crate::layout_live::{self as live, Live};
 use crate::layout_side as side;
 use crate::layouts::{Layout as About, sample};
 use crate::look::{self, Look, SMALL, bold, icon_button, plain_button, sans, text};
@@ -43,7 +44,7 @@ pub struct LayoutPage {
     held: Option<Held>, reveal: bool, /** Where the paper was in the window. */ place: Pos2,
     /// What is typed in the cell now.
     pub typing: Option<String>,
-    pub is_sample: bool, preview: Option<PaperView>,
+    pub is_sample: bool, /** The code and the document it makes, beside the template. */ pub live: Option<Box<Live>>, /** The page of a printer over the cells: its width and the rows it ends after. */ pub border: (f32, Vec<usize>), preview: Option<PaperView>,
     /// A field whose text was refused: its name, why, what was typed.
     pub bad: Option<(String, String, String)>,
     pub version: usize,
@@ -54,15 +55,16 @@ impl LayoutPage {
         let draft = Draft::open(&about.path, &project.cfg.lang)?;
         let mut page = Self {
             draft, name: about.name.clone(), title: about.titled(&project.cfg), object: about.object, data: Data::default(), drawn: Data::default(), lay: Arc::new(Lay::of(&Data::default(), &BTreeSet::new())), design: Design::new(project.cfg.clone())?,
-            size: (0, 0), on: [0; 4], from: (0, 0), whole: None, held: None, reveal: false, place: Pos2::ZERO, typing: None, is_sample: false, preview: None, bad: None, version: 0,
+            size: (0, 0), on: [0; 4], from: (0, 0), whole: None, held: None, reveal: false, place: Pos2::ZERO, typing: None, is_sample: false, live: None, border: Default::default(), preview: None, bad: None, version: 0,
         };
         page.read()?;
         Ok(page)
     }
     /// The page read anew: the same cells, what can be undone.
-    pub fn after(self, mut new: Self) -> Self {
+    pub fn after(mut self, mut new: Self) -> Self {
         new.draft.keep_steps(&self.draft);
         (new.on, new.from, new.whole, new.is_sample, new.version) = (self.on, self.from, self.whole, self.is_sample, self.version + 1);
+        new.live = self.live.take();
         let _ = new.read();
         new
     }
@@ -70,6 +72,7 @@ impl LayoutPage {
     pub fn read(&mut self) -> Result<(), String> {
         self.data = read_text(&self.design.interp.cfg, self.draft.path(), self.draft.text())?;
         self.size = (self.data.rows.len(), self.data.rows.iter().map(|row| row.cols.len()).max().unwrap_or(0));
+        self.border = border_of(&self.data);
         self.redraw();
         self.version += 1;
         Ok(())
@@ -117,6 +120,8 @@ impl LayoutPage {
         }
         data
     }
+    /// Columns go out of the paper.
+    pub fn is_wider(&self) -> bool { self.lay.lefts.iter().filter_map(|edges| edges.get(self.size.1)).fold(0.0_f32, |most, edge| most.max(*edge)) > self.border.0 + 1.0 }
     /// The cell at the corner of what is chosen.
     pub fn cell(&self) -> Option<&Cell> { self.data.rows.get(self.on[0])?.cells.get(&self.on[1]) }
     pub fn style(&self, row: usize, column: usize) -> registr::sheet::Style { self.data.rows.get(row).and_then(|own| own.cells.get(&column)).map(|cell| (*cell.style).clone()).unwrap_or_default() }
@@ -213,30 +218,42 @@ impl LayoutPage {
     pub fn spot(&self, row: usize, column: usize) -> Pos2 { self.place + self.rect(row, column, (0, 0)).center().to_vec2() }
 }
 
-pub fn show(ui: &mut Ui, look: &Look, page: &mut LayoutPage, project: &Project) -> Vec<Out> {
+/// How wide the page between its margins is, and rows that are the last ones on their pages.
+fn border_of(data: &Data) -> (f32, Vec<usize>) {
+    let sheet = Sheet::new(data.clone());
+    let paged = Paged::of(&sheet, registr::pages::turned(&sheet));
+    let wide = paged.paper.room().0 / paged.scale.max(0.1);
+    // pages that stand side by side have the same rows
+    let ends = paged.pages.iter().step_by(paged.across.max(1)).scan(0, |last, (own, _)| { *last += own.rows.len(); Some(*last - 1) }).collect::<Vec<_>>();
+    (wide, ends)
+}
+
+pub fn show(ui: &mut Ui, look: &Look, page: &mut LayoutPage, project: &Project, base: &str) -> Vec<Out> {
     let mut out = vec![];
     if let Some(view) = &mut page.preview {
         let is_left = view.keys(ui.ctx());
         if view.draw(ui, look) == Asked::Back || is_left { page.preview = None }
         return out
     }
-    Panel::top("layout-bar").exact_size(52.0).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin::symmetric(16, 10))).show(ui, |ui| bar(ui, look, page, &mut out));
+    Panel::top("layout-bar").exact_size(52.0).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin::symmetric(16, 10))).show(ui, |ui| bar(ui, look, page, project, &mut out));
     look::rule(ui, ui.available_rect_before_wrap(), look);
-    if ui.available_width() > 640.0 {
+    let mut live = page.live.take();
+    if let Some(live) = &mut live { live::panes(ui, look, live, page, project, base) } else if ui.available_width() > 640.0 {
         Panel::right("layout-side").exact_size(290.0).resizable(false).show_separator_line(false).frame(Frame::NONE.fill(look.bg).inner_margin(Margin { left: 14, right: 0, top: 12, bottom: 0 })).show(ui, |ui| ScrollArea::vertical().id_salt("layout-side").auto_shrink(false).show(ui, |ui| {
             ui.set_width(ui.available_width() - 14.0);
             side::show(ui, look, page, project, &mut out);
         }));
     }
     egui::CentralPanel::default().frame(Frame::NONE.fill(look.side)).show(ui, |ui| {
-        Panel::bottom("layout-hint").exact_size(46.0).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin::symmetric(12, 6))).show(ui, |ui| look::caption(ui, look, t!("Имена слева это области в коде: ПолучитьОбласть(\"Строка\"). Параметр пишется в угловых скобках: <Товар>.")));
+        if live.is_none() { Panel::bottom("layout-hint").exact_size(46.0).show_separator_line(false).frame(Frame::NONE.inner_margin(Margin::symmetric(12, 6))).show(ui, |ui| look::caption(ui, look, t!("Имена слева это области в коде: ПолучитьОбласть(\"Строка\"). Параметр пишется в угловых скобках: <Товар>."))); }
         paper(ui, look, page);
     });
+    page.live = live.or(page.live.take());
     keys(ui, page);
     if let Some(bad) = page.bad.take_if(|bad| bad.0.is_empty()) { out.push(Out::Say(bad.1)) }
     out
 }
-fn bar(ui: &mut Ui, look: &Look, page: &mut LayoutPage, out: &mut Vec<Out>) {
+fn bar(ui: &mut Ui, look: &Look, page: &mut LayoutPage, project: &Project, out: &mut Vec<Out>) {
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         if plain_button(ui, look, icons::PRINTER, t!("Просмотр"), "").clicked() { page.look_at_paper() }
         ui.add_enabled_ui(page.dirty(), |ui| if icon_button(ui, look, icons::SAVE, t!("Сохранить Ctrl+S"), false).clicked() { out.push(Out::Save) });
@@ -252,6 +269,9 @@ fn bar(ui: &mut Ui, look: &Look, page: &mut LayoutPage, out: &mut Vec<Out>) {
         });
         let is_joined = page.is_joined();
         if icon_button(ui, look, if is_joined { icons::TABLE_CELLS_SPLIT } else { icons::TABLE_CELLS_MERGE }, if is_joined { t!("Разделить ячейку") } else { t!("Объединить ячейки") }, is_joined).clicked() { page.join() }
+        ui.add_space(8.0);
+        let mut is_live = page.live.is_some();
+        if look::switch(ui, look, &mut is_live, "", t!("Код и результат")).changed() { page.live = None; if is_live { page.live = Some(Box::new(Live::open(page, project))) } }
         ui.add_space(8.0);
         let mut is_sample = page.is_sample;
         if look::switch(ui, look, &mut is_sample, "", t!("С примером")).changed() || is_sample != page.is_sample { page.is_sample = is_sample; page.redraw() }
@@ -280,6 +300,7 @@ fn paper(ui: &mut Ui, look: &Look, page: &mut LayoutPage) {
         grid(ui, look, page, at, from..till);
         page.lay.draw(ui.painter(), &page.drawn, from, till, at, ZOOM, look.dark);
         tint(ui, look, page, at, from..till);
+        border(ui, look, page, at);
         chosen(ui, look, page, at);
         cells(ui, page, at, &touch);
         touch.context_menu(|ui| menu(ui, look, page));
@@ -290,6 +311,18 @@ fn paper(ui: &mut Ui, look: &Look, page: &mut LayoutPage) {
     let at = std::mem::take(&mut scroll.inner);
     page.place = at;
     strips(ui, look, page, outer, at);
+}
+/// Where the paper of a printer ends: to the right, and under the last row of each page.
+fn border(ui: &Ui, look: &Look, page: &LayoutPage, at: Pos2) {
+    let (wide, ends) = &page.border;
+    let size = page.size_of();
+    let stroke = Stroke::new(1.5, look.acc.gamma_multiply(0.7));
+    let bottom = page.lay.tops.get(page.size.0).copied().unwrap_or(0.0) * ZOOM;
+    let right = (wide * ZOOM).min(size.x);
+    let dashed = |from: Pos2, till: Pos2| { ui.painter().extend(egui::Shape::dashed_line(&[from, till], stroke, 6.0, 4.0)); };
+    if wide * ZOOM < size.x { dashed(pos2(at.x + right, at.y), pos2(at.x + right, at.y + size.y)) }
+    // the end of the last page is where the template ends, not where the paper does
+    for row in ends.iter().take(ends.len().saturating_sub(1)) { if let Some(top) = page.lay.tops.get(row + 1).filter(|top| **top * ZOOM < bottom) { dashed(pos2(at.x, at.y + top * ZOOM), pos2(at.x + right, at.y + top * ZOOM)) } }
 }
 /// Thin lines between cells that have no frame of their own.
 fn grid(ui: &Ui, look: &Look, page: &LayoutPage, at: Pos2, rows: std::ops::Range<usize>) {

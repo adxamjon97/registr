@@ -1,0 +1,165 @@
+{
+  "format": 1,
+  "configurations": [
+    {
+      "id": "registr-biznes",
+      "name": "РегистрБизнес",
+      "from": "biznes",
+      "icon": "factory",
+      "title": {
+        "ru": "Регистр Бизнес",
+        "uz": "Registr Biznes",
+        "en": "Registr Business"
+      },
+      "about": {
+        "ru": "Торговля, склад, касса, CRM, производство, бухгалтерия",
+        "uz": "Savdo, ombor, kassa, CRM, işlab çiqariş, buxgalteriya",
+        "en": "Sales, warehouse, till, CRM, production, accounting"
+      },
+      "versions": [
+        {
+          "version": "0.5.0",
+          "date": "2027-01-02",
+          "platform": "0.5.0",
+          "changes": [
+            {
+              "ru": "Электронный счёт-фактура из продажи с подписью E-IMZO и упрощённый НДС 6 %. С настоящим оператором ещё не проверено",
+              "uz": "Sotuvdan elektron hisob-faktura, E-IMZO imzosi va soddalaştirilgan QQS 6 %. Haqiqiy operatorda hali sinalmagan",
+              "en": "An electronic invoice out of a sale, signed with E-IMZO, and the simplified VAT of 6 %. Not tried with a real operator yet"
+            },
+            {
+              "ru": "Черновик чека рядом с продажей и место для QR-кода налоговой",
+              "uz": "Kassada çek qoralamasi sotuv yonida va soliq QR kodi joyi",
+              "en": "A draft of the receipt beside the sale, and a place for the QR code of the tax office"
+            },
+            {
+              "ru": "Вид чека, этикетки и документа настраивают в самом окне, результат виден сразу",
+              "uz": "Çek, yorliq va hujjat körinişi oynaning özida sozlanadi, natija darhol körinadi",
+              "en": "The look of receipts, labels and documents is set in the window itself, with the result at once"
+            },
+            {
+              "ru": "Несколько документов печатаются вместе, этикетки ложатся на лист A4",
+              "uz": "Köp hujjat birga çop etiladi, yorliqlar A4 varaqqa joylaşadi",
+              "en": "Several documents are printed together, labels fill an A4 sheet"
+            },
+            {
+              "ru": "Заказ уходит на принтер кухни и бара",
+              "uz": "Buyurtma oşxona va bar printeriga çiqadi",
+              "en": "An order goes to the printer of the kitchen and of the bar"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registr-savdo",
+      "name": "РегистрТорговля",
+      "from": "biznes",
+      "icon": "store",
+      "title": {
+        "ru": "Регистр Торговля",
+        "uz": "Registr Savdo",
+        "en": "Registr Trade"
+      },
+      "about": {
+        "ru": "Лёгкий набор для магазина и кассы",
+        "uz": "Dökon va kassa uçun yengil tölam",
+        "en": "A light set for a shop and its till"
+      },
+      "versions": [
+        {
+          "version": "0.5.0",
+          "date": "2027-01-02",
+          "platform": "0.5.0",
+          "changes": [
+            {
+              "ru": "Первая отдельная версия: включены торговля, склад и касса",
+              "uz": "Birinçi alohida versiya: savdo, ombor va kassa yoqilgan",
+              "en": "The first version of its own: sales, warehouse and till are on"
+            },
+            {
+              "ru": "Остальные модули включаются позже одной кнопкой",
+              "uz": "Qolgan modullar keyin bir tugma bilan yoqiladi",
+              "en": "Other modules are switched on later with one button"
+            },
+            {
+              "ru": "Черновик чека рядом с продажей и место для QR-кода налоговой",
+              "uz": "Kassada çek qoralamasi sotuv yonida va soliq QR kodi joyi",
+              "en": "A draft of the receipt beside the sale, and a place for the QR code of the tax office"
+            },
+            {
+              "ru": "Заказ уходит на принтер кухни и бара",
+              "uz": "Buyurtma oşxona va bar printeriga çiqadi",
+              "en": "An order goes to the printer of the kitchen and of the bar"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registr-mijozlar",
+      "name": "РегистрКлиенты",
+      "from": "biznes",
+      "icon": "users",
+      "title": {
+        "ru": "Регистр Клиенты",
+        "uz": "Registr Mijozlar",
+        "en": "Registr Customers"
+      },
+      "about": {
+        "ru": "Сделки, звонки и задачи",
+        "uz": "Bitimlar, qönğiroq va vazifalar",
+        "en": "Deals, calls and tasks"
+      },
+      "versions": [
+        {
+          "version": "0.5.0",
+          "date": "2027-01-02",
+          "platform": "0.5.0",
+          "changes": [
+            {
+              "ru": "Первая отдельная версия: включён CRM",
+              "uz": "Birinçi alohida versiya: CRM yoqilgan",
+              "en": "The first version of its own: CRM is on"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registr-buxgalteriya",
+      "name": "РегистрБухгалтерия",
+      "from": "biznes",
+      "icon": "calculator",
+      "title": {
+        "ru": "Регистр Бухгалтерия",
+        "uz": "Registr Buxgalteriya",
+        "en": "Registr Accounting"
+      },
+      "about": {
+        "ru": "План счетов, проводки, закрытие месяца",
+        "uz": "Hisob rejasi, ötkazmalar, oy yopiş",
+        "en": "Chart of accounts, entries, closing a month"
+      },
+      "versions": [
+        {
+          "version": "0.5.0",
+          "date": "2027-01-02",
+          "platform": "0.5.0",
+          "changes": [
+            {
+              "ru": "Электронный счёт-фактура из продажи с подписью E-IMZO и упрощённый НДС 6 %. С настоящим оператором ещё не проверено",
+              "uz": "Sotuvdan elektron hisob-faktura, E-IMZO imzosi va soddalaştirilgan QQS 6 %. Haqiqiy operatorda hali sinalmagan",
+              "en": "An electronic invoice out of a sale, signed with E-IMZO, and the simplified VAT of 6 %. Not tried with a real operator yet"
+            },
+            {
+              "ru": "Первая отдельная версия: включены бухгалтерия и зарплата",
+              "uz": "Birinçi alohida versiya: buxgalteriya va maoş yoqilgan",
+              "en": "The first version of its own: accounting and wages are on"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -19,4 +19,4 @@ Har bir hujjat oldingisidan bir bosişda yaratiladi: mijoz, tovar va summa köç
 
 ## Hozir nima bor, nima yöq
 
-Savdo, ombor, [dökon kassasi](obj:КассоваяСмена), [narx belgilaş](obj:УстановкаЦен), [çegirma va bonus](obj:Скидки), [CRM](obj:Сделка), [işlab çiqariş](obj:Производство), [oylik maoş](obj:НачислениеЗарплаты), [savdo rejasi](obj:ПланПродаж), [byudjet](obj:Бюджет) va [buxgalteriya](page:accounting) tayyor. Soliq hisobotlari navbatda. Hozirça hamma summa bitta valyutada, xaridning qöşimça xarajatlari (yetkaziş, boj) tannarxga qöşilmaydi.
+Savdo, ombor, [dökon kassasi](obj:КассоваяСмена), [narx belgilaş](obj:УстановкаЦен), [çegirma va bonus](obj:Скидки), [CRM](obj:Сделка), [işlab çiqariş](obj:Производство), [oylik maoş](obj:НачислениеЗарплаты), [savdo rejasi](obj:ПланПродаж), [byudjet](obj:Бюджет) va [buxgalteriya](page:accounting) tayyor. [Elektron hisob-faktura](obj:СчетФактура) ham bor, u hozirça faqat sinov serverida tekşirilgan. Soliq hisobotlari navbatda. Hozirça hamma summa bitta valyutada, xaridning qöşimça xarajatlari (yetkaziş, boj) tannarxga qöşilmaydi.

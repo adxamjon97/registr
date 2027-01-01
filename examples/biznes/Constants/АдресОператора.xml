@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="71e25b90-c80f-5343-b4a5-0f7517e9b91d">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.АдресОператора" category="Manager">
+				<xr:TypeId>c500ea81-0435-5d1f-a7c7-d54b7d6b7373</xr:TypeId>
+				<xr:ValueId>a2d175b7-dc20-5083-a765-04ef0a5ffc7a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.АдресОператора" category="ValueManager">
+				<xr:TypeId>d64e9ef5-35d4-57bc-987c-54963d1b31c8</xr:TypeId>
+				<xr:ValueId>e0497662-f0d4-5a93-8897-7dd280b7f52e</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.АдресОператора" category="ValueKey">
+				<xr:TypeId>d9d7d2e6-0f8d-5912-8243-45036a942a34</xr:TypeId>
+				<xr:ValueId>c09eb884-32cc-5833-b406-4be057e08f2a</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>АдресОператора</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Адрес оператора</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Operator manzili</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Address of the operator</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>150</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties>
+	</Constant>
+</MetaDataObject>

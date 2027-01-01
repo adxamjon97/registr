@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+<Title><v8:item><v8:lang>ru</v8:lang><v8:content>Напечатать выбранные</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tanlanganlarni bosiş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Print the chosen</v8:content></v8:item></Title><AutoTitle>false</AutoTitle>
+<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"><Autofill>false</Autofill></AutoCommandBar>
+<Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event></Events>
+<ChildItems>
+<UsualGroup name="ГруппаДействия" id="24"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаДействияРасширеннаяПодсказка" id="25"/><ChildItems>
+<Button name="Напечатать" id="22"><Type>UsualButton</Type><DefaultButton>true</DefaultButton><CommandName>Form.Command.Напечатать</CommandName><ExtendedTooltip name="НапечататьРасширеннаяПодсказка" id="23"/></Button>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаДве" id="28"><Group>AlwaysHorizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаДвеРасширеннаяПодсказка" id="29"/><ChildItems>
+<UsualGroup name="ГруппаЧто" id="26"><Width>42</Width><HorizontalStretch>false</HorizontalStretch><Group>Vertical</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаЧтоРасширеннаяПодсказка" id="27"/><ChildItems>
+<Table name="Документы" id="10"><ChangeRowSet>false</ChangeRowSet><CommandBarLocation>None</CommandBarLocation><Width>40</Width><HorizontalStretch>false</HorizontalStretch><DataPath>Документы</DataPath><ContextMenu name="ДокументыКонтекстноеМеню" id="12"/><AutoCommandBar name="ДокументыКоманднаяПанель" id="11"/><ExtendedTooltip name="ДокументыРасширеннаяПодсказка" id="13"/><Events><Event name="OnChange">ДокументыПриИзменении</Event></Events><ChildItems>
+<CheckBoxField name="ДокументыПометка" id="1"><DataPath>Документы.Пометка</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ДокументыПометкаКонтекстноеМеню" id="2"/><ExtendedTooltip name="ДокументыПометкаРасширеннаяПодсказка" id="3"/></CheckBoxField>
+<LabelField name="ДокументыДокумент" id="4"><DataPath>Документы.Документ</DataPath><ContextMenu name="ДокументыДокументКонтекстноеМеню" id="5"/><ExtendedTooltip name="ДокументыДокументРасширеннаяПодсказка" id="6"/></LabelField>
+<CheckBoxField name="ДокументыЭтоАльбом" id="7"><DataPath>Документы.ЭтоАльбом</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ДокументыЭтоАльбомКонтекстноеМеню" id="8"/><ExtendedTooltip name="ДокументыЭтоАльбомРасширеннаяПодсказка" id="9"/></CheckBoxField>
+</ChildItems></Table>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаЛист" id="20"><Group>Vertical</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаЛистРасширеннаяПодсказка" id="21"/><ChildItems>
+<LabelField name="Пояснение" id="14"><DataPath>Пояснение</DataPath><TitleLocation>None</TitleLocation><ContextMenu name="ПояснениеКонтекстноеМеню" id="15"/><ExtendedTooltip name="ПояснениеРасширеннаяПодсказка" id="16"/></LabelField>
+<SpreadSheetDocumentField name="ЛистПробы" id="17"><DataPath>ЛистПробы</DataPath><TitleLocation>None</TitleLocation><ShowGrid>false</ShowGrid><ShowHeaders>false</ShowHeaders><ContextMenu name="ЛистПробыКонтекстноеМеню" id="18"/><ExtendedTooltip name="ЛистПробыРасширеннаяПодсказка" id="19"/></SpreadSheetDocumentField>
+</ChildItems></UsualGroup>
+</ChildItems></UsualGroup>
+</ChildItems>
+<Attributes>
+<Attribute name="Пояснение" id="1"><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>0</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Attribute>
+<Attribute name="ЛистПробы" id="2"><Type><v8:Type xmlns:mxl="http://v8.1c.ru/8.2/data/spreadsheet">mxl:SpreadsheetDocument</v8:Type></Type></Attribute>
+<Attribute name="Документы" id="3"><Type><v8:Type>v8:ValueTable</v8:Type></Type><Columns><Column name="Пометка" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Печатать</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bosilsin</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Print</v8:content></v8:item></Title><Type><v8:Type>xs:boolean</v8:Type></Type></Column><Column name="Документ" id="2"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Документ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hujjat</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Document</v8:content></v8:item></Title><Type><v8:Type>cfg:DocumentRef.ЗаказПокупателя</v8:Type><v8:Type>cfg:DocumentRef.РеализацияТоваров</v8:Type></Type></Column><Column name="ЭтоАльбом" id="3"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Альбомная</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Yotiq</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Landscape</v8:content></v8:item></Title><Type><v8:Type>xs:boolean</v8:Type></Type></Column></Columns></Attribute>
+</Attributes>
+<Commands>
+<Command name="Напечатать" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Напечатать все</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hammasini bosiş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Print all</v8:content></v8:item></Title><Action>Напечатать</Action></Command>
+</Commands>
+</Form>

@@ -377,3 +377,110 @@ CRM|CRM|CRM|CRM
 ПравилоСкидки|Какая скидка|Qaysi çegirma|Which discount
 БонусыОплачено|Оплачено бонусами|Bonus bilan tölandi|Paid with bonuses
 БонусыНачислено|Начислено бонусов|Yiğilgan bonus|Bonuses earned
+# what is printed from templates
+НазначенияПечати|Назначения печати|Nima bosiladi|What is printed
+ЧекМагазина|Чек|Çek|Receipt
+ЭтикеткаТовара|Этикетка товара|Tovar yorliği|Label of goods
+СчетНаОплату|Счёт на оплату|Tölov hisobi|Invoice
+РасходнаяНакладная|Накладная|Yuk xati|Delivery note
+ВидыБумаги|Виды бумаги|Qoğoz turlari|Kinds of paper
+Лента80|Лента 80 мм|Lenta 80 mm|Strip 80 mm
+Лента58|Лента 58 мм|Lenta 58 mm|Strip 58 mm
+Этикетка|Этикетка|Yorliq|Label
+Лист|Лист A4, книжный|A4 varaq, tik|A4, portrait
+ЛистАльбомный|Лист A4, альбомный|A4 varaq, yotiq|A4, landscape
+ШаблоныПечати|Шаблоны печати|Çop etiş maketlari|Printing templates
+Назначение|Что печатается|Nima bosiladi|What is printed
+Бумага|Бумага|Qoğoz|Paper
+ШиринаЭтикетки|Ширина этикетки, мм|Yorliq eni, mm|Width of a label, mm
+ВысотаЭтикетки|Высота этикетки, мм|Yorliq böyi, mm|Height of a label, mm
+Макет|Макет|Maket|Template
+Логотип|Логотип|Logotip|Logo
+ПечатьПоШаблону|Печать по шаблону|Maket böyiça çop etiş|Printing by a template
+ПечатьНаПринтере|Печать на принтере|Printerda bosiş|Printing on a printer
+ШаблонЧека|Шаблон чека|Çek maketi|Template of a receipt
+ШаблонЭтикетки|Шаблон этикетки|Yorliq maketi|Template of a label
+РедакторШаблонов|Вид чеков и документов|Çek va hujjatlar körinişi|Look of receipts and documents
+ШаблоныПечатиСервер|Шаблоны печати, сервер|Çop etiş şablonlari, server|Printing templates, server
+ОформительПечати|Чеки и этикетки|Çek va yorliqlar|Receipts and labels
+МестаПриготовления|Места приготовления|Tayyorlaş joylari|Places of cooking
+МестоПриготовления|Где готовят|Qayerda tayyorlanadi|Where it is made
+Кухня|Кухня|Oşxona|Kitchen
+Бар|Бар|Bar|Bar
+ПечатьВместе|Печать нескольких|Birga bosiş|Printing together
+ПечатьЭтикеток|Этикетки и ценники|Yorliq va narx qoğozi|Labels and price tags
+ПечатьСписком|Напечатать выбранные|Tanlanganlarni bosiş|Print the chosen
+НалоговыйКод|Код для налоговой|Soliq uçun kod|Code for the tax office
+ФискальныйМодуль|Фискальный модуль|Fiskal modul|Fiscal module
+АдресМодуля|Адрес модуля|Modul manzili|Address of the module
+Широта|Широта|Kenglik|Latitude
+Долгота|Долгота|Uzunlik|Longitude
+ИКПУ|ИКПУ|MXIK kodi|Product code (MXIK)
+КодУпаковки|Код упаковки|Qadoq kodi|Package code
+ФискальныеЧеки|Фискальные чеки|Fiskal çeklar|Fiscal receipts
+НомерВБазеМодуля|Номер в базе модуля|Modul bazasidagi raqam|Number in the base of the module
+ЗаводскойНомер|Заводской номер|Zavod raqami|Serial number
+НомерМодуля|Номер модуля|Modul raqami|Number of the module
+НомерВМодуле|Номер в модуле|Moduldagi raqam|Number in the module
+ВремяРегистрации|Время регистрации|Qayd vaqti|Time of registration
+ФискальныйПризнак|Фискальный признак|Fiskal belgi|Fiscal sign
+QRКод|QR-код|QR kod|QR code
+Ошибка|Ошибка|Xato|Error
+Чек|Чек|Çek|Receipt
+УпрощенныйНДС|Упрощённый НДС|Soddalaştirilgan QQS|Simplified VAT
+Упрощенная|Упрощённая ставка|Soddalaştirilgan stavka|Simplified rate
+НаправленияСчетов|Направления счетов-фактур|Hisob-faktura yönalişlari|Directions of invoices
+Исходящий|Исходящий|Çiquvçi|Outgoing
+Входящий|Входящий|Kiruvçi|Incoming
+СостоянияСчетов|Состояния счетов-фактур|Hisob-faktura holatlari|States of invoices
+ЕстьОшибки|Есть ошибки|Xato bor|Has errors
+ЖдетПодписи|Ждёт подписи|Imzo kutyapti|Waits for a signature
+ЖдетОтвета|Ждёт ответа|Javob kutilyapti|Waits for an answer
+ЖдетНас|Нужен ваш ответ|Sizdan javob kerak|Your answer is needed
+Подтвержден|Подтверждён|Tasdiqlandi|Confirmed
+Отклонен|Отклонён|Rad etildi|Rejected
+Аннулирован|Аннулирован|Bekor qilindi|Cancelled
+ОператорыЭДО|Операторы электронных документов|Elektron hujjat operatorlari|Operators of electronic documents
+Didox|Didox|Didox|Didox
+РегистрационныйКодНДС|Регистрационный код НДС|QQS qayd raqami|VAT registration code
+ГлавныйБухгалтер|Главный бухгалтер|Boş buxgalter|Chief accountant
+НомерДоговора|Номер договора|Şartnoma raqami|Number of the contract
+ДатаДоговора|Дата договора|Şartnoma sanasi|Date of the contract
+РасчетныйСчет|Расчётный счёт|Hisob raqami|Bank account
+МФО|МФО банка|Bank MFO|Bank code
+НазваниеУпаковки|Упаковка|Qadoq|Package
+Маркируемый|Маркируемый товар|Markirovkali tovar|Marked goods
+ИспользоватьСчетаФактуры|Использовать счета-фактуры|Hisob-fakturalar işlatilsin|Use electronic invoices
+ОператорЭДО|Оператор|Operator|Operator
+АдресОператора|Адрес оператора|Operator manzili|Address of the operator
+КлючПартнераЭДО|Ключ партнёра|Hamkor kaliti|Key of the partner
+КлючиДоступаЭИмзо|Ключи доступа E-IMZO|E-IMZO ruxsat kalitlari|Access keys of E-IMZO
+СеансыОператора|Сеансы у оператора|Operatordagi seanslar|Sessions at the operator
+КлючСеанса|Ключ сеанса|Seans kaliti|Key of the session
+ДействуетДо|Действует до|Amal qiladi|Valid until
+ПолученоДо|Получено до|Olingan vaqti|Received until
+СчетФактура|Счёт-фактура|Hisob-faktura|Electronic invoice
+Направление|Направление|Yönalişi|Direction
+Состояние|Состояние|Holati|State
+Поступление|Поступление товаров|Tovar kirimi|Goods received
+ИННКонтрагента|ИНН по документу|Hujjatdagi STIR|Tax number in the document
+НазваниеКонтрагента|Название по документу|Hujjatdagi nomi|Name in the document
+Идентификатор|Номер у оператора|Operatordagi raqami|Number at the operator
+НачатоСоздание|Начато создание|Yaratiş boşlangan|Creation has begun
+Отправлен|Отправлен|Yuborilgan|Sent
+СрокОтвета|Ответ до|Javob muddati|Answer by
+Пояснение|Пояснение|Izoh|Note
+КодыМаркировки|Коды маркировки|Markirovka kodlari|Codes of marking
+КодМаркировки|Код маркировки|Markirovka kodi|Code of marking
+СчетаФактуры|Счета-фактуры|Hisob-fakturalar|Electronic invoices
+ОператорСчетовDidox|Оператор Didox|Didox operatori|Operator Didox
+ПодписьСчетов|Подпись счетов-фактур|Hisob-fakturalarni imzolaş|Signing of invoices
+ОбменСчетамиФактурами|Обмен счетами-фактурами|Hisob-faktura almaşinuvi|Exchange of invoices
+ВыборКлючаПодписи|Ключ подписи|Imzo kaliti|Key of signature
+КодыТоваров|Коды товаров|Tovar kodlari|Codes of goods
+НастройкиНалогов|Настройки налогов|Soliq sozlamalari|Tax settings
+СозданиеСчетаФактуры|Создание счёта-фактуры|Hisob-faktura yaratiş|Making of an invoice
+ОтменаСчетаФактуры|Отмена счёта-фактуры|Hisob-fakturani bekor qiliş|Cancelling of an invoice
+Налоги|Налоги|Soliq|Taxes
+ПоискИКПУ|Поиск ИКПУ|MXIK qidiruvi|Search of a product code
+Наименование|Наименование|Nomi|Name

@@ -13,15 +13,17 @@ const NARROW: f32 = 640.0;
 const SPEEDS: [u32; 6] = [2400, 4800, 9600, 19_200, 38_400, 115_200];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Which { Receipt, Scanner, Label, Scales, Screen }
+pub enum Which { Receipt, Kitchen, Bar, Scanner, Label, Scales, Screen }
 impl Which {
-    const ALL: [Which; 5] = [Which::Receipt, Which::Scanner, Which::Label, Which::Scales, Which::Screen];
-    fn icon(self) -> &'static str { match self { Which::Receipt => icons::PRINTER, Which::Scanner => icons::SCAN_BARCODE, Which::Label => icons::TAG, Which::Scales => icons::SCALE, Which::Screen => icons::MONITOR } }
+    const ALL: [Which; 7] = [Which::Receipt, Which::Kitchen, Which::Bar, Which::Scanner, Which::Label, Which::Scales, Which::Screen];
+    /// It prints on a strip: receipts or orders.
+    fn is_strip(self) -> bool { matches!(self, Which::Receipt | Which::Kitchen | Which::Bar) }
+    fn icon(self) -> &'static str { match self { Which::Receipt | Which::Kitchen | Which::Bar => icons::PRINTER, Which::Scanner => icons::SCAN_BARCODE, Which::Label => icons::TAG, Which::Scales => icons::SCALE, Which::Screen => icons::MONITOR } }
     fn title(self) -> &'static str {
-        match self { Which::Receipt => t!("Принтер чеков"), Which::Scanner => t!("Сканер штрихкодов и QR"), Which::Label => t!("Принтер этикеток"), Which::Scales => t!("Весы"), Which::Screen => t!("Экран покупателя") }
+        match self { Which::Receipt => t!("Принтер чеков"), Which::Kitchen => t!("Принтер кухни"), Which::Bar => t!("Принтер бара"), Which::Scanner => t!("Сканер штрихкодов и QR"), Which::Label => t!("Принтер этикеток"), Which::Scales => t!("Весы"), Which::Screen => t!("Экран покупателя") }
     }
     fn try_words(self, is_shown: bool) -> &'static str {
-        match self { Which::Receipt => t!("Пробный чек"), Which::Scanner => "", Which::Label => t!("Пробная этикетка"), Which::Scales => t!("Прочитать вес"), Which::Screen => if is_shown { t!("Убрать") } else { t!("Показать") } }
+        match self { Which::Receipt | Which::Kitchen | Which::Bar => t!("Пробный чек"), Which::Scanner => "", Which::Label => t!("Пробная этикетка"), Which::Scales => t!("Прочитать вес"), Which::Screen => if is_shown { t!("Убрать") } else { t!("Показать") } }
     }
 }
 
@@ -77,12 +79,15 @@ impl Panel {
     }
 
     fn own(&self) -> Vec<Which> { Which::ALL.into_iter().filter(|which| self.has(*which)).collect() }
+    fn strip(&mut self, which: Which) -> &mut Option<ReceiptPrinter> { match which { Which::Kitchen => &mut self.set.kitchen, Which::Bar => &mut self.set.bar, _ => &mut self.set.receipt } }
     fn has(&self, which: Which) -> bool {
-        match which { Which::Receipt => self.set.receipt.is_some(), Which::Scanner => self.set.scanner.is_some(), Which::Label => self.set.label.is_some(), Which::Scales => self.set.scales.is_some(), Which::Screen => self.set.is_screen }
+        match which { Which::Receipt => self.set.receipt.is_some(), Which::Kitchen => self.set.kitchen.is_some(), Which::Bar => self.set.bar.is_some(), Which::Scanner => self.set.scanner.is_some(), Which::Label => self.set.label.is_some(), Which::Scales => self.set.scales.is_some(), Which::Screen => self.set.is_screen }
     }
     fn place(&self, which: Which) -> Option<&Place> {
         match which {
             Which::Receipt => self.set.receipt.as_ref().map(|one| &one.place),
+            Which::Kitchen => self.set.kitchen.as_ref().map(|one| &one.place),
+            Which::Bar => self.set.bar.as_ref().map(|one| &one.place),
             Which::Scanner => self.set.scanner.as_ref().map(|one| &one.place),
             Which::Label => self.set.label.as_ref().map(|one| &one.place),
             Which::Scales => self.set.scales.as_ref().map(|one| &one.place),
@@ -98,7 +103,11 @@ impl Panel {
     fn add(&mut self, which: Which, place: Option<Place>) {
         let given = |usual: Place| place.clone().unwrap_or(usual);
         match which {
-            Which::Receipt => { let usual = self.set.receipt.take().unwrap_or_default(); self.set.receipt = Some(ReceiptPrinter { place: given(usual.place.clone()), ..usual }) }
+            Which::Receipt | Which::Kitchen | Which::Bar => {
+                // a cook has no drawer with money
+                let usual = self.strip(which).take().unwrap_or_else(|| ReceiptPrinter { is_drawer: which == Which::Receipt, ..ReceiptPrinter::default() });
+                *self.strip(which) = Some(ReceiptPrinter { place: given(usual.place.clone()), ..usual });
+            }
             Which::Scanner => { let usual = self.set.scanner.take().unwrap_or_default(); self.set.scanner = Some(Scanner { place: given(usual.place.clone()), ..usual }) }
             Which::Label => { let usual = self.set.label.take().unwrap_or_default(); self.set.label = Some(LabelPrinter { place: given(usual.place.clone()), ..usual }) }
             Which::Scales => { let usual = self.set.scales.take().unwrap_or_default(); self.set.scales = Some(Scales { place: given(usual.place.clone()), ..usual }) }
@@ -109,7 +118,7 @@ impl Panel {
         self.save();
     }
     fn remove(&mut self, which: Which) {
-        match which { Which::Receipt => self.set.receipt = None, Which::Scanner => self.set.scanner = None, Which::Label => self.set.label = None, Which::Scales => self.set.scales = None, Which::Screen => (self.set.is_screen, self.is_shown) = (false, false) }
+        match which { Which::Receipt | Which::Kitchen | Which::Bar => *self.strip(which) = None, Which::Scanner => self.set.scanner = None, Which::Label => self.set.label = None, Which::Scales => self.set.scales = None, Which::Screen => (self.set.is_screen, self.is_shown) = (false, false) }
         self.said.retain(|one| one.0 != which);
         self.chosen = self.own().first().copied();
         self.is_adding = self.chosen.is_none();
@@ -142,7 +151,7 @@ impl Panel {
             _ => {
                 self.busy = Some(which);
                 self.ask(ui, move || News::Tried(which, match which {
-                    Which::Receipt => set.receipt.map_or(Ok(()), |one| one.try_out()).map(|()| t!("Чек отправлен. Проверьте буквы, ширину и отрез бумаги").into()),
+                    Which::Receipt | Which::Kitchen | Which::Bar => (match which { Which::Kitchen => set.kitchen, Which::Bar => set.bar, _ => set.receipt }).map_or(Ok(()), |one| one.try_out()).map(|()| t!("Чек отправлен. Проверьте буквы, ширину и отрез бумаги").into()),
                     Which::Label => set.label.map_or(Ok(()), |one| one.try_out()).map(|()| t!("Этикетка отправлена. Проверьте, что она одна и текст посередине").into()),
                     _ => set.scales.map_or_else(|| Err(String::new()), |one| one.weigh()).map(|found| t!("{weight} кг", weight = found.kilograms.to_string().replace('.', ","))),
                 }));
@@ -185,7 +194,7 @@ impl Panel {
         match self.last(which) {
             None => (icons::CIRCLE_DASHED, t!("Не проверялось"), look.muted),
             // whether it came out on paper only a person sees
-            Some(Ok(_)) if matches!(which, Which::Receipt | Which::Label) => (icons::CIRCLE_CHECK, t!("Отправлено"), look.acc),
+            Some(Ok(_)) if which.is_strip() || which == Which::Label => (icons::CIRCLE_CHECK, t!("Отправлено"), look.acc),
             Some(Ok(_)) => (icons::CIRCLE_CHECK, t!("Работает"), look.acc),
             Some(Err(_)) => (icons::CIRCLE_ALERT, t!("Ошибка"), look.err),
         }
@@ -245,12 +254,12 @@ impl Panel {
     fn settings(&mut self, ui: &mut Ui, look: &Look, which: Which) {
         let found = self.connected.clone().unwrap_or_default();
         match which {
-            Which::Receipt => if let Some(one) = &mut self.set.receipt {
+            Which::Receipt | Which::Kitchen | Which::Bar => if let Some(one) = self.strip(which) {
                 place(ui, look, &mut one.place, &found, true);
                 row(ui, look, t!("Ширина бумаги"), "", |ui| { if let Some(at) = choice(ui, look, &[t!("58 мм"), t!("80 мм")], usize::from(one.paper == 80)) { one.paper = [58, 80][at] } });
                 row(ui, look, t!("Печать букв"), t!("Рисунком печатаются любые буквы, кодировкой быстрее"), |ui| pick(ui, look, &mut one.letters, Letters::ALL, &[t!("Рисунком"), "CP866", "Windows-1251"]));
                 flag(ui, look, t!("Отрезать бумагу"), t!("Если у принтера есть нож"), &mut one.is_cut);
-                flag(ui, look, t!("Открывать денежный ящик"), t!("Ящик включён в принтер, открывает его программа"), &mut one.is_drawer);
+                if which == Which::Receipt { flag(ui, look, t!("Открывать денежный ящик"), t!("Ящик включён в принтер, открывает его программа"), &mut one.is_drawer) }
             },
             Which::Scanner => if let Some(one) = &mut self.set.scanner {
                 let mut at = Link::ALL.iter().position(|link| *link == one.place.link).unwrap_or(0);

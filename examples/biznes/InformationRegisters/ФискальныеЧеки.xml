@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<InformationRegister uuid="2ebae93d-d068-51e0-9511-129e3ae71369">
+		<InternalInfo>
+			<xr:GeneratedType name="InformationRegisterRecord.ФискальныеЧеки" category="Record">
+				<xr:TypeId>215266e0-2081-50fd-8284-cf3b4fb87290</xr:TypeId>
+				<xr:ValueId>86cf3247-6a1b-5d6b-ab6c-ab68122e09d3</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterManager.ФискальныеЧеки" category="Manager">
+				<xr:TypeId>a06dbae5-3574-5fc6-968f-07c81820ff56</xr:TypeId>
+				<xr:ValueId>362b755e-c231-56f0-8d4e-8d1a3a6c7013</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterSelection.ФискальныеЧеки" category="Selection">
+				<xr:TypeId>ce78056e-5bda-5865-ad28-8c68895c5493</xr:TypeId>
+				<xr:ValueId>88e354e0-012b-5fdb-9625-4343bae4dda4</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterList.ФискальныеЧеки" category="List">
+				<xr:TypeId>f00cb026-8dbe-5ead-a6e2-c2bd97947d68</xr:TypeId>
+				<xr:ValueId>575affcd-da37-5d79-826b-284144b31eb4</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordSet.ФискальныеЧеки" category="RecordSet">
+				<xr:TypeId>4ac7b0a1-3b15-5741-8e28-1ed87b58f4df</xr:TypeId>
+				<xr:ValueId>e24cb017-16b2-5c12-9633-95375ae44908</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordKey.ФискальныеЧеки" category="RecordKey">
+				<xr:TypeId>5bc621a8-7f0e-5c4f-be8e-ec19cf4037be</xr:TypeId>
+				<xr:ValueId>7654e4f8-a98b-58da-b92c-3d0a4ca3ec9a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordManager.ФискальныеЧеки" category="RecordManager">
+				<xr:TypeId>32ab83fb-3f99-5e05-a0bd-cfd10542037e</xr:TypeId>
+				<xr:ValueId>4a0cdf8a-1cdd-5cb3-b8c9-f5d8654cd724</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ФискальныеЧеки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Фискальные чеки</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Fiskal çeklar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Fiscal receipts</v8:content></v8:item></Synonym><InformationRegisterPeriodicity>Nonperiodical</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="7a73740d-5678-5994-b448-5f39b2c847f1"><Properties><Name>НомерВБазеМодуля</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Номер в базе модуля</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modul bazasidagi raqam</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Number in the base of the module</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>50</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Resource>
+			<Resource uuid="f095a575-3d95-568b-b3ad-e69dbdfffe3f"><Properties><Name>ЗаводскойНомер</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Заводской номер</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Zavod raqami</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Serial number</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>40</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Resource>
+			<Resource uuid="a6e57bc8-b132-5656-a17f-d5574d45e310"><Properties><Name>НомерМодуля</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Номер модуля</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Modul raqami</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Number of the module</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>20</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Resource>
+			<Resource uuid="7bc4f1f1-42d1-50e8-868b-2bbeaf51794b"><Properties><Name>НомерВМодуле</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Номер в модуле</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Moduldagi raqam</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Number in the module</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>15</v8:Digits><v8:FractionDigits>0</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Resource>
+			<Resource uuid="efc6d973-9a7e-5110-b226-0e9430d9a4db"><Properties><Name>ВремяРегистрации</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Время регистрации</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qayd vaqti</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Time of registration</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>20</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Resource>
+			<Resource uuid="5842a651-42c1-5000-a553-35652b8be0c7"><Properties><Name>ФискальныйПризнак</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Фискальный признак</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Fiskal belgi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Fiscal sign</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>20</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Resource>
+			<Resource uuid="f8f9aeda-7c65-56b8-9478-dcdd86616ef2"><Properties><Name>QRКод</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>QR-код</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QR kod</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>QR code</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>300</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Resource>
+			<Resource uuid="85c5bd91-5d50-5e7e-93bf-4ed8c29b7d5a"><Properties><Name>Ошибка</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ошибка</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xato</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Error</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>500</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Resource>
+			<Dimension uuid="a847eb4b-e1d2-598a-9481-846cb5bc517a"><Properties><Name>Чек</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Чек</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çek</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Receipt</v8:content></v8:item></Synonym><Type><v8:Type>cfg:DocumentRef.ЧекПокупателя</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+		</ChildObjects>
+	</InformationRegister>
+</MetaDataObject>

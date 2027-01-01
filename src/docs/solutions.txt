@@ -120,7 +120,7 @@ e плюс: должны нам, минус: должны мы|musbat: bizga qar
 КонецЦикла;
 .
 >ООО «Восток»: -170.00
-c Отрицательный остаток значит, что должны мы: например, товар поставщика ещё не оплачен.|Manfiy qoldiq biz qarzdor ekanimizni bildiradi: masalan, yetkazib beruvçining tovari hali tölanmagan.|A negative figure means that we owe: the goods of a supplier are not paid yet, for example.
+c Отрицательный остаток значит, что должны мы: например, товар поставщика ещё не оплачен.|Manfiy qoldiq biz qarzdor ekanimizni bildiradi: masalan, yetkazuvçining tovari hali tölanmagan.|A negative figure means that we owe: the goods of a supplier are not paid yet, for example.
 s M-2, Формат
 @profit|Прибыль по товарам|Tovarlar böyiça foyda|Profit by goods
 t На каком товаре и сколько заработали?|Qaysi tovardan qança foyda qilindi?|Which goods brought how much?
@@ -156,7 +156,7 @@ c Себестоимость записывается при проведени�
 s S-6, S-5
 *prices|tag|Цены|Narxlar|Prices
 @prices-from-csv|Загрузка цен из CSV|Narxlarni CSV'dan yuklaş|Prices from a CSV file
-t Поставщик прислал файл «товар;цена». Обновить цены и сказать, чего нет в базе.|Yetkazib beruvçi «tovar;narx» faylini yubordi. Narxlarni yangilaş va bazada yöqlarini aytiş.|A supplier has sent a file “goods;price”. Change the prices and tell what the base does not have.
+t Поставщик прислал файл «товар;цена». Обновить цены и сказать, чего нет в базе.|Yetkazuvçi «tovar;narx» faylini yubordi. Narxlarni yangilaş va bazada yöqlarini aytiş.|A supplier has sent a file “goods;price”. Change the prices and tell what the base does not have.
 h Весь файл читается в соответствие, товары находятся одним запросом.|Fayl töliq moslikka öqiladi, tovarlar bitta sörov bilan topiladi.|The whole file is read into a map, and one query finds the goods.
 h Все цены пишутся в одной транзакции: либо все, либо ни одной.|Hamma narx bitta tranzaksiyada yoziladi: yo hammasi, yo birortasi ham emas.|All prices are written in one transaction: all of them or none.
 e одна цена изменилась, одного товара нет|bitta narx özgardi, bitta tovar yöq|one price has changed, one of the goods is missing

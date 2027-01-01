@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="a9c3518e-a636-5c66-accf-51a3bbba1922">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ОператорЭДО" category="Manager">
+				<xr:TypeId>6406bc83-3a07-5701-bcc6-f61c73fd843e</xr:TypeId>
+				<xr:ValueId>f823f252-aa99-5de7-bdc5-9b94eacba6c0</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ОператорЭДО" category="ValueManager">
+				<xr:TypeId>54c87cc3-85f1-51ba-9685-851459f33ec8</xr:TypeId>
+				<xr:ValueId>2963e6d3-6dda-5b3f-8014-266893961360</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ОператорЭДО" category="ValueKey">
+				<xr:TypeId>1517e14a-67d9-5749-ba36-9fb863fe6941</xr:TypeId>
+				<xr:ValueId>3b758c89-66de-5633-9255-e48464ef7503</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ОператорЭДО</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Оператор</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Operator</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Operator</v8:content></v8:item></Synonym><Type><v8:Type>cfg:EnumRef.ОператорыЭДО</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>

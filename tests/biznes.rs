@@ -1,5 +1,9 @@
 //! «Registr Biznes», the configuration `examples/biznes`: from an order that lacks goods to the profit, and all the sums to the last tiyin.
 //! What is asked and counted is in `tests/biznes/Module.bsl`, a common module that is put into a copy of the configuration.
+#[path = "shared/fiscal.rs"]
+mod fiscal;
+#[path = "shared/operator.rs"]
+mod operator;
 use registr::interp::Interp;
 use registr::users::Login;
 use registr::value::Value;
@@ -87,7 +91,7 @@ fn each_role_does_its_own_part_of_an_order() {
     run(&owner, "СНачальнымиОстатками()");
     run(&owner, "Результат = Элемент(\"Контрагенты\", \"Мебель Завод\")");
     run(&owner, "Результат = Элемент(\"Контрагенты\", \"Анвар Савдо\")");
-    for role in ["Администратор", "Руководитель", "Продавец", "Кладовщик", "Бухгалтер", "Мастер", "Кассир"] { owner.save_user(None, role, role, Some(""), &[role.into()], true, true).unwrap(); }
+    for role in ["Администратор", "Руководитель", "Продавец", "Кладовщик", "Бухгалтер", "Мастер", "Кассир", "ОформительПечати"] { owner.save_user(None, role, role, Some(""), &[role.into()], true, true).unwrap(); }
     run(&owner, "ЗаданиеДляМастера(); Вода = Товар(\"Вода\"); Расценить(Вода, 3000); ЗавезтиТовар(Вода, 5, 2000)");
     drop(owner);
 
@@ -97,6 +101,19 @@ fn each_role_does_its_own_part_of_an_order() {
     }
     assert_eq!(run(&entered(&folder, "Мастер"), "Результат = РаботаМастера()"), "3 6", "tables and boards of the foreman");
     assert_eq!(run(&entered(&folder, "Кассир"), "Результат = РаботаКассира()"), "", "the shift of a cashier is written into stock and money");
+    // a seller ships and the invoice appears by itself, but only an accountant signs it, and the key of the partner is seen by nobody of them
+    let (sells, signs) = ("ОбменСчетамиФактурами.Подготовить(Новый Массив(), \"Отправить\")", "Результат = Константы.КлючПартнераЭДО.Получить()");
+    assert_eq!(run(&entered(&folder, "Бухгалтер"), "Результат = Итог(\"ВЫБРАТЬ КОЛИЧЕСТВО(СчетФактура.Ссылка) КАК Итог ИЗ Документ.СчетФактура КАК СчетФактура\") > 0"), "Да", "sales of others have made invoices");
+    run(&entered(&folder, "Бухгалтер"), sells);
+    for (role, code, why) in [("Продавец", sells, "ведёт бухгалтер"), ("Бухгалтер", signs, "Нарушение прав доступа")] {
+        let error = entered(&folder, role).call_export(&format!("{MODULE}.Проверить"), vec![Value::str(code)]).unwrap_err();
+        assert!(error.text.contains(why), "{role}: {}", error.text);
+    }
+    // the look of a receipt is changed by those who have the right, the till only prints it
+    let changed = "ШаблоныПечатиСервер.Сохранить(ШаблоныПечатиСервер.ШаблонДляПравки(Перечисления.НазначенияПечати.ЧекМагазина))";
+    run(&entered(&folder, "ОформительПечати"), changed);
+    let error = entered(&folder, "Кассир").call_export(&format!("{MODULE}.Проверить"), vec![Value::str(changed)]).unwrap_err();
+    assert!(error.text.contains("Нарушение прав доступа"), "a cashier changed a template: {}", error.text);
     for (role, foreign) in [("Кассир", "РасходДенег"), ("Продавец", "РасходДенег"), ("Кладовщик", "ПоступлениеДенег"), ("Бухгалтер", "РеализацияТоваров"), ("Мастер", "РасходДенег")] {
         let error = entered(&folder, role).call_export(&format!("{MODULE}.Проверить"), vec![Value::str(&format!("Документы.{foreign}.СоздатьДокумент().Записать()"))]).unwrap_err();
         assert!(error.text.contains("Нарушение прав доступа"), "{role} wrote {foreign}: {}", error.text);
@@ -116,7 +133,7 @@ fn each_role_opens_its_forms() {
         let done = std::process::Command::new(env!("CARGO_BIN_EXE_registr")).args(words).arg(&folder.0).arg(&base).args(if words == ["user"] { vec![role, role] } else { vec![] }).env("REGISTR_USER", if words == ["user"] { "Администратор" } else { role }).env("REGISTR_PASSWORD", "").output().unwrap();
         format!("{}{}", String::from_utf8_lossy(&done.stdout), String::from_utf8_lossy(&done.stderr))
     };
-    let roles = ["Администратор", "Руководитель", "Продавец", "Кладовщик", "Бухгалтер", "Мастер", "Кассир"];
+    let roles = ["Администратор", "Руководитель", "Продавец", "Кладовщик", "Бухгалтер", "Мастер", "Кассир", "ОформительПечати"];
     for role in roles { assert!(program(&["user"], role).contains("добавлен"), "{role}") }
     for role in roles {
         let said = program(&["forms"], role);
@@ -279,6 +296,45 @@ fn the_till_sells_returns_and_closes_by_its_buttons() {
     assert_eq!(run(&host, "Результат = Формат(РозничныеПродажи.ДенегПоУчету(РозничныеПродажи.КассовыеМеста()[0]), \"ЧГ=\")"), "3000", "the records agree with the till");
 }
 
+/// The till refuses a sale that the tax office cannot get, registers each receipt and closes the day of the module with the shift.
+#[test]
+fn a_till_with_a_fiscal_module_sells_only_what_it_registers() {
+    let (_folder, host) = company("till_fiscal");
+    let module = fiscal::start(false);
+    run(&host, &format!("Место = РозничныеПродажи.КассовыеМеста()[0].ПолучитьОбъект(); Место.ФискальныйМодуль = Истина; Место.АдресМодуля = \"{}\"; Место.Записать(); Вода = Товар(\"Вода\"); Расценить(Вода, 3000); ЗавезтиТовар(Вода, 5, 2000)", module.address));
+    let told = || {
+        let warnings = host.asks.borrow_mut().drain(..).filter_map(|ask| if let registr::form::Ask::Warning { text, .. } = ask { Some(text) } else { None }).collect::<Vec<_>>();
+        host.messages.borrow_mut().drain(..).chain(host.notices.borrow_mut().drain(..)).chain(warnings).collect::<Vec<_>>().join("\n")
+    };
+    let till = Screen::open(&host, "ОбщаяФорма.РабочееМестоКассира");
+    till.press("открытьсмену");
+    assert_eq!((told().as_str(), module.state.lock().unwrap().is_open), ("", true), "the day of the module opens with the shift");
+    assert!(till.shown("состояниемодуля", None).contains("ZZ000000000000"), "the state is on the screen: {}", till.shown("состояниемодуля", None));
+
+    till.choose("витрина", 0);
+    till.press("картой");
+    assert_eq!((told().as_str(), till.shown("итого", None).as_str()), ("Нет кода ИКПУ или кода упаковки: Вода", "3000"), "no payment without the codes");
+    run(&host, "Карточка = Элемент(\"Номенклатура\", \"Вода\").ПолучитьОбъект(); Карточка.ИКПУ = \"02202001001000001\"; Карточка.КодУпаковки = \"1504957\"; Карточка.Записать()");
+
+    module.state.lock().unwrap().is_out = true;
+    till.press("картой");
+    assert!(!told().is_empty(), "the module is pulled out");
+    assert_eq!((till.shown("итого", None).as_str(), module.state.lock().unwrap().receipts.len()), ("3000", 0), "the receipt waits");
+    module.state.lock().unwrap().is_out = false;
+    till.press("картой");
+    assert_eq!((told().as_str(), till.shown("итого", None).as_str()), ("Чек оплачен: № 1", "0"), "paid");
+    assert_eq!(module.state.lock().unwrap().registered, [1], "registered at once");
+
+    till.choose("витрина", 0);
+    module.state.lock().unwrap().loses_an_answer = true;
+    till.press("картой");
+    assert!(told().contains("№ 2"), "the customer has paid, the receipt is registered later");
+    till.press("закрытьсмену");
+    told();
+    let state = module.state.lock().unwrap();
+    assert_eq!((state.registered.len(), state.is_open, state.sent), (2, false, 2), "the rest is registered, the day is closed");
+}
+
 /// A form as a person has it on the screen.
 struct Screen<'a> { host: &'a Interp, form: std::rc::Rc<registr::objects::Obj> }
 impl<'a> Screen<'a> {
@@ -305,6 +361,91 @@ fn prices_discounts_and_bonuses_keep_the_sums_whole() {
 }
 
 /// The prices are counted from the cost, a rule is switched on in the list, the card of a customer and the bonuses work at the till.
+#[test]
+fn a_receipt_is_printed_by_the_template_a_person_has_changed() {
+    let (_folder, host) = company("templates");
+    run(&host, "ШаблоныПечати()");
+}
+
+#[test]
+fn labels_fill_a_sheet_and_documents_are_printed_together() {
+    let (_folder, host) = company("together");
+    run(&host, "ПечатьМногих()");
+}
+
+#[test]
+fn receipts_are_registered_in_a_fiscal_module() {
+    for as_form in [false, true] {
+        let (_folder, host) = company(if as_form { "fiscal_form" } else { "fiscal" });
+        let module = fiscal::start(as_form);
+        run(&host, &format!("ДеньСМодулем(\"{}\")", module.address));
+        {
+            let state = module.state.lock().unwrap();
+            assert_eq!((state.receipts.len(), state.registered.len(), state.is_open), (2, 2, false), "a sale, a return and the end of the day");
+            let sale = &state.receipts[0];
+            assert_eq!((fiscal::number(sale, "ReceivedCash"), fiscal::number(sale, "PaymentType"), fiscal::number(sale, "Operation")), (4_200_000, 1, 0), "money in tiyins");
+            assert_eq!(fiscal::number(&state.receipts[1], "Operation"), 1, "a return");
+        }
+        module.state.lock().unwrap().loses_an_answer = true;
+        run(&host, &format!("ПотерянныйОтвет(\"{}\")", module.address));
+        assert_eq!(module.state.lock().unwrap().registered.len(), 3, "the same receipt is registered once");
+    }
+}
+
+#[test]
+fn an_invoice_is_made_by_its_sale_and_checked() {
+    let (_folder, host) = company("invoice");
+    run(&host, "СчетИзПродажи()");
+    let (_folder, host) = company("simplified");
+    run(&host, "УпрощенныйНДС()");
+}
+
+const OF_A_SUPPLIER: &str = r#"{"FacturaDoc":{"FacturaNo":"77","FacturaDate":"2026-12-30"},"ContractDoc":{"ContractNo":"5","ContractDate":"2026-02-01"},"SellerTin":"302222222","Seller":{"Name":"Mebel Zavod MCHJ"},"ProductList":{"Products":[{"Name":"Стул","CatalogCode":"02202001001000001","PackageCode":"1504957","PackageName":"dona","Count":10,"Summa":100000,"DeliverySum":1000000,"VatRate":12,"VatSum":120000,"DeliverySumWithVat":1120000},{"Name":"Полка настенная","CatalogCode":"02202001001000077","PackageCode":"1504957","PackageName":"dona","Count":"2","Summa":"100000","DeliverySum":"200000","VatRate":12,"VatSum":"24000","DeliverySumWithVat":"224000"}]}}"#;
+
+#[test]
+fn invoices_go_to_an_operator_and_come_from_suppliers() {
+    let (folder, host) = company("operator");
+    let operator = operator::start();
+    run(&host, &format!("ГотовыйОператор(\"{}\")", operator.address));
+    run(&host, "Отправка()");
+    {
+        let state = operator.state.lock().unwrap();
+        let sent = &state.drafts[0];
+        let field = |path: &[&str]| path.iter().fold(sent, |at, name| at.get(name).unwrap_or_else(|| panic!("{name}"))).write();
+        assert_eq!((state.drafts.len(), state.strangers), (1, 0));
+        assert_eq!((field(&["SellerTin"]), field(&["BuyerTin"]), field(&["ContractDoc", "ContractNo"]), field(&["ContractDoc", "ContractDate"])), (r#""300000001""#.into(), r#""301111111""#.into(), r#""14""#.into(), r#""2026-01-05""#.into()));
+        let goods = field(&["ProductList", "Products"]);
+        assert!([r#""CatalogCode":"02202001001000001""#, r#""DeliverySum":520000"#, r#""VatRate":12"#, r#""VatSum":62400"#, r#""DeliverySumWithVat":582400"#].iter().all(|part| goods.contains(part)), "{goods}");
+        assert!(state.signed[0].0 == "OUT1/sign" && state.signed[0].1.contains("SIGNED+0a"), "the signature goes with its stamp of time: {:?}", state.signed);
+    }
+
+    // the answer about a draft is lost: the second time it is found, not made again
+    operator.state.lock().unwrap().loses_an_answer = true;
+    assert!(run(&host, "Счет = ПродатьСтул(); Результат = Подписать(Счет, \"Отправить\")").contains("Нет связи"), "the queue is told of");
+    assert_eq!(run(&host, "Счет = Документы.СчетФактура.НайтиПоНомеру(\"000000002\", ТекущаяДата()); Результат = Подписать(Счет, \"Отправить\") + Счет.Идентификатор"), "OUT2");
+    assert_eq!(operator.state.lock().unwrap().drafts.len(), 2, "no invoice twice");
+
+    // the customers answer; an unknown code changes nothing
+    operator.state.lock().unwrap().codes = vec![3, 4];
+    assert_eq!(run(&host, "Итог = ОбменСчетамиФактурами.Получить(); Результат = \"\" + Итог.Ответов + XMLСтрока(Документы.СчетФактура.НайтиПоРеквизиту(\"Идентификатор\", \"OUT1\").Состояние) + Документы.СчетФактура.НайтиПоРеквизиту(\"Идентификатор\", \"OUT2\").Пояснение"), "2ПодтвержденNarx notöğri");
+    operator.state.lock().unwrap().codes = vec![99, 4];
+    assert_eq!(run(&host, "Результат = ОбменСчетамиФактурами.Получить().Ответов"), "0");
+    // a rejected one is followed by a new one when the sale is posted again
+    assert_eq!(run(&host, "Старый = Документы.СчетФактура.НайтиПоРеквизиту(\"Идентификатор\", \"OUT2\"); Старый.Основание.ПолучитьОбъект().Записать(РежимЗаписиДокумента.Проведение); Результат = ЕгоСчет(Старый.Основание).Состояние = Перечисления.СостоянияСчетов.ЖдетПодписи И ЕгоСчет(Старый.Основание) <> Старый"), "Да");
+
+    operator.state.lock().unwrap().incoming.push((OF_A_SUPPLIER.into(), 2));
+    run(&host, "Входящие()");
+    operator.state.lock().unwrap().incoming.push((OF_A_SUPPLIER.into(), 2));
+    assert_eq!(run(&host, "ОбменСчетамиФактурами.Получить(); Счет = Документы.СчетФактура.НайтиПоРеквизиту(\"Идентификатор\", \"IN2\"); Результат = Подписать(Счет, \"Отклонить\", \"Не наш товар\") + Счет.Пояснение"), "Не наш товар");
+    assert!(operator.state.lock().unwrap().signed.iter().any(|(what, body)| what == "IN2/reject" && body.contains("Не наш товар")), "the supplier learns why");
+    assert_eq!(run(&host, "Результат = ОбменСчетамиФактурами.СведенияПоИНН(\"302222222\").МФО + ОбменСчетамиФактурами.ПоискКодов(\"suv\")[1].КодУпаковки"), "000011504958");
+
+    // without the internet sales go on and nothing is lost
+    operator.state.lock().unwrap().is_down = true;
+    assert_eq!(run(&host, "Счет = ПродатьСтул(); Подписать(Счет, \"Отправить\"); Результат = XMLСтрока(Счет.Состояние)"), "ЖдетПодписи");
+    drop(folder);
+}
+
 #[test]
 fn a_price_a_discount_and_a_card_go_through_their_forms() {
     let (_folder, host) = company("price_forms");

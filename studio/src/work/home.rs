@@ -135,7 +135,7 @@ impl Work {
         let _ = std::fs::write(f, all);
     }
     /// A new thing of this kind can be made from the panel.
-    pub(super) fn makes(&self, m: usize) -> bool { matches!(self.i.cfg.objects[m].kind, Kind::Catalog | Kind::Document) && self.i.lets("insert", m) }
+    pub(super) fn makes(&self, m: usize) -> bool { matches!(self.i.cfg.objects[m].kind, Kind::Catalog | Kind::Document) && self.i.begins(m) }
     fn often_label(&self, x: Often) -> (&'static str, String) {
         match x {
             Often::Open(m) => (project::icon(self.i.cfg.objects[m].kind), title(&self.i, m)),

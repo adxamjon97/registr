@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<EventSubscription uuid="a0ee75d1-1451-5ea0-98e2-47ea9d9bfb30">
+		<Properties><Name>ОтменаСчетаФактуры</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Отмена счёта-фактуры</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob-fakturani bekor qiliş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cancelling of an invoice</v8:content></v8:item></Synonym><Source><v8:Type>cfg:DocumentObject.РеализацияТоваров</v8:Type></Source><Event>UndoPosting</Event><Handler>CommonModule.СчетаФактуры.ОтменаСчетаФактуры</Handler></Properties>
+	</EventSubscription>
+</MetaDataObject>

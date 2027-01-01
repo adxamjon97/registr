@@ -12,6 +12,7 @@ type Edit = (Range<usize>, String);
 /// Parts of the document in the order of the platform.
 const DOCUMENT: &str = "languageSettings columns rowsItem drawing leftHeader centerHeader rightHeader leftFooter centerFooter rightFooter templateMode defaultFormatIndex height vgRows merge verticalUnmerge horizontalUnmerge namedItem printArea printSettings line font format picture";
 const FORMAT: &str = "print drawingBorder font pattern border leftBorder topBorder rightBorder bottomBorder height borderColor width horizontalAlignment verticalAlignment textColor backColor textPlacement fillType containsValue hyperLink markNegatives protection textOrientation detailsUse editFormat picIndex valueType bySelectedColumns format pictureSizeMode columnSizeChange controlType indent picHorizontalAlignment autoIndent picVerticalAlignment mask";
+const PRINTING: &str = "pageOrientation scale collate copies perPage topMargin leftMargin bottomMargin rightMargin headerSize footerSize fitToPage blackAndWhite printerName paper";
 const CELL: &str = "f parameter pictureParameter tl detailParameter note d";
 const ROW: &str = "columnsID formatIndex c empty";
 const EMPTY: &str = "<document xmlns=\"http://v8.1c.ru/8.2/data/spreadsheet\" xmlns:style=\"http://v8.1c.ru/8.1/data/ui/style\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:v8ui=\"http://v8.1c.ru/8.1/data/ui\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">";
@@ -611,6 +612,19 @@ impl Draft {
             }
             Ok(())
         })
+    }
+
+    /// The page lies on its side or stands; `printSettings` of the template says so.
+    pub fn turn(&mut self, is_wide: bool) -> R<()> {
+        let way = if is_wide { "Landscape" } else { "Portrait" };
+        let blank = self.piece(&format!("<printSettings><pageOrientation>{way}</pageOrientation></printSettings>"));
+        self.step(|draft| draft.change(|root, body, edits| {
+            match child(root, "printSettings") {
+                Some(settings) => set(body, settings, "pageOrientation", PRINTING, Some(way), edits),
+                None => edits.push(child_at(body, root, "printSettings", DOCUMENT, blank)),
+            }
+            Ok(())
+        }))
     }
 
     // ---- pictures ----

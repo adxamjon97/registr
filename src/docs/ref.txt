@@ -3417,7 +3417,7 @@ e область на двух языках|viloyat ikki tilda|a region in two l
 >Самаркандская область
 s ГеографическаяСхема
 %ПринтерЧеков|ReceiptPrinter|+|Печатает чек на термопринтере командами ESC/POS: по сети, через COM-порт или USB.|Termoprinterda ESC/POS buyruqlari bilan çek bosadi: tarmoq, COM-port yoki USB orqali.|Prints a receipt on a thermal printer with ESC/POS commands: by network, a COM port or USB.
-q Адрес|Строка|"192.0.2.10:9100", "COM3", "/dev/usb/lp0" или "printer:Имя" для принтера системы. Если не указан: принтер из окна «Устройства»|"192.0.2.10:9100", "COM3", "/dev/usb/lp0" yoki tizim printeri uçun "printer:Nomi". Aytilmasa: «Qurilmalar» oynasidagi printer|"192.0.2.10:9100", "COM3", "/dev/usb/lp0" or "printer:Name" for a printer of the system; the printer of the window “Devices” when it is left out
+q Адрес|Строка|"192.0.2.10:9100", "COM3", "/dev/usb/lp0" или "printer:Имя" для принтера системы. "Кухня" или "Бар": принтер заказов из окна «Устройства». Если не указан: принтер чеков оттуда же|"192.0.2.10:9100", "COM3", "/dev/usb/lp0" yoki tizim printeri uçun "printer:Nomi". "Кухня" yoki "Бар": «Qurilmalar» oynasidagi buyurtma printeri. Aytilmasa: şu yerdagi çek printeri|"192.0.2.10:9100", "COM3", "/dev/usb/lp0" or "printer:Name" for a printer of the system; "Кухня" or "Бар" for a printer of orders of the window “Devices”; the receipt printer from there when it is left out
 q Ширина|Число|Ширина бумаги: 58 или 80 мм|Qoğoz eni: 58 yoki 80 mm|The width of the paper: 58 or 80 mm
 q Кодировка|Строка|Если не указана, буквы рисуются картинкой|Aytilmasa, harflar rasm qilib çiziladi|When it is left out letters are drawn as a picture
 q Скорость|Число|Скорость COM-порта|COM-port tezligi|The speed of a COM port
@@ -3477,6 +3477,35 @@ e вес или причина|vazn yoki sabab|a weight or the reason
 КонецПопытки;
 >Весы недоступны
 s РазобратьВесовойШтрихкод, ПоследовательныйПорт
+@ПолучитьКлючиЭИмзо|GetEImzoKeys|+|Даёт ключи подписи, которые видит программа E-IMZO на этом компьютере.|Şu kompyuterdagi E-IMZO dasturi köradigan imzo kalitlarini beradi.|Gives the keys of signature that the program E-IMZO sees on this computer.
+q КлючиДоступа|Строка|Адреса и ключи от разработчиков E-IMZO: "адрес=ключ", через запятую|E-IMZO işlab çiquvçilaridan olingan manzil va kalitlar: "manzil=kalit", vergul bilan|Addresses and keys from the makers of E-IMZO: "address=key", by commas
+r Массив|структуры: Владелец, Организация, ИНН, ПИНФЛ, СерийныйНомер, ДействуетС, ДействуетДо.|strukturalar: Владелец, Организация, ИНН, ПИНФЛ, СерийныйНомер, ДействуетС, ДействуетДо.|structures: Владелец, Организация, ИНН, ПИНФЛ, СерийныйНомер, ДействуетС, ДействуетДо.
+n E-IMZO не запущена: будет исключение.|E-IMZO işlamayotgan bölsa, istisno böladi.|An exception when E-IMZO is not running.
+e ключи или причина|kalitlar yoki sabab|the keys or the reason
+Попытка
+	Для Каждого Ключ Из ПолучитьКлючиЭИмзо() Цикл
+		Сообщить(Ключ.Владелец);
+	КонецЦикла;
+Исключение
+	Сообщить("E-IMZO не запущена");
+КонецПопытки;
+>E-IMZO не запущена
+s ПодписатьЭИмзо
+@ПодписатьЭИмзо|SignWithEImzo|+|Подписывает данные ключом E-IMZO.|Ma'lumotni E-IMZO kaliti bilan imzolaydi.|Signs data with a key of E-IMZO.
+p Ключ|Структура|Из `ПолучитьКлючиЭИмзо`|`ПолучитьКлючиЭИмзо` dan|From `ПолучитьКлючиЭИмзо`
+p Данные|Строка, ДвоичныеДанные, Массив|Что подписать. Строка берётся в UTF-8; для массива пароль спросят один раз|Nimani imzolaş. Satr UTF-8 da olinadi; massiv uçun parol bir marta söraladi|What to sign; a string is taken as UTF-8; for an array the password is asked once
+q Отдельно|Булево|Истина: данных внутри подписи нет|Истина: imzo içida ma'lumot bölmaydi|True: the data do not stand inside the signature
+q КлючиДоступа|Строка|Как у `ПолучитьКлючиЭИмзо`|`ПолучитьКлючиЭИмзо` niki kabi|As for `ПолучитьКлючиЭИмзо`
+r Структура|Подпись: PKCS#7 в Base64; ЗначениеПодписи: само значение, шестнадцатеричное; СерийныйНомер сертификата. Для массива вернётся массив.|Подпись: Base64'dagi PKCS#7; ЗначениеПодписи: imzo qiymati, on oltilik; СерийныйНомер: sertifikat raqami. Massiv uçun massiv qaytadi.|Подпись: PKCS#7 in Base64; ЗначениеПодписи: the bare value in hex; СерийныйНомер of the certificate. An array for an array.
+n Пароль спрашивает окно E-IMZO. Registr его не видит и не хранит.|Parolni E-IMZO oynasi söraydi. Registr uni körmaydi va saqlamaydi.|The window of E-IMZO asks for the password; Registr neither sees nor keeps it.
+e ключ не из списка|röyxatdan olinmagan kalit|a key that is not from the list
+Попытка
+	ПодписатьЭИмзо("ключ", "данные");
+Исключение
+	Сообщить("Подписи нет");
+КонецПопытки;
+>Подписи нет
+s ПолучитьКлючиЭИмзо
 @РазобратьВесовойШтрихкод|ParseWeightBarcode|+|Достаёт код товара и вес из штрихкода этикетки весов.|Tarozi yorliği ştrixkodidan tovar kodi va vaznni oladi.|Takes the goods code and the weight out of a bar code of a scales label.
 p Штрихкод|Строка|13 цифр: начало, пять цифр товара, пять цифр граммов, контрольная|13 raqam: boşi, tovarning beş raqami, grammning beş raqami, nazorat raqami|13 digits: the beginning, five of the goods, five of grams, the check digit
 r Структура, Неопределено|поля `Код` и `Вес` в килограммах; обычный штрихкод: `Неопределено`.|`Код` va kilogrammdagi `Вес`; oddiy ştrixkod: `Неопределено`.|the fields `Код` and `Вес` in kilograms; `Неопределено` for a usual code.

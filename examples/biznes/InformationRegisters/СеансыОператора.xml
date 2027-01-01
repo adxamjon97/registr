@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<InformationRegister uuid="04bc8dd9-bf70-5426-96a8-306adf153151">
+		<InternalInfo>
+			<xr:GeneratedType name="InformationRegisterRecord.СеансыОператора" category="Record">
+				<xr:TypeId>80fa8510-a302-5c2a-8928-aaac22e2d3b6</xr:TypeId>
+				<xr:ValueId>ac776693-f434-5a5f-b0b1-21c1a94c6074</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterManager.СеансыОператора" category="Manager">
+				<xr:TypeId>efffba76-df41-50cc-a396-52fa3f068b6d</xr:TypeId>
+				<xr:ValueId>3d142062-cbb8-5254-af97-a1bfef0382fd</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterSelection.СеансыОператора" category="Selection">
+				<xr:TypeId>6c64fec9-22d5-55ca-b4aa-65788a1ade3e</xr:TypeId>
+				<xr:ValueId>a8ca5c1b-7e10-5b9b-b387-17d33415ec04</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterList.СеансыОператора" category="List">
+				<xr:TypeId>9edbec88-db38-5d92-b913-4c9700965fe5</xr:TypeId>
+				<xr:ValueId>83776b89-6cb5-5e8b-843e-17b559cc3d01</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordSet.СеансыОператора" category="RecordSet">
+				<xr:TypeId>b239a8ac-e3cb-59cd-853f-5e0516d0c9d6</xr:TypeId>
+				<xr:ValueId>60c2b4d9-418f-52e1-88c7-28c098071d29</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordKey.СеансыОператора" category="RecordKey">
+				<xr:TypeId>1ff0cb6c-2e15-576b-91ee-a4ceb7f97982</xr:TypeId>
+				<xr:ValueId>1fa30d5e-47ce-5334-998d-b522dda52031</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="InformationRegisterRecordManager.СеансыОператора" category="RecordManager">
+				<xr:TypeId>12befc19-2ff3-50b1-ae8f-ecbd0c319e93</xr:TypeId>
+				<xr:ValueId>f7014130-5254-5bd3-ae52-023bd73d701e</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СеансыОператора</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Сеансы у оператора</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Operatordagi seanslar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Sessions at the operator</v8:content></v8:item></Synonym><InformationRegisterPeriodicity>Nonperiodical</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode><DataLockControlMode>Managed</DataLockControlMode></Properties>
+		<ChildObjects>
+			<Resource uuid="771b6ade-7502-5a6e-85ad-08ccf8d99dea"><Properties><Name>КлючСеанса</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ключ сеанса</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Seans kaliti</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Key of the session</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>1000</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties></Resource>
+			<Resource uuid="80591208-e168-5136-879e-6990ad99bf84"><Properties><Name>ДействуетДо</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Действует до</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Amal qiladi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Valid until</v8:content></v8:item></Synonym><Type><v8:Type>xs:dateTime</v8:Type><v8:DateQualifiers><v8:DateFractions>DateTime</v8:DateFractions></v8:DateQualifiers></Type></Properties></Resource>
+			<Resource uuid="2ed2bb7c-30bf-51dd-ac24-6d0af3df2670"><Properties><Name>ПолученоДо</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Получено до</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Olingan vaqti</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Received until</v8:content></v8:item></Synonym><Type><v8:Type>xs:dateTime</v8:Type><v8:DateQualifiers><v8:DateFractions>DateTime</v8:DateFractions></v8:DateQualifiers></Type></Properties></Resource>
+			<Dimension uuid="4b387aa6-9e32-53ca-b2cb-98597c6d0a7a"><Properties><Name>Организация</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Организация</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kompaniya</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Company</v8:content></v8:item></Synonym><Type><v8:Type>cfg:CatalogRef.Организации</v8:Type></Type><FillChecking>ShowError</FillChecking></Properties></Dimension>
+		</ChildObjects>
+	</InformationRegister>
+</MetaDataObject>

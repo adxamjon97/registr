@@ -168,7 +168,13 @@ impl Managed {
         // cards stand in even lines: four are two and two, not three and one
         if lines.len() > 1 && kids.iter().all(|x| self.is_card(*x)) { let per = kids.len().div_ceil(lines.len()); lines = (0..kids.len()).collect::<Vec<_>>().chunks(per).map(<[usize]>::to_vec).collect() }
         let many = lines.len() > 1;
+        // the first line takes what the others leave of the window: how high they are is known from the picture before
+        let (under, start) = (egui::Id::unique((&form(&self.f).id, "under", k)), ui.cursor().top());
+        let known: f32 = ui.data(|data| data.get_temp(under)).unwrap_or(f32::MAX);
+        let first = if bottom - known - start > 260.0 { bottom - known } else { 0.0 };
+        let mut second = start;
         for (at, line) in lines.iter().enumerate() {
+            if at == 1 { second = ui.cursor().top() }
             if at > 0 { ui.add_space(10.0) }
             let mut left = all - GAP * (line.len() - 1) as f32 - line.iter().filter_map(|n| w[*n]).sum::<f32>();
             let mut free: Vec<usize> = line.iter().copied().filter(|n| w[*n].is_none()).collect();
@@ -186,8 +192,12 @@ impl Managed {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 // a button stands on the line of the fields beside it, not of their captions
                 if tall && !self.tall(i, x) && !matches!(self.items[x].what, What::Group | What::Pages | What::Table | What::Page) { ui.add_space(18.0) }
-                self.element(ui, l, i, x, if many { 0.0 } else { bottom })
+                self.element(ui, l, i, x, if !many { bottom } else if at == 0 { first } else { 0.0 })
             });
+        }
+        if many && bottom > 0.0 {
+            let now = ui.cursor().top() - second + 8.0;
+            if (now - known).abs() > 1.0 { ui.data_mut(|data| data.insert_temp(under, now)); ui.ctx().request_repaint() }
         }
     }
     /// An empty place that waits for elements, in the editor of forms.

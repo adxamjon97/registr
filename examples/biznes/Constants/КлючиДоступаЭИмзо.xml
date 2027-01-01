@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="f130bd62-1c45-55eb-ba27-9018953305c9">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.КлючиДоступаЭИмзо" category="Manager">
+				<xr:TypeId>d4b338d6-2d73-5196-9dbc-35180c8f86b9</xr:TypeId>
+				<xr:ValueId>5e34c64c-f4da-563c-9235-1dea0139837d</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.КлючиДоступаЭИмзо" category="ValueManager">
+				<xr:TypeId>82d6073f-9040-56c2-94b6-0315a552c088</xr:TypeId>
+				<xr:ValueId>76c14148-64a9-5063-b0ce-bd3e494bd76f</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.КлючиДоступаЭИмзо" category="ValueKey">
+				<xr:TypeId>d2dc3a44-2b06-57ef-921f-31b71be2814d</xr:TypeId>
+				<xr:ValueId>04be51e9-9bbd-51b7-8009-9da9d4030b17</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>КлючиДоступаЭИмзо</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ключи доступа E-IMZO</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>E-IMZO ruxsat kalitlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Access keys of E-IMZO</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>500</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties>
+	</Constant>
+</MetaDataObject>

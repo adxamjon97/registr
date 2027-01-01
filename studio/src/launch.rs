@@ -4,11 +4,13 @@ use crate::bases::{Base, Bases};
 use crate::icons;
 use crate::opening::{Answer, Opening};
 use crate::renewal::{Page, Renewal};
+use crate::shelf::{self, Shelf};
 use crate::look::{self, Look, ROW, SMALL, TEXT, bold, caption, field, icon_button, main_button, plain_button, sans, text};
 use crate::view::sign;
 use eframe::egui::{self, Align, Context, Frame, Id, Key, Layout, Margin, Modifiers, Panel, Rect, RichText, ScrollArea, Sense, Stroke, Ui, Vec2, ViewportCommand, pos2, vec2};
 use registr::source::{Form, Source};
 use registr::value::{DAY, date_text, now};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,13 +23,17 @@ pub enum Mode { Studio, Work }
 struct Edit { of: Option<usize>, form: Form, base: Base, server: bool, error: String, /** A new configuration is made in the folder. */ blank: bool }
 enum Done { Ready(Source, Option<String>), Saved(PathBuf), Took(Duration) }
 struct Job { title: String, start: Instant, about: Option<Duration>, cancel: Arc<AtomicBool>, news: Receiver<Result<Done, String>>, then: Option<Mode> }
-enum Screen { List, /** How the current base opens. */ Opening(Box<Opening>), Edit(Box<Edit>), Job(Job), /** Ready, but the converter has left something out. */ Note(Box<Source>, String, Mode), /** Updates of the program. */ Renewal(Page) }
+enum Screen { List, /** How the current base opens. */ Opening(Box<Opening>), Edit(Box<Edit>), Job(Job), /** Ready, but the converter has left something out. */ Note(Box<Source>, String, Mode), /** Updates of the program. */ Renewal(Page), /** Ready configurations for a new base or for the current one. */ Shelf(Box<Shelf>) }
 
 pub struct Launch {
     pub bases: Bases, pub cur: usize, find: String, screen: Screen, said: String,
     /// What the person chose: the window becomes this.
     pub chosen: Option<(Mode, Source, String)>,
     picked: Option<Receiver<Option<PathBuf>>>,
+    /// Newer configurations for bases, by their folders. `None`: it is to be found out.
+    newer: Option<HashMap<String, String>>,
+    /// The list of configurations is asked once, quietly.
+    asked: Option<Receiver<()>>,
 }
 fn form(p: &str) -> Form { if p.to_lowercase().ends_with(".cf") { Form::Cf } else if Path::new(p).join("src/Configuration").is_dir() { Form::Edt } else { Form::Xml } }
 pub(crate) fn when(t: i64) -> String { if t == 0 { return String::new() } match now() / DAY - t / DAY { 0 => t!("сегодня, {time}", time = date_text(t, "HH:mm")), 1 => t!("вчера").into(), _ => crate::look::day(t) } }
@@ -36,13 +42,53 @@ fn near(p: &str) -> String { std::env::var("HOME").ok().filter(|h| !h.is_empty()
 fn far(p: &str) -> String { let p = p.trim(); match (p.strip_prefix("~/"), std::env::var("HOME")) { (Some(r), Ok(h)) => format!("{h}/{r}"), _ => p.into() } }
 
 impl Launch {
-    pub fn new(bases: Bases) -> Launch { Launch { bases, cur: 0, find: String::new(), screen: Screen::List, said: String::new(), chosen: None, picked: None } }
+    pub fn new(bases: Bases) -> Launch { Launch { bases, cur: 0, find: String::new(), screen: Screen::List, said: String::new(), chosen: None, picked: None, newer: None, asked: None } }
     pub fn tell(&mut self, t: String) { self.said = t }
     fn shown(&self) -> Vec<usize> { let f = self.find.to_lowercase(); (0..self.bases.list.len()).filter(|i| self.bases.list[*i].name.to_lowercase().contains(f.trim())).collect() }
-    fn save(&mut self) { if let Err(x) = self.bases.save() { self.said = x } }
+    fn save(&mut self) { self.newer = None; if let Err(x) = self.bases.save() { self.said = x } }
     fn edit(&mut self, of: Option<usize>) {
         let base = of.map(|i| self.bases.list[i].clone()).unwrap_or_default();
         self.screen = Screen::Edit(Box::new(Edit { of, form: form(&base.path), server: base.server(), base, error: String::new(), blank: false }));
+    }
+    /// The window of a new base: ready configurations, and the form of one's own when there is nowhere to take them from.
+    fn add(&mut self, ctx: &Context, renewal: &Renewal) {
+        if renewal.settings.has_source() && !cfg!(test) { self.screen = Screen::Shelf(Shelf::open(ctx, &renewal.settings, None).into()) } else { self.edit(None) }
+    }
+    fn shelf(&mut self, look: &Look, ui: &mut Ui) {
+        let Screen::Shelf(shelf) = &mut self.screen else { return };
+        let Some(answer) = shelf.draw(ui, look) else { return };
+        (self.screen, self.newer) = (Screen::List, None);
+        ui.ctx().request_repaint();
+        match answer {
+            shelf::Answer::Back => {}
+            shelf::Answer::Own => self.edit(None),
+            shelf::Answer::Blank => { self.edit(None); if let Screen::Edit(edit) = &mut self.screen { edit.blank = true } }
+            shelf::Answer::Made(base) => {
+                self.said = t!("Сохранено: база «{name}» создана в {folder}", name = base.name, folder = near(&Path::new(&base.path).parent().unwrap_or(Path::new("")).to_string_lossy()));
+                self.bases.list.insert(0, base);
+                self.cur = 0;
+                self.find.clear();
+                self.save();
+            }
+            shelf::Answer::Renewed(said) => self.said = said,
+        }
+    }
+    /// Which bases have a newer configuration. The net is asked once, in a thread of its own; the list shows what is known already.
+    fn learn_newer(&mut self, ctx: &Context, renewal: &Renewal) {
+        let settings = &renewal.settings;
+        if cfg!(test) || !settings.has_source() { return }
+        match &self.asked {
+            None => {
+                let (sender, news) = channel();
+                self.asked = Some(news);
+                if settings.is_automatic {
+                    let (settings, ctx) = (settings.clone(), ctx.clone());
+                    std::thread::spawn(move || if registr::catalogue::load(&settings, &crate::bases::catalogue()).is_ok() { let _ = sender.send(()); ctx.request_repaint() });
+                }
+            }
+            Some(news) => if news.try_recv().is_ok() { self.newer = None },
+        }
+        if self.newer.is_none() { self.newer = Some(self.bases.list.iter().filter_map(|base| Some((base.path.clone(), shelf::waiting(settings, base)?))).collect()) }
     }
     /// Puts a base into the list: a dropped folder, a chosen file.
     pub fn take(&mut self, p: &Path) {
@@ -158,7 +204,7 @@ impl Launch {
             if is_seen { self.screen = Screen::List; ctx.request_repaint() }
             return
         }
-        match &self.screen { Screen::List if self.bases.list.is_empty() => self.empty(l, ui), Screen::List => self.list(l, ui, &ctx, renewal), Screen::Edit(_) => self.form(l, ui, &ctx), Screen::Opening(_) => self.opening(l, ui), Screen::Job(_) | Screen::Note(..) => self.wait(l, ui), Screen::Renewal(_) => {} }
+        match &self.screen { Screen::List if self.bases.list.is_empty() => self.empty(l, ui, renewal), Screen::List => self.list(l, ui, &ctx, renewal), Screen::Edit(_) => self.form(l, ui, &ctx), Screen::Opening(_) => self.opening(l, ui), Screen::Job(_) | Screen::Note(..) => self.wait(l, ui), Screen::Shelf(_) => self.shelf(l, ui), Screen::Renewal(_) => {} }
     }
     fn opening(&mut self, look: &Look, ui: &mut Ui) {
         let Screen::Opening(opening) = &mut self.screen else { return };
@@ -168,25 +214,27 @@ impl Launch {
         ui.ctx().request_repaint();
     }
     fn middle(ui: &mut Ui, h: f32, f: impl FnOnce(&mut Ui)) { ui.vertical_centered(|ui| { ui.add_space(((ui.available_height() - h) / 2.0).max(16.0)); f(ui) }); }
-    fn empty(&mut self, l: &Look, ui: &mut Ui) {
+    fn empty(&mut self, l: &Look, ui: &mut Ui, renewal: &Renewal) {
         let mut add = false;
         Self::middle(ui, 150.0, |ui| {
             let (r, _) = ui.allocate_exact_size(vec2(32.0, 40.0), Sense::hover());
             look::icon(ui, r.center(), icons::DATABASE, 32.0, l.muted);
             ui.label(RichText::new(t!("Баз пока нет")).font(bold(TEXT)));
             ui.add_space(4.0);
-            ui.label(RichText::new(t!("Добавьте папку XML, проект EDT или файл .cf")).color(l.muted));
+            let hint = if renewal.settings.has_source() && !cfg!(test) { t!("Возьмите готовую конфигурацию или добавьте свою") } else { t!("Добавьте папку XML, проект EDT или файл .cf") };
+            ui.label(RichText::new(hint).color(l.muted));
             ui.add_space(12.0);
             add = main_button(ui, l, icons::PLUS, t!("Добавить базу"), "Ins").clicked();
             if !self.said.is_empty() { ui.add_space(12.0); ui.label(RichText::new(&self.said).color(l.err)); }
         });
-        if add || ui.input(|i| i.key_pressed(Key::Insert)) { self.edit(None) }
+        if add || ui.input(|i| i.key_pressed(Key::Insert)) { self.add(&ui.ctx().clone(), renewal) }
     }
     fn list(&mut self, l: &Look, ui: &mut Ui, ctx: &Context, renewal: &mut Renewal) {
         let shown = self.shown();
         if !shown.contains(&self.cur) { self.cur = shown.first().copied().unwrap_or(self.cur) }
         let popup = egui::Popup::is_any_open(ctx);
-        let (mut mode, mut new) = (None, false);
+        self.learn_newer(ctx, renewal);
+        let (mut mode, mut new, mut renew) = (None, false, None);
         if !popup {
             let at = shown.iter().position(|i| *i == self.cur).unwrap_or(0);
             ctx.input_mut(|i| {
@@ -227,17 +275,24 @@ impl Launch {
                 if on || resp.hovered() { ui.painter().rect_filled(r, 8.0, if on { l.sel } else { l.hover }); }
                 look::icon(ui, pos2(r.left() + 22.0, r.center().y), if b.server() { icons::SERVER } else { icons::DATABASE }, 20.0, if on { l.acc } else { l.muted });
                 let right = |x: f32, t: &str| { let g = ui.painter().layout_no_wrap(t.into(), sans(SMALL), l.muted); ui.painter().galley(pos2(x - g.size().x, r.center().y - g.size().y / 2.0), g, l.muted); };
-                right(r.right() - 12.0, &when(b.used));
+                let waits = self.newer.as_ref().and_then(|all| all.get(&b.path));
+                if waits.is_none() { right(r.right() - 12.0, &when(b.used)) }
                 right(r.right() - 120.0, if b.server() { "PostgreSQL" } else { form(&b.path).ru() });
                 let w = r.width() - 270.0;
                 text(ui, pos2(r.left() + 44.0, r.center().y - 9.0), &b.name, bold(TEXT), l.text, w);
                 text(ui, pos2(r.left() + 44.0, r.center().y + 10.0), &if b.server() { hide_password(&b.data) } else { near(&b.path) }, sans(SMALL), l.muted, w);
+                if let Some(version) = waits {
+                    let room = Rect::from_center_size(pos2(r.right() - 62.0, r.center().y), vec2(108.0, 32.0));
+                    let button = ui.scope_builder(egui::UiBuilder::new().max_rect(room).layout(Layout::right_to_left(Align::Center)), |ui| look::link(ui, l, icons::REFRESH_CW, version)).inner;
+                    if button.on_hover_text(t!("Обновить конфигурацию до {version}", version)).clicked() { renew = Some(*i) }
+                }
                 if on && resp.has_focus() { ui.painter().rect_stroke(r, 8.0, Stroke::new(2.0, l.acc), egui::StrokeKind::Inside); }
                 if resp.clicked() { self.cur = *i }
                 if resp.double_clicked() { self.cur = *i; mode = Some(Mode::Work) }
             });
         });
-        if new { self.edit(None); return }
+        if let Some(number) = renew { self.cur = number; self.screen = Screen::Shelf(Shelf::open(ctx, &renewal.settings, Some(self.bases.list[number].clone())).into()); return }
+        if new { self.add(ctx, renewal); return }
         if let Some(m) = mode { self.open(ctx, m) }
     }
     fn menu(&mut self, l: &Look, m: &egui::Response, ctx: &Context, renewal: &mut Renewal) {

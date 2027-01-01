@@ -12,7 +12,7 @@ Bir marta qilinadi: taşkilot nomi, ombor, ölçov birligi, tovarlar va foydalan
 2. **[Ombor](obj:Склады) yarating.** Bitta bölsa ham kerak: yangi hujjatga ombor özi qöyiladi.
 3. **[Ölçov birliklarini](obj:Единицы) yozing:** dona, kg, quti.
 4. **[Tovarlarni](obj:Товары) kiriting:** nomi, birligi, sotuv narxi. Ştrix-kod bölsa, uni ham yozing.
-5. **[Mijoz va yetkazib beruvçilarni](obj:Контрагенты) kiriting.** Hammasini birdan yoziş şart emas: ularni hujjatning özida ham yaratasiz.
+5. **[Mijoz va yetkazuvçilarni](obj:Контрагенты) kiriting.** Hammasini birdan yoziş şart emas: ularni hujjatning özida ham yaratasiz.
 6. **Omborga tovar kiriting:** [«Поступление товаров»](obj:Поступление) hujjatini ötkazing. Usiz sotuv ötmaydi.
 
 > Jadvalni Excel'dan nusxalab, röyxatga qöyiş mumkin: köp tovar uçun şunisi tezroq.

@@ -24,6 +24,8 @@
 			</xr:GeneratedType>
 		</InternalInfo>
 		<Properties><Name>Единицы</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Единицы измерения</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Ölçov birliklari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Units</v8:content></v8:item></Synonym><CodeLength>3</CodeLength><DescriptionLength>25</DescriptionLength><CodeType>String</CodeType><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering></Properties>
-		<ChildObjects/>
+		<ChildObjects>
+			<Attribute uuid="7ee668f5-572a-54a8-b1a8-2bb7f6fbcfd2"><Properties><Name>НалоговыйКод</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Код для налоговой</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq uçun kod</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Code for the tax office</v8:content></v8:item></Synonym><Type><v8:Type>xs:decimal</v8:Type><v8:NumberQualifiers><v8:Digits>10</v8:Digits><v8:FractionDigits>0</v8:FractionDigits><v8:AllowedSign>Any</v8:AllowedSign></v8:NumberQualifiers></Type></Properties></Attribute>
+		</ChildObjects>
 	</Catalog>
 </MetaDataObject>

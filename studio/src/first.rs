@@ -11,12 +11,19 @@ fn mark(home: &Path) -> PathBuf { home.join("asked.txt") }
 impl First {
     /// `None`: the person was asked already, or has been in the settings himself.
     pub fn ask(dark: bool) -> Option<First> { First::of(agent::home(), dark) }
-    fn of(home: PathBuf, dark: bool) -> Option<First> { (!mark(&home).exists() && !home.join("agent/agent.json").exists()).then_some(First { dark, home, yes: false, done: false }) }
+    fn of(home: PathBuf, dark: bool) -> Option<First> {
+        let must_ask = match std::fs::read_to_string(mark(&home)) {
+            // a yes of 0.4 was for less than what is counted now
+            Ok(answer) => answer.trim() == "yes",
+            Err(_) => !home.join("agent/agent.json").exists(),
+        };
+        must_ask.then_some(First { dark, home, yes: false, done: false })
+    }
     fn answer(&mut self) {
         self.done = true;
         // without «yes» nothing is made, so nothing can be sent
         let r = if self.yes { Agent::open_in(&self.home, &registr::release::versions(), Duration::from_millis(500)).and_then(|mut a| { a.set("develop", "on")?; a.save() }) } else { Ok(()) };
-        if let Err(x) = r.and_then(|()| crate::bases::keep(&mark(&self.home), if self.yes { "yes\n" } else { "no\n" }).map_err(|x| x.to_string())) { eprintln!("{x}") }
+        if let Err(x) = r.and_then(|()| crate::bases::keep(&mark(&self.home), if self.yes { "yes 2\n" } else { "no\n" }).map_err(|x| x.to_string())) { eprintln!("{x}") }
     }
     pub fn draw(&mut self, ui: &mut Ui) {
         if !look::ready(ui.ctx(), self.dark) { return }
@@ -40,7 +47,7 @@ impl First {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
                             ui.add(Label::new(RichText::new(t!("Сообщать об ошибках")).size(TEXT)).selectable(false));
-                            ui.add(Label::new(RichText::new(t!("Версия программы, вид системы, тексты ошибок и сколько раз открывались окна каждого вида")).size(13.0).color(l.muted)).wrap().selectable(false));
+                            ui.add(Label::new(RichText::new(t!("Версия программы и готовых конфигураций Registr, вид системы, область, тексты ошибок и сколько раз открывались окна каждого вида")).size(13.0).color(l.muted)).wrap().selectable(false));
                         });
                     })).response.rect;
                     let e = ui.interact(inside, Id::unique("first-yes"), Sense::click());
@@ -72,5 +79,14 @@ mod tests {
             assert_eq!((agent::look(&d).develop, agent::look(&d).journal, agent::look(&d).centre), (yes, false, false));
             std::fs::remove_dir_all(d).unwrap();
         }
+    }
+    #[test]
+    fn a_yes_for_less_is_asked_again() {
+        let folder = home("again");
+        for (answer, is_asked) in [("yes\n", true), ("yes 2\n", false), ("no\n", false)] {
+            crate::bases::keep(&mark(&folder), answer).unwrap();
+            assert_eq!(First::of(folder.clone(), false).is_some(), is_asked, "after {answer}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 }

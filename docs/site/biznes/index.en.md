@@ -19,4 +19,4 @@ Each document is made from the one before it with one press: the partner, the go
 
 ## What is there and what is not
 
-Trade, warehouse, [the till of a shop](obj:КассоваяСмена), the [setting of prices](obj:УстановкаЦен), [discounts and bonuses](obj:Скидки), [CRM](obj:Сделка), [production](obj:Производство), [payroll](obj:НачислениеЗарплаты), the [sales plan](obj:ПланПродаж), the [budget](obj:Бюджет) and [accounting](page:accounting) are ready. Tax reports come next. For now all sums are in one currency, and extra costs of a purchase (delivery, duty) are not added to the cost of goods.
+Trade, warehouse, [the till of a shop](obj:КассоваяСмена), the [setting of prices](obj:УстановкаЦен), [discounts and bonuses](obj:Скидки), [CRM](obj:Сделка), [production](obj:Производство), [payroll](obj:НачислениеЗарплаты), the [sales plan](obj:ПланПродаж), the [budget](obj:Бюджет) and [accounting](page:accounting) are ready. There are [electronic invoices](obj:СчетФактура), too, checked with a stand-in server only so far. Tax reports come next. For now all sums are in one currency, and extra costs of a purchase (delivery, duty) are not added to the cost of goods.

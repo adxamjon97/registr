@@ -18,6 +18,7 @@
 		<Properties><Name>РежимыНалогообложения</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Режимы налогообложения</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soliq rejimlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Tax modes</v8:content></v8:item></Synonym></Properties>
 		<ChildObjects>
 			<EnumValue uuid="b4c26c7d-8445-5c5b-af4a-a9904a4e4978"><Properties><Name>НДС</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>QQS</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>VAT</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="a6ed2392-4f06-588c-8888-f562a204ee0d"><Properties><Name>УпрощенныйНДС</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Упрощённый НДС</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Soddalaştirilgan QQS</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Simplified VAT</v8:content></v8:item></Synonym></Properties></EnumValue>
 			<EnumValue uuid="25d4fb9a-d5eb-5aaf-8784-af0e647d99eb"><Properties><Name>НалогСОборота</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Налог с оборота</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Aylanma soliği</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Turnover tax</v8:content></v8:item></Synonym></Properties></EnumValue>
 		</ChildObjects>
 	</Enum>

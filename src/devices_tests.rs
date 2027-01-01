@@ -13,6 +13,8 @@ fn settings_come_back_as_they_were() {
     assert_eq!(Devices::load(&folder.0), Ok(Devices::default()), "no file means no devices");
     let all = Devices {
         receipt: Some(ReceiptPrinter { place: Place { link: Link::Net, address: "192.0.2.10".into(), speed: 9600 }, paper: 58, letters: Letters::Windows, is_cut: false, is_drawer: false }),
+        kitchen: Some(ReceiptPrinter { place: Place { link: Link::Net, address: "192.0.2.11".into(), speed: 9600 }, paper: 80, letters: Letters::Windows, is_cut: true, is_drawer: false }),
+        bar: None,
         scanner: Some(Scanner { place: Place { link: Link::Com, address: "COM4".into(), speed: 115_200 }, end: End::Pause }),
         label: Some(LabelPrinter { language: Language::Epl, width: 30, height: 20, gap: 3, dots: 300, ..LabelPrinter::default() }),
         scales: Some(Scales { talk: Talk::Cas, ask: "W".into(), is_marked: false, prefix: 27, ..Scales::default() }),

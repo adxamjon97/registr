@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="f4c2e849-86fa-5773-8104-d33b64305654">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.КлючПартнераЭДО" category="Manager">
+				<xr:TypeId>00528678-f7bf-5748-85b9-ca76abd3a969</xr:TypeId>
+				<xr:ValueId>5a62b389-391e-5e3f-aea6-a467b0511df2</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.КлючПартнераЭДО" category="ValueManager">
+				<xr:TypeId>14492b45-c407-5dc2-8fbe-990c83e4a0da</xr:TypeId>
+				<xr:ValueId>6592fb1f-d871-52c9-934d-652d2cdc9f1a</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.КлючПартнераЭДО" category="ValueKey">
+				<xr:TypeId>544f7f3f-1041-5e24-93c0-7bc3bc0edfb0</xr:TypeId>
+				<xr:ValueId>c2b8c7ba-925b-5885-b043-4aedd256f33d</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>КлючПартнераЭДО</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ключ партнёра</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hamkor kaliti</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Key of the partner</v8:content></v8:item></Synonym><Type><v8:Type>xs:string</v8:Type><v8:StringQualifiers><v8:Length>250</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers></Type></Properties>
+	</Constant>
+</MetaDataObject>

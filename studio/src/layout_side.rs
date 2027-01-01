@@ -38,6 +38,7 @@ pub fn show(ui: &mut Ui, look: &Look, page: &mut LayoutPage, project: &Project, 
     if page.whole.is_some() { size(ui, look, page) }
     section(ui, look, page, project, out);
     pictures(ui, look, page);
+    sheet(ui, look, page);
     ui.add_space(20.0);
 }
 fn title(ui: &mut Ui, look: &Look, page: &LayoutPage) {
@@ -188,4 +189,14 @@ fn pictures(ui: &mut Ui, look: &Look, page: &mut LayoutPage) {
         let is_gone = ui.scope_builder(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(place.right() - 32.0, place.top()), place.max)).id_salt(&name), |ui| icon_button(ui, look, icons::TRASH_2, t!("Удалить картинку"), false).clicked()).inner;
         if is_gone { page.edit("", "", |draft| draft.remove_picture(&name)); }
     }
+}
+/// The paper: how it lies, and whether the template goes out of it.
+fn sheet(ui: &mut Ui, look: &Look, page: &mut LayoutPage) {
+    ui.add_space(12.0);
+    let place = area(ui, 24.0);
+    text(ui, pos2(place.left(), place.center().y), t!("Страница"), bold(TEXT), look.text, place.width());
+    let is_wide = page.data.is_landscape();
+    if let Some(pressed) = segment(ui, look, page.id("turn"), "", &[("", t!("Книжная")), ("", t!("Альбомная"))], is_wide as usize, false) { page.edit("", "", |draft| draft.turn(pressed == 1)); }
+    ui.add_space(6.0);
+    look::caption(ui, look, if page.is_wider() { t!("Колонки справа от пунктира не войдут на страницу") } else { t!("Пунктир показывает край бумаги") });
 }

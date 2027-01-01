@@ -116,13 +116,13 @@ fn package_name(version: &str, build: &str) -> String { format!("{NAME}-{version
 fn line_name(build: &str) -> String { format!("{NAME}-{build}.json") }
 
 /// Whether releases come over a net that nobody can listen to, from this computer or from a folder.
-fn is_web(address: &str) -> R<bool> {
+pub(crate) fn is_web(address: &str) -> R<bool> {
     if address.starts_with("https://") || ["http://localhost", "http://127.0.0.1"].iter().any(|own| address.strip_prefix(own).is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '/']))) { return Ok(true) }
     if address.contains("://") { return Err(t!("Адрес обновлений начинается с https://").into()) }
     Ok(false)
 }
 
-fn part_of(address: &str, name: &str) -> String { format!("{}/{name}", address.trim().trim_end_matches('/')) }
+pub(crate) fn part_of(address: &str, name: &str) -> String { format!("{}/{name}", address.trim().trim_end_matches('/')) }
 
 /// Asks the source for a version newer than `now`. Its manifest is believed only with a good signature.
 pub fn find(settings: &Settings, now: &str) -> R<Option<Manifest>> {

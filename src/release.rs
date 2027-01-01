@@ -52,6 +52,8 @@ fn pair(file: &Path) -> R<Ed25519KeyPair> {
     crate::picture::unbase64(t.trim()).ok().and_then(|d| Ed25519KeyPair::from_pkcs8(&d).ok()).ok_or_else(|| format!("{}: это не закрытый ключ registr sign --new", file.display()))
 }
 pub fn public_key(file: &Path) -> R<String> { Ok(crate::picture::base64(pair(file)?.public_key().as_ref())) }
+/// The signature of a text by a key of `registr sign --new`.
+pub(crate) fn signed(key: &Path, text: &[u8]) -> R<String> { Ok(crate::picture::base64(pair(key)?.sign(text).as_ref())) }
 /// A public key as a person has typed it.
 pub fn good_key(k: &str) -> R<String> { let k = k.trim(); if crate::picture::unbase64(k).is_ok_and(|d| d.len() == 32) { Ok(k.into()) } else { Err(format!("«{}»: это не открытый ключ Ed25519 (44 знака base64)", k.chars().take(60).collect::<String>())) } }
 /// Believes the manifest only when one of `keys` has signed it, it is of a known format, is for this computer and has not run out.
@@ -171,7 +173,7 @@ pub fn about(dir: &Path) -> Option<(String, String, String)> {
 }
 trait Local { fn has_tag_name_local(&self, n: &str) -> bool; }
 impl Local for roxmltree::Node<'_, '_> { fn has_tag_name_local(&self, n: &str) -> bool { self.is_element() && self.tag_name().name() == n } }
-fn agrees(dir: &Path, name: &str, version: &str) -> R<()> {
+pub(crate) fn agrees(dir: &Path, name: &str, version: &str) -> R<()> {
     match about(dir) {
         Some((n, _, v)) if n == name && v == version => Ok(()),
         Some((n, _, v)) => Err(format!("В пакете конфигурация «{n}» версии «{v}», а названа «{name}» {version}")),
@@ -301,11 +303,12 @@ pub fn back(all: &Path, name: &str) -> R<PathBuf> {
 
 /// `registr sign …`
 pub fn sign_command(a: &[&str]) -> R<String> {
-    const HOW: &str = "registr sign --new <файл ключа> | --public <файл ключа> | --site <выпуск> <папка сайта> | <файл ключа> <configuration|platform> <имя> <версия> <папка, файл или .zip> <куда> [--rollback-from версия] [--build linux-x86_64] [--days N]";
+    const HOW: &str = "registr sign --new <файл ключа> | --public <файл ключа> | --site <выпуск> <папка сайта> | --catalogue <файл ключа> <katalog.json> <папка сайта> | <файл ключа> <configuration|platform> <имя> <версия> <папка, файл или .zip> <куда> [--rollback-from версия] [--build linux-x86_64] [--days N]";
     match a {
         ["--new", f] => Ok(format!("Закрытый ключ: {f}. Берегите его: кто его имеет, тот выпускает обновления.\nОткрытый ключ: {}", new_key(Path::new(f))?)),
         ["--public", f] => public_key(Path::new(f)),
         ["--site", release, folder] => crate::upgrade::publish(Path::new(release), Path::new(folder)).map(|file| format!("Готово для сайта: {}", file.display())),
+        ["--catalogue", key, list, folder] => crate::catalogue::publish(Path::new(key), Path::new(list), Path::new(folder)).map(|file| format!("Каталог готов: {}", file.display())),
         [key, what @ ("configuration" | "platform"), name, version, from, to, more @ ..] => {
             let mut o = Order { platform: *what == "platform", name: name.to_string(), version: version.to_string(), ..Default::default() };
             for w in more.chunks(2) { match w { ["--rollback-from", v] => o.back_from = Some(v.to_string()), ["--build", b] => o.build = Some(b.to_string()), ["--days", d] => o.days = Some(d.parse().map_err(|_| "--days: число дней")?), _ => return Err(HOW.into()) } }

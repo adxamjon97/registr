@@ -76,7 +76,7 @@ fn news(source: &str, seen: &str, last: &str, language: &str) -> Vec<News> {
     source.lines().filter(|line| !line.starts_with("# ")).filter_map(|line| {
         if let Some(version) = line.strip_prefix("## ") { is_wanted = order(version, seen).is_gt() && order(version, last).is_le(); return None }
         let cells: Vec<&str> = line.split('\t').collect();
-        let icon = match *cells.first()? { "search" => icons::SEARCH, "sort" => icons::ARROW_DOWN_WIDE_NARROW, "zap" => icons::ZAP, "archive" => icons::ARCHIVE, "download" => icons::DOWNLOAD, "code" => icons::CODE, "globe" => icons::GLOBE, "mail" => icons::MAIL, "store" => icons::STORE, "briefcase" => icons::BRIEFCASE_BUSINESS, "smartphone" => icons::SMARTPHONE, _ => icons::CHECK };
+        let icon = match *cells.first()? { "search" => icons::SEARCH, "sort" => icons::ARROW_DOWN_WIDE_NARROW, "zap" => icons::ZAP, "archive" => icons::ARCHIVE, "download" => icons::DOWNLOAD, "code" => icons::CODE, "globe" => icons::GLOBE, "mail" => icons::MAIL, "store" => icons::STORE, "receipt" => icons::RECEIPT_TEXT, "briefcase" => icons::BRIEFCASE_BUSINESS, "smartphone" => icons::SMARTPHONE, _ => icons::CHECK };
         (is_wanted && cells.len() > 1).then(|| News { icon, words: (*cells.get(column).unwrap_or(&cells[1])).to_string() })
     }).take(MOST_NEWS).collect()
 }

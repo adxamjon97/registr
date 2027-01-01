@@ -21,18 +21,21 @@ pub struct Col { pub name: String, pub number: bool }
 
 impl Tried { pub const MOST: usize = 200; }
 
+/// The base as it stands, for reading only: it is not brought up to the configuration. `begun` takes what can stop it.
+pub(crate) fn opened(cfg: &Arc<Config>, base: &str, begun: impl FnOnce(Stopper)) -> Result<Interp, String> {
+    let far = base.contains("://");
+    if !far && !Path::new(base).exists() { return Err(t!("Базы ещё нет: F5 создаст её").into()) }
+    let db = if far { Db::open(base)? } else { Db::look(base)? };
+    let plan = crate::shape::plan(&db, cfg)?;
+    if !crate::shape::changes(&db, cfg, &plan)?.is_empty() { return Err(t!("База отстала от конфигурации: F5 обновит её").into()) }
+    // temporary tables stand beside the base, and a connection that only reads has no place for them; `only_read` keeps the base itself
+    let db = if far { db } else { drop(db); Db::open(base)? };
+    begun(db.stopper());
+    Ok(Interp::around(cfg.clone(), db, crate::jobs::Here::new(base), None))
+}
 /// Runs the query and gives the rows of its last part. `begun` takes what can stop it.
 pub fn run(ask: &Ask, begun: impl FnOnce(Stopper)) -> Result<Tried, String> {
-    let far = ask.base.contains("://");
-    if !far && !Path::new(&ask.base).exists() { return Err(t!("Базы ещё нет: F5 создаст её").into()) }
-    let db = if far { Db::open(&ask.base)? } else { Db::look(&ask.base)? };
-    let plan = crate::shape::plan(&db, &ask.cfg)?;
-    if !crate::shape::changes(&db, &ask.cfg, &plan)?.is_empty() { return Err(t!("База отстала от конфигурации: F5 обновит её").into()) }
-    // temporary tables stand beside the base, and a connection that only reads has no place for them; `only_read` keeps the base itself
-    let db = if far { db } else { drop(db); Db::open(&ask.base)? };
-    begun(db.stopper());
-    let i = Interp::around(ask.cfg.clone(), db, crate::jobs::Here::new(&ask.base), None);
-
+    let i = opened(&ask.cfg, &ask.base, begun)?;
     crate::mcp_tools::only_read(&i, || i.freely(|| tried(&i, ask))).map_err(|x| if crate::db::stopped(&x.to_string()) { t!("Прервано").to_string() } else { x.to_string() })
 }
 fn tried(i: &Interp, ask: &Ask) -> Res<Tried> {

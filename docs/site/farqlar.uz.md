@@ -11,7 +11,7 @@ Registr 1C konfiguratsiyasini 1C platformasisiz işlatadi. Bu sahifa nima bir xi
 
 ## Hali yöq
 
-- Ilova serveri: oynali dastur bazaga töğridan-töğri ulanadi, server faqat HTTP-servislar uçun.
+- Ilova serveri: oynali dastur bazaga özi ulanadi; server HTTP-servislar va brauzerdagi oynalar uçun, serverlar klasteri yöq.
 - Taqsimlangan baza (РИБ).
 - Kelgan poçtani öqiş (POP3, IMAP).
 - Qöllanmagan imkoniyat jim ötib ketmaydi: xato beradi.

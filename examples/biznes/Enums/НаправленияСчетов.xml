@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="1c5266bd-b3d0-579f-b9c8-a16b250dee08">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.НаправленияСчетов" category="Ref">
+				<xr:TypeId>2b656cd0-a9e5-5dbd-b136-fb0efb676811</xr:TypeId>
+				<xr:ValueId>0fb599b2-9dd0-5be5-a4ca-7c541cc101a7</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.НаправленияСчетов" category="Manager">
+				<xr:TypeId>682a7e06-3511-5871-b8c0-2c5e4fa28232</xr:TypeId>
+				<xr:ValueId>12a4cc71-e465-529a-913d-b94bd389d366</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.НаправленияСчетов" category="List">
+				<xr:TypeId>802ee27e-a4dc-51ac-8600-96fb92683adb</xr:TypeId>
+				<xr:ValueId>b94ba181-e510-5731-8f93-b47d7aa8806a</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>НаправленияСчетов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Направления счетов-фактур</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob-faktura yönalişlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Directions of invoices</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="a4c1fa68-b16e-531b-a186-3845754714de"><Properties><Name>Исходящий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Исходящий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Çiquvçi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Outgoing</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="f35891a1-d6ba-52a2-8883-9b13c65aec2f"><Properties><Name>Входящий</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Входящий</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Kiruvçi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Incoming</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

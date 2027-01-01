@@ -46,8 +46,12 @@ pub fn crash() -> PathBuf { place().with_file_name("crash.txt") }
 pub fn drafts() -> PathBuf { place().with_file_name("drafts") }
 /// When and from where new versions come.
 pub fn update() -> PathBuf { place().with_file_name("update.txt") }
+/// Ready configurations: the signed list and the versions that were taken.
+pub fn catalogue() -> PathBuf { place().with_file_name("catalogue") }
 /// Plugins of the editor and what they are let do.
 pub fn plugins() -> PathBuf { place().with_file_name("plugins") }
+/// Codes that templates are tried with in their editor: one file for a template.
+pub fn trials() -> PathBuf { place().with_file_name("trials") }
 /// How wide the helper is, and to which places a person has agreed to send words.
 pub fn helper() -> PathBuf { place().with_file_name("helper.txt") }
 /// Who entered which base the last time: only names.

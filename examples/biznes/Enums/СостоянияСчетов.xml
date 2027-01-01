@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="ba21a812-da3c-5ee1-a0b7-ea66b9666b59">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.СостоянияСчетов" category="Ref">
+				<xr:TypeId>6bc3f201-9d77-56cb-b986-99b31dce36a4</xr:TypeId>
+				<xr:ValueId>5dda725e-e1fa-55fb-ba26-d5cdddbff6b1</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.СостоянияСчетов" category="Manager">
+				<xr:TypeId>7415a394-e851-5654-bb89-03118581a5ed</xr:TypeId>
+				<xr:ValueId>9ed2a1c1-f50b-5d84-acae-107ab4317902</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.СостоянияСчетов" category="List">
+				<xr:TypeId>f9bdd7c6-f36c-5498-8d0e-1f6ee88cbef6</xr:TypeId>
+				<xr:ValueId>9b78ba10-8597-56ad-8e37-acba85037daa</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>СостоянияСчетов</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Состояния счетов-фактур</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob-faktura holatlari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>States of invoices</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="dc4cb85e-8985-5494-ad2b-b56d4d2ea6b9"><Properties><Name>ЕстьОшибки</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Есть ошибки</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Xato bor</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Has errors</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="6e6c0932-a8f1-51e6-87e9-1c66fd40a86e"><Properties><Name>ЖдетПодписи</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ждёт подписи</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Imzo kutyapti</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Waits for a signature</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="93f36d77-645d-5bb5-9d93-8b1b999b2b48"><Properties><Name>ЖдетОтвета</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Ждёт ответа</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Javob kutilyapti</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Waits for an answer</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="4f271caa-5e9a-538f-b1fc-b4a1a424e8f2"><Properties><Name>ЖдетНас</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Нужен ваш ответ</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Sizdan javob kerak</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Your answer is needed</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="6d7adf65-9c54-5df5-b071-4cc8c5d89783"><Properties><Name>Подтвержден</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Подтверждён</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tasdiqlandi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Confirmed</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="26d35b92-9700-533d-ae60-ea72a3461dea"><Properties><Name>Отклонен</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Отклонён</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Rad etildi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Rejected</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="2350b6a6-b6b2-53bc-a1a0-ec59c3223c11"><Properties><Name>Аннулирован</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Аннулирован</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bekor qilindi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Cancelled</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

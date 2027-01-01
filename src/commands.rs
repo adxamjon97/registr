@@ -132,7 +132,15 @@ impl Interp {
     pub fn act_in(&self, o: &Rc<Obj>, k: usize) -> Res<()> {
         let from = self.basis(o).ok_or(t!("Сначала запишите объект"))?;
         if form(o).dirty.get() && self.main_value(o).is_ok() { return Err(t!("Сначала запишите изменения: команда видит то, что записано").into()) }
-        self.act_on(k, &[from], Some(o))
+        self.act_on(k, &self.all_chosen(o, k, from)?, Some(o))
+    }
+    /// What a command works on: every chosen row of the list of the form when it takes many, else `from`.
+    fn all_chosen(&self, o: &Rc<Obj>, k: usize, from: Value) -> Res<Vec<Value>> {
+        let table = if self.cfg.actions[k].many && self.main_value(o).is_err() { self.main_list(o) } else { None };
+        let Some(table) = table else { return Ok(vec![from]) };
+        let picks = form(o).items.borrow()[table].picks.clone();
+        if picks.len() < 2 { return Ok(vec![from]) }
+        Ok(self.chosen_rows(o, table, &picks)?.into_iter().filter(|row| matches!(row, Value::Ref(_, id) if *id != [0; 16])).collect())
     }
     /// A button of a form with a command of the configuration.
     pub(crate) fn act_named(&self, o: &Rc<Obj>, name: &str) -> Res<()> {
@@ -140,7 +148,7 @@ impl Interp {
         let low = name.to_lowercase();
         let k = self.cfg.actions.iter().position(|a| a.path == low);
         let v = own().or_else(|| self.basis(o)).unwrap_or(Value::Undefined);
-        let v = if k.is_some_and(|k| self.cfg.actions[k].many) { list(&[v]) } else { v };
+        let v = match k.filter(|k| self.cfg.actions[*k].many) { Some(k) => list(&self.all_chosen(o, k, v)?), None => v };
         self.obey(k.map_or(name, |k| &self.cfg.actions[k].name), v, Some(o))
     }
     /// `ОбработкаКоманды` of its module.

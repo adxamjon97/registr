@@ -69,6 +69,15 @@ fn a_command_gets_its_things() {
     said(&i);
     i.act_in(&f, at(&i, "Ярлыки")).unwrap();
     assert!(said(&i).starts_with("Ярлыки: 1 Заказ Форма"));
+    // in a list: every chosen row for a command that takes many, the current one for the others
+    let list = i.create_form("Документ.Заказ.ФормаСписка", &Value::Undefined).unwrap().unwrap();
+    i.show_form(&list).unwrap();
+    let table = registr::form::form(&list).items.borrow().iter().position(|item| item.what == registr::form::What::Table).unwrap();
+    i.stand(&list, table, Some(0)).unwrap();
+    registr::form::form(&list).items.borrow_mut()[table].picks = vec![0, 1];
+    said(&i);
+    i.act_in(&list, at(&i, "Ярлыки")).unwrap();
+    assert!(said(&i).starts_with("Ярлыки: 2 Заказ Форма"));
     registr::form::form(&f).dirty.set(true);
     assert!(i.act_in(&f, at(&i, "Ярлыки")).unwrap_err().to_string().contains("Сначала запишите"));
     // a button with the same command

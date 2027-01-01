@@ -21,7 +21,8 @@ number=$(echo "$version" | awk -F. '{ print $1 * 10000 + $2 * 100 + $3 }')
 mkdir "$build/java" "$build/classes"
 aapt package -f -m -J "$build/java" -M AndroidManifest.xml -S res -I "$platform" -F "$build/bare.apk" \
   --min-sdk-version 24 --target-sdk-version 35 --version-code "$number" --version-name "$version"
-javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$platform" -cp "$build/zxing.jar" -d "$build/classes" $(find src "$build/java" -name '*.java')
+find src "$build/java" -name '*.java' > "$build/sources"
+javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$platform" -cp "$build/zxing.jar" -d "$build/classes" "@$build/sources"
 dalvik-exchange --dex --min-sdk-version=24 --output="$build/classes.dex" "$build/classes" "$build/zxing.jar"
 (cd "$build" && zip -q -X bare.apk classes.dex)
 zipalign -f 4 "$build/bare.apk" "$build/even.apk"

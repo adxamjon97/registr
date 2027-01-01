@@ -18,6 +18,7 @@
 <object><name>Catalog.КассовыеМеста</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
 <object><name>Catalog.ГруппыПокупателей</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
 <object><name>Catalog.Скидки</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
+<object><name>Catalog.ШаблоныПечати</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
 <object><name>Document.ЗаказПокупателя</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
 <object><name>Document.РеализацияТоваров</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
 <object><name>Document.ВозвратОтПокупателя</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>InputByString</name><value>true</value></right></object>
@@ -44,6 +45,7 @@
 <object><name>InformationRegister.СчетаПроводок</name><right><name>Read</name><value>true</value></right></object>
 <object><name>InformationRegister.ЦеныНоменклатуры</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>InformationRegister.СтавкиНДС</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
+<object><name>InformationRegister.ФискальныеЧеки</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right><right><name>Update</name><value>true</value></right></object>
 <object><name>Constant.ОсновнаяОрганизация</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>Constant.ОсновнойСклад</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>Constant.ОсновнойСчет</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
@@ -60,11 +62,16 @@
 <object><name>Constant.ОкруглениеЦен</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>Constant.ПроцентБонусов</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>Constant.ДоляОплатыБонусами</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
+<object><name>Constant.ИспользоватьСчетаФактуры</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
+<object><name>Constant.ОператорЭДО</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
+<object><name>Constant.АдресОператора</name><right><name>Read</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>Report.ПродажиМагазина</name><right><name>Use</name><value>true</value></right><right><name>View</name><value>true</value></right></object>
 <object><name>CommonForm.РабочееМестоКассира</name><right><name>View</name><value>true</value></right></object>
 <object><name>CommonCommand.РабочееМестоКассира</name><right><name>View</name><value>true</value></right></object>
 <object><name>CommonForm.БонусыПокупателя</name><right><name>View</name><value>true</value></right></object>
 <object><name>CommonCommand.БонусыПокупателя</name><right><name>View</name><value>true</value></right></object>
+<object><name>CommonForm.ПечатьЭтикеток</name><right><name>View</name><value>true</value></right></object>
+<object><name>CommonCommand.ПечатьЭтикеток</name><right><name>View</name><value>true</value></right></object>
 <object><name>CommonForm.ГлавнаяСтраница</name><right><name>View</name><value>true</value></right></object>
 <object><name>Subsystem.Магазин</name><right><name>View</name><value>true</value></right></object>
 </Rights>

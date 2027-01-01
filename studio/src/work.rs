@@ -93,7 +93,7 @@ fn section_picture(i: &Interp, seen: &mut HashMap<String, Option<Rc<registr::pic
 }
 fn section_icon(i: &Interp, s: &Section) -> &'static str {
     const WORDS: [(&str, &str); 29] = [("настрой", icons::SETTINGS), ("админ", icons::SETTINGS), ("нси", icons::SETTINGS), ("продаж", icons::SHOPPING_CART), ("маркет", icons::PERCENT), ("crm", icons::BRIEFCASE_BUSINESS), ("клиент", icons::BRIEFCASE_BUSINESS), ("закуп", icons::TRUCK), ("достав", icons::TRUCK), ("склад", icons::PACKAGE), ("запас", icons::PACKAGE), ("товар", icons::PACKAGE),
-        ("произв", icons::FACTORY), ("казнач", icons::WALLET), ("деньг", icons::WALLET), ("денеж", icons::WALLET), ("банк", icons::LANDMARK), ("касс", icons::WALLET), ("магаз", icons::STORE), ("бухг", icons::CALCULATOR), ("финанс", icons::CALCULATOR), ("налог", icons::CALCULATOR), ("кадр", icons::USERS), ("зарплат", icons::USERS), ("персонал", icons::USERS), ("отчет", icons::CHART_COLUMN), ("главное", icons::HOUSE), ("планир", icons::CALENDAR), ("бюджет", icons::CALENDAR)];
+        ("произв", icons::FACTORY), ("казнач", icons::WALLET), ("деньг", icons::WALLET), ("денеж", icons::WALLET), ("банк", icons::LANDMARK), ("касс", icons::WALLET), ("магаз", icons::STORE), ("бухг", icons::CALCULATOR), ("финанс", icons::CALCULATOR), ("налог", icons::RECEIPT_TEXT), ("кадр", icons::USERS), ("зарплат", icons::USERS), ("персонал", icons::USERS), ("отчет", icons::CHART_COLUMN), ("главное", icons::HOUSE), ("планир", icons::CALENDAR), ("бюджет", icons::CALENDAR)];
     // the title is in the language of the window, the name is not
     let low = format!("{} {}", s.title, s.name).to_lowercase().replace('ё', "е");
     if s.own { return WORDS.iter().find(|w| low.contains(w.0)).map_or(icons::LAYERS, |w| w.1) }

@@ -192,7 +192,7 @@ fn the_interpreter_knows_every_name() {
 /// Names in both languages the code answers to: `"стрнайти" | "strfind"` in the bodies of these functions.
 fn known() -> BTreeSet<String> {
     const WHERE: &[(&str, &str)] = &[
-        ("interp", "call"), ("form", "client"), ("form", "form_data"), ("input", "input"), ("rights", "rights_call"), ("builtins", "builtin"), ("builtins", "create"), ("words", "word_call"), ("files", "file_function"), ("port", "port_function"), ("scales", "device_function"), ("barcode", "barcode_function"),
+        ("interp", "call"), ("form", "client"), ("form", "form_data"), ("input", "input"), ("rights", "rights_call"), ("builtins", "builtin"), ("builtins", "create"), ("words", "word_call"), ("files", "file_function"), ("port", "port_function"), ("scales", "device_function"), ("signing", "signing_function"), ("barcode", "barcode_function"),
         ("later", "later_function"), ("cbor", "cbor_function"), ("errors", "error_text"), ("holds", "holds_call"), ("http_client", "url_function"), ("http_client", "http_new"), ("inner", "inner_call"), ("jobs", "storage_call"), ("journal_call", "journal_call"), ("json", "json_new"), ("json", "json_call"),
         ("jwt", "token_function"), ("jwt", "new"), ("launch", "launch_call"), ("modes", "modes_call"), ("oauth", "new"), ("pieces", "pieces"), ("plural", "plural_call"), ("raw", "raw_function"), ("regex", "regex_call"), ("rich", "new"), ("system", "system_call"), ("uses", "uses_call"), ("xdto", "new"), ("xml", "xdto_call"), ("hash", "hash_new"),
     ];

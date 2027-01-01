@@ -64,7 +64,7 @@ impl Default for Scales { fn default() -> Self { Scales { place: Place { link: L
 
 /// `None`: the shop has no such device.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Devices { pub receipt: Option<ReceiptPrinter>, pub scanner: Option<Scanner>, pub label: Option<LabelPrinter>, pub scales: Option<Scales>, /** The second screen is turned to the customer. */ pub is_screen: bool }
+pub struct Devices { pub receipt: Option<ReceiptPrinter>, /** Printers of orders: what is cooked and what is poured. */ pub kitchen: Option<ReceiptPrinter>, pub bar: Option<ReceiptPrinter>, pub scanner: Option<Scanner>, pub label: Option<LabelPrinter>, pub scales: Option<Scales>, /** The second screen is turned to the customer. */ pub is_screen: bool }
 
 fn number(from: &J, name: &str, usual: u32) -> u32 { if let Some(J::Num(value)) = from.get(name) { value.to_u32().unwrap_or(usual) } else { usual } }
 fn truth(from: &J, name: &str, usual: bool) -> bool { if let Some(J::Bool(value)) = from.get(name) { *value } else { usual } }
@@ -79,7 +79,17 @@ impl Place {
     fn of(from: &J) -> Place { from.get("place").map(Place::read).unwrap_or_default() }
 }
 
+impl ReceiptPrinter {
+    fn read(from: &J) -> ReceiptPrinter { ReceiptPrinter { place: Place::of(from), paper: if number(from, "paper", 80) == 58 { 58 } else { 80 }, letters: Letters::named(from.str("letters")), is_cut: truth(from, "cut", true), is_drawer: truth(from, "drawer", true) } }
+    fn into_map(self) -> J { map([("place", self.place.into_map()), ("paper", count(self.paper)), ("letters", text(self.letters.word())), ("cut", J::Bool(self.is_cut)), ("drawer", J::Bool(self.is_drawer))]) }
+}
+
 impl Devices {
+    /// The printer of orders a module names: `Кухня`, `Бар`. `None`: the text is an address.
+    #[must_use]
+    pub fn orders(&self, name: &str) -> Option<Option<&ReceiptPrinter>> {
+        match name.trim().to_lowercase().as_str() { "кухня" | "kitchen" => Some(self.kitchen.as_ref()), "бар" | "bar" => Some(self.bar.as_ref()), _ => None }
+    }
     /// The settings of a folder; none when nothing was set up yet.
     ///
     /// # Errors
@@ -93,7 +103,9 @@ impl Devices {
         };
         let all = J::read(&told).map_err(|error| format!("{}: {error}", path.display()))?;
         Ok(Devices {
-            receipt: all.get("receipt").map(|one| ReceiptPrinter { place: Place::of(one), paper: if number(one, "paper", 80) == 58 { 58 } else { 80 }, letters: Letters::named(one.str("letters")), is_cut: truth(one, "cut", true), is_drawer: truth(one, "drawer", true) }),
+            receipt: all.get("receipt").map(ReceiptPrinter::read),
+            kitchen: all.get("kitchen").map(ReceiptPrinter::read),
+            bar: all.get("bar").map(ReceiptPrinter::read),
             scanner: all.get("scanner").map(|one| Scanner { place: Place::of(one), end: End::named(one.str("end")) }),
             label: all.get("label").map(|one| LabelPrinter { place: Place::of(one), language: Language::named(one.str("language")), width: number(one, "width", 58).clamp(10, 200), height: number(one, "height", 40).clamp(5, 400), gap: number(one, "gap", 2).min(30), dots: if number(one, "dots", 203) == 300 { 300 } else { 203 } }),
             scales: all.get("scales").map(|one| Scales { place: Place::of(one), talk: Talk::named(one.str("talk")), ask: words(one, "ask"), is_marked: truth(one, "marked", true), prefix: number(one, "prefix", 21).clamp(20, 29) }),
@@ -109,7 +121,7 @@ impl Devices {
     /// The file cannot be written.
     pub fn save(&self, folder: &Path) -> R<()> {
         let mut all = vec![];
-        if let Some(one) = self.receipt.clone() { all.push(("receipt", map([("place", one.place.into_map()), ("paper", count(one.paper)), ("letters", text(one.letters.word())), ("cut", J::Bool(one.is_cut)), ("drawer", J::Bool(one.is_drawer))]))) }
+        for (name, printer) in [("receipt", &self.receipt), ("kitchen", &self.kitchen), ("bar", &self.bar)] { if let Some(one) = printer.clone() { all.push((name, one.into_map())) } }
         if let Some(one) = self.scanner.clone() { all.push(("scanner", map([("place", one.place.into_map()), ("end", text(one.end.word()))]))) }
         if let Some(one) = self.label.clone() { all.push(("label", map([("place", one.place.into_map()), ("language", text(one.language.word())), ("width", count(one.width)), ("height", count(one.height)), ("gap", count(one.gap)), ("dots", count(one.dots))]))) }
         if let Some(one) = self.scales.clone() { all.push(("scales", map([("place", one.place.into_map()), ("talk", text(one.talk.word())), ("ask", text(&one.ask)), ("marked", J::Bool(one.is_marked)), ("prefix", count(one.prefix))]))) }

@@ -184,6 +184,11 @@ impl List {
         let r = self.feed.chosen(i, &self.pick);
         self.said(r).filter(|v| !v.is_empty())
     }
+    /// A command of the configuration for the chosen rows, or for the current one when it takes no more.
+    fn own(&mut self, i: &Interp, k: usize) -> Option<Act> {
+        let ids = if i.cfg.actions[k].many { self.chosen(i, MANY) } else { self.current(i).map(|x| vec![x]) };
+        ids.map(|ids| Act::Own(k, ids))
+    }
     /// Marks the chosen rows for deletion, or takes the marks off.
     pub fn mark(&mut self, i: &Interp) {
         let Some(ids) = self.chosen(i, MANY) else { return };
@@ -356,7 +361,7 @@ impl List {
         if open { act = self.enter(i) }
         if let Some((m, id)) = make { act = Act::Make(m, id) }
         // the row under the pointer is among the chosen ones already
-        if let Some(k) = run { let ids = if i.cfg.actions[k].many { self.chosen(i, MANY) } else { self.current(i).map(|x| vec![x]) }; if let Some(ids) = ids { act = Act::Own(k, ids) } }
+        if let Some(x) = run.and_then(|k| self.own(i, k)) { act = x }
         if let (Some(id), None) = (beside, self.choosing) { act = Act::Beside(id) }
         if let Some(id) = map { act = Act::Map(id) }
         if let Some(n) = sort { self.sort(i, n) }
@@ -397,7 +402,12 @@ impl List {
                 if let Some(n) = x.to { let was = self.path[n].0; self.path.truncate(n); self.into(i, Some(was)) }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if let Some(crate::forms::Other::Command(_)) = crate::forms::others(ui, l, i, &[], &[], &[("ListSettings", t!("Настроить список…"))]) { self.set_up(i) }
+                let own = if self.choosing.is_none() && self.feed.count > 0 { i.actions(self.feed.meta) } else { Default::default() };
+                match crate::forms::others(ui, l, i, &[], &own, &[("ListSettings", t!("Настроить список…"))]) {
+                    Some(crate::forms::Other::Command(_)) => self.set_up(i),
+                    Some(crate::forms::Other::Own(k)) => if let Some(x) = self.own(i, k) { *act = x },
+                    _ => {}
+                }
                 if let Some(f) = self.choosing {
                     if main_button(ui, l, icons::CHECK, t!("Выбрать"), "Enter").clicked() {
                         let x = self.feed.line(i, self.at).ok().flatten().map(|(p, n)| (p[n].id, p[n].folder));

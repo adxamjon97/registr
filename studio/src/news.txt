@@ -1,5 +1,10 @@
 # What a person sees once after an update: «icon<TAB>Russian<TAB>Uzbek<TAB>English» under the version, the newest version first.
 # The package holds this file as NEWS.txt, so a new version is read about before it is installed.
+## 0.5.0
+receipt	Электронный счёт-фактура составляется из продажи, проверяется и подписывается E-IMZO. С настоящим оператором ещё не проверен.	Elektron hisob-faktura sotuvdan tuziladi, tekşiriladi va E-IMZO bilan imzolanadi. Haqiqiy operatorda hali sinalmagan.	An electronic invoice is made of a sale, checked and signed with E-IMZO. It has not been tried with a real operator yet.
+download	При создании базы можно взять готовую конфигурацию: Бизнес, Торговля, Клиенты или Бухгалтерия.	Baza yaratişda tayyor konfiguratsiya tanlanadi: Biznes, Savdo, Mijozlar yoki Buxgalteriya.	A new base can begin with a ready configuration: Business, Trade, Customers or Accounting.
+store	Касса показывает черновик чека, вид чеков и этикеток настраивают в окне.	Kassa çek qoralamasini körsatadi, çek va yorliq körinişi oynada sozlanadi.	The till shows a draft of the receipt; receipts and labels are designed in a window.
+code	Редактор макетов показывает код, макет и результат рядом.	Maket muharriri kod, maket va natijani yonma-yon körsatadi.	The template editor shows the code, the template and the result side by side.
 ## 0.4.0
 store	Касса магазина: смены, карточки товаров, штрихкоды, возвраты, скидки и бонусы. Она в новой конфигурации «Registr Бизнес».	Dökon kassasi: smena, tovar kartalari, ştrix-kod, qaytariş, çegirma va bonus. U yangi «Registr Biznes» konfiguratsiyasida.	A till of a shop: shifts, cards of goods, barcodes, returns, discounts and bonuses. It is in the new configuration «Registr Business».
 briefcase	В ней же заказы, склад, CRM, производство, зарплата, план и бухгалтерия в одной базе.	Unda yana buyurtma, ombor, CRM, işlab çiqariş, oylik maoş, reja va buxgalteriya bitta bazada.	The same base holds orders, the warehouse, CRM, production, payroll, plans and accounting.

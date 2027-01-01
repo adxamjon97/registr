@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document xmlns="http://v8.1c.ru/8.2/data/spreadsheet" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<columns><size>2</size><columnsItem><index>0</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>1</index><column><formatIndex>2</formatIndex></column></columnsItem></columns>
+<rowsItem><index>0</index><row><c><i>0</i><c><f>5</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>[Товар]</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>[Товар]</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>[Товар]</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>1</index><row><c><i>0</i><c><f>8</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>[Цена] сум</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>[Цена] söm</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>[Цена] sum</v8:content></v8:item></tl></c></c></row></rowsItem>
+<rowsItem><index>2</index><row><formatIndex>11</formatIndex><c><i>0</i><c><f>5</f></c></c></row></rowsItem>
+<drawing><drawingType>Picture</drawingType><id>1</id><formatIndex>0</formatIndex><beginRow>2</beginRow><beginRowOffset>0</beginRowOffset><endRow>3</endRow><endRowOffset>0</endRowOffset><beginColumn>0</beginColumn><beginColumnOffset>0</beginColumnOffset><endColumn>2</endColumn><endColumnOffset>0</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>1</zOrder></drawing>
+<height>3</height>
+<merge><r>0</r><c>0</c><w>1</w></merge>
+<merge><r>1</r><c>0</c><w>1</w></merge>
+<merge><r>2</r><c>0</c><w>1</w></merge>
+<namedItem xsi:type="NamedItemCells"><name>Строка</name><area><type>Rows</type><beginRow>0</beginRow><endRow>2</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
+<namedItem xsi:type="NamedItemDrawing"><name>Штрихкод</name><drawingID>1</drawingID></namedItem>
+<line width="1" gap="false"><v8ui:style xsi:type="v8ui:SpreadsheetDocumentCellLineType">Solid</v8ui:style></line>
+<line width="1" gap="false"><v8ui:style xsi:type="v8ui:SpreadsheetDocumentCellLineType">Dotted</v8ui:style></line>
+<font faceName="Arial" height="9" bold="false" italic="false" underline="false" strikeout="false" kind="Absolute" scale="100"/>
+<font faceName="Arial" height="9" bold="true" italic="false" underline="false" strikeout="false" kind="Absolute" scale="100"/>
+<font faceName="Arial" height="12" bold="true" italic="false" underline="false" strikeout="false" kind="Absolute" scale="100"/>
+<format><width>104</width></format>
+<format><width>104</width></format>
+<format><font>0</font><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>0</font><horizontalAlignment>Right</horizontalAlignment><fillType>Parameter</fillType><format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></format></format>
+<format><font>0</font><horizontalAlignment>Center</horizontalAlignment><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>1</font><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>1</font><horizontalAlignment>Center</horizontalAlignment><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>2</font><horizontalAlignment>Center</horizontalAlignment><fillType>Template</fillType><textPlacement>Wrap</textPlacement></format>
+<format><font>2</font><horizontalAlignment>Right</horizontalAlignment><fillType>Parameter</fillType><format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2</v8:content></v8:item></format></format>
+<format><topBorder>1</topBorder><height>6</height></format>
+<format><height>190</height></format>
+<format><height>430</height></format>
+</document>

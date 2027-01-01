@@ -121,7 +121,7 @@ pub fn keys(r: &Row) -> String {
 
 /// What a row of the palette does.
 #[derive(Clone, Copy, Debug)]
-pub enum Pick { Go(usize, usize), Object(usize), Role(usize), Do(Cmd), Wide(usize), Plugin(usize) }
+pub enum Pick { Go(usize, usize), Object(usize), Role(usize), Layout(usize), Do(Cmd), Wide(usize), Plugin(usize) }
 pub struct Choice { pub icon: &'static str, pub label: String, pub note: String, pub pick: Pick }
 #[derive(Default)]
 pub struct Palette { pub open: bool, pub text: String, pub at: usize, pub rows: Vec<Choice> }
@@ -1036,6 +1036,7 @@ impl App {
             let starts = |s: &str| q.first().is_none_or(|w| s.to_lowercase().starts_with(w));
             for (i, o) in p.cfg.objects.iter().enumerate().filter(|(_, o)| fits(&format!("{} {} {}", o.kind.ru(), tr(o.kind.ru()), o.name))) { add(project::icon(o.kind), &o.name, tr(o.kind.ru()), Pick::Object(i)) }
             if !q.is_empty() { for (i, n) in p.roles.iter().enumerate().filter(|(_, n)| fits(&format!("{} {n}", t!("Роль")))) { add(icons::KEY, n, t!("Роль"), Pick::Role(i)) } }
+            if !q.is_empty() { for (i, layout) in p.layouts.iter().enumerate() { let shown = layout.titled(&p.cfg); if fits(&format!("{} {shown}", t!("Макет"))) { add(icons::LAYOUT_TEMPLATE, &shown, t!("Макет"), Pick::Layout(i)) } } }
             for (i, f) in p.files.iter().enumerate().filter(|(_, f)| fits(&f.found_by())) {
                 if f.common() || !q.is_empty() && f.path.exists() { add(icons::BRACES, &f.shown(), if f.common() { t!("общий модуль") } else { t!("модуль") }, Pick::Go(i, 0)) }
             }
@@ -1053,7 +1054,7 @@ impl App {
     pub fn choose(&mut self, i: usize) {
         self.palette.open = false;
         self.focus = Some("code");
-        match self.palette.rows.get(i).map(|c| c.pick) { Some(Pick::Go(f, l)) => self.go(f, l, 1), Some(Pick::Object(o)) => self.go_object(o), Some(Pick::Role(r)) => self.go_role(r), Some(Pick::Do(c)) => self.command(c), Some(Pick::Wide(n)) => self.set_wide(n), Some(Pick::Plugin(n)) => self.press_plugin(n), None => {} }
+        match self.palette.rows.get(i).map(|c| c.pick) { Some(Pick::Go(f, l)) => self.go(f, l, 1), Some(Pick::Object(o)) => self.go_object(o), Some(Pick::Role(r)) => self.go_role(r), Some(Pick::Layout(at)) => self.go_layout(at), Some(Pick::Do(c)) => self.command(c), Some(Pick::Wide(n)) => self.set_wide(n), Some(Pick::Plugin(n)) => self.press_plugin(n), None => {} }
     }
     pub fn search(&mut self) { let q = self.query.clone(); self.look_for(q, None) }
     /// `usages`: places of a name, maybe of a method of a common module.
@@ -1463,6 +1464,12 @@ pub(crate) mod tests {
         s.turn();
         assert!(s.app.drafts.left().is_empty());
         assert_eq!(walk(&s.dir.join("drafts")), 0);
+    }
+    #[test]
+    fn a_template_is_found_by_its_name() {
+        let mut s = stand_of("palette-layout", "../examples/biznes");
+        s.open("макет ШаблонЧека");
+        assert_eq!(s.app.layout_page().map(|page| page.name.clone()).as_deref(), Some("ОбщийМакет.ШаблонЧека"), "the palette opens a template");
     }
     #[test]
     fn a_change_of_the_helper_waits_for_a_yes() {

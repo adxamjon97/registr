@@ -17,14 +17,14 @@ FORM_HEAD = ('<?xml version="1.0" encoding="UTF-8"?>\n<Form xmlns="http://v8.1c.
 FOLDERS = {"Catalog": "Catalogs", "Document": "Documents", "Enum": "Enums", "Constant": "Constants", "Report": "Reports", "Role": "Roles",
            "Subsystem": "Subsystems", "CommonModule": "CommonModules", "CommonForm": "CommonForms", "CommonCommand": "CommonCommands", "Language": "Languages",
            "InformationRegister": "InformationRegisters", "AccumulationRegister": "AccumulationRegisters", "FunctionalOption": "FunctionalOptions", "CommonTemplate": "CommonTemplates",
-           "ChartOfCharacteristicTypes": "ChartsOfCharacteristicTypes", "ChartOfAccounts": "ChartsOfAccounts", "AccountingRegister": "AccountingRegisters", "EventSubscription": "EventSubscriptions"}
+           "ChartOfCharacteristicTypes": "ChartsOfCharacteristicTypes", "ChartOfAccounts": "ChartsOfAccounts", "AccountingRegister": "AccountingRegisters", "EventSubscription": "EventSubscriptions", "ScheduledJob": "ScheduledJobs"}
 MADE = {"Catalog": "Object Ref Selection List Manager", "Document": "Object Ref Selection List Manager", "Enum": "Ref Manager List",
         "Constant": "Manager ValueManager ValueKey", "Report": "Object Manager", "AccumulationRegister": "Record Manager Selection List RecordSet RecordKey",
         "InformationRegister": "Record Manager Selection List RecordSet RecordKey RecordManager",
         "ChartOfCharacteristicTypes": "Object Ref Selection List Characteristic Manager", "ChartOfAccounts": "Object Ref Selection List Manager ExtDimensionTypes ExtDimensionTypesRow",
         "AccountingRegister": "Record ExtDimensions RecordSet RecordKey Selection List Manager"}
 # the order in which the root file names kinds of objects
-ORDER = ["Language", "Subsystem", "Role", "CommonTemplate", "CommonModule", "EventSubscription", "FunctionalOption", "CommonCommand", "Constant", "CommonForm", "Catalog", "Document", "Enum", "Report",
+ORDER = ["Language", "Subsystem", "Role", "CommonTemplate", "CommonModule", "EventSubscription", "ScheduledJob", "FunctionalOption", "CommonCommand", "Constant", "CommonForm", "Catalog", "Document", "Enum", "Report",
          "InformationRegister", "AccumulationRegister", "ChartOfCharacteristicTypes", "ChartOfAccounts", "AccountingRegister"]
 
 
@@ -161,8 +161,8 @@ class Form:
     def label(self, name, path=None, more="", title=None, events=None):
         return self.item("LabelField", name, path or name, more, title, events)
 
-    def check(self, name, path=None, events=None):
-        return self.item("CheckBoxField", name, path or f"Объект.{name}", "<CheckBoxType>Auto</CheckBoxType>", None, events)
+    def check(self, name, path=None, events=None, more=""):
+        return self.item("CheckBoxField", name, path or f"Объект.{name}", more + "<CheckBoxType>Auto</CheckBoxType>", None, events)
 
     def note(self, name, title, more="", events=None):
         return self.item("LabelDecoration", name, None, more, title, events)
@@ -189,11 +189,12 @@ class Form:
         return (f'<Table name="{name}" id="{number}">{more}<DataPath>{path}</DataPath><ContextMenu name="{name}КонтекстноеМеню" id="{self.number()}"/>'
                 f'<AutoCommandBar name="{name}КоманднаяПанель" id="{bar}"/><ExtendedTooltip name="{name}РасширеннаяПодсказка" id="{self.number()}"/>{self.events(events)}<ChildItems>\n{"".join(items)}</ChildItems></Table>\n')
 
-    def whole(self, items, attributes, commands=(), events=None, bar="", title=None, auto=True, looks=""):
-        """`attributes`: (name, type XML, marks); `commands`: (name, words, more); `looks`: the conditional appearance."""
+    def whole(self, items, attributes, commands=(), events=None, bar="", title=None, auto=True, looks="", without=()):
+        """`attributes`: (name, type XML, marks); `commands`: (name, words, more); `looks`: the conditional appearance; `without`: standard commands it does not offer."""
         own = "".join(f'<Attribute name="{name}" id="{number}">{sort}{more}</Attribute>\n' for number, (name, sort, more) in enumerate(attributes, 1))
         told = "".join(f'<Command name="{name}" id="{number}"><Title>{text(words)}</Title>{more}<Action>{name}</Action></Command>\n' for number, (name, words, more) in enumerate(commands, 1))
         head = f"<Title>{text(title)}</Title><AutoTitle>false</AutoTitle>\n" if title else ""
+        head += ("<CommandSet>" + "".join(f"<ExcludedCommand>{one}</ExcludedCommand>" for one in without) + "</CommandSet>\n") if without else ""
         panel = f'<AutoCommandBar name="ФормаКоманднаяПанель" id="-1">{"" if auto else "<Autofill>false</Autofill>"}' + (f"<ChildItems>\n{bar}</ChildItems>" if bar else "") + "</AutoCommandBar>\n"
         return (FORM_HEAD + head + panel + self.events(events) + "\n<ChildItems>\n" + "".join(items) + "</ChildItems>\n<Attributes>\n" + own + looks + "</Attributes>\n"
                 + (f"<Commands>\n{told}</Commands>\n" if told else "") + "</Form>\n")

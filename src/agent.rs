@@ -53,12 +53,13 @@ impl Settings {
         let (w, b) = (|k: &str| j.text_of(k).unwrap_or("").to_string(), |k: &str| matches!(j.get(k), Some(J::Bool(true))));
         let n = |k: &str| j.get(k).and_then(|x| if let J::Num(n) = x { i64::try_from(*n).ok() } else { None }).unwrap_or(0);
         let l = |k: &str| if let Some(J::Arr(v)) = j.get(k) { v.clone() } else { vec![] };
-        Ok(Settings { centre: b("centre"), develop: b("develop"), journal: b("journal"), night: b("night"), address: w("address"), device: w("device"), key: w("key"), user: w("user"), password: w("password"), keys: l("keys").iter().filter_map(|k| Some(k.str()?.into())).collect(),
+        // `count` and not `develop` as in 0.4: versions of configurations are counted since, so a person is asked again
+        Ok(Settings { centre: b("centre"), develop: b("count"), journal: b("journal"), night: b("night"), address: w("address"), device: w("device"), key: w("key"), user: w("user"), password: w("password"), keys: l("keys").iter().filter_map(|k| Some(k.str()?.into())).collect(),
             region: w("region"), kind: w("kind"), check: w("check"), restart: w("restart"), interval: n("interval"), seen: n("seen"), told: n("told"), last: n("last"), backup: w("backup"), results: l("results") })
     }
     fn write(&self) -> String {
         let t = |t: &String| J::Str(t.clone());
-        obj([("centre", self.centre.into()), ("develop", self.develop.into()), ("journal", self.journal.into()), ("night", self.night.into()), ("address", t(&self.address)), ("device", t(&self.device)), ("key", t(&self.key)), ("user", t(&self.user)), ("password", t(&self.password)),
+        obj([("centre", self.centre.into()), ("count", self.develop.into()), ("journal", self.journal.into()), ("night", self.night.into()), ("address", t(&self.address)), ("device", t(&self.device)), ("key", t(&self.key)), ("user", t(&self.user)), ("password", t(&self.password)),
             ("keys", J::Arr(self.keys.iter().map(t).collect())), ("region", t(&self.region)), ("kind", t(&self.kind)), ("check", t(&self.check)), ("restart", t(&self.restart)), ("interval", self.interval.into()), ("seen", self.seen.into()), ("told", self.told.into()), ("last", self.last.into()), ("backup", t(&self.backup)), ("results", J::Arr(self.results.clone()))]).write()
     }
     /// The journals are read anew from their first line.
@@ -117,7 +118,14 @@ impl Agent {
         let mut errors: Vec<String> = vec![];
         for f in state::faults(&state::bases(&self.home), crate::value::now() - 7 * DAY, 200) { if !matches!(&*f.text, "" | "…") && !errors.contains(&f.text) && errors.len() < 20 { errors.push(f.text) } }
         let (major, region) = (self.platform(), if self.s.region.is_empty() { "XX".to_string() } else { self.s.region.clone() });
-        obj([("platform", major.into()), ("os", std::env::consts::OS.into()), ("region", region.into()), ("errors", J::Arr(errors.into_iter().map(J::Str).collect())), ("windows", J::Obj(windows(&self.home).into_iter().map(|(k, n)| (k, n.into())).collect()))]).write()
+        obj([("platform", major.into()), ("os", std::env::consts::OS.into()), ("region", region.into()), ("configurations", J::Arr(self.ours())), ("errors", J::Arr(errors.into_iter().map(J::Str).collect())), ("windows", J::Obj(windows(&self.home).into_iter().map(|(k, n)| (k, n.into())).collect()))]).write()
+    }
+    /// Ready configurations of Registr among the bases and their versions. A configuration of anybody else is never named.
+    fn ours(&self) -> Vec<J> {
+        let mut all: Vec<(String, String)> = state::bases(&self.home).iter().filter_map(|base| release::about(&state::dump(base)?)).map(|about| (about.0, about.2)).filter(|about| crate::catalogue::OURS.contains(&about.0.as_str())).collect();
+        all.sort();
+        all.dedup();
+        all.into_iter().map(|(name, version)| obj([("name", name.into()), ("version", version.into())])).collect()
     }
     /// Reads the journals from the last time on. New errors stand in the queue; with the third switch the newest is made ready to be shown and sent.
     pub fn collect(&mut self) -> R<()> {

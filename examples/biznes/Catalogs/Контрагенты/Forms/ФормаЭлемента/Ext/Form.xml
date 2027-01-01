@@ -1,35 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
 <AutoCommandBar name="ФормаКоманднаяПанель" id="-1"><ChildItems>
-<Button name="НоваяСделка" id="83"><Type>CommandBarButton</Type><CommandName>Form.Command.НоваяСделка</CommandName><ExtendedTooltip name="НоваяСделкаРасширеннаяПодсказка" id="84"/></Button>
-<Button name="НовоеСобытие" id="85"><Type>CommandBarButton</Type><CommandName>Form.Command.НовоеСобытие</CommandName><ExtendedTooltip name="НовоеСобытиеРасширеннаяПодсказка" id="86"/></Button>
-<Button name="Бонусы" id="87"><Type>CommandBarButton</Type><CommandName>Form.Command.Бонусы</CommandName><ExtendedTooltip name="БонусыРасширеннаяПодсказка" id="88"/></Button>
+<Button name="НоваяСделка" id="102"><Type>CommandBarButton</Type><CommandName>Form.Command.НоваяСделка</CommandName><ExtendedTooltip name="НоваяСделкаРасширеннаяПодсказка" id="103"/></Button>
+<Button name="НовоеСобытие" id="104"><Type>CommandBarButton</Type><CommandName>Form.Command.НовоеСобытие</CommandName><ExtendedTooltip name="НовоеСобытиеРасширеннаяПодсказка" id="105"/></Button>
+<Button name="Бонусы" id="106"><Type>CommandBarButton</Type><CommandName>Form.Command.Бонусы</CommandName><ExtendedTooltip name="БонусыРасширеннаяПодсказка" id="107"/></Button>
 </ChildItems></AutoCommandBar>
 <Events><Event name="OnCreateAtServer">ПриСозданииНаСервере</Event><Event name="NotificationProcessing">ОбработкаОповещения</Event></Events>
 <ChildItems>
-<UsualGroup name="ГруппаИмя" id="27"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаИмяРасширеннаяПодсказка" id="28"/><ChildItems>
+<UsualGroup name="ГруппаИмя" id="29"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаИмяРасширеннаяПодсказка" id="30"/><ChildItems>
 <InputField name="Наименование" id="18"><DataPath>Объект.Description</DataPath><ContextMenu name="НаименованиеКонтекстноеМеню" id="19"/><ExtendedTooltip name="НаименованиеРасширеннаяПодсказка" id="20"/></InputField>
-<InputField name="ИНН" id="21"><DataPath>Объект.ИНН</DataPath><ContextMenu name="ИННКонтекстноеМеню" id="22"/><ExtendedTooltip name="ИННРасширеннаяПодсказка" id="23"/></InputField>
-<InputField name="Телефон" id="24"><DataPath>Объект.Телефон</DataPath><ContextMenu name="ТелефонКонтекстноеМеню" id="25"/><ExtendedTooltip name="ТелефонРасширеннаяПодсказка" id="26"/></InputField>
+<InputField name="ИНН" id="21"><DataPath>Объект.ИНН</DataPath><ContextMenu name="ИННКонтекстноеМеню" id="22"/><ExtendedTooltip name="ИННРасширеннаяПодсказка" id="23"/><Events><Event name="OnChange">ИННПриИзменении</Event></Events></InputField>
+<Button name="ЗаполнитьПоИНН" id="24"><Type>UsualButton</Type><CommandName>Form.Command.ЗаполнитьПоИНН</CommandName><ExtendedTooltip name="ЗаполнитьПоИННРасширеннаяПодсказка" id="25"/></Button>
+<InputField name="Телефон" id="26"><DataPath>Объект.Телефон</DataPath><ContextMenu name="ТелефонКонтекстноеМеню" id="27"/><ExtendedTooltip name="ТелефонРасширеннаяПодсказка" id="28"/></InputField>
 </ChildItems></UsualGroup>
-<UsualGroup name="ГруппаПрочее" id="38"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаПрочееРасширеннаяПодсказка" id="39"/><ChildItems>
-<InputField name="Почта" id="29"><DataPath>Объект.Почта</DataPath><ContextMenu name="ПочтаКонтекстноеМеню" id="30"/><ExtendedTooltip name="ПочтаРасширеннаяПодсказка" id="31"/></InputField>
-<InputField name="Адрес" id="32"><DataPath>Объект.Адрес</DataPath><ContextMenu name="АдресКонтекстноеМеню" id="33"/><ExtendedTooltip name="АдресРасширеннаяПодсказка" id="34"/></InputField>
-<InputField name="Ответственный" id="35"><DataPath>Объект.Ответственный</DataPath><ContextMenu name="ОтветственныйКонтекстноеМеню" id="36"/><ExtendedTooltip name="ОтветственныйРасширеннаяПодсказка" id="37"/></InputField>
+<UsualGroup name="ГруппаПрочее" id="40"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаПрочееРасширеннаяПодсказка" id="41"/><ChildItems>
+<InputField name="Почта" id="31"><DataPath>Объект.Почта</DataPath><ContextMenu name="ПочтаКонтекстноеМеню" id="32"/><ExtendedTooltip name="ПочтаРасширеннаяПодсказка" id="33"/></InputField>
+<InputField name="Адрес" id="34"><DataPath>Объект.Адрес</DataPath><ContextMenu name="АдресКонтекстноеМеню" id="35"/><ExtendedTooltip name="АдресРасширеннаяПодсказка" id="36"/></InputField>
+<InputField name="Ответственный" id="37"><DataPath>Объект.Ответственный</DataPath><ContextMenu name="ОтветственныйКонтекстноеМеню" id="38"/><ExtendedTooltip name="ОтветственныйРасширеннаяПодсказка" id="39"/></InputField>
 </ChildItems></UsualGroup>
-<UsualGroup name="ГруппаУсловия" id="49"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаУсловияРасширеннаяПодсказка" id="50"/><ChildItems>
-<InputField name="ПолноеНаименование" id="40"><DataPath>Объект.ПолноеНаименование</DataPath><ContextMenu name="ПолноеНаименованиеКонтекстноеМеню" id="41"/><ExtendedTooltip name="ПолноеНаименованиеРасширеннаяПодсказка" id="42"/></InputField>
-<InputField name="ДоговорнаяОтсрочка" id="43"><DataPath>Объект.ДоговорнаяОтсрочка</DataPath><ContextMenu name="ДоговорнаяОтсрочкаКонтекстноеМеню" id="44"/><ExtendedTooltip name="ДоговорнаяОтсрочкаРасширеннаяПодсказка" id="45"/></InputField>
-<InputField name="Parent" id="46"><DataPath>Объект.Parent</DataPath><ContextMenu name="ParentКонтекстноеМеню" id="47"/><ExtendedTooltip name="ParentРасширеннаяПодсказка" id="48"/></InputField>
+<UsualGroup name="ГруппаУсловия" id="51"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаУсловияРасширеннаяПодсказка" id="52"/><ChildItems>
+<InputField name="ПолноеНаименование" id="42"><DataPath>Объект.ПолноеНаименование</DataPath><ContextMenu name="ПолноеНаименованиеКонтекстноеМеню" id="43"/><ExtendedTooltip name="ПолноеНаименованиеРасширеннаяПодсказка" id="44"/></InputField>
+<InputField name="ДоговорнаяОтсрочка" id="45"><DataPath>Объект.ДоговорнаяОтсрочка</DataPath><ContextMenu name="ДоговорнаяОтсрочкаКонтекстноеМеню" id="46"/><ExtendedTooltip name="ДоговорнаяОтсрочкаРасширеннаяПодсказка" id="47"/></InputField>
+<InputField name="Parent" id="48"><DataPath>Объект.Parent</DataPath><ContextMenu name="ParentКонтекстноеМеню" id="49"/><ExtendedTooltip name="ParentРасширеннаяПодсказка" id="50"/></InputField>
 </ChildItems></UsualGroup>
-<UsualGroup name="ГруппаКарта" id="57"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаКартаРасширеннаяПодсказка" id="58"/><ChildItems>
-<InputField name="НомерКарты" id="51"><DataPath>Объект.НомерКарты</DataPath><ContextMenu name="НомерКартыКонтекстноеМеню" id="52"/><ExtendedTooltip name="НомерКартыРасширеннаяПодсказка" id="53"/></InputField>
-<InputField name="ГруппаПокупателя" id="54"><DataPath>Объект.ГруппаПокупателя</DataPath><ContextMenu name="ГруппаПокупателяКонтекстноеМеню" id="55"/><ExtendedTooltip name="ГруппаПокупателяРасширеннаяПодсказка" id="56"/></InputField>
+<UsualGroup name="ГруппаСчетаФактуры" id="68"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаСчетаФактурыРасширеннаяПодсказка" id="69"/><ChildItems>
+<InputField name="НомерДоговора" id="53"><DataPath>Объект.НомерДоговора</DataPath><ContextMenu name="НомерДоговораКонтекстноеМеню" id="54"/><ExtendedTooltip name="НомерДоговораРасширеннаяПодсказка" id="55"/></InputField>
+<InputField name="ДатаДоговора" id="56"><DataPath>Объект.ДатаДоговора</DataPath><ContextMenu name="ДатаДоговораКонтекстноеМеню" id="57"/><ExtendedTooltip name="ДатаДоговораРасширеннаяПодсказка" id="58"/></InputField>
+<InputField name="РегистрационныйКодНДС" id="59"><DataPath>Объект.РегистрационныйКодНДС</DataPath><ContextMenu name="РегистрационныйКодНДСКонтекстноеМеню" id="60"/><ExtendedTooltip name="РегистрационныйКодНДСРасширеннаяПодсказка" id="61"/></InputField>
+<InputField name="РасчетныйСчет" id="62"><DataPath>Объект.РасчетныйСчет</DataPath><ContextMenu name="РасчетныйСчетКонтекстноеМеню" id="63"/><ExtendedTooltip name="РасчетныйСчетРасширеннаяПодсказка" id="64"/></InputField>
+<InputField name="МФО" id="65"><DataPath>Объект.МФО</DataPath><ContextMenu name="МФОКонтекстноеМеню" id="66"/><ExtendedTooltip name="МФОРасширеннаяПодсказка" id="67"/></InputField>
 </ChildItems></UsualGroup>
-<UsualGroup name="ГруппаКто" id="68"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаКтоРасширеннаяПодсказка" id="69"/><ChildItems>
-<CheckBoxField name="Покупатель" id="59"><DataPath>Объект.Покупатель</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ПокупательКонтекстноеМеню" id="60"/><ExtendedTooltip name="ПокупательРасширеннаяПодсказка" id="61"/></CheckBoxField>
-<CheckBoxField name="Поставщик" id="62"><DataPath>Объект.Поставщик</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ПоставщикКонтекстноеМеню" id="63"/><ExtendedTooltip name="ПоставщикРасширеннаяПодсказка" id="64"/></CheckBoxField>
-<InputField name="Комментарий" id="65"><DataPath>Объект.Комментарий</DataPath><ContextMenu name="КомментарийКонтекстноеМеню" id="66"/><ExtendedTooltip name="КомментарийРасширеннаяПодсказка" id="67"/></InputField>
+<UsualGroup name="ГруппаКарта" id="76"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаКартаРасширеннаяПодсказка" id="77"/><ChildItems>
+<InputField name="НомерКарты" id="70"><DataPath>Объект.НомерКарты</DataPath><ContextMenu name="НомерКартыКонтекстноеМеню" id="71"/><ExtendedTooltip name="НомерКартыРасширеннаяПодсказка" id="72"/></InputField>
+<InputField name="ГруппаПокупателя" id="73"><DataPath>Объект.ГруппаПокупателя</DataPath><ContextMenu name="ГруппаПокупателяКонтекстноеМеню" id="74"/><ExtendedTooltip name="ГруппаПокупателяРасширеннаяПодсказка" id="75"/></InputField>
+</ChildItems></UsualGroup>
+<UsualGroup name="ГруппаКто" id="87"><Group>Horizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ГруппаКтоРасширеннаяПодсказка" id="88"/><ChildItems>
+<CheckBoxField name="Покупатель" id="78"><DataPath>Объект.Покупатель</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ПокупательКонтекстноеМеню" id="79"/><ExtendedTooltip name="ПокупательРасширеннаяПодсказка" id="80"/></CheckBoxField>
+<CheckBoxField name="Поставщик" id="81"><DataPath>Объект.Поставщик</DataPath><CheckBoxType>Auto</CheckBoxType><ContextMenu name="ПоставщикКонтекстноеМеню" id="82"/><ExtendedTooltip name="ПоставщикРасширеннаяПодсказка" id="83"/></CheckBoxField>
+<InputField name="Комментарий" id="84"><DataPath>Объект.Комментарий</DataPath><ContextMenu name="КомментарийКонтекстноеМеню" id="85"/><ExtendedTooltip name="КомментарийРасширеннаяПодсказка" id="86"/></InputField>
 </ChildItems></UsualGroup>
 <UsualGroup name="Показатели" id="16"><Group>AlwaysHorizontal</Group><Representation>None</Representation><ShowTitle>false</ShowTitle><ExtendedTooltip name="ПоказателиРасширеннаяПодсказка" id="17"/><ChildItems>
 <UsualGroup name="КарточкаДолг" id="4"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Долг нам</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bizga qarzi</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Owes us</v8:content></v8:item></Title><Group>Vertical</Group><Representation>NormalSeparation</Representation><ExtendedTooltip name="КарточкаДолгРасширеннаяПодсказка" id="5"/><ChildItems>
@@ -42,10 +50,10 @@
 <LabelField name="ВРаботе" id="11"><DataPath>ВРаботе</DataPath><TitleLocation>None</TitleLocation><Format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=0; ЧН=0</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=0; ЧН=0</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=0; ЧН=0</v8:content></v8:item></Format><Font ref="style:NormalTextFont" bold="true" kind="StyleItem" scale="200"/><ContextMenu name="ВРаботеКонтекстноеМеню" id="12"/><ExtendedTooltip name="ВРаботеРасширеннаяПодсказка" id="13"/></LabelField>
 </ChildItems></UsualGroup>
 </ChildItems></UsualGroup>
-<Table name="История" id="79"><ReadOnly>true</ReadOnly><ChangeRowSet>false</ChangeRowSet><CommandBarLocation>None</CommandBarLocation><Title><v8:item><v8:lang>ru</v8:lang><v8:content>История</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tarix</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>History</v8:content></v8:item></Title><TitleLocation>Top</TitleLocation><DataPath>История</DataPath><ContextMenu name="ИсторияКонтекстноеМеню" id="81"/><AutoCommandBar name="ИсторияКоманднаяПанель" id="80"/><ExtendedTooltip name="ИсторияРасширеннаяПодсказка" id="82"/><Events><Event name="Selection">ИсторияВыбор</Event></Events><ChildItems>
-<LabelField name="ИсторияДата" id="70"><DataPath>История.Дата</DataPath><ContextMenu name="ИсторияДатаКонтекстноеМеню" id="71"/><ExtendedTooltip name="ИсторияДатаРасширеннаяПодсказка" id="72"/></LabelField>
-<LabelField name="ИсторияЧто" id="73"><DataPath>История.Что</DataPath><ContextMenu name="ИсторияЧтоКонтекстноеМеню" id="74"/><ExtendedTooltip name="ИсторияЧтоРасширеннаяПодсказка" id="75"/></LabelField>
-<LabelField name="ИсторияСумма" id="76"><DataPath>История.Сумма</DataPath><Format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2; ЧН=' '</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2; ЧН=' '</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2; ЧН=' '</v8:content></v8:item></Format><ContextMenu name="ИсторияСуммаКонтекстноеМеню" id="77"/><ExtendedTooltip name="ИсторияСуммаРасширеннаяПодсказка" id="78"/></LabelField>
+<Table name="История" id="98"><ReadOnly>true</ReadOnly><ChangeRowSet>false</ChangeRowSet><CommandBarLocation>None</CommandBarLocation><Title><v8:item><v8:lang>ru</v8:lang><v8:content>История</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tarix</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>History</v8:content></v8:item></Title><TitleLocation>Top</TitleLocation><DataPath>История</DataPath><ContextMenu name="ИсторияКонтекстноеМеню" id="100"/><AutoCommandBar name="ИсторияКоманднаяПанель" id="99"/><ExtendedTooltip name="ИсторияРасширеннаяПодсказка" id="101"/><Events><Event name="Selection">ИсторияВыбор</Event></Events><ChildItems>
+<LabelField name="ИсторияДата" id="89"><DataPath>История.Дата</DataPath><ContextMenu name="ИсторияДатаКонтекстноеМеню" id="90"/><ExtendedTooltip name="ИсторияДатаРасширеннаяПодсказка" id="91"/></LabelField>
+<LabelField name="ИсторияЧто" id="92"><DataPath>История.Что</DataPath><ContextMenu name="ИсторияЧтоКонтекстноеМеню" id="93"/><ExtendedTooltip name="ИсторияЧтоРасширеннаяПодсказка" id="94"/></LabelField>
+<LabelField name="ИсторияСумма" id="95"><DataPath>История.Сумма</DataPath><Format><v8:item><v8:lang>ru</v8:lang><v8:content>ЧДЦ=2; ЧН=' '</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>ЧДЦ=2; ЧН=' '</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>ЧДЦ=2; ЧН=' '</v8:content></v8:item></Format><ContextMenu name="ИсторияСуммаКонтекстноеМеню" id="96"/><ExtendedTooltip name="ИсторияСуммаРасширеннаяПодсказка" id="97"/></LabelField>
 </ChildItems></Table>
 </ChildItems>
 <Attributes>
@@ -59,5 +67,6 @@
 <Command name="НоваяСделка" id="1"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Сделка</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bitim</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Deal</v8:content></v8:item></Title><Action>НоваяСделка</Action></Command>
 <Command name="НовоеСобытие" id="2"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Звонок или задача</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Qönğiroq yoki vazifa</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Call or task</v8:content></v8:item></Title><Action>НовоеСобытие</Action></Command>
 <Command name="Бонусы" id="3"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Бонусы</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bonus</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Bonuses</v8:content></v8:item></Title><Action>Бонусы</Action></Command>
+<Command name="ЗаполнитьПоИНН" id="4"><Title><v8:item><v8:lang>ru</v8:lang><v8:content>Заполнить</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Töldiriş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Fill in</v8:content></v8:item></Title><Action>ЗаполнитьПоИНН</Action></Command>
 </Commands>
 </Form>

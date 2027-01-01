@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<CommonForm uuid="30ecc5f6-ff5d-5ef0-8288-f64a5459bb3d">
+		<Properties><Name>ПечатьСписком</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Напечатать выбранные</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tanlanganlarni bosiş</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Print the chosen</v8:content></v8:item></Synonym><FormType>Managed</FormType></Properties>
+	</CommonForm>
+</MetaDataObject>

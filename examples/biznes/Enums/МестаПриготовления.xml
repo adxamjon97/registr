@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Enum uuid="1db2d633-01ec-5f59-b619-64636ace3206">
+		<InternalInfo>
+			<xr:GeneratedType name="EnumRef.МестаПриготовления" category="Ref">
+				<xr:TypeId>4fdac8c7-c968-5786-8b99-e4374ebaf106</xr:TypeId>
+				<xr:ValueId>49f34be2-f960-55a4-9d12-31336f34e933</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumManager.МестаПриготовления" category="Manager">
+				<xr:TypeId>aa9c4c45-ab79-5e67-b8de-55db6c0e097d</xr:TypeId>
+				<xr:ValueId>ac8ad856-aa4e-53aa-9413-67d5d8138f85</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="EnumList.МестаПриготовления" category="List">
+				<xr:TypeId>b97cf8dd-8216-533b-b329-eaeb32952192</xr:TypeId>
+				<xr:ValueId>0be085df-5191-5fca-acfd-bcded144e914</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>МестаПриготовления</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Места приготовления</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Tayyorlaş joylari</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Places of cooking</v8:content></v8:item></Synonym></Properties>
+		<ChildObjects>
+			<EnumValue uuid="c3d2ee48-3fb2-58ed-ac9c-1900d99ede97"><Properties><Name>Кухня</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Кухня</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Oşxona</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Kitchen</v8:content></v8:item></Synonym></Properties></EnumValue>
+			<EnumValue uuid="885a17b7-3972-561b-a2a1-ebe11585e348"><Properties><Name>Бар</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Бар</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Bar</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Bar</v8:content></v8:item></Synonym></Properties></EnumValue>
+		</ChildObjects>
+	</Enum>
+</MetaDataObject>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.18">
+	<Constant uuid="edebfa5f-b101-5892-bd64-584556da7fe5">
+		<InternalInfo>
+			<xr:GeneratedType name="ConstantManager.ИспользоватьСчетаФактуры" category="Manager">
+				<xr:TypeId>08523881-7962-5c13-a25b-727e1c9d88df</xr:TypeId>
+				<xr:ValueId>709b7b80-dd49-5f6f-a536-869def5295e8</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueManager.ИспользоватьСчетаФактуры" category="ValueManager">
+				<xr:TypeId>8d9d3b50-66d3-53a3-a49c-8cc9c5bd0cf2</xr:TypeId>
+				<xr:ValueId>b458206d-369a-508f-86cd-f42048bb0d53</xr:ValueId>
+			</xr:GeneratedType>
+			<xr:GeneratedType name="ConstantValueKey.ИспользоватьСчетаФактуры" category="ValueKey">
+				<xr:TypeId>0b1350f7-af6d-5bf7-b08a-49cad79c78df</xr:TypeId>
+				<xr:ValueId>71be70e1-0fae-58ca-8163-894faffab058</xr:ValueId>
+			</xr:GeneratedType>
+		</InternalInfo>
+		<Properties><Name>ИспользоватьСчетаФактуры</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Использовать счета-фактуры</v8:content></v8:item><v8:item><v8:lang>uz</v8:lang><v8:content>Hisob-fakturalar işlatilsin</v8:content></v8:item><v8:item><v8:lang>en</v8:lang><v8:content>Use electronic invoices</v8:content></v8:item></Synonym><Type><v8:Type>xs:boolean</v8:Type></Type></Properties>
+	</Constant>
+</MetaDataObject>
