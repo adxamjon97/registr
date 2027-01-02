@@ -13,13 +13,21 @@ trap 'rm -rf "$build"' EXIT
 
 # the reader of QR codes: ZXing, Apache-2.0
 zxing=3.3.3 sum=5820f81e943e4bce0329306621e2d6255d2930b0a6ce934c5c23c0d6d3f20599
-if [ -n "${ZXING_JAR:-}" ]; then cp "$ZXING_JAR" "$build/zxing.jar"; else curl -fsSL --retry 3 -o "$build/zxing.jar" "https://repo1.maven.org/maven2/com/google/zxing/core/$zxing/core-$zxing.jar"; fi
+way=com/google/zxing/core/$zxing/core-$zxing.jar
+if [ -n "${ZXING_JAR:-}" ]; then
+  cp "$ZXING_JAR" "$build/zxing.jar"
+else
+  # the second address is the copy of Maven Central at Google, for the first one turns away those who ask often
+  curl -fsSL --retry 3 -o "$build/zxing.jar" "https://repo1.maven.org/maven2/$way" ||
+    curl -fsSL --retry 3 -o "$build/zxing.jar" "https://maven-central.storage-download.googleapis.com/maven2/$way"
+fi
 echo "$sum  $build/zxing.jar" | sha256sum -c --quiet
 
 # 1.2.3 is 10203: each next version has a greater number
 number=$(echo "$version" | awk -F. '{ print $1 * 10000 + $2 * 100 + $3 }')
-mkdir "$build/java" "$build/classes"
-aapt package -f -m -J "$build/java" -M AndroidManifest.xml -S res -I "$platform" -F "$build/bare.apk" \
+mkdir "$build/java" "$build/classes" "$build/assets"
+{ echo "Registr is under MIT or Apache-2.0. It contains ZXing core $zxing, https://github.com/zxing/zxing, under Apache-2.0:"; echo; cat ../LICENSE-APACHE; } > "$build/assets/THIRD-PARTY.txt"
+aapt package -f -m -J "$build/java" -M AndroidManifest.xml -S res -A "$build/assets" -I "$platform" -F "$build/bare.apk" \
   --min-sdk-version 24 --target-sdk-version 35 --version-code "$number" --version-name "$version"
 find src "$build/java" -name '*.java' > "$build/sources"
 javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$platform" -cp "$build/zxing.jar" -d "$build/classes" "@$build/sources"

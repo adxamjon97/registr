@@ -88,6 +88,10 @@ def main():
         for x in t: by.setdefault(x, []).append(name)
     for name, l, f in FONTS:
         rows.append((name, l, "")); by.setdefault(read(f"{ROOT}/studio/fonts/{f}"), []).append(name)
+    # the program for phones goes into the packages with a window, and the reader of QR codes is inside it
+    if os.environ.get("ANDROID") and len(sys.argv) < 3:
+        rows.append(("ZXing core 3.3.3, inside registr-android.apk", "Apache-2.0", "https://github.com/zxing/zxing"))
+        by.setdefault(read(f"{ROOT}/LICENSE-APACHE"), []).append("ZXing core 3.3.3")
     if bad: sys.exit("\n".join(["Third-party licences:"] + bad))
     out = ["Registr is under MIT or Apache-2.0. It contains the works of other people listed here; their licences follow.", "SQLite, inside libsqlite3-sys, is in the public domain.", ""]
     out += [f"{n}  |  {l}  |  {r}".rstrip(" |") for n, l, r in rows]

@@ -27,9 +27,41 @@ jobs:
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           case "$GITHUB_REF" in refs/tags/*) [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "the tag is $GITHUB_REF_NAME, Cargo.toml says $v"; exit 1; } ;; esac
           echo "v=$v" >> "$GITHUB_OUTPUT"
-  linux:
-    # Debian 11: the programs start on every system with glibc 2.31 or newer
+  android:
+    # The program for phones. It goes into every package with a window, for Registr Studio makes programs of one's own from it and signs
+    # them with the key of their maker. By itself it is published only when the repository has the key: a phone takes an update
+    # only if it is signed with the same one. REGISTR_ANDROID_KEY is the PKCS12 file in base64.
     needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: { V: "${{ needs.version.outputs.v }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends openjdk-21-jdk-headless aapt apksigner zipalign dalvik-exchange libandroid-23-java zip
+      - env:
+          KEY: ${{ secrets.REGISTR_ANDROID_KEY }}
+          PASSWORD: ${{ secrets.REGISTR_ANDROID_PASSWORD }}
+        run: |
+          mkdir -p phone dist
+          if [ -n "$KEY" ]; then
+            umask 077
+            printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+            printf %s "$PASSWORD" > "$RUNNER_TEMP/password"
+            export REGISTR_ANDROID_KEY="$RUNNER_TEMP/key.p12" REGISTR_ANDROID_PASSWORD_FILE="$RUNNER_TEMP/password"
+          fi
+          android/build.sh "$V" phone
+          apksigner verify "phone/registr-android-$V.apk"
+          if [ -n "$KEY" ]; then cp "phone/registr-android-$V.apk" dist/; fi
+          rm -f "$RUNNER_TEMP/key.p12" "$RUNNER_TEMP/password"
+          mv "phone/registr-android-$V.apk" phone/registr-android.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: phone, path: phone, if-no-files-found: error, retention-days: 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: package-android, path: "dist/*", if-no-files-found: ignore }
+  linux:
+    # Compiled in Debian 11, so the programs start on every system with glibc 2.31 or newer. Packed outside of it: its archive
+    # does not give all of its packages any more.
+    needs: [version, android]
     strategy:
       fail-fast: false
       matrix:
@@ -37,18 +69,21 @@ jobs:
           - { arch: x86_64, runner: ubuntu-24.04 }
           - { arch: aarch64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
-    container: rust:1-bullseye
     timeout-minutes: 90
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends rpm python3 xz-utils
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: cargo build --release --locked --features postgres
-      - run: cargo build --release --locked
-        working-directory: studio
-      - run: packaging/make.sh linux ${{ matrix.arch }} ${{ needs.version.outputs.v }} target/release studio/target/release
+      - run: |
+          docker run --rm -v "$PWD:/src" -w /src -e CARGO_TERM_COLOR -e CARGO_PROFILE_RELEASE_STRIP -e REGISTR_UPDATE_ADDRESS -e REGISTR_REPORT_ADDRESS -e REGISTR_UPDATE_KEY rust:1-bullseye \
+            sh -euc 'cargo build --release --locked --features postgres; cd studio; cargo build --release --locked'
+          sudo chown -R "$(id -u):$(id -g)" target studio/target
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: phone, path: phone }
+      - run: ANDROID=phone/registr-android.apk packaging/make.sh linux ${{ matrix.arch }} ${{ needs.version.outputs.v }} target/release studio/target/release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "package-linux-${{ matrix.arch }}", path: "dist/*", if-no-files-found: error }
   linux-musl:
+    # actions written in JavaScript do not start inside Alpine on ARM: only the compiler does
     needs: version
     strategy:
       fail-fast: false
@@ -57,12 +92,13 @@ jobs:
           - { arch: x86_64, runner: ubuntu-24.04 }
           - { arch: aarch64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
-    container: rust:1-alpine
     timeout-minutes: 60
     steps:
-      - run: apk add --no-cache musl-dev gcc make tar python3 git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: cargo build --release --locked --features postgres
+      - run: |
+          docker run --rm -v "$PWD:/src" -w /src -e CARGO_TERM_COLOR -e CARGO_PROFILE_RELEASE_STRIP -e REGISTR_UPDATE_ADDRESS -e REGISTR_REPORT_ADDRESS -e REGISTR_UPDATE_KEY rust:1-alpine \
+            sh -euc 'apk add --no-cache musl-dev gcc make; cargo build --release --locked --features postgres'
+          sudo chown -R "$(id -u):$(id -g)" target
       - run: packaging/make.sh musl ${{ matrix.arch }} ${{ needs.version.outputs.v }} target/release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "package-musl-${{ matrix.arch }}", path: "dist/*", if-no-files-found: error }
@@ -91,7 +127,7 @@ jobs:
         with: { name: "programs-${{ matrix.arch }}", path: programs, if-no-files-found: error, retention-days: 1 }
   windows-packages:
     # from the programs of the job above; NSIS comes from the archive of Ubuntu
-    needs: [version, windows]
+    needs: [version, windows, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env: { V: "${{ needs.version.outputs.v }}" }
@@ -101,18 +137,20 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: programs, pattern: "programs-*" }
-      - run: for a in x86_64 aarch64; do packaging/make.sh windows $a "$V" programs/programs-$a || exit 1; done
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: phone, path: phone }
+      - run: for a in x86_64 aarch64; do ANDROID=phone/registr-android.apk packaging/make.sh windows $a "$V" programs/programs-$a || exit 1; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: package-windows, path: "dist/*", if-no-files-found: error }
   macos:
-    needs: version
+    needs: [version, android]
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { arch: aarch64, target: aarch64-apple-darwin }
-          - { arch: x86_64, target: x86_64-apple-darwin }
-    runs-on: macos-15
+          - { arch: aarch64, target: aarch64-apple-darwin, runner: macos-15 }
+          - { arch: x86_64, target: x86_64-apple-darwin, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
@@ -123,7 +161,15 @@ jobs:
       - run: cargo build --release --locked --features postgres --target ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
         working-directory: studio
-      - run: packaging/make.sh macos ${{ matrix.arch }} ${{ needs.version.outputs.v }} target/${{ matrix.target }}/release studio/target/${{ matrix.target }}/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: phone, path: phone }
+      - run: ANDROID=phone/registr-android.apk packaging/make.sh macos ${{ matrix.arch }} ${{ needs.version.outputs.v }} target/${{ matrix.target }}/release studio/target/${{ matrix.target }}/release
+      - run: |
+          # the package is opened as its user does it, and the program inside starts
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/registr" dist/*.dmg
+          codesign --verify --deep --strict "$RUNNER_TEMP/registr/Registr.app" || { ls -R "$RUNNER_TEMP/registr" | head -30; exit 1; }
+          "$RUNNER_TEMP/registr/Registr.app/Contents/MacOS/registr" version
+          hdiutil detach "$RUNNER_TEMP/registr"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "package-macos-${{ matrix.arch }}", path: "dist/*", if-no-files-found: error }
   image:
@@ -177,7 +223,7 @@ jobs:
         with: { subject-name: "${{ steps.name.outputs.image }}", subject-digest: "${{ steps.push.outputs.digest }}", push-to-registry: true, create-storage-record: false }
   publish:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [version, linux, linux-musl, windows-packages, macos, image]
+    needs: [version, android, linux, linux-musl, windows-packages, macos, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

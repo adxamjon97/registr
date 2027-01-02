@@ -68,26 +68,27 @@ pipeline {
             when { beforeAgent true; anyOf { buildingTag(); expression { params.PACKAGES } } }
             parallel {
                 stage('Linux') {
-                    // Debian 11: the programs start on every system with glibc 2.31 or newer
-                    agent { docker { image 'rust:1-bullseye'; label 'linux && docker'; args '-u root' } }
-                    environment { CARGO_PROFILE_RELEASE_STRIP = 'true' }
+                    // Compiled in Debian 11, so the programs start on every system with glibc 2.31 or newer; packed in Debian 13,
+                    // for the archive of Debian 11 does not give all of its packages any more
+                    agent { label 'linux && docker' }
                     steps {
                         checkout scm
                         sh '''
                             set -eu
-                            apt-get update && apt-get install -y --no-install-recommends rpm python3 xz-utils
-                            git config --global --add safe.directory "$WORKSPACE"
                             v=$(sed -n 's/^version = "\\(.*\\)"/\\1/p' Cargo.toml | head -1)
                             if [ -n "${TAG_NAME:-}" ] && [ "$TAG_NAME" != "v$v" ]; then echo "the tag is $TAG_NAME, Cargo.toml says $v"; exit 1; fi
-                            cargo build --release --locked --features postgres
-                            (cd studio && cargo build --release --locked)
-                            rm -rf dist && packaging/make.sh linux "$(uname -m)" "$v" target/release studio/target/release
-                            (cd dist && sha256sum -- * > SHA256SUMS-linux)
+                            docker run --rm -v "$WORKSPACE:/src" -w /src -e CARGO_HOME=/src/.cargo -e CARGO_PROFILE_RELEASE_STRIP=true rust:1-bullseye \\
+                                sh -euc 'cargo build --release --locked --features postgres; cd studio; cargo build --release --locked'
+                            docker run --rm -v "$WORKSPACE:/src" -w /src -e CARGO_HOME=/src/.cargo -e V="$v" rust:1-trixie sh -euc '
+                                apt-get update && apt-get install -y --no-install-recommends rpm python3 xz-utils
+                                git config --global --add safe.directory /src
+                                rm -rf dist && packaging/make.sh linux "$(uname -m)" "$V" target/release studio/target/release
+                                cd dist && sha256sum -- * > SHA256SUMS-linux'
                         '''
                         archiveArtifacts artifacts: 'dist/*', fingerprint: true
                     }
                     // what root has made is not left to other builds
-                    post { always { sh 'chown -R --reference=. . || true' } }
+                    post { always { sh 'docker run --rm -v "$WORKSPACE:/src" -w /src rust:1-trixie chown -R --reference=. . || true' } }
                 }
                 stage('Windows') {
                     when { beforeAgent true; expression { params.WINDOWS } }
